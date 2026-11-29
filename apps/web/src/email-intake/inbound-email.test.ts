@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALERT_SENDER, alertEmail, appleMailAttachmentForward, appleMailForward, inboundEmail, inboundRequest, unknownSenderEmail, type InboundTestEmail } from "./fixtures/inbound-emails";
+import { ALERT_SENDER, alertEmail, appleMailAttachmentForward, appleMailForward, htmlAttachmentForward, iCloudWebForward, inboundEmail, plainTextQuotedForward, inboundRequest, unknownSenderEmail, type InboundTestEmail } from "./fixtures/inbound-emails";
 import { HIDDEN_TEXT_CLOSE, HIDDEN_TEXT_OPEN } from "../guardrails/email";
 import { FORWARDED_MESSAGE_MARK, MAX_TEXT_CHARACTERS, forwardedSenderOf, readInboundEmail } from "./inbound-email";
 
@@ -127,6 +127,53 @@ describe("an email Email intake's MTA posts, as Email intake reads it", () => {
       expect(email!.from).toBe("marie.exemple@icloud.example");
     });
 
+    it.each([
+      ["application/octet-stream", "attachment"],
+      ["message/rfc822", "attachment"],
+      ["text/plain", "attachment"],
+    ] as const)("as an .eml file sent as %s, in base64 (#1201): reads it as the email", async (type, disposition) => {
+      const email = await read(appleMailAttachmentForward(TO, { type, disposition, filename: "Alerte emploi.eml", base64: true }));
+
+      expect(email!.text).toContain(`De : Alertes Emploi <${ALERT_SENDER}>`);
+      expect(email!.text).toContain("Contrôleur de gestion H/F <https://www.example-jobs.test/offre/2001?utm_source=alerte>");
+      expect(email!.forwardedFrom).toBe(ALERT_SENDER);
+      expect(email!.shape).toMatchObject({ forwardedMessages: 1, forwardedFrom: "attached" });
+    });
+
+    it("from iCloud Mail on the web, HTML only, each header's value on a line of its own and the sender a mailto: name (#1201)", async () => {
+      const email = await read(iCloudWebForward(TO));
+
+      expect(email!.text).toContain("Contrôleur de gestion H/F <https://www.example-jobs.test/offre/2001?utm_source=alerte>");
+      expect(email!.forwardedFrom).toBe(ALERT_SENDER);
+      expect(email!.shape).toMatchObject({ html: true, text: false, forwardedFrom: "header_block" });
+      // The address found for the sender is never added to the text the reading gets.
+      expect(email!.text).not.toContain(ALERT_SENDER);
+    });
+
+    it("as plain text only, each line quoted with « > » (#1201)", async () => {
+      const email = await read(plainTextQuotedForward(TO));
+
+      expect(email!.text).toContain("Contrôleur de gestion H/F <https://www.example-jobs.test/offre/2001?utm_source=alerte>");
+      expect(email!.forwardedFrom).toBe(ALERT_SENDER);
+    });
+
+    it("whose body is only a .html attachment (#1201): reads that HTML, never another file", async () => {
+      const email = await read(htmlAttachmentForward(TO));
+
+      expect(email!.text).toContain("Begin forwarded message:");
+      expect(email!.text).toContain("Contrôleur de gestion H/F <https://www.example-jobs.test/offre/2001?utm_source=alerte>");
+      expect(email!.text).not.toContain("fixture-attachment-bytes");
+      expect(email!.forwardedFrom).toBe(ALERT_SENDER);
+    });
+
+    it("says what it is made of for the log, never what it says (#1201)", async () => {
+      const email = await read(appleMailAttachmentForward(TO));
+      const logged = JSON.stringify(email!.shape);
+
+      expect(email!.shape).toMatchObject({ attachments: expect.arrayContaining([{ type: "message/rfc822", disposition: "attachment", eml: true }]), forwardedFrom: "attached" });
+      for (const secret of [ALERT_SENDER, "marie", "Contrôleur", "alerte.eml", "example-jobs", "nouvelles offres"]) expect(logged).not.toContain(secret);
+    });
+
     it("names no forwarded sender for an email that forwards nothing", async () => {
       expect((await read(alertEmail(TO)))!.forwardedFrom).toBeNull();
       expect((await read(unknownSenderEmail(TO)))!.forwardedFrom).toBeNull();
@@ -141,6 +188,16 @@ describe("the sender a forwarded header block names", () => {
     ["Gmail", "---------- Forwarded message ---------\nDe : Alertes <A@Jobs.Example.Test>\nDate: jeu. 26 nov. 2026 à 18:00\nSubject: 3 offres\nTo: <me@example.test>"],
     ["Outlook", "________________________________\nDe : a@jobs.example.test\nEnvoyé : jeudi 26 novembre 2026 18:00\nÀ : me@example.test\nObjet : 3 offres"],
   ])("%s", (_, text) => {
+    expect(forwardedSenderOf(text)).toBe("a@jobs.example.test");
+  });
+
+  it.each([
+    ["the value on the next line", "Début du message réexpédié :\nDe :\nAlertes <a@jobs.example.test>\nObjet :\n3 offres"],
+    ["quoted with « > »", "> Begin forwarded message:\n>\n> From: Alertes <a@jobs.example.test>\n> Subject: 3 offers"],
+    ["German", "Anfang der weitergeleiteten Nachricht:\nVon: Alertes <a@jobs.example.test>\nBetreff: 3 Angebote\nDatum: 26. November 2026"],
+    ["Spanish", "Inicio del mensaje reenviado:\nDe: Alertes <a@jobs.example.test>\nAsunto: 3 ofertas\nFecha: 26 de noviembre de 2026"],
+    ["a zero-width space in it", "De\u200b: Alertes <a@jobs.example.test>\nObjet\u00a0: 3 offres"],
+  ])("with %s", (_, text) => {
     expect(forwardedSenderOf(text)).toBe("a@jobs.example.test");
   });
 

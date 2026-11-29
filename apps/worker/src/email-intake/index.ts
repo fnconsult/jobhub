@@ -82,7 +82,12 @@ export interface EmailReadingOptions {
   now?: () => Date;
   /** Public postings only; never receives email text or recruiter correspondence. */
   readSource?: ReturnType<typeof createEmailSourceReader>;
+  /** The worker's log: why a try failed (#1201), in the code's words, never the email's. Default console.warn. */
+  log?: (line: string) => void;
 }
+
+/** Why a try failed, for the log: the error's own message, which the code writes, on one line, capped. */
+const whyFailed = (error: unknown) => (error instanceof Error ? `${error.name}: ${error.message}` : String(error)).replace(/\s+/g, " ").slice(0, 300);
 
 export type EmailReadOutcome = { outcome: "offers_found" | "other" | "failed" | "guardrail" | "not_awaiting" };
 
@@ -155,12 +160,15 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
       const run = createProvenanceRecorder(options.ai, { now, onEvent: progress.onEvent });
       const email = await run.step({ tool: "email-intake" }, () => readings.startTry(id));
       if (!email) return { outcome: "not_awaiting" };
-      const failed = async (): Promise<EmailReadOutcome> => {
+      const log = options.log ?? ((line: string) => console.warn(line));
+      const failed = async (why: string): Promise<EmailReadOutcome> => {
+        log(`[email-intake] Received offer email ${id} « échec » after try ${email.try}: ${why}`);
         await progress.flush();
         await readings.failed(id);
         return { outcome: "failed" };
       };
-      if (email.text === null || now().getTime() - email.receivedAt.getTime() > TEXT_RETENTION_HOURS * HOUR_MS) return failed();
+      if (email.text === null) return failed("its text is gone (purged, or never kept)");
+      if (now().getTime() - email.receivedAt.getTime() > TEXT_RETENTION_HOURS * HOUR_MS) return failed(`read more than ${TEXT_RETENTION_HOURS} hours after it arrived`);
       const text = email.text;
 
       try {
@@ -298,7 +306,8 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
         await readings.read(id, { kind, offers: recorded });
         return { outcome: recorded.length > 0 ? "offers_found" : "other" };
       } catch (error) {
-        if (email.try >= MAX_READING_TRIES) return failed();
+        if (email.try >= MAX_READING_TRIES) return failed(whyFailed(error));
+        log(`[email-intake] Received offer email ${id} try ${email.try} of ${MAX_READING_TRIES} failed: ${whyFailed(error)}`);
         await progress.flush();
         await readings.tryFailed(id);
         throw error;

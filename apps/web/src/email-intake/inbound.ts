@@ -218,6 +218,8 @@ export function createEmailIntakeInbound(database: Pool, options: EmailIntakeInb
       const manualForward = standing === "own_address";
       // Forwarded by hand (#1193): the domain of the message it forwards (the job board's), when it names one; else theirs.
       const sender = domainOf(manualForward && email.forwardedFrom ? email.forwardedFrom : email.from);
+      // What a manual forward is made of, never what it says (#1201): to tell why a mailbox's forwards are not read.
+      if (manualForward) console.info(JSON.stringify({ event: "email_intake.manual_forward", outcome, ...email.shape }));
       const activityId = await recordReceivedEmail(client, { receivedAt, senderDomain: sender, manualForward, outcome });
       const sealed: SealedSecret | null = outcome === "awaiting_reading" || outcome === "forwarding_confirmation" ? cipher.seal(email.text, placeOf(id)) : null;
       await client.query(

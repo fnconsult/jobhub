@@ -28,7 +28,9 @@ export interface InboundTestEmail {
    */
   authentication: string[];
   /** A message it forwards as an attachment (`message/rfc822`), raw, and that part's disposition. */
-  attachedMessage: { raw: string; disposition: "attachment" | "inline" | null } | null;
+  attachedMessage: { raw: string; disposition: "attachment" | "inline" | null; type?: string; filename?: string; base64?: boolean } | null;
+  /** A part sent as an attachment of its own (a forward's body as a `.html` file), raw MIME lines. */
+  attachedPart: string[] | null;
 }
 
 let sequence = 0;
@@ -57,6 +59,7 @@ export function inboundEmail(options: {
   sentAt?: string;
   inReplyTo?: string;
   attachedMessage?: InboundTestEmail["attachedMessage"];
+  attachedPart?: string[];
 }): InboundTestEmail {
   sequence += 1;
   const authentication = options.authentication ?? authenticationResults(options.from.split("@")[1]!);
@@ -73,6 +76,7 @@ export function inboundEmail(options: {
     inReplyTo: options.inReplyTo ?? null,
     authentication: Array.isArray(authentication) ? authentication : [authentication],
     attachedMessage: options.attachedMessage ?? null,
+    attachedPart: options.attachedPart ?? null,
   };
 }
 
@@ -88,7 +92,10 @@ export function mimeOf(email: InboundTestEmail): string {
   const parts: string[][] = [];
   if (email.text !== null) parts.push(textPart("plain", email.text));
   if (email.html !== null) parts.push(textPart("html", email.html));
-  const alternative = ["Content-Type: multipart/alternative; boundary=\"alt-boundary\"", "", ...parts.flatMap((part) => ["--alt-boundary", ...part]), "--alt-boundary--"];
+  const alternative =
+    parts.length > 0
+      ? ["Content-Type: multipart/alternative; boundary=\"alt-boundary\"", "", ...parts.flatMap((part) => ["--alt-boundary", ...part]), "--alt-boundary--"]
+      : ["Content-Type: text/plain; charset=utf-8", "", ""];
   const attachment = [
     "Content-Type: image/png; name=\"logo.png\"",
     "Content-Disposition: attachment; filename=\"logo.png\"",
@@ -115,12 +122,12 @@ export function mimeOf(email: InboundTestEmail): string {
     ...(email.attachedMessage
       ? [
           "--mixed-boundary",
-          "Content-Type: message/rfc822; name=\"alerte.eml\"",
-          ...(email.attachedMessage.disposition ? [`Content-Disposition: ${email.attachedMessage.disposition}; filename="alerte.eml"`] : []),
-          "",
-          email.attachedMessage.raw,
+          `Content-Type: ${email.attachedMessage.type ?? "message/rfc822"}; name="${email.attachedMessage.filename ?? "alerte.eml"}"`,
+          ...(email.attachedMessage.disposition ? [`Content-Disposition: ${email.attachedMessage.disposition}; filename="${email.attachedMessage.filename ?? "alerte.eml"}"`] : []),
+          ...(email.attachedMessage.base64 ?? (email.attachedMessage.type !== undefined && email.attachedMessage.type !== "message/rfc822") ? ["Content-Transfer-Encoding: base64", "", base64Lines(email.attachedMessage.raw)] : ["", email.attachedMessage.raw]),
         ]
       : []),
+    ...(email.attachedPart ? ["--mixed-boundary", ...email.attachedPart] : []),
     "--mixed-boundary--",
     "",
   ].join("\r\n");
@@ -252,24 +259,82 @@ export function appleMailForward(to: string, locale: "fr" | "en", options: { fro
  * An alert the Candidate forwarded as an attachment from Apple Mail or iCloud Mail (« Transférer en tant que pièce
  * jointe », #1193): their message says nothing, the alert is a `message/rfc822` part, as `disposition` writes it.
  */
-export function appleMailAttachmentForward(to: string, options: { from?: string; disposition?: "attachment" | "inline" | null; messageId?: string } = {}): InboundTestEmail {
+export function appleMailAttachmentForward(
+  to: string,
+  options: { from?: string; disposition?: "attachment" | "inline" | null; type?: string; filename?: string; base64?: boolean; messageId?: string } = {},
+): InboundTestEmail {
   const from = options.from ?? ICLOUD_ADDRESS;
-  const raw = [
-    `From: ${encodedWord("Alertes Emploi")} <${ALERT_SENDER}>`,
-    `To: <${ICLOUD_ADDRESS}>`,
-    `Subject: ${encodedWord("2 nouvelles offres pour « Contrôleur de gestion »")}`,
-    "Date: Thu, 26 Nov 2026 18:00:00 +0100",
-    "Message-ID: <alerte-2001@alertes.example-jobs.test>",
-    "MIME-Version: 1.0",
-    ...textPart("html", `<html><head><style>td { font-family: Arial; }</style></head><body>${ALERT_BODY}</body></html>`),
-  ].join("\r\n");
+  const raw = alertMessage(from);
   return inboundEmail({
     from,
     to,
     subject: "Fwd: 2 nouvelles offres pour « Contrôleur de gestion »",
     text: "",
     authentication: authenticationResults(from.split("@")[1]!),
-    attachedMessage: { raw, disposition: options.disposition === undefined ? "attachment" : options.disposition },
+    attachedMessage: {
+      raw,
+      disposition: options.disposition === undefined ? "attachment" : options.disposition,
+      ...(options.type ? { type: options.type } : {}),
+      ...(options.filename ? { filename: options.filename } : {}),
+      ...(options.base64 !== undefined ? { base64: options.base64 } : {}),
+    },
     ...(options.messageId ? { messageId: options.messageId } : {}),
+  });
+}
+
+/** The job board's alert itself, raw, as it reached the Candidate's mailbox (`to`). */
+function alertMessage(to: string): string {
+  return [
+    `From: ${encodedWord("Alertes Emploi")} <${ALERT_SENDER}>`,
+    `To: <${to}>`,
+    `Subject: ${encodedWord("2 nouvelles offres pour « Contrôleur de gestion »")}`,
+    "Date: Thu, 26 Nov 2026 18:00:00 +0100",
+    "Message-ID: <alerte-2001@alertes.example-jobs.test>",
+    "MIME-Version: 1.0",
+    ...textPart("html", `<html><head><style>td { font-family: Arial; }</style></head><body>${ALERT_BODY}</body></html>`),
+  ].join("\r\n");
+}
+
+/**
+ * An alert forwarded from iCloud Mail on the web (#1201), as far as can be told without a real one: HTML only, no
+ * text part; each header's name and value in blocks of their own; the sender named by a mailto: anchor showing only
+ * their name. Invented from that structure, never from a real email.
+ */
+export function iCloudWebForward(to: string, options: { from?: string } = {}): InboundTestEmail {
+  const from = options.from ?? ICLOUD_ADDRESS;
+  const header = (name: string, value: string) => `<div><b>${name}</b></div><div>${value}</div>`;
+  const html = `<html><body><div>Début du message réexpédié :</div><div>${header("De :", `<a href="mailto:${ALERT_SENDER}">Alertes Emploi</a>`)}${header("Date :", "26 novembre 2026 à 18:00")}${header("À :", `<a href="mailto:${from}">Marie</a>`)}${header("Objet :", "2 nouvelles offres")}</div><blockquote>${ALERT_BODY}</blockquote></body></html>`;
+  return inboundEmail({ from, to, subject: "Tr: 2 nouvelles offres", html, authentication: authenticationResults(from.split("@")[1]!) });
+}
+
+/** An alert forwarded as plain text only (#1201), each line of the forward quoted with « > », its links written out after their words. */
+export function plainTextQuotedForward(to: string, options: { from?: string } = {}): InboundTestEmail {
+  const from = options.from ?? ICLOUD_ADDRESS;
+  const text = [
+    "Envoyé de mon iPhone",
+    "",
+    "> Début du message réexpédié :",
+    ">",
+    `> De: Alertes Emploi <${ALERT_SENDER}>`,
+    "> Date: 26 novembre 2026 à 18:00:00 UTC+1",
+    `> À: ${from}`,
+    "> Objet: 2 nouvelles offres",
+    ">",
+    "> Contrôleur de gestion H/F <https://www.example-jobs.test/offre/2001?utm_source=alerte>",
+    "> Société Fictive – Nantes (44)",
+  ].join("\n");
+  return inboundEmail({ from, to, subject: "Tr: 2 nouvelles offres", text, authentication: authenticationResults(from.split("@")[1]!) });
+}
+
+/** A forward whose body is sent as an attachment of its own (`text/html`, a `.html` file) and nothing else (#1201). */
+export function htmlAttachmentForward(to: string, options: { from?: string } = {}): InboundTestEmail {
+  const from = options.from ?? ICLOUD_ADDRESS;
+  const html = `<html><body><div>Begin forwarded message:</div><div><b>From: </b>Alertes Emploi &lt;${ALERT_SENDER}&gt;</div><div><b>Subject: </b>2 nouvelles offres</div>${ALERT_BODY}</body></html>`;
+  return inboundEmail({
+    from,
+    to,
+    subject: "Fwd: 2 nouvelles offres",
+    authentication: authenticationResults(from.split("@")[1]!),
+    attachedPart: ["Content-Type: text/html; charset=utf-8; name=\"message.html\"", "Content-Disposition: attachment; filename=\"message.html\"", ...textPart("html", html).slice(1)],
   });
 }

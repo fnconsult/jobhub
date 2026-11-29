@@ -53,6 +53,8 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
   let readings: EmailReadings;
   let progress: ProvenanceEvent[][];
   let reading: EmailReading;
+  /** The worker's log lines (#1201). */
+  let logged: string[] = [];
   let deliver: (...emails: InboundTestEmail[]) => Promise<string[]>;
   /** The inbound's cipher: the stored texts open with it. */
   let cipher: SecretCipher;
@@ -89,7 +91,8 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
       if (!offer) throw new Error("No public fixture source");
       return { url, details: { title: offer.title!, content: `Public source: ${offer.title}.`, ...(offer.employer ? { employer: offer.employer } : {}), location: offer.location, contractType: offer.contract === "CDI" ? "cdi" : "cdd" } };
     };
-    reading = createEmailReading({ readSource, readings, jobOffers, profiles: createProfiles(database), ai, guardrails, taskPlaybooks: async () => SERVED, now: () => now });
+    logged = [];
+    reading = createEmailReading({ readSource, readings, jobOffers, profiles: createProfiles(database), ai, guardrails, taskPlaybooks: async () => SERVED, now: () => now, log: (line) => void logged.push(line) });
   }
 
   const emails = async () => (await emailIntakeOf(database, marie)).receivedOfferEmails;
@@ -487,6 +490,12 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
       await expect(reading.read(id!)).resolves.toEqual({ outcome: "failed" });
       expect(await emailOf(id!)).toMatchObject({ outcome: "failed", offers: [] });
       expect(await receivedTextOf(database, cipher, id!)).toBeNull();
+      // Why each try failed is in the worker's log (#1201), in the code's words, the email's id and nothing of its text.
+      expect(logged.filter((line) => line.includes(id!))).toEqual([
+        `[email-intake] Received offer email ${id} try 1 of 3 failed: Error: provider down`,
+        `[email-intake] Received offer email ${id} try 2 of 3 failed: Error: provider down`,
+        `[email-intake] Received offer email ${id} « échec » after try 3: Error: provider down`,
+      ]);
       // The email Guardrail's model check could not answer either: the email went on to be read, as a check that cannot be made lets through.
       expect(usage.entries.map((entry) => ({ task: entry.task, outcome: entry.outcome }))).toEqual(
         Array.from({ length: 3 }, () => [{ task: "email_guardrail", outcome: "failed" }, { task: "offer_email_reading", outcome: "failed" }]).flat(),
@@ -499,6 +508,7 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
 
       await expect(reading.read(id!)).resolves.toEqual({ outcome: "failed" });
       expect(mistral.calls).toEqual([]);
+      expect(logged).toContain(`[email-intake] Received offer email ${id} « échec » after try 1: read more than 72 hours after it arrived`);
     });
 
     it("while no version of its Task Playbook is served, a try fails without calling the AI", async () => {

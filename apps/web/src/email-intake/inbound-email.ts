@@ -49,6 +49,8 @@ export interface InboundEmail {
    * forwarded it: never authenticated.
    */
   forwardedFrom: string | null;
+  /** What it is made of, never what it says: for the server's log of a manual forward (#1201). */
+  shape: InboundShape;
 }
 
 /** The line that opens a message forwarded as an attachment, in the text kept. */
@@ -125,42 +127,108 @@ function threadIdsOf(...headers: (string | undefined)[]): string[] {
   return [...new Set(headers.flatMap((header) => header?.match(/<[^<>\s]+>/g) ?? []))];
 }
 
-/** A header line of a forward's header block: its name (De, From, Objet, Subject…) and its value. */
-const HEADER_LINE = /^\*{0,2}(de|from|exp[ée]diteur|objet|subject|date|envoy[ée]|sent|à|to|cc|répondre à|reply-to)\s*:\*{0,2}\s*(.*)$/i;
-const SENDER_HEADERS = new Set(["de", "from", "expéditeur", "expediteur"]);
+/**
+ * A header line of a forward's header block: its name and its value (possibly on the next line). In the languages
+ * Apple Mail, iCloud Mail, Gmail and Outlook write them in: French, English, German, Spanish, Italian, Dutch.
+ */
+const HEADER_LINE =
+  /^[*_]{0,2}(de|from|exp[ée]diteur|von|da|van|objet|subject|sujet|betreff|asunto|oggetto|onderwerp|date|datum|fecha|data|envoy[ée](?: le)?|sent|gesendet|enviado|inviato|verzonden|à|a|to|an|para|aan|cc|répondre à|reply-to)\s*[:：][*_]{0,2}\s*(.*)$/i;
+const SENDER_HEADERS = new Set(["de", "from", "expéditeur", "expediteur", "von", "da", "van"]);
 const ADDRESS = /[a-z0-9._%+'-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/i;
 
 /**
  * The address the first forwarded header block of a text names as its sender: a « De : » or « From: » line with an
- * address, next to another header line (Objet, Subject, Date, Envoyé, Sent, À, To) among its neighbours. Null when none.
+ * address (on it, or alone on the next line), next to another header line (Objet, Subject, Date, Envoyé, Sent, À, To…)
+ * among its neighbours. A quoted forward's « > » is read through. Null when none.
  */
 export function forwardedSenderOf(text: string): string | null {
-  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+  const lines = text
+    .split("\n")
+    .map((line) => line.replace(/^(?:\s*>)+/, "").replace(/[\u200b-\u200d\u2060\ufeff]/g, "").trim())
+    .filter(Boolean);
+  const nameOf = (line: string) => HEADER_LINE.exec(line)?.[1]?.toLowerCase();
   for (const [index, line] of lines.entries()) {
     const header = HEADER_LINE.exec(line);
     if (!header || !SENDER_HEADERS.has(header[1]!.toLowerCase())) continue;
-    const address = ADDRESS.exec(header[2]!)?.[0];
+    const next = lines[index + 1];
+    const value = header[2]!.trim() || (next !== undefined && nameOf(next) === undefined ? next : "");
+    const address = ADDRESS.exec(value)?.[0];
     if (!address) continue;
-    const neighbours = [...lines.slice(Math.max(0, index - 4), index), ...lines.slice(index + 1, index + 5)];
-    if (neighbours.some((other) => { const name = HEADER_LINE.exec(other)?.[1]?.toLowerCase(); return name !== undefined && !SENDER_HEADERS.has(name); })) {
+    const neighbours = [...lines.slice(Math.max(0, index - 4), index), ...lines.slice(index + 1, index + 7)];
+    if (neighbours.some((other) => { const name = nameOf(other); return name !== undefined && !SENDER_HEADERS.has(name); })) {
       return address.toLowerCase();
     }
   }
   return null;
 }
 
+/** The HTML with each mailto: anchor followed by its address, to find a forward's sender a header names only by name. */
+const withMailto = (html: string) =>
+  html.replace(/<a\b[^>]*\bhref\s*=\s*["']mailto:([^"'?]+)[^"']*["'][^>]*>([\s\S]*?)<\/a\s*>/gi, (_, address: string, words: string) => `${words} &lt;${decodeURIComponent(address)}&gt;`);
+
 type ParsedEmail = Awaited<ReturnType<typeof PostalMime.parse>>;
 
-/** The messages forwarded as attachments (`message/rfc822`), parsed; one that does not read, or names no sender, is skipped. */
+type Attachment = ParsedEmail["attachments"][number];
+
+/** An attachment's bytes, whatever form the parser gave them in. */
+function bytesOf(content: Attachment["content"]): Uint8Array | null {
+  if (typeof content === "string") return new TextEncoder().encode(content);
+  if (ArrayBuffer.isView(content)) return new Uint8Array(content.buffer, content.byteOffset, content.byteLength);
+  if (content && typeof (content as ArrayBuffer).byteLength === "number") return new Uint8Array(content as ArrayBuffer);
+  return null;
+}
+
+/** The types a forwarded email is attached as: `message/rfc822`, or an `.eml` file sent as any type. */
+const EMAIL_TYPES = new Set(["message/rfc822", "message/global", "application/eml", "application/octet-stream", "text/plain"]);
+
+function isAttachedEmail(attachment: Attachment): boolean {
+  const type = attachment.mimeType.toLowerCase();
+  if (type === "message/rfc822" || type === "message/global") return true;
+  return /\.eml$/i.test(attachment.filename ?? "") && EMAIL_TYPES.has(type);
+}
+
+/** The messages forwarded as attachments (`message/rfc822`, an `.eml` file), parsed; one that does not read, or names no sender, is skipped. */
 async function forwardedMessagesOf(message: ParsedEmail): Promise<ParsedEmail[]> {
-  const attached = message.attachments.filter((attachment) => attachment.mimeType.toLowerCase() === "message/rfc822" && attachment.content instanceof ArrayBuffer);
+  const attached = message.attachments.filter(isAttachedEmail).flatMap((attachment) => bytesOf(attachment.content) ?? []);
   const parsed = await Promise.all(
-    attached.slice(0, MAX_FORWARDED_MESSAGES).map((attachment) =>
-      PostalMime.parse(attachment.content as ArrayBuffer, { attachmentEncoding: "arraybuffer", forceRfc822Attachments: true }).catch(() => null),
-    ),
+    attached.slice(0, MAX_FORWARDED_MESSAGES).map((bytes) => PostalMime.parse(bytes, { attachmentEncoding: "arraybuffer", forceRfc822Attachments: true }).catch(() => null)),
   );
   return parsed.filter((forwarded): forwarded is ParsedEmail => Boolean(forwarded?.from?.address));
 }
+
+/**
+ * Its body: its own text and HTML parts, else the HTML or text a client sent as an attachment of its own (a forward
+ * whose body is a `.html` part), never an image or any other file.
+ */
+function bodyOf(message: ParsedEmail): { html?: string | null; text?: string | null } {
+  if (message.html?.trim() || message.text?.trim()) return { html: message.html, text: message.text };
+  const decoded = (type: string) => {
+    const attachment = message.attachments.find((candidate) => candidate.mimeType.toLowerCase() === type && !candidate.related && !isAttachedEmail(candidate));
+    const bytes = attachment ? bytesOf(attachment.content) : null;
+    return bytes ? new TextDecoder("utf-8").decode(bytes) : null;
+  };
+  return { html: decoded("text/html"), text: decoded("text/plain") };
+}
+
+/**
+ * What an email is made of, for the server's log: its parts' types and dispositions, the size of its text, whether it
+ * forwards a message and names its sender. Never a word of it, an address, a subject or a file name.
+ */
+export interface InboundShape {
+  html: boolean;
+  text: boolean;
+  attachments: { type: string; disposition: string | null; eml: boolean }[];
+  forwardedMessages: number;
+  textCharacters: number;
+  forwardedFrom: "attached" | "header_block" | "none";
+  /** Which headers a forwarding client or rule writes it carries (FORWARD_HEADERS), by name only. */
+  forwardHeaders: string[];
+  /** The mail client its X-Mailer names (« Apple Mail », « iPhone Mail »…), without its version; null when none. */
+  mailer: string | null;
+}
+
+/** Headers a client or a server-side rule writes on a forward or a redirect: only whether each is there is logged. */
+const FORWARD_HEADERS = /^(resent-[a-z-]+|x-original-[a-z-]+|original-[a-z-]+|x-forwarded-[a-z-]+|x-apple-[a-z-]+|x-icloud-[a-z-]+|auto-submitted|x-ms-exchange-inbox-rules-loop|x-gm-original-to-cc|reply-to)$/i;
 
 /** A forwarded message as an inline forward writes it: its header block, then its text. */
 function forwardedTextOf(forwarded: ParsedEmail): string {
@@ -185,11 +253,20 @@ export async function readInboundEmail(request: Request): Promise<InboundEmail |
   const from = message?.from?.address?.trim().toLowerCase();
   if (!message || !from) return null;
   const forwarded = await forwardedMessagesOf(message);
-  const text = [inboundTextOf({ html: message.html, text: message.text }), ...forwarded.map(forwardedTextOf)]
+  const body = bodyOf(message);
+  const text = [inboundTextOf(body), ...forwarded.map(forwardedTextOf)]
     .filter(Boolean)
     .join("\n\n")
     .slice(0, MAX_TEXT_CHARACTERS);
-  const forwardedFrom = forwarded[0]?.from?.address?.trim().toLowerCase() || forwardedSenderOf(text);
+  const attachedFrom = forwarded[0]?.from?.address?.trim().toLowerCase() || null;
+  // The header block's sender: in the text kept, else in the HTML with a mailto: anchor's address written out, else in the text part.
+  const headerFrom =
+    attachedFrom === null
+      ? forwardedSenderOf(text) ??
+        (typeof body.html === "string" ? forwardedSenderOf(htmlToText(withMailto(body.html))) : null) ??
+        (typeof body.text === "string" ? forwardedSenderOf(body.text) : null)
+      : null;
+  const forwardedFrom = attachedFrom ?? headerFrom;
   const envelope = addressesOf(request.headers.get(ENVELOPE_TO_HEADER));
   const messageId =
     message.messageId?.trim() || `<${createHash("sha256").update(`${from}\n${message.date ?? ""}\n${message.subject ?? ""}\n${text}`, "utf8").digest("hex")}@email-intake>`;
@@ -203,5 +280,15 @@ export async function readInboundEmail(request: Request): Promise<InboundEmail |
     subject: message.subject?.trim() ?? "",
     threadIds: threadIdsOf(message.inReplyTo, message.references),
     forwardedFrom: forwardedFrom && forwardedFrom !== from ? forwardedFrom : null,
+    shape: {
+      html: Boolean(message.html?.trim()),
+      text: Boolean(message.text?.trim()),
+      attachments: message.attachments.map((attachment) => ({ type: attachment.mimeType.toLowerCase(), disposition: attachment.disposition ?? null, eml: isAttachedEmail(attachment) })),
+      forwardedMessages: forwarded.length,
+      textCharacters: text.length,
+      forwardedFrom: attachedFrom ? "attached" : headerFrom ? "header_block" : "none",
+      forwardHeaders: [...new Set(message.headers.map((header) => header.key.toLowerCase()).filter((key) => FORWARD_HEADERS.test(key)))],
+      mailer: message.headers.find((header) => header.key.toLowerCase() === "x-mailer")?.value.replace(/[\s(/].*$/, "").slice(0, 40) || null,
+    },
   };
 }

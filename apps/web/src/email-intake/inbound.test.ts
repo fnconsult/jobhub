@@ -1,10 +1,10 @@
 import { createSecretKey, randomBytes } from "node:crypto";
 import type { Pool } from "pg";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connectionString, signInWithMagicLink, startTestAuth, type TestAuth } from "../auth/test-support";
 import { createAesGcmCipher, type SecretCipher } from "../provider-secrets/cipher";
 import type { Arrival, IncomingEmail } from "../exchanges";
-import { alertEmail, appleMailAttachmentForward, appleMailForward, authenticationResults, inboundEmail, inboundRequest, recruiterEmail, unknownSenderEmail, type InboundTestEmail } from "./fixtures/inbound-emails";
+import { alertEmail, appleMailAttachmentForward, appleMailForward, authenticationResults, htmlAttachmentForward, iCloudWebForward, plainTextQuotedForward, inboundEmail, inboundRequest, recruiterEmail, unknownSenderEmail, type InboundTestEmail } from "./fixtures/inbound-emails";
 import { createEmailIntake, emailIntakeOf, migrateEmailIntake, type EmailIntake } from "./index";
 import { createCandidateSenders } from "./candidate-senders";
 import { createEmailIntakeInbound, EMAIL_INTAKE_READ_QUEUE, EXCHANGE_CHECK_QUEUE, inIpRanges, MAX_MESSAGE_BYTES, purgeReceivedOfferEmails, receivedTextOf, type EmailIntakeInbound, type InboundSettings } from "./inbound";
@@ -236,6 +236,26 @@ describe.skipIf(!connectionString)("Email intake: the emails its MTA posts (need
       ]);
       for (const email of emails) expect(await receivedTextOf(database, cipher, email.id)).toContain("Contrôleur de gestion H/F <https://www.example-jobs.test/offre/2001?utm_source=alerte>");
       expect(sent).toHaveLength(3);
+    });
+
+    it("reads the other ways iCloud and Mail forward an alert under its job board's domain, and logs what each is made of, never what it says (#1201)", async () => {
+      const from = "marie.dupont@example.fr";
+      const info = vi.spyOn(console, "info").mockImplementation(() => {});
+      try {
+        await deliver(
+          appleMailAttachmentForward(address, { from, type: "application/octet-stream", filename: "Alerte.eml", base64: true }),
+          iCloudWebForward(address, { from }),
+          plainTextQuotedForward(address, { from }),
+          htmlAttachmentForward(address, { from }),
+        );
+
+        expect((await received()).map(({ senderDomain }) => senderDomain)).toEqual(Array(4).fill("alertes.example-jobs.test"));
+        const lines = info.mock.calls.map(([line]) => String(line)).filter((line) => line.includes("email_intake.manual_forward"));
+        expect(lines.map((line) => JSON.parse(line).forwardedFrom)).toEqual(["attached", "header_block", "header_block", "header_block"]);
+        for (const line of lines) for (const secret of [from, "alertes.example-jobs.test", "Contrôleur", "Alerte.eml"]) expect(line).not.toContain(secret);
+      } finally {
+        info.mockRestore();
+      }
     });
 
     it("discards unread an email to an unknown, replaced or switched-off address: 200, no row", async () => {

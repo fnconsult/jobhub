@@ -92,7 +92,7 @@ test.describe("the Profile page as a document", () => {
     await sectionLink(page, s["cv-de-reference"]).click();
     await expect(page).toHaveURL(new RegExp(`/profils/${id}/cv-de-reference$`));
     const cv = masterCvSection(page);
-    await expect(cv.getByText(/^Version 1 · enregistrée le \w+ \d+ \w+ \d{4}$/)).toBeVisible();
+    await expect(cv.getByText(/^Version 1 · enregistrée le \p{L}+ \d+ \p{L}+ \d{4}$/u)).toBeVisible();
     await expect(cv.getByLabel(fr.cvReview.headline)).toHaveValue(masterCv.headline);
     await expect(cv.getByLabel(fr.cvReview.summary)).toHaveValue(masterCv.summary);
     await expect(cv.getByLabel("Missions et réalisations : Directrice administrative et financière · Groupe Sorelis")).toHaveValue("Refinancement de 45 M€ de dette.");

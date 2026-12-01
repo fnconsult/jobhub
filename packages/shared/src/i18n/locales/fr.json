@@ -917,7 +917,7 @@
           "1": "Ouvrez une alerte d'offres, ou le message d'un recruteur.",
           "2": "Choisissez « Transférer ».",
           "3": "Collez votre adresse de transfert comme destinataire, puis envoyez.",
-          "4": "Envoyez-le depuis l'une de vos adresses listées ci-dessous : un email transféré à la main n'est lu que s'il vient de l'une d'elles."
+          "4": "Envoyez-le depuis l'une de vos adresses listées ci-dessous : un email transféré à la main n'est lu que s'il vient de l'une d'elles, et s'il transfère bien un message : ne transférez jamais tout votre courrier."
         }
       }
     },
@@ -932,7 +932,8 @@
       "explanation": "Dès qu'un email arrive à votre adresse de transfert, le transfert est confirmé. Attendez votre prochaine alerte, ou transférez-en une à la main. Cela peut prendre quelques minutes, parfois plus.",
       "waiting": "En attente du premier email…",
       "received": "Premier email reçu le {{date}}.",
-      "unrecognised": "Il vient d'un expéditeur non reconnu : il n'a pas été lu. Vos alertes, elles, le seront."
+      "unrecognised": "Il vient d'un expéditeur non reconnu : il n'a pas été lu. Vos alertes, elles, le seront.",
+      "notAForward": "Il vient de votre propre adresse sans transférer de message : il n'a pas été lu. Transférez une de vos alertes pour vérifier."
     },
     "done": {
       "explanation": "Les offres des emails transférés apparaîtront dans « Reçues par email », sur la page Recherches d'offres.",
@@ -4469,6 +4470,7 @@
         "other": "Autre",
         "set_aside_by_guardrail": "Écarté par un garde-fou",
         "unrecognised_sender": "Expéditeur non reconnu",
+        "not_a_forward": "Pas un transfert",
         "over_daily_cap": "Plafond atteint",
         "forwarding_confirmation": "Confirmation de transfert",
         "failed": "Échec"
@@ -5890,6 +5892,7 @@
       "reasons": {
         "other": "Autre",
         "unrecognised_sender": "Expéditeur non reconnu",
+        "not_a_forward": "Pas un transfert",
         "guardrail": "Écarté par un garde-fou",
         "failed": "Échec"
       },
@@ -5898,6 +5901,7 @@
       "recognised": "Reconnu pour vous à partir de son prochain email.",
       "recognisedAlready": "Reconnu pour vous désormais.",
       "pasteAddress": "Ajouter son adresse « De : »",
+      "notAForward": "« Pas un transfert » : un e-mail de l'une de vos adresses n'est lu que s'il transfère un message. Ne transférez que vos alertes et les messages de recruteurs, jamais tout votre courrier.",
       "pasteAddressHint": "Ce domaine envoie pour de nombreuses entreprises : il faut l'adresse d'expédition complète."
     },
     "tooBroad": {

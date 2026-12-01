@@ -208,7 +208,8 @@ describe.skipIf(!connectionString)("Email intake: the emails its MTA posts (need
     });
 
     it("reads a manual forward from the Candidate's own address, and keeps Gmail's forwarding confirmation without queueing it", async () => {
-      const forward = inboundEmail({ from: "marie.dupont@example.fr", to: address, text: "TR: Offre de Responsable marketing" });
+      // A forward naming no sender's address (#1203: it forwards a message all the same): read, under the Candidate's domain.
+      const forward = inboundEmail({ from: "marie.dupont@example.fr", to: address, text: "---------- Message transféré ----------\nTR: Offre de Responsable marketing" });
       const confirmation = inboundEmail({ from: "forwarding-noreply@google.com", to: address, text: "Code de confirmation : 123456789" });
 
       await deliver(forward, confirmation);
@@ -256,6 +257,35 @@ describe.skipIf(!connectionString)("Email intake: the emails its MTA posts (need
       } finally {
         info.mockRestore();
       }
+    });
+
+    it("sets aside unread an email from the Candidate's own address that forwards no message: « pas un transfert », no text, nothing queued, no job board's domain (#1203)", async () => {
+      // Their own mail, sent on by a rule that forwards everything: a personal email, and one quoting a job board's alert by name only.
+      const personal = inboundEmail({ from: "marie.dupont@example.fr", to: address, subject: "Dîner samedi", text: "Bonjour Paul, on se voit samedi ? De retour de Lyon vers 18 h. Marie" });
+      const html = inboundEmail({ from: "marie.dupont@example.fr", to: address, subject: "Photos", html: "<p>Les photos de dimanche : <a href=\"https://photos.example.test/album\">l'album</a>.</p>" });
+
+      await deliver(personal, html, appleMailForward(address, "fr", { from: "marie.dupont@example.fr" }));
+
+      const emails = await received();
+      expect(emails.map(({ outcome, senderDomain }) => [outcome, senderDomain]).sort()).toEqual([
+        ["awaiting_reading", "alertes.example-jobs.test"],
+        ["not_a_forward", "example.fr"],
+        ["not_a_forward", "example.fr"],
+      ]);
+      for (const email of emails.filter(({ outcome }) => outcome === "not_a_forward")) expect(await receivedTextOf(database, cipher, email.id)).toBeNull();
+      // Only the forward is queued for the Guardrail and the AI.
+      expect(sent).toHaveLength(1);
+    });
+
+    it("counts « pas un transfert » for « Filtre trop large », never against the daily cap (#1203)", async () => {
+      const own = (n: number) => inboundEmail({ from: "marie.dupont@example.fr", to: address, messageId: `<own-${n}@example.fr>`, text: `Message personnel ${n}` });
+      settings = { ...settings, dailyCap: 1 };
+
+      await deliver(own(1), own(2), own(3), alertEmail(address));
+
+      expect((await received()).map(({ outcome }) => outcome).sort()).toEqual(["awaiting_reading", "not_a_forward", "not_a_forward", "not_a_forward"]);
+      const { rows } = await database.query<{ count: number }>(`SELECT count(*)::int AS count FROM received_offer_email WHERE candidate_id = $1 AND outcome <> 'forwarding_confirmation'`, [marie]);
+      expect(rows[0]!.count).toBe(4);
     });
 
     it("discards unread an email to an unknown, replaced or switched-off address: 200, no row", async () => {

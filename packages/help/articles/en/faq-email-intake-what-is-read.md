@@ -5,7 +5,7 @@ topic: utiliser
 title: Which emails does Jobbbox read?
 synonyms: [email, mail, read my emails, reading, mailbox, inbox, attachments, privacy, personal data, third parties, recruiter, europe, eu, european union, email intake, sender]
 ---
-Jobbbox never reads your mailbox: it has no access to it. It reads only the emails that arrive at your forwarding address, and only if they come from an alert sender it recognises (« Recognised by Jobbbox », or « Added by you ») or from one of your own addresses, those in « Your sending addresses ». The others are ignored unread.
+Jobbbox never reads your mailbox: it has no access to it. It reads only the emails that arrive at your forwarding address, and only if they come from an alert sender it recognises (« Recognised by Jobbbox », or « Added by you ») or from one of your own addresses, those in « Your sending addresses ». An email from one of your addresses is read only if it forwards a message (an alert, a recruiter's message): otherwise it is ignored unread, as « Not a forward ». A rule that forwards all your mail therefore does not get your personal emails read. The others are ignored unread.
 
 Only the email's text is read, never its attachments or images. One exception: an alert you forward as an attachment (an .eml file), from Mail or iCloud Mail for instance, or whose forward attaches its text as an .html file, is read like an ordinary forward, its text only. It is not kept once read: at most 72 hours, encrypted, if it must be read again. Only the job offers found are kept. Of an ignored email, Jobbbox keeps only the reason, the sender's domain and the date, never the content.
 

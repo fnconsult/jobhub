@@ -250,6 +250,7 @@ export function ForwardingWizard({
               <p role="status">
                 {t("forwardingWizard.firstEmail.received", { date: date(setup.firstEmail.receivedAt) })}
                 {setup.firstEmail.outcome === "unrecognised_sender" ? ` ${t("forwardingWizard.firstEmail.unrecognised")}` : null}
+                {setup.firstEmail.outcome === "not_a_forward" ? ` ${t("forwardingWizard.firstEmail.notAForward")}` : null}
               </p>
             ) : null}
             <p>{t("forwardingWizard.done.explanation")}</p>

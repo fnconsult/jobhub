@@ -49,6 +49,8 @@ export interface InboundEmail {
    * forwarded it: never authenticated.
    */
   forwardedFrom: string | null;
+  /** Whether it forwards a message: one attached, a forward's opening line, or a forwarded header block (#1203). */
+  forwards: boolean;
   /** What it is made of, never what it says: for the server's log of a manual forward (#1201). */
   shape: InboundShape;
 }
@@ -142,6 +144,15 @@ const ADDRESS = /[a-z0-9._%+'-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/i;
  * among its neighbours. A quoted forward's « > » is read through. Null when none.
  */
 export function forwardedSenderOf(text: string): string | null {
+  return headerBlockOf(text)?.address ?? null;
+}
+
+/**
+ * The first forwarded header block of a text: a sender line (De, From…) next to another header line; its address when
+ * one names it. A block without an address still shows the text forwards a message (Outlook writes only a name).
+ */
+function headerBlockOf(text: string): { address: string | null } | null {
+  let nameOnly: { address: null } | null = null;
   const lines = text
     .split("\n")
     .map((line) => line.replace(/^(?:\s*>)+/, "").replace(/[\u200b-\u200d\u2060\ufeff]/g, "").trim())
@@ -153,13 +164,25 @@ export function forwardedSenderOf(text: string): string | null {
     const next = lines[index + 1];
     const value = header[2]!.trim() || (next !== undefined && nameOf(next) === undefined ? next : "");
     const address = ADDRESS.exec(value)?.[0];
-    if (!address) continue;
     const neighbours = [...lines.slice(Math.max(0, index - 4), index), ...lines.slice(index + 1, index + 7)];
-    if (neighbours.some((other) => { const name = nameOf(other); return name !== undefined && !SENDER_HEADERS.has(name); })) {
-      return address.toLowerCase();
-    }
+    if (!neighbours.some((other) => { const name = nameOf(other); return name !== undefined && !SENDER_HEADERS.has(name); })) continue;
+    if (address) return { address: address.toLowerCase() };
+    nameOnly ??= { address: null };
   }
-  return null;
+  return nameOnly;
+}
+
+/** The line a mail client opens a forwarded message with, in the languages its header blocks are read in. */
+const FORWARD_MARK =
+  /(début du message réexpédié|message transféré|message réexpédié|message d'origine|begin forwarded message|forwarded message|original message|weitergeleitete nachricht|ursprüngliche nachricht|mensaje reenviado|mensaje original|messaggio inoltrato|messaggio originale|doorgestuurd bericht|oorspronkelijk bericht)\s*:?/i;
+
+/**
+ * Whether an email forwards a message (#1203): a message attached to it, a forward's opening line, or a forwarded
+ * header block. One from the Candidate's own address that does not is not read (« Pas un transfert »).
+ */
+export function forwardsAMessage(parts: { attached: number; texts: readonly (string | null | undefined)[] }): boolean {
+  if (parts.attached > 0) return true;
+  return parts.texts.some((text) => typeof text === "string" && text !== "" && (FORWARD_MARK.test(text) || headerBlockOf(text) !== null));
 }
 
 /** The HTML with each mailto: anchor followed by its address, to find a forward's sender a header names only by name. */
@@ -267,6 +290,10 @@ export async function readInboundEmail(request: Request): Promise<InboundEmail |
         (typeof body.text === "string" ? forwardedSenderOf(body.text) : null)
       : null;
   const forwardedFrom = attachedFrom ?? headerFrom;
+  const forwards = forwardsAMessage({
+    attached: forwarded.length,
+    texts: [text, typeof body.html === "string" ? htmlToText(withMailto(body.html)) : null, body.text],
+  });
   const envelope = addressesOf(request.headers.get(ENVELOPE_TO_HEADER));
   const messageId =
     message.messageId?.trim() || `<${createHash("sha256").update(`${from}\n${message.date ?? ""}\n${message.subject ?? ""}\n${text}`, "utf8").digest("hex")}@email-intake>`;
@@ -280,6 +307,7 @@ export async function readInboundEmail(request: Request): Promise<InboundEmail |
     subject: message.subject?.trim() ?? "",
     threadIds: threadIdsOf(message.inReplyTo, message.references),
     forwardedFrom: forwardedFrom && forwardedFrom !== from ? forwardedFrom : null,
+    forwards,
     shape: {
       html: Boolean(message.html?.trim()),
       text: Boolean(message.text?.trim()),

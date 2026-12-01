@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ALERT_SENDER, alertEmail, appleMailAttachmentForward, appleMailForward, htmlAttachmentForward, iCloudWebForward, inboundEmail, plainTextQuotedForward, inboundRequest, unknownSenderEmail, type InboundTestEmail } from "./fixtures/inbound-emails";
 import { HIDDEN_TEXT_CLOSE, HIDDEN_TEXT_OPEN } from "../guardrails/email";
-import { FORWARDED_MESSAGE_MARK, MAX_TEXT_CHARACTERS, forwardedSenderOf, readInboundEmail } from "./inbound-email";
+import { FORWARDED_MESSAGE_MARK, MAX_TEXT_CHARACTERS, forwardedSenderOf, forwardsAMessage, readInboundEmail } from "./inbound-email";
 
 const TO = "k7d2m4q9x3b5n8ta@alertes.jobbbox.test";
 
@@ -205,5 +205,33 @@ describe("the sender a forwarded header block names", () => {
     expect(forwardedSenderOf("De : a@jobs.example.test\n\nBonjour, voici une offre.")).toBeNull();
     expect(forwardedSenderOf("De: Alertes\nObjet: 3 offres")).toBeNull();
     expect(forwardedSenderOf("")).toBeNull();
+  });
+});
+
+describe("whether an email forwards a message (#1203)", () => {
+  it.each([
+    ["Apple Mail (fr)", () => appleMailForward(TO, "fr")],
+    ["Apple Mail (en)", () => appleMailForward(TO, "en")],
+    ["as an attachment", () => appleMailAttachmentForward(TO)],
+    ["an .eml file", () => appleMailAttachmentForward(TO, { type: "application/octet-stream", filename: "a.eml", base64: true })],
+    ["iCloud Mail on the web", () => iCloudWebForward(TO)],
+    ["plain text quoted", () => plainTextQuotedForward(TO)],
+    ["a .html body", () => htmlAttachmentForward(TO)],
+  ])("does, %s", async (_, email) => {
+    expect((await read(email()))!.forwards).toBe(true);
+  });
+
+  it("does not, for the Candidate's own mail: a personal message, a « de : » in a sentence, a link", async () => {
+    const own = (text: string) => read(inboundEmail({ from: "marie.exemple@icloud.example", to: TO, text }));
+
+    expect((await own("Bonjour Paul, on se voit samedi ? Marie"))!.forwards).toBe(false);
+    expect((await own("Le train de : Lyon arrive à 18 h.\nObjet trouvé à la gare."))!.forwards).toBe(false);
+    expect((await read(inboundEmail({ from: "marie.exemple@icloud.example", to: TO, html: '<p>L\'album : <a href="https://photos.example.test/a">ici</a></p>' })))!.forwards).toBe(false);
+  });
+
+  it("does, for an Outlook header block naming no address, or a forward's opening line alone", () => {
+    expect(forwardsAMessage({ attached: 0, texts: ["________________________________\nDe : Alertes Emploi\nEnvoyé : jeudi 26 novembre 2026 18:00\nObjet : 3 offres"] })).toBe(true);
+    expect(forwardsAMessage({ attached: 0, texts: ["-------- Message transféré --------\nOffre de contrôleur"] })).toBe(true);
+    expect(forwardsAMessage({ attached: 0, texts: [null, "", "Salut"] })).toBe(false);
   });
 });

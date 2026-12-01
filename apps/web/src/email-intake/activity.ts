@@ -38,6 +38,7 @@ export const RECEIVED_EMAIL_OUTCOMES = [
   "other",
   "set_aside_by_guardrail",
   "unrecognised_sender",
+  "not_a_forward",
   "over_daily_cap",
   "forwarding_confirmation",
   "failed",

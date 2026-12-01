@@ -14,6 +14,8 @@
  *  - to no Forwarding address in use (unknown, replaced or switched off): discarded unread, no row;
  *  - from a sender Email intake does not read for that Candidate (recognised-senders.ts; the platform's list, less those
  *    they switched off, plus those they added, candidate-senders.ts): a row « expéditeur non reconnu », no text;
+ *  - from one of the Candidate's own sending addresses but forwarding no message (#1203: none attached, no forward's
+ *    opening line, no forwarded header block): a row « pas un transfert », no text, nothing queued, not against the cap;
  *  - past the Candidate's daily cap (Paris day): a row « plafond atteint », no text, nothing queued;
  *  - else: a row awaiting reading, its text encrypted (AES-GCM under SECRETS_MASTER_KEYS, bound to its row), and a job
  *    on EMAIL_INTAKE_READ_QUEUE for the worker; Gmail's forwarding confirmation is kept the same way for the setup
@@ -73,6 +75,7 @@ const DAY_TIME_ZONE = "Europe/Paris";
 export type ReceivedOfferEmailOutcome =
   | "awaiting_reading"
   | "unrecognised_sender"
+  | "not_a_forward"
   | "over_daily_cap"
   | "forwarding_confirmation"
   | "offers_found"
@@ -208,6 +211,9 @@ export function createEmailIntakeInbound(database: Pool, options: EmailIntakeInb
       let outcome: ReceivedOfferEmailOutcome;
       if (standing === "unrecognised") outcome = "unrecognised_sender";
       else if (standing === "forwarding_confirmation") outcome = "forwarding_confirmation";
+      // From the Candidate's own address but forwarding no message (#1203): a rule that forwards everything sends their
+      // own mail too. Set aside unread: no text kept, no Guardrail, no AI; not against the cap, but for « Filtre trop large ».
+      else if (standing === "own_address" && !email.forwards) outcome = "not_a_forward";
       else {
         const day = await today(client, owner, receivedAt);
         outcome = day.read >= dailyCap ? "over_daily_cap" : "awaiting_reading";

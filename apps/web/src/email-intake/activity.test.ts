@@ -53,7 +53,7 @@ describe.skipIf(!connectionString)("Email intake in the Back Office's Activité:
     now = new Date("2026-10-27T10:00:00Z");
     await post(unknownSenderEmail(address));
     now = new Date("2026-10-27T10:05:00Z");
-    await post(inboundEmail({ from: MARIE.email, to: address, text: "TR: Offre de Responsable marketing" }));
+    await post(inboundEmail({ from: MARIE.email, to: address, text: "Début du message réexpédié :\nTR: Offre de Responsable marketing" }));
 
     const rows = await activity.receivedEmails({});
 

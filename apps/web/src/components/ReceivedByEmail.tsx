@@ -196,6 +196,7 @@ export function EmailIntakeStanding({
                 </li>
               ))}
             </ul>
+            {ignored.some((email) => email.reason === "not_a_forward") ? <p className="hint">{t("receivedByEmail.ignored.notAForward")}</p> : null}
           </>
         ) : null}
       </section>

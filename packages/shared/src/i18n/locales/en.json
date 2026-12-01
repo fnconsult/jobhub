@@ -917,7 +917,7 @@
           "1": "Open a job alert, or a recruiter's message.",
           "2": "Choose \"Forward\".",
           "3": "Paste your forwarding address as the recipient, then send.",
-          "4": "Send it from one of your addresses listed below: an email forwarded by hand is read only when it comes from one of them."
+          "4": "Send it from one of your addresses listed below: an email forwarded by hand is read only when it comes from one of them, and only when it does forward a message: never forward all your mail."
         }
       }
     },
@@ -932,7 +932,8 @@
       "explanation": "As soon as an email reaches your forwarding address, forwarding is confirmed. Wait for your next alert, or forward one by hand. This can take a few minutes, sometimes more.",
       "waiting": "Waiting for the first email…",
       "received": "First email received on {{date}}.",
-      "unrecognised": "It comes from an unrecognised sender: it was not read. Your alerts will be."
+      "unrecognised": "It comes from an unrecognised sender: it was not read. Your alerts will be.",
+      "notAForward": "It comes from your own address without forwarding a message: it was not read. Forward one of your alerts to check."
     },
     "done": {
       "explanation": "The offers of the emails you forward will show in \"Received by email\", on the Job searches page.",
@@ -4469,6 +4470,7 @@
         "other": "Other",
         "set_aside_by_guardrail": "Set aside by a Guardrail",
         "unrecognised_sender": "Unrecognised sender",
+        "not_a_forward": "Not a forward",
         "over_daily_cap": "Daily cap reached",
         "forwarding_confirmation": "Forwarding confirmation",
         "failed": "Failed"
@@ -5890,6 +5892,7 @@
       "reasons": {
         "other": "Other",
         "unrecognised_sender": "Unrecognised sender",
+        "not_a_forward": "Not a forward",
         "guardrail": "Set aside by a guardrail",
         "failed": "Failed"
       },
@@ -5898,6 +5901,7 @@
       "recognised": "Recognised for you from its next email.",
       "recognisedAlready": "Now recognised for you.",
       "pasteAddress": "Add its « From: » address",
+      "notAForward": "« Not a forward »: an email from one of your addresses is read only if it forwards a message. Forward only your alerts and recruiters' messages, never all your mail.",
       "pasteAddressHint": "This domain sends for many companies: the full sending address is needed."
     },
     "tooBroad": {

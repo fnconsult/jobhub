@@ -47,9 +47,9 @@ export interface UnclassifiedOffer {
   senderDomain: string;
 }
 
-/** Why an email gave the Candidate nothing (« mails ignorés »): « autre », unrecognised sender, a Guardrail, « échec ». */
-export type IgnoredReason = "other" | "unrecognised_sender" | "guardrail" | "failed";
-const IGNORED_REASONS: readonly IgnoredReason[] = ["other", "unrecognised_sender", "guardrail", "failed"];
+/** Why an email gave the Candidate nothing (« mails ignorés »): « autre », unrecognised sender, « pas un transfert » (#1203), a Guardrail, « échec ». */
+export type IgnoredReason = "other" | "unrecognised_sender" | "not_a_forward" | "guardrail" | "failed";
+const IGNORED_REASONS: readonly IgnoredReason[] = ["other", "unrecognised_sender", "not_a_forward", "guardrail", "failed"];
 
 /** An email ignored this week: never its content. */
 export interface IgnoredEmail {

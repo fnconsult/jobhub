@@ -3453,12 +3453,15 @@ html[data-sidebar="closed"] .sidebar-docked {
 
 /* The Profile's name, edited in place, as wide as its words beside the Section's name. */
 .topbar-title > .title-field {
-  flex: 0 1 auto;
+  flex: 0 1 var(--fit-width, auto);
   min-width: 0;
 }
 
+/* As wide as its words, up to the Top Bar's icons: GrowingTextarea measures them as `--fit-width`. `field-sizing` alone
+   took it a little short (its last word wrapped half way across the bar), and where it is missing (Safari, Firefox) a
+   textarea is 20 columns wide. */
 .topbar-title textarea.title-edit {
-  width: auto;
+  width: var(--fit-width, auto);
   min-width: 8ch;
   max-width: 100%;
 }

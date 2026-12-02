@@ -9,7 +9,7 @@ import { workPaneOf } from "./support/conversation";
 // Issue #409: « Entreprises cibles », a Section of the Profile's page. The Profile's Target Companies (#406): La
 // Bonne Boite's, credited to France Travail, and those the Candidate adds by name (resolved in the company register,
 // faked by e2e/support/fake-company-sources.mjs), each with its city, activity, headcount, hiring score and the Job
-// Offers found there. From a company the Candidate opens its Company Dossier (in the Spontaneous Application prepared
+// Offers found there; the form adding one leads the list, and the one added last shows on top. From a company the Candidate opens its Company Dossier (in the Spontaneous Application prepared
 // for it), or sets it aside for good. The list is in the Data export.
 // La Bonne Boite's companies are written straight in the database, as a Job Search would have left them: its run is
 // e2e/job-discovery-target-companies.spec.ts (a worker spec).
@@ -132,6 +132,12 @@ test.describe("« Entreprises cibles » on the Profile", () => {
     // As the register lists it, and before La Bonne Boite's.
     await expect(companiesOf(page).getByRole("heading")).toHaveText(["ACME INDUSTRIE", "GAMMA CONSEIL", "BETA LOGISTIQUE"]);
     await expect(companyOf(page, "ACME INDUSTRIE").getByText(t.yours, { exact: true })).toBeVisible();
+    // The form leads the list, and the company added last shows on top of it, right under the form.
+    const form = sectionOf(page).getByRole("form", { name: t.addTitle });
+    expect((await form.boundingBox())!.y).toBeLessThan((await companiesOf(page).boundingBox())!.y);
+    await sectionOf(page).getByLabel(t.addLabel).fill("Tisserands du Rhône");
+    await sectionOf(page).getByRole("button", { name: t.add, exact: true }).click();
+    await expect(companiesOf(page).getByRole("heading")).toHaveText(["Tisserands du Rhône", "ACME INDUSTRIE", "GAMMA CONSEIL", "BETA LOGISTIQUE"]);
     // Once only.
     await sectionOf(page).getByLabel(t.addLabel).fill("ACME INDUSTRIE");
     await sectionOf(page).getByRole("button", { name: t.add, exact: true }).click();

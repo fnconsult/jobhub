@@ -78,6 +78,7 @@ export function ProfileTitle({ profileId, name }: { profileId: string; name: str
           id={id}
           {...edit.field}
           className="inline-edit title-edit"
+          fitWidth
           rows={1}
           maxLength={PROFILE_NAME_MAX_LENGTH}
           aria-describedby={edit.notice?.kind === "error" ? `${id}-error` : undefined}

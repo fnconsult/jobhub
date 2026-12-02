@@ -1343,7 +1343,7 @@
     "setAsideDone": "{{name}} is set aside.",
     "addTitle": "Add a company",
     "addLabel": "Company name",
-    "addHint": "Its name or SIREN: it is looked up in the company register and comes before La Bonne Boite's.",
+    "addHint": "Its name or SIREN: it is looked up in the company register and shows at the top of the list, before La Bonne Boite's.",
     "add": "Add",
     "adding": "Looking up the register…",
     "added": "{{name}} is added.",

@@ -181,7 +181,9 @@ test.describe("« Rechercher des entreprises » (#1214)", () => {
     const profile = (await exported.json()).profiles.find((each: { id: string }) => each.id === profileId);
     const inExport = profile.targetCompanies.filter((company: { origin: string }) => company.origin === "search");
     expect(inExport).toHaveLength(20);
-    expect(Object.keys(inExport[0]).sort()).toEqual(["activity", "addedAt", "city", "headcount", "hiringScore", "lastVisitedAt", "name", "notACompanyAt", "origin", "setAsideAt"]);
+    expect(Object.keys(inExport[0]).sort()).toEqual(["activity", "addedAt", "city", "headcount", "hiringScore", "lastVisitedAt", "name", "notACompanyAt", "origin", "searchSource", "setAsideAt"]);
+    // Each with the source that gave it, as the privacy register says.
+    expect(new Set(inExport.map((company: { searchSource: string }) => company.searchSource))).toEqual(new Set(["la_bonne_boite", "register"]));
     expect(profile.targetCompanySearch).toMatchObject({ status: "done", added: 20 });
   });
 

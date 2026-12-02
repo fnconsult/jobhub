@@ -4,12 +4,13 @@ import { InWorkPane } from "@/components/WorkPane";
 import type { AddressedKind } from "@/components/work-pane";
 import { getCompanyDossiers } from "@/company-dossiers/server";
 import { getServerT } from "@/i18n/server";
-import { routes } from "@/routes";
+import { routes, type ProfileSection } from "@/routes";
 import { getTargetCompanies } from "@/target-companies/server";
 import { loadProfilePage } from "../../profile-page";
 
-/** What it is in the Work Pane: a Result of the « Entreprises cibles » Section. */
+/** What it is in the Work Pane: a Result of the « Entreprises cibles » Section, where closing it goes back. */
 const SECTION: AddressedKind = "section";
+const TARGET_COMPANIES: ProfileSection = "entreprises-cibles";
 
 /**
  * « Dossier entreprise » of one of the Profile's Target Companies (#1218, ADR-0122): the company's Company Dossier,
@@ -27,7 +28,7 @@ export default async function TargetCompanyDossierPage({ params }: { params: Pro
       kind={SECTION}
       title={t("targetCompanies.dossierTitle", { name: company.name })}
       href={routes.targetCompanyDossier(profile.id, company.id)}
-      back={routes.profileSection(profile.id, "entreprises-cibles")}
+      back={routes.profileSection(profile.id, TARGET_COMPANIES)}
     >
       <CompanyDossierView key={`dossier-${company.id}`} of={{ kind: "target_company", profileId: profile.id, id: company.id }} state={state} t={t} locale={locale} />
     </InWorkPane>

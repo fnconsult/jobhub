@@ -74,7 +74,7 @@ import { countUse, migrateConsumption } from "../consumption";
 import { inTransaction } from "../database/pool";
 import { taskRun, type TaskPlaybookReader } from "../task-playbooks";
 import { fieldErrors, type FieldError } from "../validation";
-import { createCompanyStore, employerKeyOf, migrateCompanies, sirenOfKey, splitProvenance, type SharedDossierRow } from "./companies";
+import { createCompanyStore, employerKeyOf, migrateCompanies, sirenOfKey, splitProvenance } from "./companies";
 import { nameKey, sirenIn } from "./company-names";
 import { CompanyRegisterUnavailable, type CompanyRegister, type FinancialYear, type RegisteredCompany } from "./french-register";
 import { SUGGESTED_CONTACT_ROLES, type SuggestedContactRole } from "@jobhub/shared/reads";

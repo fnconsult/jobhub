@@ -136,6 +136,8 @@ test.describe("« Rechercher des entreprises » (#1214)", () => {
     await searchButton(page).click();
 
     await expect(sectionOf(page).getByText(tr(t.search.added_other, { count: 20 }), { exact: true })).toBeVisible({ timeout: 60_000 });
+    // The list is read again right after the outcome is said.
+    await expect(companiesOf(page).getByRole("heading")).toHaveCount(21);
     const names = await companiesOf(page).getByRole("heading").allTextContents();
     expect(names, workerOutput).toHaveLength(21);
     expect(new Set(names).size).toBe(21);
@@ -203,5 +205,21 @@ test.describe("« Rechercher des entreprises » (#1214)", () => {
     // Domains alone: La Bonne Boite's 15, none from the register.
     await expect(sectionOf(page).getByText(tr(t.search.added_other, { count: 15 }), { exact: true })).toBeVisible({ timeout: 60_000 });
     await expect(companiesOf(page).getByRole("heading")).toHaveCount(15);
+  });
+
+  test("runs one search at a time: while one is running, the button is off and a second start is refused", async ({ page }) => {
+    const profileId = await candidateWithProfile(page, "target-company-search-one-at-a-time", { sectors: ["C"], domains: ["M13"] });
+    await query("INSERT INTO target_company_search (profile_id, status, requested_at) VALUES ($1, 'running', now())", [profileId]);
+    const before = requests().length;
+
+    await openSection(page, profileId);
+
+    await expect(sectionOf(page).getByRole("button", { name: t.search.running, exact: true })).toBeDisabled();
+    await expect(sectionOf(page).locator("#target-companies-search-said")).toHaveText(t.search.running);
+    const second = await page.request.post(`/api/profiles/${profileId}/target-companies/search`, { headers: { origin }, data: {} });
+    expect(second.status()).toBe(409);
+    expect(await second.json()).toMatchObject({ error: "running" });
+    expect(requests().length).toBe(before);
+    expect(await query("SELECT 1 FROM target_company WHERE profile_id = $1", [profileId])).toHaveLength(0);
   });
 });

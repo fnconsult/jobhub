@@ -46,11 +46,15 @@ const perplexitySearchCosts = (since: Date) =>
     return rows.map((row) => row.cost);
   });
 
-/** A new Candidate builds the Company Dossier of a foreign employer: from web search (Perplexity). */
+/**
+ * A new Candidate builds the Company Dossier of a foreign employer: from web search (Perplexity). An employer of its own:
+ * a dossier is the company's, shared by every Candidate and read as it is while fresh (ADR-0122), so a known one is not
+ * searched again. Letters only: the employer's name is cleaned of anything shaped like a phone number before it is searched.
+ */
 async function buildWebDossier(browser: Browser) {
   const context = await browser.newContext({ baseURL: origin, locale: "en-US" });
   const page = await context.newPage();
-  const dossier = await openApplication(page, "Globex Robotics GmbH");
+  const dossier = await openApplication(page, `Globex Robotics GmbH ${Math.random().toString(36).replace(/[^a-z]/g, "").slice(0, 6)}`);
   await dossier.getByRole("button", { name: t.build }).click();
   await expect(dossier.getByText(t.reliability.less_reliable)).toBeVisible();
   await context.close();

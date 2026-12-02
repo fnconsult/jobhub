@@ -460,7 +460,7 @@ describe("read_company_dossier (ADR-0114)", () => {
 
     expect(error).toBeUndefined();
     expect(content).toMatch(/^<donnees>[\s\S]*<\/donnees>$/);
-    expect(content).toContain("Dossier entreprise de la candidature (id a-airbus), constitué le 2026-10-30 pour « Airbus ».");
+    expect(content).toContain("Dossier entreprise de la candidature (id a-airbus), constitué le 2026-10-30 pour « Airbus », commun à tous les candidats qui regardent cette entreprise.");
     expect(content).toContain("Source : registre français des entreprises (données officielles)");
     expect(content).toContain("Raison sociale : AIRBUS (SIREN 383474814), SAS");
     expect(content).toContain("Activité : Construction aéronautique et spatiale");

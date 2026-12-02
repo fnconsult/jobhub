@@ -295,6 +295,63 @@ describe.skipIf(!connectionString)("Target Companies (needs Postgres: DATABASE_U
     });
   });
 
+  describe("found by the Candidate's search (#1214)", () => {
+    const found = (name: string, siren: string, source: "la_bonne_boite" | "register", hiringScore: number | null) => ({
+      companyKey: `siren:${siren}`,
+      name,
+      source,
+      hiringScore,
+      city: "Lyon",
+      activity: "Fabrication de machines",
+      headcount: { min: 50, max: 99 },
+    });
+
+    it("knows every company the Profile holds, set aside ones too, by its key", async () => {
+      await targets.refresh("candidate-1", profileId, { key: "k", companies: [acme, beta] }, NOW);
+      await createTargetCompanies(database, { now: () => NOW, register: register([]) }).add("candidate-1", profileId, "Tisserands du Rhône");
+      await targets.setAside("candidate-1", profileId, (await targets.list(profileId)).find((company) => company.name === "BETA LOGISTIQUE")!.id);
+
+      expect(await targets.knownKeys(profileId)).toEqual(new Set(["siren:552100554", "siren:380129866", "name:tisserands du rhone"]));
+      expect(await targets.knownKeys(otherProfileId)).toEqual(new Set());
+    });
+
+    it("adds those the Profile does not hold yet, marked found by the search with their source; one held already stays as it is", async () => {
+      await targets.refresh("candidate-1", profileId, { key: "k", companies: [acme] }, NOW);
+
+      const added = await targets.addFound(
+        "candidate-1",
+        profileId,
+        [found("DELTA INDUSTRIE", "323456789", "la_bonne_boite", 77), found("EPSILON SA", "334567890", "register", null), found("ACME AUTRE NOM", "552100554", "register", null)],
+        LATER,
+      );
+
+      expect(added).toBe(2);
+      const listed = await targets.list(profileId);
+      expect(listed.map(({ name, origin, searchSource, hiringScore, headcount, addedAt }) => ({ name, origin, searchSource, hiringScore, headcount, addedAt })).sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+        { name: "ACME INDUSTRIE", origin: "la_bonne_boite", searchSource: null, hiringScore: 82.5, headcount: null, addedAt: NOW },
+        { name: "DELTA INDUSTRIE", origin: "search", searchSource: "la_bonne_boite", hiringScore: 77, headcount: { min: 50, max: 99 }, addedAt: LATER },
+        { name: "EPSILON SA", origin: "search", searchSource: "register", hiringScore: null, headcount: { min: 50, max: 99 }, addedAt: LATER },
+      ]);
+    });
+
+    it("keeps them through La Bonne Boite's monthly refresh, and shows them after the Candidate's own, by hiring score then by name", async () => {
+      await targets.refresh("candidate-1", profileId, { key: "k", companies: [acme, beta] }, NOW);
+      await targets.addFound("candidate-1", profileId, [found("DELTA INDUSTRIE", "323456789", "la_bonne_boite", 77), found("AAA REGISTRE", "334567890", "register", null)], NOW);
+      await createTargetCompanies(database, { now: () => NOW, register: register([]) }).add("candidate-1", profileId, "Tisserands du Rhône");
+
+      await targets.refresh("candidate-1", profileId, { key: "k", companies: [acme] }, LATER);
+
+      const shown = await targets.onProfile("candidate-1", profileId);
+      expect(shown?.map((company) => company.name)).toEqual(["Tisserands du Rhône", "ACME INDUSTRIE", "DELTA INDUSTRIE", "AAA REGISTRE"]);
+    });
+
+    it("becomes the Candidate's own when they add it by name", async () => {
+      await targets.addFound("candidate-1", profileId, [found("ACME INDUSTRIE", "552100554", "register", null)], NOW);
+
+      expect(await targets.add("candidate-1", profileId, "acme")).toMatchObject({ ok: true, company: { origin: "candidate", searchSource: null } });
+    });
+  });
+
   it("records the visits of Job discovery", async () => {
     await targets.refresh("candidate-1", profileId, { key: "k", companies: [acme, beta] }, NOW);
     const [first] = await targets.list(profileId);

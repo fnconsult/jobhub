@@ -1,11 +1,14 @@
 /**
  * Target Companies (CONTEXT.md, #406): the companies Job discovery aims at for one Profile, those
- * La Bonne Boite gives as likely to hire for its job and area and those the Candidate adds by name,
+ * La Bonne Boite gives as likely to hire for its job and area, those the Candidate adds by name and
+ * those their « Rechercher des entreprises » found (#1214, ./search.ts),
  * and the careers site or ATS board found for a company, shared by every Profile.
  *
  *   const targets = createTargetCompanies(database, { register });
  *   await targets.list(profileId);                                  // the Profile's, those set aside left out
  *   await targets.refresh(candidateId, profileId, { key, companies }, now); // La Bonne Boite's answer for the Profile's job and area
+ *   await targets.knownKeys(profileId);                             // Set of every company key it holds, set aside ones too
+ *   await targets.addFound(candidateId, profileId, found, now);     // the Candidate's search found them (#1214): how many were new
  *   await targets.visited(profileId, ids, now);                     // Job discovery read them in this run
  *   await targets.notACompany(profileId, ids, now);                 // the register says they are not companies: not picked again
  *   await targets.careersSites(["siren:552100554"]);                // Map: company key → careers site URL
@@ -27,17 +30,36 @@ import type { Applications } from "../applications";
 import { offerTitleFor, visibleTo, type JobOffers } from "../job-offers";
 import { nameKey, sirenIn } from "../company-dossiers/company-names";
 import type { CompanyRegister } from "../company-dossiers/french-register";
+import { migrateTargetCompanySearches } from "./search";
 
-export type TargetCompanyOrigin = "la_bonne_boite" | "candidate";
+export {
+  createTargetCompanySearches,
+  MAX_FOUND_PER_SEARCH,
+  RUNNING_TIMEOUT_MS,
+  SEARCH_INTERVAL_MS,
+  TARGET_COMPANY_SEARCH_QUEUE,
+  type StartTargetCompanySearchResult,
+  type TargetCompanySearch,
+  type TargetCompanySearches,
+  type TargetCompanySearchOutcome,
+} from "./search";
+
+/** `search`: found by the Candidate's « Rechercher des entreprises » (#1214), from its `searchSource`. */
+export type TargetCompanyOrigin = "la_bonne_boite" | "candidate" | "search";
+
+/** Where the Candidate's search found a company (#1214): La Bonne Boite, for a Domain, or the company register, for a Sector. */
+export type TargetCompanySearchSource = "la_bonne_boite" | "register";
 
 export interface TargetCompany {
   id: string;
   /** Which company it is, the same for every Profile: "siren:552100554", else "name:acme industrie". */
   companyKey: string;
   name: string;
-  /** Where it came from: La Bonne Boite, or the Candidate adding it by name. */
+  /** Where it came from: La Bonne Boite, the Candidate adding it by name, or the Candidate's search (#1214). */
   origin: TargetCompanyOrigin;
-  /** La Bonne Boite's hiring potential, 0 to 100; null for one the Candidate added. */
+  /** For one their search found, where: La Bonne Boite or the company register; null otherwise. */
+  searchSource: TargetCompanySearchSource | null;
+  /** La Bonne Boite's hiring potential, 0 to 100; null for one the Candidate added or the register gave. */
   hiringScore: number | null;
   city: string | null;
   /** Its activity, as La Bonne Boite labels its NAF code. */
@@ -71,6 +93,18 @@ export interface LaBonneBoiteEntry {
   headcount?: { min: number; max?: number | null };
 }
 
+/** A company the Candidate's search found (#1214): from La Bonne Boite (with its hiring potential) or the company register. */
+export interface FoundCompany {
+  companyKey: string;
+  name: string;
+  source: TargetCompanySearchSource;
+  /** La Bonne Boite's hiring potential; null from the register. */
+  hiringScore: number | null;
+  city?: string;
+  activity?: string;
+  headcount?: { min: number; max?: number | null };
+}
+
 /** La Bonne Boite's answer for a Profile: what it was asked for (`key`: its job and area), and the companies. */
 export interface LaBonneBoiteListing {
   key: string;
@@ -89,6 +123,13 @@ export interface TargetCompanyStore {
    * Candidate's own are kept as they are, theirs even when La Bonne Boite gives them too.
    */
   refresh(candidateId: string, profileId: string, listing: LaBonneBoiteListing, at: Date): Promise<void>;
+  /** The key of every company the Profile holds, set aside ones and those « not a company » included. */
+  knownKeys(profileId: string): Promise<Set<string>>;
+  /**
+   * Adds the companies the Candidate's search found (#1214) that the Profile does not hold yet, by key, as found by the
+   * search with their source; one it holds already (set aside included) stays as it is. How many were added.
+   */
+  addFound(candidateId: string, profileId: string, companies: readonly FoundCompany[], at: Date): Promise<number>;
   /** Job discovery visited these Target Companies of the Profile at `at`. */
   visited(profileId: string, ids: readonly string[], at: Date): Promise<void>;
   /** The company register said at `at` that these Target Companies of the Profile are not companies: not picked again. */
@@ -123,8 +164,8 @@ export type PrepareSpontaneousApplicationResult = { ok: true; applicationId: str
 
 export interface TargetCompanies extends TargetCompanyStore {
   /**
-   * The Profile's Target Companies as its page shows them: the Candidate's own first, then La Bonne Boite's best
-   * hiring first, then by name; those set aside, and those the company register said are not companies, left out.
+   * The Profile's Target Companies as its page shows them: the Candidate's own first, then La Bonne Boite's and those
+   * their search found, best hiring first, then by name; those set aside, and those the company register said are not companies, left out.
    * Null when the Profile is not the Candidate's.
    */
   onProfile(candidateId: string, profileId: string): Promise<TargetCompanyOnProfile[] | null>;
@@ -205,6 +246,7 @@ interface Row {
   company_key: string;
   name: string;
   origin: TargetCompanyOrigin;
+  search_source: TargetCompanySearchSource | null;
   hiring_score: number | null;
   city: string | null;
   activity: string | null;
@@ -218,13 +260,14 @@ interface Row {
 /** A Target Company row as the Profile's page reads it: with the Spontaneous Application the Candidate still has. */
 type ShownRow = Row & { spontaneous_application_id: string | null };
 
-const COLUMNS = "id, company_key, name, origin, hiring_score, city, activity, headcount_min, headcount_max, added_at, last_visited_at, not_a_company_at";
+const COLUMNS = "id, company_key, name, origin, search_source, hiring_score, city, activity, headcount_min, headcount_max, added_at, last_visited_at, not_a_company_at";
 
 const companyOf = (row: Row): TargetCompany => ({
   id: row.id,
   companyKey: row.company_key,
   name: row.name,
   origin: row.origin,
+  searchSource: row.search_source,
   hiringScore: row.hiring_score === null ? null : Number(row.hiring_score),
   city: row.city,
   activity: row.activity,
@@ -234,8 +277,8 @@ const companyOf = (row: Row): TargetCompany => ({
   notACompanyAt: row.not_a_company_at,
 });
 
-/** A headcount band as stored: whole non-negative figures, `max` not below `min`; none when La Bonne Boite gave none that reads. */
-function headcountOf(company: LaBonneBoiteEntry): [number | null, number | null] {
+/** A headcount band as stored: whole non-negative figures, `max` not below `min`; none when its source gave none that reads. */
+function headcountOf(company: Pick<LaBonneBoiteEntry, "headcount">): [number | null, number | null] {
   const { min, max } = company.headcount ?? {};
   if (typeof min !== "number" || !Number.isInteger(min) || min < 0) return [null, null];
   return [min, typeof max === "number" && Number.isInteger(max) && max >= min ? max : null];
@@ -404,6 +447,27 @@ export function createTargetCompanies(database: Pick<Pool, "query" | "connect">,
       }
     },
 
+    async knownKeys(profileId) {
+      if (!UUID.test(profileId)) return new Set();
+      const { rows } = await database.query<{ company_key: string }>("SELECT company_key FROM target_company WHERE profile_id = $1", [profileId]);
+      return new Set(rows.map((row) => row.company_key));
+    },
+
+    async addFound(candidateId, profileId, companies, at) {
+      if (!UUID.test(profileId) || companies.length === 0) return 0;
+      let added = 0;
+      for (const company of companies) {
+        const { rowCount } = await database.query(
+          `INSERT INTO target_company (profile_id, candidate_id, company_key, name, origin, search_source, hiring_score, city, activity, headcount_min, headcount_max, added_at)
+           SELECT $1, $2, $3, $4, 'search', $5, $6, $7, $8, $9, $10, $11 FROM profile WHERE id = $1 AND candidate_id = $2
+           ON CONFLICT (profile_id, company_key) DO NOTHING`,
+          [profileId, candidateId, company.companyKey, company.name.slice(0, MAX_NAME_LENGTH), company.source, company.hiringScore, company.city ?? null, company.activity ?? null, ...headcountOf(company), at],
+        );
+        added += rowCount ?? 0;
+      }
+      return added;
+    },
+
     async visited(profileId, ids, at) {
       const valid = ids.filter((id) => UUID.test(id));
       if (valid.length === 0) return;
@@ -440,8 +504,8 @@ export function createTargetCompanies(database: Pick<Pool, "query" | "connect">,
       const { rows } = await database.query<Row>(
         `INSERT INTO target_company (profile_id, candidate_id, company_key, name, origin, added_at)
          VALUES ($1, $2, $3, $4, 'candidate', $5)
-         ON CONFLICT (profile_id, company_key) DO UPDATE SET origin = 'candidate', hiring_score = NULL
-           WHERE target_company.origin = 'la_bonne_boite' AND target_company.set_aside_at IS NULL
+         ON CONFLICT (profile_id, company_key) DO UPDATE SET origin = 'candidate', search_source = NULL, hiring_score = NULL
+           WHERE target_company.origin IN ('la_bonne_boite', 'search') AND target_company.set_aside_at IS NULL
          RETURNING ${COLUMNS}`,
         [profileId, candidateId, company.key, company.name, now()],
       );
@@ -468,7 +532,7 @@ export async function migrateTargetCompanies(database: Pick<Pool, "query">): Pro
       candidate_id text NOT NULL REFERENCES candidate (id) ON DELETE CASCADE,
       company_key text NOT NULL,
       name text NOT NULL,
-      origin text NOT NULL CHECK (origin IN ('la_bonne_boite', 'candidate')),
+      origin text NOT NULL CHECK (origin IN ('la_bonne_boite', 'candidate', 'search')),
       hiring_score real,
       city text,
       activity text,
@@ -485,6 +549,10 @@ export async function migrateTargetCompanies(database: Pick<Pool, "query">): Pro
     -- The Candidate's Spontaneous Application to it (#409); one they deleted is no longer theirs (read through application).
     ALTER TABLE target_company ADD COLUMN IF NOT EXISTS spontaneous_application_id uuid;
     CREATE INDEX IF NOT EXISTS target_company_candidate_id_idx ON target_company (candidate_id);
+    -- Found by the Candidate's search (#1214): origin 'search', from La Bonne Boite or the company register.
+    ALTER TABLE target_company DROP CONSTRAINT IF EXISTS target_company_origin_check;
+    ALTER TABLE target_company ADD CONSTRAINT target_company_origin_check CHECK (origin IN ('la_bonne_boite', 'candidate', 'search'));
+    ALTER TABLE target_company ADD COLUMN IF NOT EXISTS search_source text CHECK (search_source IN ('la_bonne_boite', 'register'));
     -- What a Profile's La Bonne Boite companies were last fetched for (its job and area) and when.
     CREATE TABLE IF NOT EXISTS target_company_refresh (
       profile_id uuid PRIMARY KEY REFERENCES profile (id) ON DELETE CASCADE,
@@ -498,4 +566,6 @@ export async function migrateTargetCompanies(database: Pick<Pool, "query">): Pro
       found_at timestamptz NOT NULL
     );
   `);
+  // The Candidate's latest search for Target Companies on each Profile (#1214).
+  await migrateTargetCompanySearches(database);
 }

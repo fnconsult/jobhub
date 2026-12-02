@@ -122,12 +122,14 @@ export interface ExportedProfile {
   targetCompanies: ExportedTargetCompany[];
   /** When La Bonne Boite's companies were last fetched for the Profile, or null when they never were. */
   targetCompaniesRefreshedAt: Date | null;
+  /** The Candidate's latest « Rechercher des entreprises » on the Profile (#1214), when they searched. */
+  targetCompanySearch?: { status: "running" | "done" | "failed"; added: number | null; requestedAt: Date; finishedAt: Date | null };
 }
 
-/** A Target Company of a Profile: La Bonne Boite's or the Candidate's own, and what Job discovery did with it. */
+/** A Target Company of a Profile: La Bonne Boite's, the Candidate's own or found by their search (#1214), and what Job discovery did with it. */
 export interface ExportedTargetCompany {
   name: string;
-  origin: "la_bonne_boite" | "candidate";
+  origin: "la_bonne_boite" | "candidate" | "search";
   hiringScore: number | null;
   city: string | null;
   activity: string | null;
@@ -550,6 +552,7 @@ export const EXPORTED_TABLES: Readonly<Record<string, string>> = {
   job_digest: "profiles[].jobDigests",
   target_company: "profiles[].targetCompanies (set aside ones included)",
   target_company_refresh: "profiles[].targetCompaniesRefreshedAt (not what La Bonne Boite was asked)",
+  target_company_search: "profiles[].targetCompanySearch (the latest « Rechercher des entreprises »: when, its outcome and how many it added, #1214)",
   application: "applications (each status's Origin, when a Coach proposal the Candidate applied gave it, #715, and each Profile's Origin, #716; the title they gave it, with the Job Offer's own and its Origin, #1130)",
   interview: "applications[].interviews (with their duration, format, place, date of cancellation and Origin, when a Coach proposal the Candidate applied left it so, #718)",
   interview_reschedule: "applications[].interviews[].reschedules (their Reschedule history)",
@@ -748,7 +751,7 @@ function exportedDossier(row: (Omit<ExportedCompanyDossier, "provenance"> & { pr
 
 export function createCandidateData(database: Pool, deps: CandidateDataDeps): CandidateData {
   async function exportProfiles(candidateId: string): Promise<ExportedProfile[]> {
-    const [summaries, atsScoresOf, jobSearchesOf, jobDigestSettingsOf, jobDigestsOf, discoveryRuns, targetCompaniesOf, refreshesOf] = await Promise.all([
+    const [summaries, atsScoresOf, jobSearchesOf, jobDigestSettingsOf, jobDigestsOf, discoveryRuns, targetCompaniesOf, refreshesOf, targetSearchesOf] = await Promise.all([
       deps.profiles.list(candidateId),
       grouped<Omit<KeptAtsScore, "provenance">>(
       `SELECT s.profile_id AS key, s.version, s.score, s.computed_at AS "computedAt" FROM ats_score s JOIN profile p ON p.id = s.profile_id
@@ -782,6 +785,11 @@ export function createCandidateData(database: Pool, deps: CandidateDataDeps): Ca
       `SELECT r.profile_id AS key, r.refreshed_at AS "refreshedAt" FROM target_company_refresh r JOIN profile p ON p.id = r.profile_id WHERE p.candidate_id = $1`,
         candidateId,
       ),
+      grouped<NonNullable<ExportedProfile["targetCompanySearch"]>>(
+      `SELECT s.profile_id AS key, s.status, s.added, s.requested_at AS "requestedAt", s.finished_at AS "finishedAt"
+         FROM target_company_search s JOIN profile p ON p.id = s.profile_id WHERE p.candidate_id = $1`,
+        candidateId,
+      ),
     ]);
     const exported = await Promise.all(
       summaries.map(async ({ id }) => {
@@ -812,6 +820,7 @@ export function createCandidateData(database: Pool, deps: CandidateDataDeps): Ca
             headcount: headcountMin === null ? null : { min: headcountMin, max: headcountMax },
           })),
           targetCompaniesRefreshedAt: refreshesOf(id)[0]?.refreshedAt ?? null,
+          ...(targetSearchesOf(id)[0] && { targetCompanySearch: targetSearchesOf(id)[0] }),
         };
       }),
     );

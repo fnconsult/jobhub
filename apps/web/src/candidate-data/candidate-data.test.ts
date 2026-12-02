@@ -823,6 +823,24 @@ describe.skipIf(!connectionString)("Candidate data export and account deletion (
     expect(JSON.stringify(exported)).not.toContain("daf|lyon");
   });
 
+  it("the export holds the Target Companies the Candidate's search found, in the same form with their origin, and that search (#1214)", async () => {
+    const profileId = await createProfile(candidateId, "DAF");
+    const otherProfileId = await createProfile(candidateId, "DRH");
+    const targets = createTargetCompanies(database);
+    const at = new Date("2026-12-02T09:00:00Z");
+    await targets.addFound(candidateId, profileId, [{ companyKey: "siren:552100554", name: "ACME INDUSTRIE", source: "register", hiringScore: null, city: "Lyon", headcount: { min: 250, max: 499 } }], at);
+    await database.query("INSERT INTO target_company_search (profile_id, status, added, requested_at, finished_at) VALUES ($1, 'done', 1, $2, $2)", [profileId, at]);
+
+    const exported = await candidateData.export(candidateId);
+
+    const profile = exported.profiles.find((each) => each.id === profileId);
+    expect(profile?.targetCompanies).toEqual([
+      { name: "ACME INDUSTRIE", origin: "search", hiringScore: null, city: "Lyon", activity: null, headcount: { min: 250, max: 499 }, addedAt: at, lastVisitedAt: null, notACompanyAt: null, setAsideAt: null },
+    ]);
+    expect(profile?.targetCompanySearch).toEqual({ status: "done", added: 1, requestedAt: at, finishedAt: at });
+    expect(exported.profiles.find((each) => each.id === otherProfileId)).not.toHaveProperty("targetCompanySearch");
+  });
+
   it("the export holds every Coach Conversation with its Subject (#600) and all its messages, the Candidate's and the AI Coach's, blocked ones marked (#228), each reply's Provenance and focus (#327), but not what each reply cost", async () => {
     const profileId = await createProfile(candidateId, "DAF");
     let replies = 0;

@@ -82,6 +82,7 @@ The research for #1146 found the causes:
   - what it proposes instead.
 
   `coachPanel.emptyReply.none` is removed.
+- **A change refused, and no text** (#1212): the same turn answers, told the refusal as data. It says the refusal in one sentence and still answers the request; a question of advice on a CV is answered from what the CV says. The set text (`coachPanel.emptyReply.masterCvNotProposed`, `notProposed`) is said only if that turn writes nothing either. Advising is not rewriting: naming and ranking what the CV already holds is not a CV rewritten in the reply.
 - **Every « I cannot »**:
   - restates the request;
   - gives the true reason: no Application, the Plan, a provider unavailable, or never done;

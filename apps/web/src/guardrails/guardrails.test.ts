@@ -821,6 +821,20 @@ describe("« Périmètre du coach » on the AI Coach's reply (ADR-0114)", () => 
       expect(scopeTriggers(triggers)).toEqual(["content_in_reply:blocked:block"]);
     });
 
+    it("never takes advice that cites what the CV holds for a CV rewritten, and its rewrite still answers advice in text (#1212)", async () => {
+      let checked = 0;
+      const { guardrails, provider } = setUp({ settings: { coach_scope: "block" }, verdicts: { output: () => (++checked === 1 ? '{"coach_scope_content": true}' : "{}") } });
+      const writer = scoped("Mettez en avant d'abord Reporting et Budget, puis SAP.");
+      writer.replies.push("Pour un poste de contrôleuse de gestion, Reporting et Budget d'abord : le cœur du métier.");
+
+      await guardrails.guard("ai_coach", request("quelles compétences ressortir de mon cv actuel ?", writer.reply));
+
+      expect(provider.calls.find((call) => call.system?.includes("coach_scope_content"))!.system).toMatch(
+        /conseiller, en citant et classant les compétences, postes ou formations que son CV contient déjà, n'en est pas une non plus/,
+      );
+      expect(writer.told[1]).toMatch(/S'il demandait un conseil sur son CV .* réponds-y quand même en texte/);
+    });
+
     it("lets the reply through when the model cannot be reached, the fixed rules still applied", async () => {
       const { guardrails, triggers } = setUp({ verdicts: { output: "pas du JSON" } });
 

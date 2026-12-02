@@ -240,7 +240,7 @@ test.describe("the AI Coach and a company outside the Applications: the Target C
 
   // ------------------------------------------------------------ an existing Target Company (criterion 1, live)
 
-  test("the same request for an existing Target Company: not added twice; its dossier's build proposed while it is not built, then its contact search; « Mettre à jour » builds the dossier, « Appliquer » finds the people", async ({ browser }) => {
+  test("the same request for an existing Target Company: not added twice; its dossier's build proposed while it is not built, then its contact search; « Mettre à jour » builds the company's dossier, no Application, « Appliquer » finds the people", async ({ browser }) => {
     const candidate = await newCandidate(browser, { premium: true });
     const { page, profileId, on } = candidate;
     await addByTheSection(candidate, "Acme Industrie");
@@ -266,32 +266,33 @@ test.describe("the AI Coach and a company outside the Applications: the Target C
     const build = await ask(candidate, "Trouve-moi des contacts chez Acme Industrie.", [["propose_target_company_dossier", { profileId, targetCompanyId }]]);
     expect(build.cards).toHaveLength(1);
     expect(build.cards![0]).toMatchObject({ status: "pending", change: { what: tr(texts.fields.targetCompanyDossier, { company: "ACME INDUSTRIE" }), target: { kind: "profile", id: profileId } } });
-    // Its Spontaneous Application is prepared on the same click, said on the same card; nothing is built before.
-    expect(build.cards![0]!.change.also).toHaveLength(1);
-    expect((await targetCompaniesOf(on, profileId))[0]!.spontaneous_application_id).toBeNull();
+    // The company's dossier, shared by every Candidate (ADR-0122, #1218): no Spontaneous Application prepared for it.
+    expect(build.cards![0]!.change.also).toBeUndefined();
 
     await page.goto(`/conversations/${build.conversation.id}`);
     const dossierCard = cardOf(page, tr(texts.fields.targetCompanyDossier, { company: "ACME INDUSTRIE" }));
     await expect(dossierCard).toBeVisible({ timeout: 30_000 });
     await expect(dossierCard).toContainText(texts.quota.companyDossier);
-    await expect(dossierCard).toContainText(texts.fields.spontaneousApplication);
-    // Launched as « Mettre à jour » is, from the card (`runs`): the Spontaneous Application prepared first, then the dossier built.
+    await expect(dossierCard).not.toContainText(texts.fields.spontaneousApplication);
+    // Launched as « Mettre à jour » is, from the card (`runs`), through the Target Company's route.
     await dossierCard.getByRole("button", { name: texts.update, exact: true }).click();
     await expect(dossierCard.getByText(texts.runResult.company_dossier)).toBeVisible({ timeout: 60_000 });
 
-    // Built, in the Target Company's own Spontaneous Application.
-    let application = "";
+    // Built, the company's, and still no Application.
     await expect
-      .poll(
-        async () => {
-          application = (await targetCompaniesOf(on, profileId))[0]!.spontaneous_application_id ?? "";
-          if (!application) return "no application";
-          const state = await (await page.request.get(`/api/applications/${application}/company-dossier`)).json();
-          return state.status;
-        },
-        { timeout: 60_000, message: "the dossier is built" },
-      )
-      .toBe("built");
+      .poll(async () => (await query(on, "SELECT 1 FROM company_dossier_shared WHERE company_key = 'siren:552100554'", [])).length, { timeout: 60_000, message: "the dossier is built" })
+      .toBe(1);
+    expect((await targetCompaniesOf(on, profileId))[0]!.spontaneous_application_id).toBeNull();
+
+    // Its contacts are kept in its Spontaneous Application (#1219 will keep them by company): the AI Coach says to prepare it first.
+    const noApplication = await ask(candidate, "Trouve-moi des contacts chez Acme Industrie.", [["propose_target_contact_search", { profileId, targetCompanyId }]]);
+    expect(noApplication.cards ?? []).toEqual([]);
+    expect(noApplication.reply).toContain("propose_spontaneous_application");
+    const prepared = await page.request.post(`/api/profiles/${profileId}/target-companies/${targetCompanyId}/spontaneous-application`, { headers: { origin: on.origin } });
+    expect(prepared.ok(), await prepared.text()).toBe(true);
+    const application: string = (await prepared.json()).applicationId;
+    // It reads the company's dossier, built for it once.
+    expect((await (await page.request.get(`/api/applications/${application}/company-dossier`)).json()).status).toBe("built");
 
     // Built: the contact search is now proposed, as for any Application's (Premium, a provider, a built dossier).
     const search = await ask(candidate, "Trouve-moi des contacts chez Acme Industrie.", [["propose_target_contact_search", { profileId, targetCompanyId }]]);

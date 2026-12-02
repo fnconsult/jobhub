@@ -172,7 +172,11 @@ test.describe("AI Activity: Company Dossier and reading an uploaded CV (#335)", 
     await expect(dossier.getByText(fr.companyDossier.reliability.less_reliable)).toBeVisible();
     await expect(dossier.getByText("Robotique industrielle")).toBeVisible();
     await expect(dossier.getByText(fr.companyDossier.newsNotSearched)).toBeVisible();
-    const [row] = await query<{ steps: { kind: string; task?: string; outcome: string }[] }>(`SELECT provenance->'steps' AS steps FROM company_dossier WHERE application_id = $1`, [applicationId]);
+    // Its company's dossier (ADR-0122) keeps the steps of its build; the Application keeps its offer's reading.
+    const [row] = await query<{ steps: { kind: string; task?: string; outcome: string }[] }>(
+      `SELECT s.provenance->'steps' AS steps FROM company_dossier d JOIN company_dossier_shared s ON s.company_key = d.company_key WHERE d.application_id = $1`,
+      [applicationId],
+    );
     expect(row!.steps.at(-1)).toMatchObject({ kind: "ai", task: "web_search", outcome: "stopped" });
     await expect.poll(async () => (await query(`SELECT 1 FROM ai_usage WHERE task = 'web_search' AND at >= $1 AND reason = 'stopped'`, [startedAt])).length).toBeGreaterThan(0);
 

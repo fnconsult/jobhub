@@ -9,4 +9,4 @@ A target company is a company the job search aims at for a profile, even without
 
 To add one, enter its name or its SIREN in « Company name », then click « Add »: it is looked up in the company register and comes before La Bonne Boite's. A sole trader, a person, is never searched.
 
-For each, open its « Company dossier », look for « Enriched contacts » or click « Prepare a spontaneous application ». Each of these buttons first creates a spontaneous application, added to your « To apply » applications, where the dossier, the contacts and the letter are prepared. « Set aside », confirmed with « Yes, set it aside », removes it from this profile for good.
+For each, « Company dossier » opens its company dossier beside the profile's conversation, without creating an application: it is the company's, shared by every candidate interested in it. « Enriched contacts » and « Prepare a spontaneous application » first create a spontaneous application, added to your « To apply » applications, where the contacts and the letter are prepared. « Set aside », confirmed with « Yes, set it aside », removes it from this profile for good.

@@ -138,23 +138,28 @@ test.describe("« Entreprises cibles » on the Profile", () => {
     await expect(sectionOf(page).getByText(t.errors.exists)).toBeVisible();
     await expect(sectionOf(page).getByLabel(t.addLabel)).toHaveAttribute("aria-invalid", "true");
 
-    await companyOf(page, "ACME INDUSTRIE").getByRole("button", { name: t.openDossier }).click();
+    await companyOf(page, "ACME INDUSTRIE").getByRole("link", { name: t.openDossier }).click();
 
-    // Its Company Dossier is the Spontaneous Application's: the Profile's job at the company.
-    await expect(page).toHaveURL(/\/candidatures\/[0-9a-f-]{36}\/dossier$/);
-    const dossier = page.getByRole("region", { name: fr.companyDossier.title });
+    // Its Company Dossier is the company's, shared by every Candidate (ADR-0122, #1218): in the Profile's Work Pane, no
+    // Spontaneous Application created for it.
+    await expect(page).toHaveURL(new RegExp(`/profils/${profileId}/entreprises-cibles/[0-9a-f-]{36}$`));
+    const pane = workPaneOf(page, tr(t.dossierTitle, { name: "ACME INDUSTRIE" }));
+    const dossier = pane.getByRole("region", { name: fr.companyDossier.title });
+    await expect(dossier).toBeVisible();
     await page.waitForLoadState("networkidle");
-    await dossier.getByRole("button", { name: fr.companyDossier.build }).click();
+    // Another spec of the run may have built it already: then it is read as it is.
+    const build = dossier.getByRole("button", { name: fr.companyDossier.build });
+    if (await build.isVisible()) await build.click();
     await expect(dossier.getByText(fr.companyDossier.reliability.official)).toBeVisible();
     await expect(dossier.getByText("552100554", { exact: true })).toBeVisible();
-    const applicationPath = new URL(page.url()).pathname.replace(/\/dossier$/, "");
+    const dossierPath = new URL(page.url()).pathname;
 
-    // Back on the Profile, the company leads to that Spontaneous Application.
+    // Back on the Profile, the company still has no Spontaneous Application: « Dossier entreprise » leads to the pane.
     await openSection(page, profileId);
     const acme = companyOf(page, "ACME INDUSTRIE");
-    await expect(acme.getByRole("link", { name: t.seeApplication })).toHaveAttribute("href", applicationPath);
-    await expect(acme.getByRole("link", { name: t.openDossier })).toHaveAttribute("href", `${applicationPath}/dossier`);
-    await expect(acme.getByRole("link", { name: t.findContacts })).toHaveAttribute("href", `${applicationPath}/contacts`);
+    await expect(acme.getByRole("link", { name: t.openDossier })).toHaveAttribute("href", dossierPath);
+    await expect(acme.getByRole("button", { name: t.prepareApplication })).toBeVisible();
+    await expect(acme.getByRole("link", { name: t.seeApplication })).toHaveCount(0);
   });
 
   test("sets a company aside for good, and the Data export still lists it, set aside", async ({ page }) => {

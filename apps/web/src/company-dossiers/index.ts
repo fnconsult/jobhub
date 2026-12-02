@@ -757,7 +757,7 @@ export function createCompanyDossiers(
   }
 
   /**
-   * Runs a build, each part's steps kept by a recorder of its own (`record`, all telling `onEvent`): a register or AI
+   * Runs a build, each part's steps kept by a recorder of its own (`record`: a part of one action, all telling `onEvent`): a register or AI
    * outage leaves everything as it was; a Stop keeps what `step` saved, and says so with the state as now kept (`current`).
    */
   async function attempt(
@@ -766,7 +766,9 @@ export function createCompanyDossiers(
     step: (record: () => ProvenanceRecorder) => Promise<CompanyDossierState | CompanyDossierResult>,
   ): Promise<CompanyDossierResult> {
     const { signal, onEvent } = options;
-    const record = () => createProvenanceRecorder(ai, { ...(signal ? { signal } : {}), ...(onEvent ? { onEvent } : {}) });
+    // One action, its parts each with a Provenance of their own (the offer's reading, the company's build), their live steps numbered as one.
+    const action = createProvenanceRecorder(ai, { ...(signal ? { signal } : {}), ...(onEvent ? { onEvent } : {}) });
+    const record = () => action.part();
     const stopped = async (): Promise<CompanyDossierResult> => ({ ok: false, error: "stopped", state: await current() });
     try {
       const outcome = await step(record);

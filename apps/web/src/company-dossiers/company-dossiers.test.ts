@@ -963,6 +963,8 @@ describe.skipIf(!connectionString)("Company Dossiers (needs Postgres: DATABASE_U
 
       await dossiers.build(candidateId, applicationId, { onEvent: (event) => events.push(event) });
 
+      // One action: its live steps numbered as one, the offer's reading and the company's build alike.
+      expect(new Set(events.map((event) => event.id)).size).toBe(3);
       expect(events.map((event) => [event.type, event.step.activity])).toEqual([
         ["step_started", "think"],
         ["step_ended", "think"],

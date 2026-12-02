@@ -14,6 +14,6 @@ L'activité montre l'historique de la page : le Job Digest, ses scores de corres
 
 Une offre ou les réglages s'ouvrent à côté de la conversation, sans la cacher : enregistrez une offre pour la suivre dans vos candidatures. « Fermer » ou la touche Échap les referme.
 
-Sur téléphone, la conversation occupe tout l'écran. « Fiche » ouvre le volet par-dessus, en plein écran, les autres vues sont sous « … », et une offre s'ouvre aussi en plein écran : « Fermer » ou « Fermer le volet » les referme et vous ramène à la conversation.
+Sur téléphone, la conversation occupe tout l'écran. « Fiche » ouvre le volet par-dessus, en plein écran, les autres vues sont sous « … », et une offre s'ouvre aussi en plein écran : « Fermer » les referme et vous ramène à la conversation.
 
 Dans l'application Jobbbox (iPhone, iPad, Android), la page d'un Job Digest montre son profil, sa date d'envoi et ses offres, de la plus proche à la moins proche de votre CV de référence, au-dessus de sa conversation. Touchez une offre pour l'ouvrir : son score de correspondance avec le profil, un bouton qui explique le score en détaillant chaque critère, son résumé et son texte. « Suivre » crée sa candidature avec ce profil ; une fois suivie, « Voir la candidature » l'ouvre. « Écarter » la retire de vos « Offres à traiter », avec un motif si vous le souhaitez, et « Annuler » revient dessus ; une offre écartée garde « Revenir sur ce choix ».

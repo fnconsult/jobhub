@@ -326,3 +326,38 @@ describe("the side panel giving way to the Work Pane on a narrower screen (#603,
     expect(within(topBar()).getByRole("button", { name: "Fiche" }).getAttribute("aria-expanded")).toBe("false");
   });
 });
+
+describe("one head for every column beside the conversation (#1206)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** What a column's head is made of: its class, its title's level, and its ✕'s visible word and name. */
+  const head = (column: HTMLElement) => {
+    const element = column.querySelector(":scope > .column-head");
+    const close = within(column).getAllByRole("button").find((button) => button.closest(".column-head") === element)!;
+    return {
+      heading: within(element as HTMLElement).getByRole("heading").tagName,
+      word: close.textContent,
+      name: close.getAttribute("aria-label") ?? close.textContent,
+    };
+  };
+
+  it("gives the side panel's views the Work Pane's head: an h2, then ✕ « Fermer », named « Fermer le volet » in the panel", async () => {
+    screenOf(160);
+    renderInFrench(<SectionPage />);
+    await screen.findByText("Mardi 4 novembre, 10 h");
+
+    expect(head(pane()!)).toEqual({ heading: "H2", word: "Fermer", name: "Fermer" });
+    expect(head(shownFiche()!)).toEqual({ heading: "H2", word: "Fermer", name: "Fermer le volet" });
+  });
+
+  it("is the same in each of the panel's views", async () => {
+    const user = userEvent.setup();
+    renderInFrench(<Page content={{ ...CONTENT, offer: <p>L'offre de Ledger</p> }} />);
+
+    for (const view of ["Fiche", "L'offre", "Documents", "Activité IA"]) {
+      if (!screen.queryByRole("complementary", { name: view === "Activité IA" ? "Activité" : view })) await user.click(icon(view));
+      const column = screen.getByRole("complementary", { name: view === "Activité IA" ? "Activité" : view });
+      expect(head(column)).toEqual({ heading: "H2", word: "Fermer", name: "Fermer le volet" });
+    }
+  });
+});

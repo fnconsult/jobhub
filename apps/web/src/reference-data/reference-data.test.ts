@@ -55,6 +55,27 @@ describe.skipIf(!connectionString)("Reference data (needs Postgres: DATABASE_URL
     expect(sources.asked).toEqual({ naf: 1, rome: 1 });
   });
 
+  it("give the ROME jobs of the Domains asked (#1214), each once, read from France Travail's tree with the Domains", async () => {
+    const sources = fakeSources();
+    const referenceData = createReferenceData(database, { fetch: sources.fetch });
+
+    expect(await referenceData.domainJobs(["M13", "A11", "M13", "Z99"])).toEqual(["A1101", "M1301"]);
+    expect(await referenceData.domainJobs([])).toEqual([]);
+    // The labels read, nothing asked again.
+    expect((await referenceData.read()).domains).toHaveLength(13);
+    expect(sources.asked).toEqual({ naf: 1, rome: 1 });
+  });
+
+  it("ask France Travail again for a database holding the Domains but not yet their jobs (#1214)", async () => {
+    const sources = fakeSources();
+    const referenceData = createReferenceData(database, { fetch: sources.fetch });
+    await referenceData.read();
+    await database.query("DELETE FROM reference_label WHERE kind = 'job'");
+
+    expect(await referenceData.domainJobs(["M13"])).toEqual(["M1301"]);
+    expect(sources.asked).toEqual({ naf: 1, rome: 2 });
+  });
+
   it("record each call as its Tool's, never with what it asked", async () => {
     const calls: ExternalApiCall[] = [];
 

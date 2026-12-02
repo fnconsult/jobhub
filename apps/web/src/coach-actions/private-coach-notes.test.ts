@@ -126,7 +126,7 @@ describe.skipIf(!connectionString)("read_coach_reviews, on Postgres: a Private C
       agenda: { upcoming: async () => [] },
       tailoredDocuments: { get: async () => null },
       tailoredCvs: { get: async () => null },
-      companyDossiers: { get: async () => null },
+      companyDossiers: { get: async () => null, ofCompany: async () => ({ status: "not_built" }) },
       enrichedContacts: { get: async () => null },
       coachReviews: coaches,
     });

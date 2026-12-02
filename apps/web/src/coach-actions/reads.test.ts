@@ -225,7 +225,10 @@ function sourcesOf(data: Workspace): CandidateObjectSources {
     agenda: { upcoming: async (candidateId) => mine(candidateId, data.agenda) },
     tailoredDocuments: { get: async (candidateId, applicationId) => (candidateId === "marie" && applicationId === airbus.id ? drafts : null) },
     tailoredCvs: { get: async (candidateId, applicationId) => (candidateId === "marie" && applicationId === airbus.id ? tailoredCv : null) },
-    companyDossiers: { get: async (candidateId, applicationId) => (candidateId === "marie" ? (data.dossiers[applicationId] ?? null) : null) },
+    companyDossiers: {
+      get: async (candidateId, applicationId) => (candidateId === "marie" ? (data.dossiers[applicationId] ?? null) : null),
+      ofCompany: async () => ({ status: "not_built" }),
+    },
     enrichedContacts: { get: async (candidateId, applicationId) => (candidateId === "marie" ? (data.contacts[applicationId] ?? null) : null) },
     coachReviews: { reviews: async (candidateId, applicationId) => (candidateId === "marie" ? (data.reviews[applicationId] ?? []) : []) },
     now: () => new Date("2026-11-04T10:00:00Z"),

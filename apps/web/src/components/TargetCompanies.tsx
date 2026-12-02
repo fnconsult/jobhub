@@ -30,15 +30,15 @@ export interface TargetCompanyItem {
 
 type AddError = "invalid" | "exists" | "not_a_company";
 
-/** The Spontaneous Application's Sections its Company Dossier and its Enriched Contacts are in. */
-const DOSSIER: ApplicationSection = "dossier";
+/** The Spontaneous Application's Section its Enriched Contacts are in. */
 const CONTACTS: ApplicationSection = "contacts";
 
 /**
  * « Entreprises cibles » (#409): the Profile's Target Companies, La Bonne Boite's credited to France Travail (its
- * terms ask for its logo), each with what the Candidate can do there: open its Company Dossier, look for Enriched
- * Contacts, prepare a Spontaneous Application (the three happen in that Application), or set it aside for good; and a
- * company added by name, resolved in the company register. The people of it the extension read on LinkedIn are on its
+ * terms ask for its logo), each with what the Candidate can do there: open its Company Dossier (the company's, shared
+ * by every Candidate, in the Profile's Work Pane: no Application is created, #1218), look for Enriched Contacts or
+ * prepare a Spontaneous Application (both in that Application), or set it aside for good; and a company added by name,
+ * resolved in the company register. The people of it the extension read on LinkedIn are on its
  * card, marked « LinkedIn » (#1164).
  */
 export function TargetCompanies({ profileId, companies }: { profileId: string; companies: TargetCompanyItem[] }) {
@@ -191,7 +191,9 @@ export function TargetCompanies({ profileId, companies }: { profileId: string; c
                   ) : null}
                 </div>
                 <div className="row-actions">
-                  {toApplication(t("targetCompanies.openDossier"), DOSSIER)}
+                  <Link className="button" href={routes.targetCompanyDossier(profileId, company.id)} aria-describedby={titleId}>
+                    {t("targetCompanies.openDossier")}
+                  </Link>
                   {toApplication(t("targetCompanies.findContacts"), CONTACTS)}
                   {toApplication(t(application ? "targetCompanies.seeApplication" : "targetCompanies.prepareApplication"), undefined, true)}
                   {confirming === company.id ? (

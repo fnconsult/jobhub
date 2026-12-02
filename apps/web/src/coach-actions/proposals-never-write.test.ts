@@ -5,6 +5,7 @@
  * documents) never see a write. Only its card's « Appliquer », the Candidate's own click, writes (coach-proposals).
  * A new proposing Coach Action must be listed in CALLS below, so that it is held to it too.
  */
+import type { CompanyDossierState } from "../company-dossiers";
 import { createSecretKey, randomBytes, randomUUID } from "node:crypto";
 import type { MasterCvContent } from "@jobhub/shared";
 import type { Pool } from "pg";
@@ -102,6 +103,25 @@ const CALLS: Record<string, (world: World) => Record<string, unknown>> = {
 };
 
 const RECORDER = { step: <T>(_step: unknown, run: () => Promise<T>) => run(), site: () => {} };
+
+
+/** A Company Dossier built, as every fixture's employer has one. */
+const builtDossier = {
+  status: "built",
+  dossier: {
+    source: "french_register",
+    reliability: "official",
+    employer: "Acme Industrie",
+    builtAt: new Date("2026-11-02T09:00:00Z"),
+    siren: "123456789",
+    name: "ACME INDUSTRIE",
+    financials: [],
+    executiveRoles: [],
+    suggestedContactRoles: ["hr_director"],
+    news: [],
+    newsSearched: true,
+  },
+} as const satisfies CompanyDossierState;
 
 describe.skipIf(!connectionString)("a Coach Action never writes: only the Candidate's « Appliquer » does (ADR-0077, needs Postgres: DATABASE_URL)", () => {
   let testAuth: TestAuth;
@@ -266,24 +286,11 @@ describe.skipIf(!connectionString)("a Coach Action never writes: only the Candid
       },
       // An Exchange kept on the Application, to answer (#1099): the feature flag on.
       exchanges: { on: () => true, exchanges: createExchanges(database, { cipher: () => cipher }) },
-      // A Company Dossier built, and one person found at its employer (ADR-0114).
+      // A Company Dossier built, the Application's employer's and the Target Companies' (ADR-0122), and one person found at its employer (ADR-0114).
       companyDossiers: {
-        get: async () => ({
-          status: "built",
-          dossier: {
-            source: "french_register",
-            reliability: "official",
-            employer: "Acme Industrie",
-            builtAt: new Date("2026-11-02T09:00:00Z"),
-            siren: "123456789",
-            name: "ACME INDUSTRIE",
-            financials: [],
-            executiveRoles: [],
-            suggestedContactRoles: ["hr_director"],
-            news: [],
-            newsSearched: true,
-          },
-        }),
+        // Older than 90 days: the Target Company's may be updated.
+        ofCompany: async () => ({ ...builtDossier, outdated: true }),
+        get: async () => builtDossier,
         confirmEmployer: write() as never,
       },
       enrichedContacts: {

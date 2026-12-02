@@ -92,6 +92,8 @@ export const routes = {
   jobDigests: "/job-digests",
   /** A Section of a Profile's page (ADR-0024); `profile` itself shows the first one there is. */
   profileSection: (id: string, section: ProfileSection) => `/profils/${id}/${section}`,
+  /** A Target Company's Company Dossier, in the Profile's Work Pane: the company's own, no Application's (ADR-0122, #1218). */
+  targetCompanyDossier: (profileId: string, companyId: string) => `/profils/${profileId}/entreprises-cibles/${encodeURIComponent(companyId)}`,
   editMasterCv: (id: string) => `/profils/${id}/cv`,
   masterCvVersions: (id: string) => `/profils/${id}/versions`,
   applications: "/candidatures",

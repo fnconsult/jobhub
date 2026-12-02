@@ -1,19 +1,30 @@
-import type { CompanyDossier, CompanyDossierState } from "@/company-dossiers";
+import type { CompanyDossierState } from "@/company-dossiers";
 import { ExternalLink } from "@/components/ExternalLink";
 import type { getServerT } from "@/i18n/server";
 import { BuildCompanyDossierButton, ConfirmEmployerForm } from "./CompanyDossierControls";
 
 type T = Awaited<ReturnType<typeof getServerT>>;
 
+/** Whose Company Dossier is shown: an Application's (its employer's), or a Profile's Target Company's, without any Application (ADR-0122). */
+export type DossierOf = { kind: "application"; id: string } | { kind: "target_company"; profileId: string; id: string };
+
+/** Where the dossier is built (again). */
+const buildUrlOf = (of: DossierOf) =>
+  of.kind === "application"
+    ? `/api/applications/${encodeURIComponent(of.id)}/company-dossier`
+    : `/api/profiles/${encodeURIComponent(of.profileId)}/target-companies/${encodeURIComponent(of.id)}/company-dossier`;
+
 /**
- * An Application's Company Dossier: how reliable it is, the employer's identity,
- * address and financials, the Suggested Contact Roles and its Company News. No person is named.
- * Before it is built: a button, or the form to name or confirm the employer.
+ * A Company Dossier, shared by every Candidate who looks at the company (ADR-0122, #1218): how reliable it is, the
+ * company's identity, address and financials, the Suggested Contact Roles and its Company News. No person is named.
+ * Older than 90 days, it says its date and offers « Mettre à jour »; while it is being built (for another Candidate, say),
+ * « Recherche en cours ». Before it is built: a button, or, for an Application, the form to name or confirm the employer.
  */
-export function CompanyDossierView(props: { applicationId: string; state: CompanyDossierState | null; t: T; locale: string }) {
-  const { applicationId, t, locale } = props;
+export function CompanyDossierView(props: { of: DossierOf; state: CompanyDossierState | null; t: T; locale: string }) {
+  const { of, t, locale } = props;
   const state = props.state ?? { status: "not_built" };
-  const nameEmployer = (presumedEmployer?: string) => (
+  const buildUrl = buildUrlOf(of);
+  const nameEmployer = (applicationId: string, presumedEmployer?: string) => (
     <ConfirmEmployerForm
       applicationId={applicationId}
       presumedEmployer={presumedEmployer}
@@ -22,20 +33,25 @@ export function CompanyDossierView(props: { applicationId: string; state: Compan
       submit={t(presumedEmployer ? "companyDossier.confirmEmployer" : "companyDossier.nameEmployer")}
     />
   );
+  const applicationId = of.kind === "application" ? of.id : null;
   return (
     <section className="stack company-dossier" aria-labelledby="company-dossier-title">
       <h2 id="company-dossier-title">{t("companyDossier.title")}</h2>
       {state.status === "not_built" ? (
         <>
-          <p>{t("companyDossier.intro")}</p>
-          <BuildCompanyDossierButton applicationId={applicationId} label={t("companyDossier.build")} />
+          <p>{t(of.kind === "application" ? "companyDossier.intro" : "companyDossier.targetIntro")}</p>
+          <BuildCompanyDossierButton url={buildUrl} label={t("companyDossier.build")} />
         </>
-      ) : state.status === "employer_unknown" ? (
+      ) : state.status === "building" ? (
+        <p className="notice" role="status">
+          {t("companyDossier.building")}
+        </p>
+      ) : state.status === "employer_unknown" && applicationId ? (
         <>
           <p>{t("companyDossier.employerUnknown")}</p>
-          {nameEmployer()}
+          {nameEmployer(applicationId)}
         </>
-      ) : state.status === "awaiting_confirmation" ? (
+      ) : state.status === "awaiting_confirmation" && applicationId ? (
         <>
           <p className="notice">
             {state.agency ? t("companyDossier.postedByAgency", { agency: state.agency }) : t("companyDossier.postedByAgencyUnnamed")}{" "}
@@ -47,16 +63,18 @@ export function CompanyDossierView(props: { applicationId: string; state: Compan
           </p>
           <p>{t("companyDossier.confirmBeforeLookup")}</p>
           {/* Only a name is prefilled: a description is a hint above, never the field's value. */}
-          {nameEmployer(state.presumedEmployer ?? undefined)}
+          {nameEmployer(applicationId, state.presumedEmployer ?? undefined)}
         </>
-      ) : (
-        <Dossier applicationId={applicationId} dossier={state.dossier} t={t} locale={locale} />
-      )}
+      ) : state.status === "built" ? (
+        <Dossier applicationId={applicationId} buildUrl={buildUrl} state={state} t={t} locale={locale} />
+      ) : null}
     </section>
   );
 }
 
-function Dossier({ applicationId, dossier, t, locale }: { applicationId: string; dossier: CompanyDossier; t: T; locale: string }) {
+function Dossier(props: { applicationId: string | null; buildUrl: string; state: Extract<CompanyDossierState, { status: "built" }>; t: T; locale: string }) {
+  const { applicationId, buildUrl, state, t, locale } = props;
+  const { dossier } = state;
   const money = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR", notation: "compact", maximumFractionDigits: 1 });
   const number = new Intl.NumberFormat(locale);
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "Europe/Paris" });
@@ -189,18 +207,31 @@ function Dossier({ applicationId, dossier, t, locale }: { applicationId: string;
         </>
       ) : null}
 
-      {dossier.source === "web" ? <p className="hint">{t("companyDossier.notInRegister")}</p> : null}
+      {dossier.source === "web" && applicationId ? <p className="hint">{t("companyDossier.notInRegister")}</p> : null}
       <p className="hint">{t("companyDossier.builtOn", { date: date.format(dossier.builtAt), employer: dossier.employer })}</p>
-      <BuildCompanyDossierButton applicationId={applicationId} label={t("companyDossier.rebuild")} />
-      <details>
-        <summary>{t("companyDossier.wrongEmployer")}</summary>
-        <ConfirmEmployerForm
-          applicationId={applicationId}
-          label={t("companyDossier.employerLabel")}
-          hint={t("companyDossier.employerHint")}
-          submit={t("companyDossier.nameEmployer")}
-        />
-      </details>
+      <p className="hint">{t("companyDossier.shared")}</p>
+      {state.building ? (
+        // Being built again (for another Candidate, say): nothing to launch meanwhile.
+        <p className="notice" role="status">
+          {t("companyDossier.building")}
+        </p>
+      ) : state.outdated ? (
+        <>
+          <p className="notice">{t("companyDossier.outdated", { date: date.format(dossier.builtAt) })}</p>
+          <BuildCompanyDossierButton url={buildUrl} label={t("companyDossier.rebuild")} />
+        </>
+      ) : null}
+      {applicationId ? (
+        <details>
+          <summary>{t("companyDossier.wrongEmployer")}</summary>
+          <ConfirmEmployerForm
+            applicationId={applicationId}
+            label={t("companyDossier.employerLabel")}
+            hint={t("companyDossier.employerHint")}
+            submit={t("companyDossier.nameEmployer")}
+          />
+        </details>
+      ) : null}
     </>
   );
 }

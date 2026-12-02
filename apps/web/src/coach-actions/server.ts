@@ -67,10 +67,10 @@ function shipped(): readonly CoachAction[] {
       tailoredDocuments: getTailoredDocuments(),
       tailoredCvs: getTailoredCvs(),
       // Reached when called: each is built on the Applications, as the reads are.
-      companyDossiers: { get: (candidateId, applicationId) => getCompanyDossiers().get(candidateId, applicationId) },
+      companyDossiers: { get: (candidateId, applicationId) => getCompanyDossiers().get(candidateId, applicationId), ofCompany: (company) => getCompanyDossiers().ofCompany(company) },
       enrichedContacts: { get: (candidateId, applicationId) => getEnrichedContacts().get(candidateId, applicationId) },
       coachReviews: { reviews: (candidateId, applicationId) => getHumanCoaches().reviews(candidateId, applicationId) },
-      // A Profile's Target Companies (#1157), their dossier and contacts those of their Spontaneous Application.
+      // A Profile's Target Companies (#1157): their dossier the company's (ADR-0122), their contacts their Spontaneous Application's.
       targetCompanies: { onProfile: (candidateId, profileId) => getTargetCompanies().onProfile(candidateId, profileId) },
       // …with the people of each the extension read on LinkedIn, on the Candidate's click (ADR-0119, #1164).
       linkedInContacts: { contactsOfTargetCompanies: (candidateId, ids) => getLinkedInReadings().contactsOfTargetCompanies(candidateId, ids) },
@@ -109,6 +109,7 @@ function shipped(): readonly CoachAction[] {
       companyDossiers: {
         get: (candidateId, applicationId) => getCompanyDossiers().get(candidateId, applicationId),
         confirmEmployer: (candidateId, applicationId, input) => getCompanyDossiers().confirmEmployer(candidateId, applicationId, input),
+        ofCompany: (company) => getCompanyDossiers().ofCompany(company),
       },
       enrichedContacts: {
         get: (candidateId, applicationId) => getEnrichedContacts().get(candidateId, applicationId),

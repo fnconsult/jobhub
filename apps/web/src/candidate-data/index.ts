@@ -130,6 +130,8 @@ export interface ExportedProfile {
 export interface ExportedTargetCompany {
   name: string;
   origin: "la_bonne_boite" | "candidate" | "search";
+  /** For one found by the Candidate's search (#1214): the source that gave it; null otherwise. */
+  searchSource: "la_bonne_boite" | "register" | null;
   hiringScore: number | null;
   city: string | null;
   activity: string | null;
@@ -775,7 +777,7 @@ export function createCandidateData(database: Pool, deps: CandidateDataDeps): Ca
       ),
       discoveryRunsOf(database, candidateId),
       grouped<Omit<ExportedTargetCompany, "headcount"> & { headcountMin: number | null; headcountMax: number | null }>(
-      `SELECT profile_id AS key, name, origin, hiring_score AS "hiringScore", city, activity, headcount_min AS "headcountMin", headcount_max AS "headcountMax",
+      `SELECT profile_id AS key, name, origin, search_source AS "searchSource", hiring_score AS "hiringScore", city, activity, headcount_min AS "headcountMin", headcount_max AS "headcountMax",
               added_at AS "addedAt", last_visited_at AS "lastVisitedAt",
               not_a_company_at AS "notACompanyAt", set_aside_at AS "setAsideAt"
          FROM target_company WHERE candidate_id = $1 ORDER BY added_at, id`,

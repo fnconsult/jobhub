@@ -11,7 +11,7 @@
  *
  * A Profile with no Sector, Subsector nor Domain cannot search: `criteria_required`, and the page asks for them; given
  * with `start`, they are saved into its Search Criteria from the version the Candidate saw (`basedOn`), as any change
- * of them, then the search starts. One search at a time per Profile, and one an hour (SEARCH_INTERVAL_MS): its sources
+ * of them, then the search starts. One search at a time per Profile, and one an hour (SEARCH_INTERVAL_MS), a failed one not counted: its sources
  * are free, so no Plan Quota is used, and this and the worker's 20 companies at most are the only bound. A search the
  * worker never answered within RUNNING_TIMEOUT_MS failed. Only the Profile's latest search is kept, and it goes with it.
  */
@@ -100,7 +100,10 @@ export function createTargetCompanySearches(database: Pick<Pool, "query">, deps:
   /** Why the Profile cannot search at `at`, its latest search being `last`; null when it can. */
   function refusal(last: Row | null, at: Date): StartTargetCompanySearchResult | null {
     if (!last || at.getTime() - last.requested_at.getTime() >= SEARCH_INTERVAL_MS) return null;
-    if (searchOf(last, at).status === "running") return { ok: false, error: "running" };
+    const status = searchOf(last, at).status;
+    // A search that failed (its sources unavailable, or never answered) added nothing: it may be asked again at once.
+    if (status === "failed") return null;
+    if (status === "running") return { ok: false, error: "running" };
     return { ok: false, error: "too_soon", retryAt: new Date(last.requested_at.getTime() + SEARCH_INTERVAL_MS) };
   }
 
@@ -124,14 +127,16 @@ export function createTargetCompanySearches(database: Pick<Pool, "query">, deps:
         }
       } else if (!hasIndustries(profile.searchCriteria)) return { ok: false, error: "criteria_required" };
 
-      // Claimed at once: a search started meanwhile, or within the hour, leaves nothing to claim.
+      // Claimed at once: a search started meanwhile, or one done within the hour, leaves nothing to claim; a failed one does.
       const before = await row(profileId);
       const { rows } = await database.query<Row>(
         `INSERT INTO target_company_search (profile_id, status, requested_at) VALUES ($1, 'running', $2)
          ON CONFLICT (profile_id) DO UPDATE SET status = 'running', added = NULL, requested_at = EXCLUDED.requested_at, finished_at = NULL
            WHERE target_company_search.requested_at <= $2::timestamptz - make_interval(secs => $3)
+              OR target_company_search.status = 'failed'
+              OR (target_company_search.status = 'running' AND target_company_search.requested_at <= $2::timestamptz - make_interval(secs => $4))
          RETURNING status, added, requested_at, finished_at`,
-        [profileId, at, SEARCH_INTERVAL_MS / 1000],
+        [profileId, at, SEARCH_INTERVAL_MS / 1000, RUNNING_TIMEOUT_MS / 1000],
       );
       const claimed = rows[0];
       if (!claimed) return refusal(await row(profileId), at) ?? { ok: false, error: "running" };

@@ -128,14 +128,25 @@ describe.skipIf(!connectionString)("The Candidate's search for Target Companies 
     expect(await searches.latest("candidate-1", profileId)).toMatchObject({ status: "done", added: 12 });
   });
 
-  it("says a search the worker never answered failed", async () => {
+  it("says a search the worker never answered failed, and lets the Candidate search again at once", async () => {
     const profileId = await newProfile("candidate-1");
     await searches.start("candidate-1", profileId);
 
     now = new Date(NOW.getTime() + RUNNING_TIMEOUT_MS);
 
     expect(await searches.latest("candidate-1", profileId)).toMatchObject({ status: "failed" });
-    expect(await searches.start("candidate-1", profileId)).toMatchObject({ ok: false, error: "too_soon" });
+    expect(await searches.start("candidate-1", profileId)).toMatchObject({ ok: true });
+  });
+
+  it("does not count a failed search against the hour: it added nothing", async () => {
+    const profileId = await newProfile("candidate-1");
+    await searches.start("candidate-1", profileId);
+    await searches.finish(profileId, { failed: "sources_unavailable" }, new Date(NOW.getTime() + 30_000));
+    now = new Date(NOW.getTime() + 60_000);
+
+    expect(await searches.start("candidate-1", profileId)).toMatchObject({ ok: true });
+    // Running again: a second click waits for it.
+    expect(await searches.start("candidate-1", profileId)).toEqual({ ok: false, error: "running" });
   });
 
   it("leaves the Candidate free to search again when the worker's queue could not take it", async () => {

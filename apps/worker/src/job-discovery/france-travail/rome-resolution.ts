@@ -14,8 +14,11 @@
  */
 import { romeCodesFor } from "./rome";
 
-/** How a title is searched for at La Bonne Boite: by ROME codes (and where they came from), or as free text. */
-export type RomeResolution = { by: "table" | "romeo"; codes: string[] } | { by: "job"; job: string };
+/**
+ * How a job is searched for at La Bonne Boite: by ROME codes (and where they came from: Jobbbox's table, ROMEO, or the
+ * jobs of a Profile's Domains, #1214), or a title as free text.
+ */
+export type RomeResolution = { by: "table" | "romeo" | "domains"; codes: string[] } | { by: "job"; job: string };
 
 /** ROMEO's answer for one title: the ROME codes it is sure enough of (maybe none), or why it could not answer. */
 export type RomePrediction = { ok: true; codes: string[]; calls: number } | { ok: false; reason: "refused" | "failed"; detail: string; calls: number };

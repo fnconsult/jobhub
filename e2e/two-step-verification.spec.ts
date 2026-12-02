@@ -179,7 +179,8 @@ test.describe("Two-step verification", () => {
       await page.getByRole("button", { name: fr.twoStep.secondStep.submit }).click();
       await expect(page.getByRole("alert").filter({ hasText: attempt < 4 ? fr.twoStep.secondStep.invalid : "Trop de codes erronés" })).toBeVisible();
     }
-    expect(await secondStepCalls()).toBe(before + 5);
+    // Each attempt is counted without being awaited (`record` in two-step-verification): the count is waited for.
+    await expect.poll(secondStepCalls).toBe(before + 5);
     const logged = await database.query(`SELECT * FROM external_api_usage WHERE provider = 'two_step_verification' ORDER BY id DESC LIMIT 5`);
     expect(JSON.stringify(logged.rows)).not.toContain(wrong);
 

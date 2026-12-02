@@ -98,7 +98,7 @@ describe("the Job Offer Summary, read with the fields when its task Playbook is 
     expect(system).toMatch(/sans nom de personne/);
   });
 
-  it("sends version 1 word for word as before the task Playbook, the skills in the offer's language since #1133: the built-in field rules, then its rules", async () => {
+  it("sends version 1 word for word as before the task Playbook, the skills in the offer's language since #1133, a plus marked and no company's years since #1210: the built-in field rules, then its rules", async () => {
     const { ai, claude } = setUp("{}");
 
     await readOfferFields(ai, { candidateId: "cand-1", jobOffer, reading });
@@ -114,6 +114,8 @@ Réponds uniquement par un objet JSON, sans texte autour :
 - "requiredExperienceYears" : le nombre minimal d'années d'expérience demandé.
 - Salaires en euros bruts annuels. N'invente rien : omets un champ que l'offre ne précise pas.
 - "skills" : écrites dans la langue de l'offre, avec ses mots (en anglais pour une offre en anglais), jamais traduites.
+- "skills" : une compétence que l'offre présente comme un plus (un plus, un atout, appréciée, souhaitée, pas indispensable, nice to have) est suivie de " (un plus)", " (a plus)" pour une offre en anglais.
+- "requiredExperienceYears" : seulement si l'offre demande au candidat un nombre d'années d'expérience écrit (en chiffres ou en lettres) ; omets-le sinon (« expérience confirmée » ou « senior » n'en sont pas). Jamais l'âge, l'ancienneté ou les années d'existence de l'entreprise, ni un chiffre lu hors de l'offre.
 - "summary" : deux ou trois phrases (400 caractères au plus) sur le poste, son périmètre et ce qui est attendu,
   écrites dans la langue de l'offre (en anglais pour une offre en anglais). Uniquement ce que l'offre dit, sans rien inventer
   ni juger, et sans nom de personne (recruteur, manager).
@@ -145,6 +147,9 @@ Réponds uniquement par un objet JSON, sans texte autour :
     expect(system).toMatch(/Salaires en euros bruts annuels/);
     // Read in the offer's language, its skills too: an English offer's are not written in French (#1133).
     expect(system).toMatch(/"skills" : écrites dans la langue de l'offre/);
+    // A plus is marked, and years are read only when the posting asks for a number of them (#1210).
+    expect(system).toMatch(/est suivie de " \(un plus\)"/);
+    expect(system).toMatch(/"requiredExperienceYears" : seulement si l'offre demande au candidat un nombre d'années.*Jamais l'âge, l'ancienneté/);
   });
 
   it("keeps a summary of the right shape, its spacing tidied, in the language it was written in", async () => {

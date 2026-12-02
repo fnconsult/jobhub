@@ -90,6 +90,8 @@ describe("reading a job page", () => {
     // LinkedIn's search view and its collections, with the posting open in the detail pane.
     "https://www.linkedin.com/jobs/search/?currentJobId=4012345678&keywords=operations&geoId=105015875",
     "https://www.linkedin.com/jobs/collections/recommended/?currentJobId=4012345678",
+    // Its search view's address since 2026 (#1210).
+    "https://www.linkedin.com/jobs/search-results/?currentJobId=4012345678&keywords=directeur%20programme",
     "https://fr.indeed.com/viewjob?jk=0123abcd",
     "https://uk.indeed.com/viewjob?jk=0123abcd",
     "https://www.indeed.co.uk/viewjob?jk=0123abcd",
@@ -191,6 +193,9 @@ describe("reading a job page", () => {
     const url = "https://www.linkedin.com/jobs/search/?currentJobId=4012345678&keywords=operations";
     expect(readJobPage(page({ url })).jobOffer?.source.url).toBe("https://www.linkedin.com/jobs/view/4012345678/");
     expect(readJobPage(page({ url: "https://www.linkedin.com/jobs/collections/recommended/?currentJobId=4012345678" })).jobOffer?.source.url).toBe(
+      "https://www.linkedin.com/jobs/view/4012345678/",
+    );
+    expect(readJobPage(page({ url: "https://www.linkedin.com/jobs/search-results/?currentJobId=4012345678&keywords=programme" })).jobOffer?.source.url).toBe(
       "https://www.linkedin.com/jobs/view/4012345678/",
     );
     // Its own page keeps its address.

@@ -43,8 +43,9 @@ export interface JobPage {
  */
 export const KNOWN_POSTING_PAGES: readonly RegExp[] = [
   /^https:\/\/([a-z]+\.)?linkedin\.com\/jobs\/view\//,
-  // LinkedIn's search view and collections, the posting open in the detail pane beside the results.
-  /^https:\/\/([a-z]+\.)?linkedin\.com\/jobs\/(search|collections)\/.*[?&]currentJobId=\d+/,
+  // LinkedIn's search view (`/jobs/search/`, and `/jobs/search-results/` since 2026, #1210) and collections, the posting
+  // open in the detail pane beside the results.
+  /^https:\/\/([a-z]+\.)?linkedin\.com\/jobs\/(search|search-results|collections)\/.*[?&]currentJobId=\d+/,
   /^https:\/\/([a-z]+\.)?indeed\.[a-z.]+\/(viewjob|rc\/clk|m\/viewjob)\b/,
   /^https:\/\/([a-z]+\.)?indeed\.[a-z.]+\/.*[?&]vjk=/,
   /^https:\/\/www\.welcometothejungle\.com\/[a-z-]+\/companies\/[^/]+\/jobs\/[^/?#]+/,
@@ -284,7 +285,7 @@ function fromJobPosting(posting: Json, page: PageSnapshot): CapturedJobOffer | n
 }
 
 /** LinkedIn's search view shows a posting by its id (`currentJobId`): the Job Offer keeps the posting's own address. */
-const LINKEDIN_RESULTS = /^(https:\/\/([a-z]+\.)?linkedin\.com)\/jobs\/(search|collections)\/.*[?&]currentJobId=(\d+)/;
+const LINKEDIN_RESULTS = /^(https:\/\/([a-z]+\.)?linkedin\.com)\/jobs\/(search|search-results|collections)\/.*[?&]currentJobId=(\d+)/;
 
 function postingUrl(url: string): string {
   const results = LINKEDIN_RESULTS.exec(url);

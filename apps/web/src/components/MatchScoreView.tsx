@@ -37,6 +37,7 @@ export function MatchScoreView({ matchScore, profileName, t, locale }: { matchSc
         <Criterion name={t("matchScore.criteria.skills")} status={skills.status} t={t}>
           {skills.covered.length > 0 ? <SkillList title={t("matchScore.covered")} skills={skills.covered} /> : null}
           {skills.missing.length > 0 ? <SkillList title={t("matchScore.missing")} skills={skills.missing} /> : null}
+          {skills.optional?.length ? <SkillList title={t("matchScore.optional")} skills={skills.optional} /> : null}
         </Criterion>
         <Criterion name={t("matchScore.criteria.seniority")} status={seniority.status} t={t}>
           {seniority.cvYears !== undefined && seniority.requiredYears !== undefined ? (

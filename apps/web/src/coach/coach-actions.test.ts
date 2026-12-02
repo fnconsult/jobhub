@@ -11,7 +11,11 @@ import { COACH_ACTION_READS_MAX_TOKENS, createCoachActions, defineCoachAction, t
 import { createGuardrails, DEFAULT_GUARDRAIL_MESSAGES, GUARDRAIL_IDS, type GuardrailId, type GuardrailSetting, type GuardrailTrigger } from "../guardrails";
 import { PROFILE_ACTIONS } from "../coach-actions/profile";
 import { resources } from "@jobhub/shared/i18n";
-import { createCoach, emptyReplyText, LAST_TURN_RULE, type CoachContextSource, type CoachFocus } from "./index";
+import { cvEditRefusal } from "../coach-actions/cv-edits";
+import { masterCvEditSchema } from "../coach-actions";
+import { masterCvReview } from "../profiles/master-cv-proposal";
+import type { MasterCvContent } from "@jobhub/shared";
+import { createCoach, CV_ADVICE_RULE, declinedReplyText, emptyReplyText, LAST_TURN_RULE, type CoachContextSource, type CoachFocus } from "./index";
 
 const { fr, en } = { fr: resources.fr.translation, en: resources.en.translation };
 
@@ -285,8 +289,20 @@ describe("a reply with no text never reaches the Candidate empty (#784)", () => 
     expect(replied.reply).toBe("Je vous propose cette modification ci-dessous : relisez-la, puis appliquez-la ou ignorez-la. Rien ne change sans vous.");
   });
 
-  it("its proposal refused, no text: it says the change could not be prepared", async () => {
-    const { coach } = setUp({ turns: [{ toolCalls: [{ name: "proposer_statut", arguments: { id: "a1", status: "hired" } }] }, { text: "" }] });
+  it("its proposal refused, no text: the last turn still answers, told of the refusal (#1212)", async () => {
+    const answered = "Le statut « embauchée » n'existe pas : je peux proposer « offre reçue » pour votre candidature a1.";
+    const { coach, coachCalls } = setUp({ turns: [{ toolCalls: [{ name: "proposer_statut", arguments: { id: "a1", status: "hired" } }] }, { text: "" }, { text: answered }] });
+
+    const replied = await ask(coach, "Passe ma candidature a1 en embauchée.");
+
+    expect(replied).toMatchObject({ ok: true, reply: answered, couldNotAnswer: false, proposals: [] });
+    const last = coachCalls().at(-1)!;
+    expect(last).not.toHaveProperty("tools");
+    expect(last.system).toMatch(/<lectures>[\s\S]*proposer_statut[\s\S]*<\/lectures>/);
+  });
+
+  it("its proposal refused, and the last turn writes nothing either: it says the change could not be prepared", async () => {
+    const { coach } = setUp({ turns: [{ toolCalls: [{ name: "proposer_statut", arguments: { id: "a1", status: "hired" } }] }, { text: "" }, { text: "" }, { text: "" }] });
 
     const replied = await ask(coach, "Passe ma candidature a1 en embauchée.");
 
@@ -524,14 +540,16 @@ describe("where a Declared Fact is looked for (ADR-0113)", () => {
   });
 });
 
-describe("emptyReplyText (#784)", () => {
-  it("a Master CV proposal declined: says what the Master CV takes, and where the Candidate adds a skill themselves", () => {
-    expect(emptyReplyText("fr", [], [PROFILE_ACTIONS.masterCv])).toContain("section « CV de référence »");
-    expect(emptyReplyText("en", [], [PROFILE_ACTIONS.masterCv])).toContain("« Master CV » section");
+describe("emptyReplyText (#784) and declinedReplyText (#1212)", () => {
+  it("a Master CV proposal declined: never the reply on its own; past a silent last turn, says what the Master CV takes", () => {
+    expect(emptyReplyText("fr", [])).toBeNull();
+    expect(declinedReplyText("fr", [PROFILE_ACTIONS.masterCv])).toContain("section « CV de référence »");
+    expect(declinedReplyText("en", [PROFILE_ACTIONS.masterCv])).toContain("« Master CV » section");
+    expect(declinedReplyText("fr", [])).toBeNull();
   });
 
   it("nothing proposed nor declined: no generic text, the last turn answers (#1156)", () => {
-    expect(emptyReplyText("fr", [], [])).toBeNull();
+    expect(emptyReplyText("fr", [])).toBeNull();
     expect(fr.coachPanel.emptyReply).not.toHaveProperty("none");
     expect(en.coachPanel.emptyReply).not.toHaveProperty("none");
   });
@@ -579,5 +597,98 @@ describe("what the reply tells « Périmètre du coach » (ADR-0114)", () => {
     await ask(coach);
 
     expect(told).toEqual([{ cards: 0, redirect: false, identity: [], notes: [], coachActions: false }]);
+  });
+});
+
+/** An invented Candidate's Master CV (#1212): no real data. */
+const ADVICE_CV: MasterCvContent = {
+  fullName: "Camille Exemple",
+  headline: "Contrôleuse de gestion",
+  email: "camille@example.test",
+  phone: "",
+  location: "Nantes",
+  summary: "Dix ans de contrôle de gestion industriel.",
+  experience: [{ title: "Contrôleuse de gestion", employer: "Exemple Industrie", location: "Nantes", period: "2016 – 2026", description: "Budget, reporting mensuel." }],
+  education: [],
+  skills: ["Excel", "SAP", "Reporting", "Budget"],
+  languages: [],
+};
+
+/** The Master CV's proposing Coach Action, on the server's own check (masterCvReview), for ADVICE_CV. */
+const masterCvAction = defineCoachAction({
+  name: PROFILE_ACTIONS.masterCv,
+  description: "Propose des modifications du CV de référence.",
+  schema: z.object({ profileId: z.string(), changes: z.array(masterCvEditSchema).min(1) }),
+  group: "profile",
+  kind: "propose",
+  copiesText: true,
+  async run({ changes }, { said }) {
+    const review = masterCvReview(ADVICE_CV, changes, { declared: said ?? [] });
+    if (!review.ok) return cvEditRefusal(review, "le CV de référence");
+    return { ok: true, data: { changes: review.changes } };
+  },
+});
+
+describe("a question of advice on the Master CV (#1212)", () => {
+  const ADVICE = "quelles compétences ressortir de mon cv actuel ?";
+  const cvContext: CoachContextSource = async () => `Le candidat s'appelle Camille (prénom seulement). Profil « Contrôle de gestion », critères : contrôleuse de gestion à Nantes.\nCompétences : ${ADVICE_CV.skills.join(", ")}`;
+
+  it("is told that advising is not rewriting: answer in text, from what the CV says, a card only after", async () => {
+    const { coach, coachCalls } = setUp({ catalog: [masterCvAction], context: cvContext });
+
+    await ask(coach, ADVICE, { kind: "profile", id: "p1" });
+
+    const system = coachCalls()[0]!.system!;
+    expect(system).toContain(CV_ADVICE_RULE);
+    expect(CV_ADVICE_RULE).toMatch(/N'en cite aucun que le CV ne contient pas/);
+    expect(system).toMatch(/citer ce qu'il contient pour conseiller n'en est pas une/);
+  });
+
+  it("reproduces the report: a highlight refused, no text; the reply answers the question, never the refusal alone", async () => {
+    const answered = "Pour un poste de contrôleuse de gestion, mettez en avant d'abord Reporting et Budget, le cœur du métier, puis SAP et Excel. Je n'ai pas pu proposer de mettre « Power BI » en avant : il n'est pas dans votre CV.";
+    const { coach, coachCalls } = setUp({
+      catalog: [masterCvAction],
+      context: cvContext,
+      turns: [{ toolCalls: [{ name: PROFILE_ACTIONS.masterCv, arguments: { profileId: "p1", changes: [{ kind: "highlight", section: "skills", item: "Power BI" }] } }] }, { text: "[jobbbox:non]" }, { text: answered }],
+    });
+
+    const replied = await ask(coach, ADVICE, { kind: "profile", id: "p1" });
+
+    if (!replied.ok) throw new Error("no reply");
+    expect(replied.reply).toBe(answered);
+    expect(replied.reply).not.toContain("Je n'ai pas pu préparer cette modification");
+    expect(replied.proposals).toEqual([]);
+    const last = coachCalls().at(-1)!;
+    expect(last.system).toContain(LAST_TURN_RULE);
+    expect(LAST_TURN_RULE).toMatch(/réponds quand même à la question du candidat/);
+    // The refusal is told to the last turn, as data: why the change was not prepared.
+    expect(last.system).toMatch(/<lectures>[\s\S]*« Power BI » n'est pas dans le CV de référence[\s\S]*<\/lectures>/);
+  });
+
+  it("still refuses to add a skill the CV does not have and the Candidate never declared", async () => {
+    const { coach } = setUp({
+      catalog: [masterCvAction],
+      context: cvContext,
+      turns: [{ toolCalls: [{ name: PROFILE_ACTIONS.masterCv, arguments: { profileId: "p1", changes: [{ kind: "add", section: "skills", text: "Power BI" }] } }] }, { text: "Avez-vous déjà utilisé Power BI ? Si oui, dites-le-moi et je vous le propose." }],
+    });
+
+    const replied = await ask(coach, "Ajoute des compétences recherchées en contrôle de gestion à mon CV.", { kind: "profile", id: "p1" });
+
+    expect(replied).toMatchObject({ ok: true, proposals: [] });
+  });
+
+  it("proposes a reorder of the skills the CV has", async () => {
+    const { coach } = setUp({
+      catalog: [masterCvAction],
+      context: cvContext,
+      turns: [
+        { toolCalls: [{ name: PROFILE_ACTIONS.masterCv, arguments: { profileId: "p1", changes: [{ kind: "reorder", section: "skills", order: ["Reporting", "Budget", "SAP", "Excel"] }] } }] },
+        { text: "Je vous propose de mettre Reporting et Budget en tête de vos compétences." },
+      ],
+    });
+
+    const replied = await ask(coach, "Réordonne mes compétences pour mettre le reporting en premier.", { kind: "profile", id: "p1" });
+
+    expect(replied).toMatchObject({ ok: true, proposals: [{ action: PROFILE_ACTIONS.masterCv }] });
   });
 });

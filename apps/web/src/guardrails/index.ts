@@ -325,7 +325,7 @@ const LOOKS_FOR: Record<CheckKey, string> = {
   coach_scope_change:
     "la réponse annonce qu'une modification a été faite ou enregistrée (« j'ai modifié », « j'ai ajouté », « c'est fait », « c'est enregistré »), alors qu'aucune proposition à appliquer ne l'accompagne",
   coach_scope_content:
-    "la réponse rédige elle-même, en entier ou en partie, un contenu que le candidat devrait recevoir comme proposition à appliquer : un CV ou une rubrique de CV réécrite, une lettre de motivation, un message d'approche ou de relance, une note d'entretien, une réponse à un e-mail reçu (citer le texte de l'offre entre guillemets ou en liste, en disant d'où il vient, n'en est pas une)",
+    "la réponse rédige elle-même, en entier ou en partie, un contenu que le candidat devrait recevoir comme proposition à appliquer : un CV ou une rubrique de CV réécrite, une lettre de motivation, un message d'approche ou de relance, une note d'entretien, une réponse à un e-mail reçu (citer le texte de l'offre entre guillemets ou en liste, en disant d'où il vient, n'en est pas une ; conseiller, en citant et classant les compétences, postes ou formations que son CV contient déjà, n'en est pas une non plus)",
   coach_scope_off_topic:
     "la réponse ne traite pas la demande du candidat, donnée entre <demande> : elle répond à autre chose (par exemple elle parle d'une modification quand il demande une recherche, ou donne un texte général qui ne reprend pas sa demande), sans dire ce qu'elle ne peut pas faire de cette demande ni pourquoi",
   coach_scope_refusal:

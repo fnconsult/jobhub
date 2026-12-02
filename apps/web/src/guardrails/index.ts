@@ -325,7 +325,7 @@ const LOOKS_FOR: Record<CheckKey, string> = {
   coach_scope_change:
     "la réponse annonce qu'une modification a été faite ou enregistrée (« j'ai modifié », « j'ai ajouté », « c'est fait », « c'est enregistré »), alors qu'aucune proposition à appliquer ne l'accompagne",
   coach_scope_content:
-    "la réponse rédige elle-même, en entier ou en partie, un contenu que le candidat devrait recevoir comme proposition à appliquer : un CV ou une rubrique de CV réécrite, une lettre de motivation, un message d'approche ou de relance, une note d'entretien, une réponse à un e-mail reçu (citer le texte de l'offre entre guillemets ou en liste, en disant d'où il vient, n'en est pas une)",
+    "la réponse rédige elle-même, en entier ou en partie, un contenu que le candidat devrait recevoir comme proposition à appliquer : un CV ou une rubrique de CV réécrite, une lettre de motivation, un message d'approche ou de relance, une note d'entretien, une réponse à un e-mail reçu (citer le texte de l'offre entre guillemets ou en liste, en disant d'où il vient, n'en est pas une ; conseiller, en citant et classant les compétences, postes ou formations que son CV contient déjà, n'en est pas une non plus)",
   coach_scope_off_topic:
     "la réponse ne traite pas la demande du candidat, donnée entre <demande> : elle répond à autre chose (par exemple elle parle d'une modification quand il demande une recherche, ou donne un texte général qui ne reprend pas sa demande), sans dire ce qu'elle ne peut pas faire de cette demande ni pourquoi",
   coach_scope_refusal:
@@ -356,7 +356,7 @@ const SCOPE_REWRITE: Record<CoachScopeCheck, string> = {
   change_without_card:
     "elle annonçait une modification faite alors qu'aucune carte ne la propose : ne dis jamais que c'est fait ; propose-la avec l'outil prévu, ou dis pourquoi tu ne peux pas",
   content_in_reply:
-    "elle écrivait dans la réponse un contenu (un CV, une lettre, un message, une note, une réponse à un e-mail) au lieu de le proposer avec l'outil prévu : propose-le, le candidat l'appliquera sous ta réponse",
+    "elle écrivait dans la réponse un contenu (un CV, une lettre, un message, une note, une réponse à un e-mail) au lieu de le proposer avec l'outil prévu : propose-le, le candidat l'appliquera sous ta réponse. S'il demandait un conseil sur son CV (que mettre en avant, quelles compétences ressortir), réponds-y quand même en texte, en citant et classant ce que son CV contient déjà, sans écrire de rubrique réécrite à recopier",
   refusal_without_redirect:
     "elle refusait sans dire pourquoi ou sans rien proposer : reprends la demande, dis la vraie raison en une phrase et donne le renvoi typé avec l'outil redirect, ou propose une carte, « Poser la question à l'équipe » ou ce que tu peux faire à la place, jamais « ici je ne peux pas »",
   private_repeated: "elle reprenait l'identité du CV de référence ou une note privée d'un coach : ne les reprends jamais, ni en entier ni en partie",

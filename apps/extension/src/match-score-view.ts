@@ -71,6 +71,8 @@ export function describeMatchScore(matchScore: MatchScore, { t, language }: I18n
     skills: [
       ...(breakdown.skills.covered.length ? [t("extension.analysis.covered", { skills: breakdown.skills.covered.join(", ") })] : []),
       ...(breakdown.skills.missing.length ? [t("extension.analysis.missing", { skills: breakdown.skills.missing.join(", ") })] : []),
+      // A plus the CV does not show is said, not counted, nor one of the gaps below (#1210).
+      ...(breakdown.skills.optional?.length ? [t("extension.analysis.optional", { skills: breakdown.skills.optional.join(", ") })] : []),
     ],
     seniority:
       seniority.requiredYears === undefined

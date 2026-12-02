@@ -139,12 +139,28 @@ test.describe("the AI Coach never writes without the Candidate's « Appliquer »
     expect(await versionsOf(id)).toEqual(before);
   });
 
-  test("the Beta's reply (#784): its Master CV proposal refused and no text written, the Candidate still reads why and where to add skills", async ({ browser }) => {
+  test("the Beta's reply (#784, #1212): its Master CV proposal refused and no text written, its Last turn still answers, never the refusal alone", async ({ browser }) => {
     const { page, id } = await withProfile(browser);
     await page.goto(`/profils/${id}/cv-de-reference`);
     const before = await versionsOf(id);
     // The pasted block holds figures the Master CV does not: the proposal is refused; the model then writes nothing.
     await send(page, `${PASTED}\nE2E_COACH_SILENT`, {
+      action: "propose_master_cv_changes",
+      args: { profileId: id, changes: [{ kind: "rephrase", section: "summary", text: PASTED.split("\n").slice(1).join("\n") }] },
+    });
+    const reply = conversation(page).locator(".chat-candidate + .chat-coach");
+    // What the fake's Last turn answers (fake-mistral.mjs, LAST_TURN_REPLY).
+    await expect(reply).toContainText("Dites-moi ce que vous voulez garder", { timeout: 30_000 });
+    await expect(reply).not.toContainText(fr.coachPanel.emptyReply.masterCvNotProposed);
+    await expect(conversation(page).locator(".coach-proposal-card")).toHaveCount(0);
+    expect(await versionsOf(id)).toEqual(before);
+  });
+
+  test("its Master CV proposal refused and its Last turn silent too: the Candidate reads why and where to add skills (#784, #1212)", async ({ browser }) => {
+    const { page, id } = await withProfile(browser);
+    await page.goto(`/profils/${id}/cv-de-reference`);
+    const before = await versionsOf(id);
+    await send(page, `${PASTED}\nE2E_COACH_SILENT_TWICE`, {
       action: "propose_master_cv_changes",
       args: { profileId: id, changes: [{ kind: "rephrase", section: "summary", text: PASTED.split("\n").slice(1).join("\n") }] },
     });

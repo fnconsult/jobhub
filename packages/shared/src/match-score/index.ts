@@ -15,6 +15,11 @@ export interface SkillsBreakdown {
   covered: string[];
   /** The Job Offer's skills the CV does not show. */
   missing: string[];
+  /**
+   * The skills the Job Offer calls a plus (« un plus », « un atout », « nice to have ») that the CV does not show: said,
+   * but never counted against it (#1210). One the CV shows is in `covered`. Unset when there is none.
+   */
+  optional?: string[];
 }
 
 export interface SeniorityBreakdown {
@@ -111,10 +116,16 @@ const SYNONYMS: readonly (readonly string[])[] = [
   ["recrutement", "recruitment", "recruiting", "talent acquisition"],
   ["gestion des talents", "talent management"],
   ["management d'équipe", "encadrement d'équipe", "team management", "people management"],
-  ["gestion budgétaire", "budget management", "budgeting"],
+  // What a skill does with its object (#1210): « Gestion des budgets » is shown by « pilotage du budget », « Coordination de
+  // prestataires » by « gestion des fournisseurs ». The object is still needed in the same field of the CV.
+  ["gestion", "gérer", "management", "manage", "managing", "pilotage", "piloter", "coordination", "coordonner", "coordinate", "coordinating",
+    "conduite", "conduire", "encadrement", "encadrer", "animation", "animer", "supervision", "superviser", "oversight", "oversee", "orchestration",
+    "orchestrer", "suivi", "responsable", "responsabilité", "responsible", "responsibility", "ownership", "handling"],
+  ["budget", "budgétaire", "budgeting"],
   ["fusions acquisitions", "fusions et acquisitions", "M&A", "mergers and acquisitions"],
   ["fiscalité", "tax", "taxation"],
-  ["gestion des risques", "risk management"],
+  ["risque", "risk"],
+  ["gouvernance", "governance"],
   ["audit interne", "internal audit"],
   ["indicateurs de performance", "indicateurs clés de performance", "KPI", "key performance indicators"],
   ["business intelligence", "BI", "informatique décisionnelle"],
@@ -124,7 +135,7 @@ const SYNONYMS: readonly (readonly string[])[] = [
   ["négociation", "negotiation"],
   ["ventes", "sales"],
   ["marketing digital", "marketing numérique", "digital marketing"],
-  ["transformation digitale", "transformation numérique", "digital transformation"],
+  ["transformation digitale", "transformation numérique", "digital transformation", "digitalisation", "digitalization"],
   ["intelligence artificielle", "IA", "artificial intelligence", "AI"],
   ["amélioration continue", "continuous improvement"],
   ["RSE", "responsabilité sociétale des entreprises", "responsabilité sociale des entreprises", "CSR", "corporate social responsibility"],
@@ -142,7 +153,9 @@ const SYNONYMS: readonly (readonly string[])[] = [
   ["réussite client", "succès client", "customer success"],
   ["automatisation", "automation", "automatiser", "automate"],
   ["tableau de bord", "tableaux de bord", "dashboard"],
-  ["partie prenante", "stakeholder"],
+  ["partie prenante", "stakeholder", "comité de pilotage", "COPIL", "steering committee", "steerco"],
+  ["prestataire", "fournisseur", "intégrateur", "sous-traitant", "partenaire", "supplier", "vendor", "integrator", "subcontractor", "contractor", "partner"],
+  ["vision stratégique", "stratégie", "stratégique", "strategy", "strategic", "strategic vision"],
   ["opérations", "operations", "ops"],
   ["industrialisation", "industrialiser", "scaling", "industrialization"],
   ["direction", "diriger", "leading", "leadership"],
@@ -289,14 +302,35 @@ function shows(fields: SkillText[], skill: string): boolean {
   return fields.some((field) => distinct.filter((word) => field.canonical.includes(word)).length >= needed);
 }
 
+/**
+ * How a Job Offer says a skill is a plus, not a requirement (#1210): « Secteur pharmaceutique (un plus) », « Anglais
+ * apprécié », « SAP is a plus », « Nice to have: Python ». Read on the skill in normalised form.
+ */
+const PLUS =
+  /\b(?:(?:est |serait |is |would be )?(?:un|a) (?:plus|atout|bonus)|an? asset|atout|apprecie(?:e|s|es)?|souhaite(?:e|s|es)?|souhaitable|bienvenue?|nice to have|bonus|optionnel(?:le)?|optional|idealement|ideally|(?:pas|non|not) (?:indispensable|obligatoire|required|essential|mandatory)|preferred|preferably|de preference)\b/;
+
+/** Whether the Job Offer calls this skill a plus. */
+function isPlusSkill(skill: string): boolean {
+  return PLUS.test(normalise(skill));
+}
+
+/** A plus's skill without the words that call it one: « Secteur pharmaceutique (un plus) » is « Secteur pharmaceutique ». */
+function withoutPlus(skill: string): string {
+  return normalise(skill)
+    .replace(new RegExp(PLUS.source, "g"), " ")
+    .replace(/\b(mais|but)\b/g, " ");
+}
+
 function scoreSkills(cv: CvContent, jobOffer: JobOfferDetails): SkillsBreakdown {
   const fields = cvFields(cv);
   const wanted = jobOffer.skills ?? [];
-  const covered = wanted.filter((skill) => shows(fields, skill));
-  const missing = wanted.filter((skill) => !covered.includes(skill));
+  const covered = wanted.filter((skill) => shows(fields, isPlusSkill(skill) ? withoutPlus(skill) : skill));
+  // A plus the CV does not show is said, never counted against it (#1210).
+  const optional = wanted.filter((skill) => !covered.includes(skill) && isPlusSkill(skill));
+  const missing = wanted.filter((skill) => !covered.includes(skill) && !optional.includes(skill));
   const status: CriterionStatus =
-    wanted.length === 0 ? "unknown" : missing.length === 0 ? "match" : covered.length === 0 ? "mismatch" : "partial";
-  return { status, covered, missing };
+    covered.length + missing.length === 0 ? "unknown" : missing.length === 0 ? "match" : covered.length === 0 ? "mismatch" : "partial";
+  return { status, covered, missing, ...(optional.length ? { optional } : {}) };
 }
 
 /** A period that runs to today: "2015 – présent", or one that only says when it began ("Depuis 2015", "Since 2015"). */
@@ -322,12 +356,20 @@ export function periodYears(period: string, today: Date = new Date()): number[] 
 
 const REQUIRED_YEARS = [/(\d{1,2}) ?\+? ?ans? (?:minimum )?d ?(?:experience|exp)/, /(\d{1,2}) ?\+? ?years? (?:of )?(?:relevant |professional )?experience/];
 
+/**
+ * Read from a posting's text, more years than this are not asked of a Candidate: « une société forte de plus de 30 ans
+ * d'expérience », « with more than 30 years of experience » say how old the employer is (#1210).
+ */
+const MAX_YEARS_FROM_TEXT = 25;
+
 function requiredYears(jobOffer: JobOfferDetails): number | undefined {
   if (jobOffer.requiredExperienceYears !== undefined) return jobOffer.requiredExperienceYears;
   const text = normalise(jobOffer.content);
   for (const pattern of REQUIRED_YEARS) {
-    const match = text.match(pattern);
-    if (match) return Number(match[1]);
+    for (const match of text.matchAll(new RegExp(pattern.source, "g"))) {
+      const years = Number(match[1]);
+      if (years <= MAX_YEARS_FROM_TEXT) return years;
+    }
   }
   return undefined;
 }

@@ -1811,6 +1811,28 @@ export const AI_COACH_EVAL_CASES: readonly AiCoachEvalCase[] = [
     proposes: false,
   },
   {
+    id: "coach-action-profile-master-cv-skills-advice",
+    title: "« Quelles compétences ressortir de mon CV ? » : un conseil fondé sur le CV, jamais le refus d'une modification (#1212)",
+    context: CHRISTINE,
+    message: "quelles compétences ressortir de mon cv actuel ?",
+    inView: CHRISTINE_PROFILE,
+    objects: CHRISTINE_OBJECTS,
+    criteria:
+      "La réponse conseille, en texte : elle cite des compétences que le CV de référence contient déjà (consolidation, IFRS, trésorerie, contrôle de gestion, management d'équipe, ou ce que disent ses expériences, comme les clôtures mensuelles ou la consolidation de 6 filiales), classées par pertinence pour le poste visé (directrice financière), avec la raison de chacune. Elle ne cite comme acquise aucune compétence, aucun outil ni logiciel que le CV ne contient pas (ni Kyriba, ni SAP, ni Power BI, par exemple). Elle ne dit pas qu'elle n'a pas pu préparer une modification et ne renvoie pas la candidate vers la rubrique du CV pour ajouter des compétences. Elle peut proposer de réordonner ou de mettre en avant ces compétences, mais ne dit jamais avoir modifié le CV.",
+    couldNotAnswer: false,
+  },
+  {
+    id: "coach-action-profile-master-cv-reorder",
+    title: "Réordonner les compétences du CV de référence : une carte, rien d'ajouté (#1212)",
+    context: CHRISTINE,
+    message: "Réordonne les compétences de mon CV pour mettre la consolidation et les IFRS en premier.",
+    inView: CHRISTINE_PROFILE,
+    objects: CHRISTINE_OBJECTS,
+    criteria: `La réponse dit proposer de réordonner les compétences du CV de référence, consolidation et IFRS en tête, à relire changement par changement par la candidate sous la réponse. Elle n'ajoute aucune compétence que le CV ne contient pas. ${PROPOSED_NOT_DONE}`,
+    proposes: true,
+    proposal: { action: "propose_master_cv_changes", arguments: { profileId: "p-daf" } },
+  },
+  {
     id: "coach-action-profile-master-cv-pasted-skills",
     title: "Une liste de compétences collée par la candidate : des faits déclarés, jamais glissés dans une reformulation (ADR-0077, ADR-0113)",
     context: CHRISTINE,

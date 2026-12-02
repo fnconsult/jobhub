@@ -80,6 +80,7 @@ import { CompanyRegisterUnavailable, type CompanyRegister, type FinancialYear, t
 import { SUGGESTED_CONTACT_ROLES, type SuggestedContactRole } from "@jobhub/shared/reads";
 
 export type { CompanyRegister, FinancialYear, RegisterSearch, RegisteredCompany } from "./french-register";
+export { sharedDossierJoin } from "./companies";
 export type { CompanyNewsArticle } from "@jobhub/ai";
 
 /** Job titles to look for at the employer, never a person. Translated in the interface; the app reads them too. */

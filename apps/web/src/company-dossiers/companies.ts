@@ -46,6 +46,14 @@ export function employerKeyOf(employer: string): string | null {
   return key ? `name:${key}` : null;
 }
 
+/**
+ * SQL joining the shared dossier (as `alias`, its company as `alias_company`) of the company `keyColumn` names, through
+ * its merge into its SIREN: for the reads that list many at once (the Data export, an Application's employer's website).
+ */
+export const sharedDossierJoin = (keyColumn: string, alias: string) =>
+  `LEFT JOIN company ${alias}_company ON ${alias}_company.company_key = ${keyColumn}
+   LEFT JOIN company_dossier_shared ${alias} ON ${alias}.company_key = COALESCE(${alias}_company.merged_into, ${keyColumn})`;
+
 /** The SIREN a company key holds, if it is one. */
 export const sirenOfKey = (key: string): string | null => /^siren:(\d{9})$/.exec(key)?.[1] ?? null;
 

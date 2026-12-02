@@ -11,6 +11,47 @@ const POSTING_PANE = ".jobs-search__job-details, .scaffold-layout__detail";
 /** The posting's title in LinkedIn's top card, in the detail pane of its search view or on a posting's own page. */
 const TOP_CARD_TITLE = ".job-details-jobs-unified-top-card__job-title, .jobs-unified-top-card__job-title";
 
+/** LinkedIn, where a posting is read without what the site shows around it (#1210). */
+const LINKEDIN = /(^|\.)linkedin\.com$/;
+/** A LinkedIn posting's description: what the employer wrote. */
+const LINKEDIN_DESCRIPTION = "#job-details, .jobs-description__content, .jobs-description-content__text";
+/**
+ * Who LinkedIn names beside a posting: its hiring team, a person's profile link. Never read with a posting (#1210):
+ * a Job Offer is shared, and its text goes to an AI.
+ */
+const LINKEDIN_PEOPLE = "[class*='people-who-can-help'], [class*='hirer-card'], .jobs-poster, a[href*='/in/'], .visually-hidden";
+/** More postings than this linked in a block, and it is the list of results, not the posting. */
+const POSTINGS_IN_ONE = 2;
+
+/**
+ * A LinkedIn posting as the extension reads it (#1210): its top card (title, employer, place, contract, workplace) and
+ * its description, never what LinkedIn shows below them (insights « Généré par Bing », « À propos de l'entreprise »,
+ * its employees' posts, other postings) nor who it names. A copy, not laid out: null off LinkedIn, or when the page has
+ * no description.
+ */
+export function linkedInPosting(document: Document): HTMLElement | null {
+  if (!LINKEDIN.test(document.location.hostname)) return null;
+  const description = document.querySelector<HTMLElement>(LINKEDIN_DESCRIPTION);
+  if (!description) return null;
+  // The posting's block: its pane, else the widest block around the description that is not the list of results.
+  let block: HTMLElement = description.closest<HTMLElement>(POSTING_PANE) ?? description;
+  if (block === description) {
+    for (let parent = block.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+      if (parent.querySelectorAll("a[href*='/jobs/view/']").length > POSTINGS_IN_ONE) break;
+      block = parent;
+    }
+  }
+  // The description's place in the block, followed in a copy, which keeps nothing after it.
+  const path: number[] = [];
+  for (let node: Element = description; node !== block; node = node.parentElement!) path.unshift([...node.parentElement!.children].indexOf(node));
+  const copy = block.cloneNode(true) as HTMLElement;
+  let kept: Element = copy;
+  for (const index of path) kept = kept.children[index]!;
+  for (let node: Element = kept; node !== copy; node = node.parentElement!) while (node.nextSibling) node.nextSibling.remove();
+  copy.querySelectorAll(LINKEDIN_PEOPLE).forEach((node) => node.remove());
+  return copy;
+}
+
 /** A `<header>` of the page itself (not one inside `<main>` or `<article>`, which heads the posting) is the site's banner. */
 function inBanner(element: Element): boolean {
   if (element.closest(BANNER)) return true;
@@ -51,7 +92,8 @@ export function pageText(element: HTMLElement, shown: boolean): string {
 
 /** What `readJobPage` needs from the page the person is viewing, read in their own browser (ADR-0002). */
 export function snapshotPage(document: Document): PageSnapshot {
-  const main = document.querySelector<HTMLElement>(POSTING_PANE) ?? document.querySelector<HTMLElement>(MAIN) ?? document.body;
+  const posting = linkedInPosting(document);
+  const main = posting ?? document.querySelector<HTMLElement>(POSTING_PANE) ?? document.querySelector<HTMLElement>(MAIN) ?? document.body;
   const view = document.defaultView;
   return {
     url: document.location.href,
@@ -59,6 +101,7 @@ export function snapshotPage(document: Document): PageSnapshot {
     heading: postingHeading(document),
     siteName: document.querySelector<HTMLMetaElement>("meta[property='og:site_name']")?.content ?? "",
     structuredData: [...document.querySelectorAll("script[type='application/ld+json']")].map((script) => script.textContent ?? ""),
-    text: main ? pageText(main, view ? pageShown(view) : true) : "",
+    // The copy of a LinkedIn posting is not laid out: read as such.
+    text: main ? pageText(main, posting ? false : view ? pageShown(view) : true) : "",
   };
 }

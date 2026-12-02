@@ -42,6 +42,9 @@ const fieldsRules = (reading: TaskInstructions | null) =>
     "- Salaires en euros bruts annuels. N'invente rien : omets un champ que l'offre ne précise pas.",
     // An offer's skills become the questions of a Tailored CV in its language: never translated here (#1133).
     `- "skills" : écrites dans la langue de l'offre, avec ses mots (en anglais pour une offre en anglais), jamais traduites.`,
+    // A plus is never a requirement, and a company's age is never the years asked of a Candidate (#1210).
+    `- "skills" : une compétence que l'offre présente comme un plus (un plus, un atout, appréciée, souhaitée, pas indispensable, nice to have) est suivie de " (un plus)", " (a plus)" pour une offre en anglais.`,
+    `- "requiredExperienceYears" : seulement si l'offre demande au candidat un nombre d'années d'expérience écrit (en chiffres ou en lettres) ; omets-le sinon (« expérience confirmée » ou « senior » n'en sont pas). Jamais l'âge, l'ancienneté ou les années d'existence de l'entreprise, ni un chiffre lu hors de l'offre.`,
     ...(reading ? [reading.text.trim()] : []),
   ].join("\n");
 

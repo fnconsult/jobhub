@@ -365,6 +365,7 @@ function matchScoreReasons({ breakdown }: MatchScore): string {
   return [
     skills.covered.length ? `compétences présentes : ${skills.covered.join(", ")}` : "",
     skills.missing.length ? `compétences manquantes : ${skills.missing.join(", ")}` : "",
+    skills.optional?.length ? `atouts de l'offre absents du CV, hors score : ${skills.optional.join(", ")}` : "",
     skills.covered.length + skills.missing.length === 0 ? `compétences ${VERDICT[skills.status]}` : "",
     `séniorité ${VERDICT[seniority.status]}${years.length ? ` (${years.join(", ")})` : ""}`,
     `lieu ${VERDICT[location.status]}`,

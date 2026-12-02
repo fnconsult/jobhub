@@ -18,6 +18,25 @@ const matchScore: MatchScore = {
 };
 
 describe("a Match Score, as the Guest reads it", () => {
+  it("says a plus the CV does not show apart, never among the gaps, and the experience as not specified when the offer gives no years (#1210)", () => {
+    const withPlus: MatchScore = {
+      ...matchScore,
+      breakdown: {
+        ...matchScore.breakdown,
+        skills: { status: "match", covered: ["Gouvernance"], missing: [], optional: ["Secteur pharmaceutique (un plus)"] },
+        seniority: { status: "unknown", cvYears: 19 },
+      },
+    };
+    const view = describeMatchScore(withPlus, createI18n("fr"));
+    const [skills, seniority] = view.criteria;
+    expect(skills).toMatchObject({
+      points: "40 / 40",
+      details: ["Présentes dans votre CV : Gouvernance", "Un plus pour l'offre, absent de votre CV (sans effet sur le score) : Secteur pharmaceutique (un plus)"],
+    });
+    expect(seniority).toMatchObject({ points: "non précisé", status: "Non précisé dans l'offre", details: [] });
+    expect(view.strengthsAndGaps.join(" ")).not.toContain("pharmaceutique");
+  });
+
   it("names every place and contract type wanted, any one of which is enough (ADR-0025)", () => {
     const several: MatchScore = {
       ...matchScore,

@@ -9,6 +9,10 @@ A score out of 100 that says how well a CV fits a job offer: skills, experience,
 
 The breakdown shows, criterion by criterion, what matches and what is missing. A criterion the job offer or your criteria say nothing about does not count; when too few criteria could be compared, the score is called partial.
 
-For skills, Jobbbox looks for each one in a single section of your CV (headline, summary, one experience, one skill or one language), in French or in English, leaving out words that say a level (fluent, strong experience…) and the order of the words. A skill described in a phrase counts as soon as the section uses two thirds of its words.
+For skills, Jobbbox looks for each one in a single section of your CV (headline, summary, one experience, one skill or one language), in French or in English, leaving out words that say a level (fluent, strong experience…) and the order of the words. A skill described in a phrase counts as soon as the section uses two thirds of its words. The same task in other words counts too: managing, steering, coordinating or overseeing budgets, risks or suppliers are alike, and so are contractors, integrators and partners, as long as the section names what is managed.
+
+A skill the job offer calls a plus (« a plus », « an asset », « nice to have », « not essential ») counts when your CV shows it; when it does not, it is listed apart and does not lower the score.
+
+Experience is compared only when the job offer asks for a number of years. Otherwise it is « Not stated in the offer » and does not count: the years the employer has been in business are never taken for the years it asks for.
 
 It is worked out with the profile's Master CV, and with your Tailored CV if you have one.

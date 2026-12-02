@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { CvContent, JobOfferDetails, SearchCriteria } from "../domain";
 import { criterionPoints, matchScoreReliability, scoreMatch, wantedValues, type MatchScore } from "./index";
+import {
+  HEAD_OF_BU_CV,
+  LINKEDIN_SURROUNDINGS,
+  PROGRAMME_DIRECTOR,
+  PROGRAMME_DIRECTOR_AS_CAPTURED,
+  PROGRAMME_DIRECTOR_DESCRIPTION,
+  PROGRAMME_DIRECTOR_SEARCH,
+} from "./programme-director.fixtures";
 
 const cv: CvContent = {
   fullName: "Marie Dupont",
@@ -226,6 +234,103 @@ describe("Match Score", () => {
         // The Directrice financière's CV: none of these skills.
         const { score } = scoreMatch({ cv, jobOffer: solutionOperations, searchCriteria: noPreference, today: new Date("2026-11-27") });
         expect(score).toBeLessThanOrEqual(15);
+      });
+    });
+    describe("a Directeur de Programme IT posting whose requirements a Head of BU's CV meets in other words (#1210)", () => {
+      const today = new Date("2026-12-02");
+      const scored = (jobOffer: JobOfferDetails, against: CvContent = HEAD_OF_BU_CV) =>
+        scoreMatch({ cv: against, jobOffer, searchCriteria: PROGRAMME_DIRECTOR_SEARCH, today });
+
+      it("keeps the years an AI read from a capture of the whole pane: such a Job Offer is read again once captured anew", () => {
+        // Captured before #1210, the Beta scored it 39: 4 skills in 11, and 0 / 20 for the employer's 30 years.
+        const { breakdown } = scored(PROGRAMME_DIRECTOR_AS_CAPTURED);
+        expect(breakdown.seniority).toEqual({ status: "mismatch", cvYears: 19, requiredYears: 30 });
+      });
+
+      it("covers each requirement the CV meets in its own words: budget, risks, stakeholders, suppliers, strategy, digital", () => {
+        const { score, breakdown } = scored(PROGRAMME_DIRECTOR);
+        expect(breakdown.skills.missing).toEqual([]);
+        expect(breakdown.skills.covered).toEqual(
+          expect.arrayContaining([
+            "Gestion des budgets",
+            "Gestion des risques",
+            "Coordination de parties prenantes",
+            "Coordination de prestataires / intégrateurs",
+            "Vision stratégique",
+            "Transformation numérique",
+          ]),
+        );
+        // Skills 40 / 40 and location 15 / 15; the experience is not specified, so it does not count.
+        expect(breakdown.seniority).toEqual({ status: "unknown", cvYears: 19 });
+        expect(score).toBe(100);
+      });
+
+      it("says a plus the CV does not show without counting it against it", () => {
+        const { breakdown } = scored(PROGRAMME_DIRECTOR);
+        expect(breakdown.skills.optional).toEqual(["Secteur pharmaceutique (un plus)"]);
+        expect(breakdown.skills.missing).not.toContain("Secteur pharmaceutique (un plus)");
+        expect(criterionPoints(breakdown, "skills")).toEqual({ earned: 40, possible: 40 });
+      });
+
+      it("counts a plus the CV shows among the skills it covers", () => {
+        const pharma = { ...HEAD_OF_BU_CV, skills: [...HEAD_OF_BU_CV.skills, "Secteur pharmaceutique"] };
+        const { breakdown } = scored(PROGRAMME_DIRECTOR, pharma);
+        expect(breakdown.skills.covered).toContain("Secteur pharmaceutique (un plus)");
+        expect(breakdown.skills.optional).toBeUndefined();
+      });
+
+      it.each([
+        ["SAP (un plus)"],
+        ["Allemand apprécié"],
+        ["Une connaissance de Python serait un atout"],
+        ["Nice to have: Kubernetes"],
+        ["Terraform is a plus"],
+        ["Expérience dans la pharma, pas indispensable"],
+      ])("reads %s as a plus", (skill) => {
+        const { breakdown } = scored({ ...PROGRAMME_DIRECTOR, skills: ["Gouvernance", skill] });
+        expect(breakdown.skills).toMatchObject({ status: "match", covered: ["Gouvernance"], missing: [], optional: [skill] });
+      });
+
+      it("never reads the employer's own years, in its text, as the years asked of the Candidate", () => {
+        const withoutYears = { ...PROGRAMME_DIRECTOR_AS_CAPTURED, requiredExperienceYears: undefined };
+        expect(scored(withoutYears).breakdown.seniority).toEqual({ status: "unknown", cvYears: 19 });
+        // Years a posting asks for are still read from its text.
+        const asked = { ...PROGRAMME_DIRECTOR, content: `${PROGRAMME_DIRECTOR_DESCRIPTION}\n15 ans d'expérience minimum.\n${LINKEDIN_SURROUNDINGS}` };
+        expect(scored(asked).breakdown.seniority).toEqual({ status: "match", cvYears: 19, requiredYears: 15 });
+      });
+
+      it("still scores a CV that does not fit it low: a finance director's, a chef's", () => {
+        expect(scored(PROGRAMME_DIRECTOR, cv).breakdown.skills.covered.length).toBeLessThanOrEqual(1);
+        const chef: CvContent = {
+          ...cv,
+          headline: "Chef de cuisine",
+          summary: "Cuisine gastronomique et gestion des stocks.",
+          experience: [{ title: "Chef de cuisine", employer: "Restaurant Fictif", location: "Lyon", period: "2010 – 2024", description: "Gestion d'une brigade de 12 cuisiniers, achats auprès des producteurs locaux, menus de saison." }],
+          skills: ["Cuisine", "HACCP"],
+        };
+        const { score, breakdown } = scoreMatch({ cv: chef, jobOffer: PROGRAMME_DIRECTOR, today });
+        expect(breakdown.skills.covered).toEqual([]);
+        expect(score).toBe(0);
+      });
+
+      it("does not cover an action alone, nor an object only another field names", () => {
+        expect(coverage("Gestion des budgets", "Gestion des stocks")).toBe("mismatch");
+        expect(coverage("Coordination de prestataires", "Coordination des équipes")).toBe("mismatch");
+        const spread = { ...cv, headline: "", summary: "", experience: [], skills: ["Pilotage", "Budget"] };
+        expect(scoreMatch({ cv: spread, jobOffer: { ...offer, skills: ["Gestion des budgets"] } }).breakdown.skills.status).toBe("mismatch");
+      });
+
+      it.each([
+        ["Gestion des budgets", "Pilotage budgétaire"],
+        ["Budget management", "Suivi du budget"],
+        ["Gestion des risques", "Risk management"],
+        ["Risk management", "Pilotage des risques"],
+        ["Coordination de prestataires / intégrateurs", "Gestion des fournisseurs et partenaires"],
+        ["Stakeholder management", "Animation des COPIL"],
+        ["Vision stratégique", "Définition de la stratégie"],
+        ["Transformation numérique", "Digitalisation des processus"],
+      ])("covers %s with a CV that says %s", (offerSkill, cvSkill) => {
+        expect(coverage(offerSkill, cvSkill)).toBe("match");
       });
     });
   });

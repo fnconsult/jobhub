@@ -99,6 +99,36 @@ describe.skipIf(!connectionString)("Job Offers (needs Postgres: DATABASE_URL)", 
     expect(again.ok && again.jobOffer.content).toBe(posting.content);
   });
 
+  it("replaces a LinkedIn posting's text captured with what LinkedIn shows around it, and reads it again (#1210)", async () => {
+    // Invented: the posting, then what the extension read under it until #1210 (the employer's years, its employees' posts).
+    const linkedIn = { source: { url: "https://www.linkedin.com/jobs/view/4100000077/" }, title: "Directeurs de Programme IT (H/F)", content: "Expérience confirmée en direction de programmes IT." };
+    const withSurroundings = `${linkedIn.content}\nInfos exclusives sur l'entreprise\nGénéré par Bing\nESN Fictive, with more than 30 years of experience.\nContenu populaire des employés\nDominique Inventé · Directrice de projet`;
+    const first = await jobOffers.capture({ ...linkedIn, content: withSurroundings });
+    if (!first.ok) throw new Error("fixture Job Offer refused");
+    await jobOffers.fillFromText(first.jobOffer.id, async () => ({ skills: ["Direction de programmes IT"], requiredExperienceYears: 30, summary: "Un programme." }) as never);
+
+    const again = await jobOffers.capture(linkedIn);
+
+    expect(again.ok && again.jobOffer).toEqual({ id: first.jobOffer.id, source: { url: linkedIn.source.url, name: "linkedin.com" }, title: linkedIn.title, content: linkedIn.content });
+    let reads = 0;
+    const read = await jobOffers.fillFromText(first.jobOffer.id, async () => (reads++, { skills: ["Direction de programmes IT"] }) as never);
+    expect(reads).toBe(1);
+    expect(read?.requiredExperienceYears).toBeUndefined();
+    // Captured again with what LinkedIn shows around it, by an older extension: what was read stays.
+    const older = await jobOffers.capture({ ...linkedIn, content: withSurroundings });
+    expect(older.ok && older.jobOffer.content).toBe(linkedIn.content);
+  });
+
+  it("never replaces another site's posting text, nor a LinkedIn one that holds nothing LinkedIn shows around it", async () => {
+    const linkedIn = { source: { url: "https://www.linkedin.com/jobs/view/4100000078/" }, title: "Acheteur", content: "Vous négociez avec nos fournisseurs." };
+    await jobOffers.capture(linkedIn);
+    const again = await jobOffers.capture({ ...linkedIn, content: "Vous négociez." });
+    expect(again.ok && again.jobOffer.content).toBe(linkedIn.content);
+    await jobOffers.capture({ ...posting, content: `${posting.content}\nÀ propos de l'entreprise` });
+    const other = await jobOffers.capture(posting);
+    expect(other.ok && other.jobOffer.content).toBe(`${posting.content}\nÀ propos de l'entreprise`);
+  });
+
   it("returns the same Job Offer when the same posting text is captured from another site", async () => {
     const first = await jobOffers.capture(posting);
     const elsewhere = await jobOffers.capture({

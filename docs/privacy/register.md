@@ -83,6 +83,15 @@ Every Tool of the catalog that receives personal data, or queries drawn from it,
 | Rights | Erased by the Guest at any time (« Effacer mes données maintenant », or by closing the browser). Jobbbox holds nothing of it to give or erase. |
 | Security | Readable only by the extension's own pages. |
 
+## LinkedIn captures read with what LinkedIn shows around the posting (#1210)
+
+_Added by #1210: a correction of what a Capture sends, no new processing._
+
+| | |
+| --- | --- |
+| What happened | Up to Extension Version 0.2.4, a Capture on LinkedIn (a Guest's or a Candidate's) read LinkedIn's whole detail pane, not only the posting: its hiring team (name, job title), « Infos exclusives… Généré par Bing », « À propos de l'entreprise » and « Contenu populaire des employés », whose posts name employees. That text was sent to Jobbbox, kept as the Job Offer's text (`job_offer.content`, shared by every Candidate who captures the posting; a Guest's alone forgotten within 24 hours) and sent with it to the `offer_analysis` AI provider (see « Guest session in the browser extension »). |
+| Since | Extension Version 0.2.5: on LinkedIn, the extension reads only the posting's top card (title, employer, place, contract, workplace) and its description, never what follows it, its hiring team nor any profile link (`linkedInPosting`, `apps/extension/src/page-snapshot.ts`). A LinkedIn Job Offer whose stored text holds those blocks has its text replaced by the next clean Capture of the posting, and what an AI read from it (skills, years, summary) is read again. One never captured again keeps its text until it is deleted: a purge of those rows is the product owner's decision. |
+
 ## Share capture in the Jobbbox app (#697, ADR-0076)
 
 | | |

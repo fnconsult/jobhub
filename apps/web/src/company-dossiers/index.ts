@@ -487,8 +487,11 @@ class BuildStopped extends Error {
   override name = "BuildStopped";
 }
 
-/** A dossier, and whether the Candidate stopped its build during the news search (its facts are then kept, without news). */
-type Built = { dossier: CompanyDossier; newsStopped: boolean };
+/**
+ * A dossier, and whether the Candidate stopped its build during the news search (its facts are then kept, without news);
+ * or the key of the SIREN the register matched, whose fresh dossier is read as it is (`known`).
+ */
+type Built = { dossier: CompanyDossier; newsStopped: boolean } | { known: string };
 
 export function createCompanyDossiers(
   database: Pool,
@@ -498,8 +501,14 @@ export function createCompanyDossiers(
     ai,
     now = () => new Date(),
     taskPlaybooks,
+    spontaneousApplications,
   }: {
     applications: Pick<Applications, "get">;
+    /**
+     * The company a Spontaneous Application is to (#409, the Target Companies'): it reads that company's dossier, before
+     * any build and by its key. Without it, a Spontaneous Application is read as any other.
+     */
+    spontaneousApplications?: { companyOf(applicationId: string): Promise<CompanyRef | null> };
     register: CompanyRegister;
     ai: AiLayer;
     now?: () => Date;
@@ -521,6 +530,12 @@ export function createCompanyDossiers(
   /** Older than DOSSIER_FRESH_DAYS, or built without its Company News: shown with its date and « Mettre à jour », built again on the next build. */
   const isOutdated = (dossier: CompanyDossier) => !dossier.newsSearched || now().getTime() - dossier.builtAt.getTime() > DOSSIER_FRESH_DAYS * 86_400_000;
 
+  /** Whether the company `key` (as kept, merges followed) has a fresh dossier: read as it is rather than built again. */
+  async function freshAt(key: string): Promise<boolean> {
+    const shared = await companies.dossierOf(await companies.canonical(key));
+    return !!shared && !isOutdated(dossierFrom(shared.dossier as unknown as StoredDossier, "", shared.builtAt));
+  }
+
   const builtState = (dossier: CompanyDossier, provenance: Provenance | null, building: boolean): CompanyDossierState => ({
     status: "built",
     dossier,
@@ -537,11 +552,8 @@ export function createCompanyDossiers(
     return building ? { status: "building" } : { status: "not_built" };
   }
 
-  /** Whether the Application is a Spontaneous Application (#409): its Job Offer is no posting. */
-  async function isSpontaneous(applicationId: string): Promise<boolean> {
-    const { rows } = await database.query(`SELECT 1 FROM application a JOIN job_offer o ON o.id = a.job_offer_id WHERE a.id = $1 AND o.spontaneous`, [applicationId]);
-    return rows.length > 0;
-  }
+  /** The company a Spontaneous Application (#409) is to, its Target Company's; null for any other Application. */
+  const spontaneousCompanyOf = (applicationId: string) => spontaneousApplications?.companyOf(applicationId) ?? Promise.resolve(null);
 
   /** The employer an Application's dossier is for: the one the Candidate confirmed, else its Job Offer's. */
   const employerOf = (row: Row | undefined, application: Application) => row?.confirmed_employer ?? application.jobOffer.employer ?? "";
@@ -554,8 +566,8 @@ export function createCompanyDossiers(
       const dossier = dossierFrom(row.dossier, row.dossier.employer, new Date(row.dossier.builtAt));
       return builtState(dossier, readProvenance(row.provenance), false);
     }
-    // A Spontaneous Application (#409) is no posting, so no agency's: it reads its company's dossier before any build.
-    const key = row?.company_key ?? (!row && application.jobOffer.employer && (await isSpontaneous(application.id)) ? employerKeyOf(application.jobOffer.employer) : null);
+    // A Spontaneous Application (#409) is no posting, so no agency's: it reads its Target Company's dossier before any build.
+    const key = row?.company_key ?? (!row ? ((await spontaneousCompanyOf(application.id))?.companyKey ?? null) : null);
     if (!key) return ownStateFrom(row);
     const state = await companyState(key, employerOf(row, application));
     if (state.status !== "built") return state.status === "not_built" ? ownStateFrom(row) : state;
@@ -610,6 +622,8 @@ export function createCompanyDossiers(
   async function dossierFor(candidateId: string, employer: string, recorder: ProvenanceRecorder, signal?: AbortSignal, siren?: string | null): Promise<Built | null> {
     const dossier = await companyDossierFor(candidateId, employer, recorder, signal, siren);
     if (!dossier) return null;
+    // The register gave a SIREN whose dossier is fresh (built for another name of it): read as it is, its news not searched again.
+    if (dossier.source === "french_register" && !siren && (await freshAt(`siren:${dossier.siren}`))) return { known: `siren:${dossier.siren}` };
     for (const page of pagesOf(dossier)) recorder.site(page);
     // The task Playbook's words, on the web-search provider it names (else the configured one).
     const run = await taskRun(taskPlaybooks, "company-news-search", ai);
@@ -687,14 +701,18 @@ export function createCompanyDossiers(
   ): Promise<{ key: string; building: boolean } | null> {
     if (!key0) return null;
     const key = await companies.canonical(key0);
-    const shared = await companies.dossierOf(key);
-    if (shared && !isOutdated(dossierFrom(shared.dossier as unknown as StoredDossier, employer, shared.builtAt))) return { key, building: false };
+    if (await freshAt(key)) return { key, building: false };
     const startedAt = now();
     if (!(await companies.startBuild(key, startedAt))) return { key, building: true };
     try {
       const recorder = record();
       const built = await dossierFor(candidateId, employer, recorder, signal, sirenOfKey(key));
       if (!built) return null;
+      if ("known" in built) {
+        // The name is now known as that SIREN: the next look at it reads its dossier with no lookup.
+        await companies.merge(key, built.known);
+        return { key: built.known, building: false };
+      }
       const { dossier } = built;
       const kept = dossier.source === "french_register" ? `siren:${dossier.siren}` : key;
       const name = dossier.source === "french_register" ? dossier.name : employer;
@@ -782,6 +800,12 @@ export function createCompanyDossiers(
           const outcome = await companyFor(candidateId, confirmed, record, options.signal);
           return saveRow(application, { company_key: outcome?.key ?? null });
         }
+        // A Spontaneous Application's company is its Target Company: no posting to read, the company known by its key.
+        const spontaneous = await spontaneousCompanyOf(applicationId);
+        if (spontaneous) {
+          const outcome = await companyFor(candidateId, spontaneous.name, record, options.signal, spontaneous.companyKey);
+          return saveRow(application, { company_key: outcome?.key ?? null });
+        }
         const reading = record();
         const { recruitingAgency, presumedEmployer } = await analyse(candidateId, application, reading);
         if (options.signal?.aborted) throw new BuildStopped();
@@ -832,9 +856,6 @@ export function createCompanyDossiers(
       return attempt(() => ofCompany(company), options, async (record) => {
         const outcome = await companyFor(candidateId, company.name, record, options.signal, company.companyKey);
         if (!outcome) return NOT_A_COMPANY;
-        // The company's name, as the Candidate's Spontaneous Application to it names its employer, reads it too.
-        const named = employerKeyOf(company.name);
-        if (named && sirenOfKey(outcome.key) && !sirenIn(company.name) && (await companies.canonical(named)) !== outcome.key) await companies.merge(named, outcome.key);
         return ofCompany(company);
       });
     },

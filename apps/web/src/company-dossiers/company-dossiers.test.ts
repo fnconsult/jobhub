@@ -8,6 +8,7 @@ import { connectionString, signInWithMagicLink, startTestAuth, type TestAuth } f
 import { consumptionOf } from "../consumption";
 import { createJobOffers, migrateJobOffers, type JobOffers } from "../job-offers";
 import { createProfiles, migrateProfiles } from "../profiles";
+import { createTargetCompanies, migrateTargetCompanies } from "../target-companies";
 import { servedTasks, taskAgent } from "../task-playbooks/test-support";
 import { CompanyRegisterUnavailable, type CompanyRegister, type RegisteredCompany } from "./french-register";
 import { createCompanyDossiers, dossierSites, migrateCompanyDossiers, type CompanyDossiers } from "./index";
@@ -1121,19 +1122,54 @@ describe.skipIf(!connectionString)("Company Dossiers (needs Postgres: DATABASE_U
       expect(await dossiers.ofCompany(ACME)).toMatchObject({ status: "built", outdated: false, dossier: { siren: "552100554" } });
       expect(await dossiers.buildForCompany(otherCandidateId, { companyKey: "siren:552100554", name: "Acme" })).toMatchObject({ ok: true, state: { dossier: { employer: "Acme" } } });
       await dossiers.build(otherCandidateId, await applicationFor({ employer: "Acme Industrie" }, otherCandidateId, otherProfileId));
-      expect(register.queries).toEqual(["552100554"]);
+      // The register tells the name's SIREN; its dossier is read as it is.
+      expect(register.queries).toEqual(["552100554", "Acme Industrie"]);
+      expect(newsQueries).toHaveLength(1);
       expect(await counted(otherCandidateId)).toBe(0);
       expect(await counted(candidateId)).toBe(1);
     });
 
-    it("shows a Spontaneous Application the dossier of its company without a build", async () => {
-      await dossiers.buildForCompany(candidateId, ACME);
-      const captured = await jobOffers.capture({ title: "DAF", content: `Candidature spontanée : DAF chez ACME INDUSTRIE. ${Math.random()}`, employer: "ACME INDUSTRIE" }, "candidate", { spontaneous: true });
-      if (!captured.ok) throw new Error("fixture Job Offer refused");
-      const saved = await applications.save(otherCandidateId, { jobOfferId: captured.jobOffer.id, profileId: otherProfileId });
-      if (!saved.ok) throw new Error("fixture Application refused");
+    it("shows a Spontaneous Application the dossier of its Target Company without a build, by the company's key, never another of its name", async () => {
+      const database = db();
+      await migrateTargetCompanies(database);
+      // A small company shares the Target Company's registered name: the name alone would not tell them apart.
+      register.companies = [smallHomonym, acme];
+      const targets = createTargetCompanies(database, { jobOffers, applications });
+      await targets.refresh(otherCandidateId, otherProfileId, { key: "k", companies: [{ siret: "81400000100012", name: "ACME INDUSTRIE", hiringScore: 50 }] }, new Date());
+      const [target] = await targets.list(otherProfileId);
+      const withTargets = createCompanyDossiers(database, { applications, register, ai, spontaneousApplications: { companyOf: (id) => targets.ofSpontaneousApplication(id) } });
+      await withTargets.buildForCompany(candidateId, { companyKey: "siren:814000001", name: "ACME INDUSTRIE" });
+      register.queries.length = 0;
+      const prepared = await targets.prepareSpontaneousApplication(otherCandidateId, otherProfileId, target!.id);
+      if (!prepared.ok) throw new Error("fixture Spontaneous Application refused");
+      const analysed = mistral.calls.length;
 
-      expect(await dossiers.get(otherCandidateId, saved.application.id)).toMatchObject({ status: "built", dossier: { siren: "552100554" } });
+      expect(await withTargets.get(otherCandidateId, prepared.applicationId)).toMatchObject({ status: "built", dossier: { siren: "814000001", employer: "ACME INDUSTRIE" } });
+      // Built again from it: its Target Company's, the offer not read (no posting, no agency).
+      await age(91);
+      expect(await withTargets.build(otherCandidateId, prepared.applicationId)).toMatchObject({ ok: true, state: { status: "built", outdated: false, dossier: { siren: "814000001" } } });
+      expect(register.queries).toEqual(["814000001"]);
+      expect(mistral.calls).toHaveLength(analysed);
+      // An Application at « Acme Industrie » is the large company's, as the register matches the name.
+      expect(await withTargets.build(candidateId, await applicationFor({ employer: "Acme Industrie" }))).toMatchObject({ ok: true, state: { dossier: { siren: "552100554" } } });
+    });
+
+    it("reads the fresh dossier of the SIREN a name is matched to in the register, its news not searched again", async () => {
+      await dossiers.buildForCompany(candidateId, ACME);
+      const [built] = (await db().query<{ built_at: Date }>(`SELECT built_at FROM company_dossier_shared`)).rows;
+      const theirs = await applicationFor({ employer: "Acme Industrie" }, otherCandidateId, otherProfileId);
+
+      const result = await dossiers.build(otherCandidateId, theirs);
+
+      expect(result).toMatchObject({ ok: true, state: { status: "built", dossier: { siren: "552100554", employer: "Acme Industrie" } } });
+      expect(register.queries).toEqual(["552100554", "Acme Industrie"]);
+      expect(newsQueries).toHaveLength(1);
+      expect(perplexity.queries).toEqual([]);
+      expect((await db().query(`SELECT built_at FROM company_dossier_shared`)).rows).toEqual([{ built_at: built!.built_at }]);
+      expect(await counted(otherCandidateId)).toBe(0);
+      // Its name is now known as that SIREN: the next one reads it with no lookup at all.
+      await dossiers.build(otherCandidateId, await applicationFor({ employer: "ACME INDUSTRIE" }, otherCandidateId, otherProfileId));
+      expect(register.queries).toEqual(["552100554", "Acme Industrie"]);
     });
 
     it("is not_a_company for a Target Company whose SIREN the register does not list", async () => {

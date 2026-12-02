@@ -15,6 +15,7 @@
  *   await targets.setAside(candidateId, profileId, id);             // for good: La Bonne Boite never brings it back
  *   await targets.onProfile(candidateId, profileId);                // as the Profile's page shows them (#409), with the Job Offers found there
  *   await targets.find(candidateId, profileId, id);                 // one shown on the Profile's page, or null (its Company Dossier is the company's, #1218)
+ *   await targets.ofSpontaneousApplication(applicationId);           // { companyKey, name } of the company a Spontaneous Application is to, or null
  *   await targets.prepareSpontaneousApplication(candidateId, profileId, id); // { ok, applicationId }: its contacts and documents
  *   await webSearchableName(register, company);                     // { name } a web search may carry, else { refused } (ADR-0007)
  *
@@ -136,6 +137,12 @@ export interface TargetCompanies extends TargetCompanyStore {
    * the Candidate's or the company is not one shown.
    */
   find(candidateId: string, profileId: string, id: string): Promise<TargetCompany | null>;
+  /**
+   * The company a Spontaneous Application is to (#409), by its key and name: the Company Dossier it reads, its Target
+   * Company's (ADR-0122), never another company of the same name. Null for any other Application. The caller has
+   * checked the Application is the Candidate's.
+   */
+  ofSpontaneousApplication(applicationId: string): Promise<{ companyKey: string; name: string } | null>;
   /**
    * The Candidate's Spontaneous Application to one of the Profile's Target Companies, prepared the first time
    * (« À postuler »): an Application with the Profile, on a Job Offer that is no posting, for the Profile's job
@@ -332,6 +339,15 @@ export function createTargetCompanies(database: Pick<Pool, "query" | "connect">,
       if (!UUID.test(id) || !(await owns(candidateId, profileId))) return null;
       const row = (await shown(profileId, id))[0];
       return row ? companyOf(row) : null;
+    },
+
+    async ofSpontaneousApplication(applicationId) {
+      if (!UUID.test(applicationId)) return null;
+      const { rows } = await database.query<{ company_key: string; name: string }>(
+        `SELECT company_key, name FROM target_company WHERE spontaneous_application_id = $1 ORDER BY added_at LIMIT 1`,
+        [applicationId],
+      );
+      return rows[0] ? { companyKey: rows[0].company_key, name: rows[0].name } : null;
     },
 
     async prepareSpontaneousApplication(candidateId, profileId, id) {

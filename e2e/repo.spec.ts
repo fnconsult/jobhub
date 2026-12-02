@@ -281,3 +281,54 @@ test.describe("The Order page's terms are in the glossary (issue #512)", () => {
     expect(withdrawal).not.toMatch(/refunds everything paid for it in full/);
   });
 });
+
+// Issue #1218: the code, the privacy register and the Data export cited ADR-0122 while it was only a draft in a comment
+// of #1216. A decision cited anywhere in the repository is one on record.
+test.describe("Every ADR cited is committed", () => {
+  test("each ADR-NNNN named in a tracked file has its file in docs/adr", () => {
+    const committed = new Set(readdirSync("docs/adr").map((file) => /^(\d{4})-/.exec(file)?.[1]).filter(Boolean));
+    const files = spawnSync("git", ["ls-files", "-z"], { encoding: "utf8" }).stdout.split("\0");
+    const missing = new Map<string, string[]>();
+    for (const file of files.filter((name) => /\.(ts|tsx|js|mjs|cjs|md|json|ya?ml|sql|css|sh)$/.test(name))) {
+      for (const [, number] of read(file).matchAll(/\bADR-(\d{4})\b/g)) {
+        if (!committed.has(number!)) missing.set(number!, [...(missing.get(number!) ?? []), file]);
+      }
+    }
+    expect(Object.fromEntries(missing), "ADRs cited but not in docs/adr").toEqual({});
+  });
+});
+
+// Issue #1218 (ADR-0122): the Company Dossier is the company's, shared by every Candidate; a Target Company's opens
+// without any Application.
+test.describe("The shared Company Dossier is documented (issue #1218)", () => {
+  const entry = (glossary: string, term: string) => new RegExp(`^\\*\\*${term}\\*\\*:\\n([^\\n]+)`, "m").exec(glossary)?.[1];
+
+  test("the glossary's Company Dossier is kept by company, shared, fresh for 90 days, built once at a time", () => {
+    const dossier = entry(read("CONTEXT.md"), "Company Dossier");
+    expect(dossier, "the Company Dossier entry").toMatch(/ADR-0122/);
+    expect(dossier).toMatch(/shared by every Candidate/);
+    expect(dossier).toContain("`siren:<SIREN>`");
+    expect(dossier).toContain("`name:<nameKey>`");
+    expect(dossier).toMatch(/merged into/);
+    expect(dossier).toMatch(/90 days/);
+    expect(dossier).toContain("« Mettre à jour le dossier »");
+    expect(dossier).toContain("« Recherche en cours »");
+    expect(dossier).not.toMatch(/Built only for a confirmed employer/);
+  });
+
+  test("the glossary's Target Company opens its dossier in the Profile's Work Pane, with no Application", () => {
+    const target = entry(read("CONTEXT.md"), "Target Company");
+    expect(target, "the Target Company entry").toMatch(/Work Pane/);
+    expect(target).toMatch(/without creating or opening (an|any) Application/);
+  });
+
+  test("ADR-0122 is committed and amends ADR-0015", () => {
+    const [file] = readdirSync("docs/adr").filter((name) => name.startsWith("0122-"));
+    expect(file, "ADR-0122").toBeDefined();
+    const adr = read(`docs/adr/${file}`);
+    expect(adr).toMatch(/Amends ADR-0015/);
+    for (const term of ["company_dossier_shared", "90 days", "« Recherche en cours »", "#1218", "#1219", "#1217"]) expect(adr).toContain(term);
+    const [enriched] = readdirSync("docs/adr").filter((name) => name.startsWith("0015-"));
+    expect(read(`docs/adr/${enriched}`)).toMatch(/## Amended by ADR-0122/);
+  });
+});

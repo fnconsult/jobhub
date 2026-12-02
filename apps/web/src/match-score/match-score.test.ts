@@ -257,7 +257,8 @@ describe.skipIf(!connectionString)("Match Scoring (needs Postgres: DATABASE_URL)
     it("does not read the text when it could not change the score: every criterion the CV can compare is known", async () => {
       const captured = await jobOffers.capture({
         title: "DAF H/F",
-        content: "DAF. 30 ans d'expérience.",
+        // 25 years: more, read in a posting's text, are an employer's age, never asked of a Candidate (#1210).
+        content: "DAF. 25 ans d'expérience.",
         location: "Paris",
         skills: ["Power BI"],
       });
@@ -267,7 +268,8 @@ describe.skipIf(!connectionString)("Match Scoring (needs Postgres: DATABASE_URL)
       // A Guest without Search Criteria: salary and contract type have nothing to compare with.
       const result = await reading.score(null, { jobOfferId: captured.jobOffer.id, cv: masterCv });
 
-      expect(result).toMatchObject({ ok: true, matchScore: { score: 0 } });
+      // Skills 0 / 40, 19 years for 25 asked 10 / 20, Lyon for Paris 0 / 15.
+      expect(result).toMatchObject({ ok: true, matchScore: { score: 13 } });
       expect(reads).toEqual([]);
     });
 

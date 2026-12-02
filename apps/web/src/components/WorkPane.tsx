@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { HelpArticle } from "@/coach-help";
 import { CoachMemoryView } from "@/components/CoachMemory";
+import { ColumnHead } from "@/components/ColumnHead";
 import { OpenInHelpCentre } from "@/components/CoachHelp";
 import { WatchVideo } from "@/components/WatchVideo";
 import { HelpArticleText } from "@/components/HelpArticleText";
@@ -113,16 +114,9 @@ export function WorkPane() {
     <aside className={PANE_CLASS} aria-labelledby={titleId} onKeyDown={onKeyDown}>
       {/* Its left edge widens it, as the side panel's does (#932). */}
       {beside ? <PanelResizeHandle spec={WORK_PANE_WIDTH} label={t("conversationFirst.resize")} /> : null}
-      <div className="work-pane-head">
-        <h2 id={titleId} ref={title} tabIndex={-1}>
-          <ItemTitle item={shown.item} />
-        </h2>
+      <ColumnHead className="work-pane-head" title={<ItemTitle item={shown.item} />} titleId={titleId} headingRef={title} onClose={() => close()}>
         {shown.item.kind === "help" ? <AskCoach article={shown.item.article} /> : null}
-        <button className={buttonClass({ variant: "quiet" })} type="button" onClick={() => close()}>
-          <Icons.close />
-          {t("conversationFirst.close")}
-        </button>
-      </div>
+      </ColumnHead>
       {/* Scrolls with the keyboard too, when an article is longer than the pane and holds nothing to focus. */}
       <div key={shown.opening} className="work-pane-body" tabIndex={0}>
         <ItemBody item={shown.item} version={version} close={close} heading={title} setSlot={setSlot} />

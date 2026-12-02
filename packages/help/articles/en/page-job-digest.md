@@ -14,6 +14,6 @@ The activity shows the page's history: the Job Digest, its Match Scores computed
 
 A job offer or the settings open beside the conversation, without hiding it: save a job offer to follow it in your applications. « Close » or the Escape key closes them.
 
-On a phone, the conversation takes the whole screen. « Fiche » opens the panel over it, full screen, the other views are under « … », and a job offer opens full screen too: « Close » or « Close the panel » closes them and brings you back to the conversation.
+On a phone, the conversation takes the whole screen. « Fiche » opens the panel over it, full screen, the other views are under « … », and a job offer opens full screen too: « Close » closes them and brings you back to the conversation.
 
 In the Jobbbox app (iPhone, iPad, Android), a Job Digest's page shows its profile, the day it was sent and its job offers, closest to your master CV first, above its conversation. Tap a job offer to open it: its Match Score against the profile, a button explaining the score detailing each criterion, its summary and its text. « Follow » creates its application with this profile; once followed, « See the application » opens it. « Set aside » takes it out of your « Offers to handle », with a reason if you wish, and « Undo » goes back on it; a job offer set aside keeps « Go back on this choice ».

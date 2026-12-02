@@ -1259,7 +1259,9 @@ button.coach-panel-badge:hover {
   position: relative;
 }
 
-.work-pane-head {
+/* A column's head (#1206, ColumnHead): the Work Pane's and the side panel's, one layout. Its name, its actions and ✕
+   « Fermer » on the card's padding, a hairline under it across the whole card, fixed above what scrolls. */
+.column-head {
   display: flex;
   flex: none;
   flex-wrap: wrap;
@@ -1271,7 +1273,7 @@ button.coach-panel-badge:hover {
 
 /* A column's head names what it shows, at the size of a panel's heading rather than a page's (the lead step, under h3):
    the content below it is what the Candidate came for. Shared by the Work Pane and the side panel. */
-:is(.work-pane-head, .fiche-head) h2 {
+.column-head h2 {
   flex: 1;
   min-width: 0;
   margin: 0;
@@ -1281,16 +1283,16 @@ button.coach-panel-badge:hover {
   overflow-wrap: anywhere;
 }
 
-.work-pane-head h2:focus {
+.column-head h2:focus {
   outline: none;
 }
 
-.work-pane-head h2:focus-visible {
+.column-head h2:focus-visible {
   outline: 3px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
 
-.work-pane-head .icon {
+.column-head .icon {
   width: 1.125em;
   height: 1.125em;
 }
@@ -1307,15 +1309,15 @@ button.coach-panel-badge:hover {
   padding-block: var(--space-2);
 }
 
-/* Its ✕ and its actions, and the Fiche's ✕ on a phone, reach the 44px target floor of the Candidate's pages (ADR-0009). */
-:is(.work-pane-head, .fiche-head) .ds-button {
+/* Its ✕ and its actions reach the 44px target floor of the Candidate's pages (ADR-0009). */
+.column-head .ds-button {
   min-height: var(--control-height);
 }
 
 /* Beside the conversation the 44px target spills over the head's padding rather than setting its height: the head stays
    a slim row, its ✕ centred on the title's line. */
 @media (width >= 64rem) {
-  :is(.work-pane-head, .fiche-head) .ds-button {
+  .column-head .ds-button {
     margin-block: calc(-1 * var(--space-2));
   }
 }
@@ -1730,20 +1732,6 @@ button.coach-panel-badge:hover {
   gap: 0;
 }
 
-/* Its head, above what scrolls: the view's name and ✕, on the panel's own padding (none beside the conversation, where the
-   panel has no frame of its own). */
-.side-panel > .fiche-head {
-  margin-inline: 0;
-  padding-inline: var(--space-4);
-}
-
-@media (width >= 64rem) {
-  .side-panel > .fiche-head {
-    padding-inline: 0;
-    padding-top: var(--space-2);
-  }
-}
-
 .panel-section {
   display: flex;
   flex-direction: column;
@@ -1887,20 +1875,7 @@ button.coach-panel-badge:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* The Fiche, and the Activité column, have no frame of their own beside the conversation: their cards are (the
-     prototype's, #586). */
-  .fiche {
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
-
-  /* Its rows' hover background bleeds half a rem past their text (.side-panel .fiche-links a): the body reaches that far
-     too, so it never scrolls sideways for it. */
-  .fiche-body {
-    padding: 0 var(--space-2);
-    margin-inline: calc(-1 * var(--space-2));
-  }
+  /* The side panel is a card beside the conversation, as the Work Pane is (#1206): the same frame, head and padding. */
 }
 
 /* The Context bar (#607), at the head of Activité: since #980 a section as an agent harness's context view, « 18 %
@@ -2131,38 +2106,8 @@ button.coach-panel-badge:hover {
   }
 
   .fiche-body {
-    padding-top: 0;
     padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
   }
-}
-
-.fiche-head {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  flex: none;
-  gap: var(--space-2);
-  align-items: center;
-  padding: var(--space-1) 0;
-  margin-inline: calc(-1 * var(--space-2));
-  padding-inline: var(--space-2);
-  background: var(--color-background);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.fiche-head h2:focus {
-  outline: none;
-}
-
-.fiche-head h2:focus-visible {
-  outline: 3px solid var(--color-focus-ring);
-  outline-offset: 2px;
-}
-
-.fiche-head .icon {
-  width: 1.125em;
-  height: 1.125em;
 }
 
 /* « Mémoire du coach » under « Coach », a button among the Free conversations' links, like « Coach » itself. */

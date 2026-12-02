@@ -19,6 +19,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { AiActivityButton, AiActivityContent } from "@/components/AiActivity";
 import { ActivityColumnControl, type ActivityColumn } from "@/components/activity-column";
+import { ColumnHead } from "@/components/ColumnHead";
 import { ContextBar } from "@/components/ContextBar";
 import { EnCeMoment } from "@/components/EnCeMoment";
 import { Icons } from "@/components/icons";
@@ -26,7 +27,6 @@ import { CURRENT } from "@/components/SidebarShell";
 import { useActivityTopBarAction } from "@/components/activity-run";
 import { TOP_BAR_RANK, useTopBarAction, useTopBarMode } from "@/components/top-bar";
 import { useWorkPane } from "@/components/work-pane";
-import { buttonClass } from "@/design/button-class";
 import { PanelResizeHandle } from "@/components/PanelResizeHandle";
 import { FIRST_WELCOME_SPLIT_WIDTH, setPanelWidthProperty, SIDE_PANEL_WIDTH, writePanelWidth, type PanelWidthSpec } from "@/design/panel-width";
 import { ProfileBuilding } from "@/components/ProfileBuilding";
@@ -488,8 +488,8 @@ const closeOnEscape = (control: Control) => (event: KeyboardEvent<HTMLElement>) 
 };
 
 /**
- * The panel's head (#980): the view's name and ✕ « Fermer le volet ». On a phone, open over the conversation, full screen
- * (#608), the name takes the focus as it opens, so it is read out.
+ * The panel's head (#980): the view's name and ✕ « Fermer le volet », the Work Pane's head (#1206). On a phone, open over
+ * the conversation, full screen (#608), the name takes the focus as it opens, so it is read out.
  */
 function PanelHead({ label, close, focus }: { label: string; close: () => void; focus: boolean }) {
   const { t } = useTranslation();
@@ -497,16 +497,7 @@ function PanelHead({ label, close, focus }: { label: string; close: () => void; 
   useEffect(() => {
     if (focus) heading.current?.focus();
   }, [focus]);
-  return (
-    <div className="fiche-head">
-      <h2 ref={heading} tabIndex={-1}>
-        {label}
-      </h2>
-      <button className={buttonClass({ variant: "quiet", size: "sm" })} type="button" aria-label={t("fiche.close")} title={t("fiche.close")} onClick={close}>
-        <Icons.close />
-      </button>
-    </div>
-  );
+  return <ColumnHead className="fiche-head" title={label} headingRef={heading} closeName={t("fiche.close")} onClose={close} />;
 }
 
 /**

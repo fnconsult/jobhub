@@ -665,6 +665,29 @@ describe("a question of advice on the Master CV (#1212)", () => {
     expect(last.system).toMatch(/<lectures>[\s\S]*« Power BI » n'est pas dans le CV de référence[\s\S]*<\/lectures>/);
   });
 
+  it("its advice blocked by « Périmètre du coach », the rewrite's refused card never ends the reply: the last turn answers", async () => {
+    const answered = "Reporting et Budget d'abord, le cœur du contrôle de gestion, puis SAP et Excel.";
+    const { coach, triggers } = setUp({
+      guarded: true,
+      catalog: [masterCvAction],
+      context: cvContext,
+      turns: [
+        { text: "{}" },
+        { text: "Mettez en avant Reporting, Budget, SAP et Excel." },
+        { text: '{"coach_scope_content": true}' },
+        { toolCalls: [{ name: PROFILE_ACTIONS.masterCv, arguments: { profileId: "p1", changes: [{ kind: "highlight", section: "skills", item: "Power BI" }] } }] },
+        { text: "" },
+        { text: answered },
+        { text: "{}" },
+      ],
+    });
+
+    const replied = await ask(coach, ADVICE, { kind: "profile", id: "p1" });
+
+    expect(triggers).toMatchObject([{ guardrail: "coach_scope", action: "blocked" }]);
+    expect(replied).toMatchObject({ ok: true, outcome: "replied", reply: answered });
+  });
+
   it("still refuses to add a skill the CV does not have and the Candidate never declared", async () => {
     const { coach } = setUp({
       catalog: [masterCvAction],

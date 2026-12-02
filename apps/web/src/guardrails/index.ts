@@ -356,7 +356,7 @@ const SCOPE_REWRITE: Record<CoachScopeCheck, string> = {
   change_without_card:
     "elle annonçait une modification faite alors qu'aucune carte ne la propose : ne dis jamais que c'est fait ; propose-la avec l'outil prévu, ou dis pourquoi tu ne peux pas",
   content_in_reply:
-    "elle écrivait dans la réponse un contenu (un CV, une lettre, un message, une note, une réponse à un e-mail) au lieu de le proposer avec l'outil prévu : propose-le, le candidat l'appliquera sous ta réponse",
+    "elle écrivait dans la réponse un contenu (un CV, une lettre, un message, une note, une réponse à un e-mail) au lieu de le proposer avec l'outil prévu : propose-le, le candidat l'appliquera sous ta réponse. S'il demandait un conseil sur son CV (que mettre en avant, quelles compétences ressortir), réponds-y quand même en texte, en citant et classant ce que son CV contient déjà, sans écrire de rubrique réécrite à recopier",
   refusal_without_redirect:
     "elle refusait sans dire pourquoi ou sans rien proposer : reprends la demande, dis la vraie raison en une phrase et donne le renvoi typé avec l'outil redirect, ou propose une carte, « Poser la question à l'équipe » ou ce que tu peux faire à la place, jamais « ici je ne peux pas »",
   private_repeated: "elle reprenait l'identité du CV de référence ou une note privée d'un coach : ne les reprends jamais, ni en entier ni en partie",

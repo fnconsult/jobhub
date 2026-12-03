@@ -214,8 +214,6 @@ export interface ExportedApplication extends Application {
   followUps: { sentAt: Date }[];
   /** Human Coaches' feedback on its Tailored Documents, oldest first. */
   coachReviews: CoachReview[];
-  /** The people at the employer the Candidate obtained from a contact data provider (ADR-0015), in the order found. */
-  enrichedContacts: ExportedEnrichedContact[];
   /** What the app found about the employer, or null when nothing was looked up. */
   companyDossier: ExportedCompanyDossier | null;
   /**
@@ -270,18 +268,30 @@ export interface ExportedCompanyDossier {
   provenance?: Provenance;
 }
 
-/** A person found at the employer: contact details once the Candidate revealed them, empty before. */
+/**
+ * A person at a company the Candidate found, revealed or showed (ADR-0122, #1219), kept by company: contact details once
+ * they reached them, empty before; the dates of their own gestures, and their private note. Nothing of the shared base
+ * they did not reach, nor another Candidate's.
+ */
 export interface ExportedEnrichedContact {
   id: string;
+  /** The company, by the name it is known by. */
+  company: string;
   name: string;
   jobTitle: string | null;
   emails: string[];
   phones: string[];
   /** The contact data provider the details come from. */
   provider: ContactProviderId;
+  /** When their search found the person. */
   foundAt: Date;
-  /** When the contact details were retrieved; null while the person is only found. */
+  /** When the contact details were retrieved; null while the person is only found by them. */
   retrievedAt: Date | null;
+  /** When they revealed them (a provider asked, counted), and when they showed them (« Afficher », free). */
+  revealedAt: Date | null;
+  shownAt: Date | null;
+  /** Their private note on the person, or null. */
+  note: string | null;
 }
 
 /** A Coach Conversation with the AI Coach, every message included (what each reply cost is internal, left out). */
@@ -470,6 +480,8 @@ export interface CandidateDataExport {
    * Application or Target Company each is filed with.
    */
   linkedInReadings: ExportedLinkedInReading[];
+  /** The people at companies they found, revealed or showed (ADR-0122, #1219), oldest found first. */
+  enrichedContacts: ExportedEnrichedContact[];
   /** Oldest first, archived ones included. */
   profiles: ExportedProfile[];
   /** Newest first. */
@@ -562,7 +574,7 @@ export const EXPORTED_TABLES: Readonly<Record<string, string>> = {
   tailored_document_version: "applications[].tailoredDocuments.versions (each version of the Tailored CV, Cover Letter and Outreach Message kept, with its date, origin, language and subject, #1079)",
   follow_up_sent: "applications[].followUps",
   coach_review: "applications[].coachReviews",
-  enriched_contact: "applications[].enrichedContacts (no provider identifiers)",
+  candidate_contact: "enrichedContacts (the people at a company they found, revealed or showed, by company, with the dates of their gestures and their private note; no provider identifiers; the shared base they did not reach is left out, ADR-0122)",
   company_dossier: "applications[].companyDossier (its employer's shared dossier, ADR-0122, with what served its last build; profiles[].targetCompanies[].companyDossier for a Target Company's)",
   linkedin_reading: "linkedInReadings (the LinkedIn page the extension read on the Candidate's click, its company and department, how many people it named, when; #1164)",
   linkedin_contact: "linkedInReadings[].contacts (each person kept: name, role and company only, and the Application or Target Company they are filed with; #1164)",
@@ -846,7 +858,7 @@ export function createCandidateData(database: Pool, deps: CandidateDataDeps): Ca
   }
 
   async function exportApplications(candidateId: string): Promise<ExportedApplication[]> {
-    const [summaries, followUpsOf, coachReviewsOf, enrichedContactsOf, companyDossiersOf, exchangesOf, titleChangesOf, sentEmailsOf] = await Promise.all([
+    const [summaries, followUpsOf, coachReviewsOf, companyDossiersOf, exchangesOf, titleChangesOf, sentEmailsOf] = await Promise.all([
       deps.applications.list(candidateId),
       grouped<{ sentAt: Date }>(
       `SELECT s.application_id AS key, s.sent_at AS "sentAt" FROM follow_up_sent s JOIN application a ON a.id = s.application_id
@@ -856,11 +868,6 @@ export function createCandidateData(database: Pool, deps: CandidateDataDeps): Ca
       grouped<CoachReview>(
       `SELECT r.application_id AS key, r.id, json_build_object('id', h.id, 'name', h.name) AS coach, r.document, r.text, r.created_at AS "createdAt"
          FROM coach_review r JOIN human_coach h ON h.id = r.coach_id WHERE r.candidate_id = $1 ORDER BY r.created_at, r.id`,
-        candidateId,
-      ),
-      grouped<ExportedEnrichedContact>(
-      `SELECT e.application_id AS key, e.id, e.name, e.job_title AS "jobTitle", e.emails, e.phones, e.provider, e.found_at AS "foundAt", e.retrieved_at AS "retrievedAt"
-         FROM enriched_contact e JOIN application a ON a.id = e.application_id WHERE a.candidate_id = $1 ORDER BY e.found_at, e.id`,
         candidateId,
       ),
       grouped<Omit<ExportedCompanyDossier, "provenance"> & { provenance: unknown; companyProvenance: unknown }>(
@@ -906,7 +913,6 @@ export function createCandidateData(database: Pool, deps: CandidateDataDeps): Ca
           },
           followUps: followUpsOf(id),
           coachReviews: coachReviewsOf(id),
-          enrichedContacts: enrichedContactsOf(id),
           companyDossier: exportedDossier(companyDossiersOf(id)[0]),
           exchanges: exchangesOf(id),
           titleChanges: titleChangesOf(id),
@@ -1107,6 +1113,7 @@ export function createCandidateData(database: Pool, deps: CandidateDataDeps): Ca
         privateJobOffers,
         offerBox,
         linkedInReadings,
+        enrichedContacts,
         profiles,
         applications,
       ] = await Promise.all([
@@ -1207,6 +1214,7 @@ export function createCandidateData(database: Pool, deps: CandidateDataDeps): Ca
         privateJobOffersOf(database, candidateId),
         offerBoxOf(database, candidateId),
         linkedInReadingsOf(database, candidateId),
+        enrichedContactsOf(database, candidateId),
         exportProfiles(candidateId),
         exportApplications(candidateId),
       ]);
@@ -1278,6 +1286,7 @@ export function createCandidateData(database: Pool, deps: CandidateDataDeps): Ca
         privateJobOffers,
         offerBox,
         linkedInReadings,
+        enrichedContacts,
       };
       return (deps.coachSpaceV2?.() ?? true) ? full : asBeforeCoachSpaceV2(full);
     },
@@ -1306,4 +1315,29 @@ export function createCandidateData(database: Pool, deps: CandidateDataDeps): Ca
       });
     },
   };
+}
+
+/**
+ * The people at companies the Candidate found, revealed or showed (ADR-0122, #1219): their details only once they
+ * reached them, their gestures' dates and their note; never the provider's id, nor anything of the shared base they did
+ * not reach.
+ */
+async function enrichedContactsOf(database: Pool, candidateId: string): Promise<ExportedEnrichedContact[]> {
+  const { rows } = await database.query<ExportedEnrichedContact>(
+    `SELECT c.id, COALESCE(k.name, c.company_key) AS company,
+            CASE WHEN reached THEN c.name ELSE c.found_name END AS name,
+            CASE WHEN reached THEN c.job_title ELSE c.found_job_title END AS "jobTitle",
+            CASE WHEN reached THEN c.emails ELSE '{}' END AS emails,
+            CASE WHEN reached THEN c.phones ELSE '{}' END AS phones,
+            c.provider, l.found_at AS "foundAt", CASE WHEN reached THEN c.retrieved_at END AS "retrievedAt",
+            l.revealed_at AS "revealedAt", l.shown_at AS "shownAt", l.note
+       FROM candidate_contact l
+       JOIN company_contact c ON c.id = l.company_contact_id
+       LEFT JOIN company k ON k.company_key = c.company_key
+       CROSS JOIN LATERAL (SELECT c.retrieved_at IS NOT NULL AND (l.revealed_at IS NOT NULL OR l.shown_at IS NOT NULL) AS reached) r
+      WHERE l.candidate_id = $1
+      ORDER BY l.found_at, c.id`,
+    [candidateId],
+  );
+  return rows;
 }

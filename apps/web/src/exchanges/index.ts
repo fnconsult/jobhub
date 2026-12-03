@@ -193,7 +193,11 @@ export function createExchanges(database: Queryable, options: ExchangesOptions):
   async function leadsOf(client: Queryable, candidateId: string): Promise<ApplicationLead[]> {
     const { rows } = await client.query<ApplicationLead>(
       `SELECT a.id, COALESCE(d.confirmed_employer, o.employer) AS employer, COALESCE(s.dossier, d.dossier)->>'website' AS website,
-              COALESCE((SELECT array_agg(DISTINCT lower(address)) FROM enriched_contact c, unnest(c.emails) address WHERE c.application_id = a.id), '{}') AS "contactEmails",
+              -- The addresses of the people at its employer the Candidate revealed or showed (ADR-0122, kept by company).
+              COALESCE((SELECT array_agg(DISTINCT lower(address))
+                          FROM candidate_contact l JOIN company_contact c ON c.id = l.company_contact_id, unnest(c.emails) address
+                         WHERE l.candidate_id = a.candidate_id AND (l.revealed_at IS NOT NULL OR l.shown_at IS NOT NULL)
+                           AND c.company_key = COALESCE(s_company.merged_into, d.company_key)), '{}') AS "contactEmails",
               COALESCE((SELECT array_agg(x.message_id) FROM exchange x WHERE x.application_id = a.id AND x.state = 'kept'), '{}') AS "messageIds"
          FROM application a JOIN job_offer o ON o.id = a.job_offer_id LEFT JOIN company_dossier d ON d.application_id = a.id
               ${sharedDossierJoin("d.company_key", "s")}

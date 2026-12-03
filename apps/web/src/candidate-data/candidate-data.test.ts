@@ -1013,19 +1013,33 @@ describe.skipIf(!connectionString)("Candidate data export and account deletion (
     expect(JSON.stringify(exported)).not.toContain("https://cal.com/sophie/seance");
   });
 
-  it("the export holds the Enriched Contacts obtained for each Application, revealed or only found, with where they come from", async () => {
-    const application = await saveApplication(candidateId, await createProfile(candidateId, "DAF"));
-    // Found through the configured provider, one of them revealed.
+  it("the export holds the people the Candidate found, revealed or showed, by company, with their gestures' dates and note; deleting the account leaves the shared contact (ADR-0122)", async () => {
+    const other = await signIn("paul.martin@example.fr");
+    await database.query(`INSERT INTO company (company_key, siren, name) VALUES ('siren:552100554', '552100554', 'ACME INDUSTRIE')`);
+    const { rows } = await database.query<{ id: string }>(
+      `INSERT INTO company_contact (company_key, provider, provider_person_id, name, job_title, found_name, found_job_title, emails, phones, found_at, retrieved_at, last_reached_at) VALUES
+         ('siren:552100554', 'lusha', 'provider-person-1', 'Claire Durand', 'DRH', 'Claire D.', 'DRH', ARRAY['claire.durand@acme.fr'], ARRAY['+33 6 12 34 56 78'], '2026-10-01T09:00:00Z', '2026-10-01T09:05:00Z', '2026-10-01T09:05:00Z'),
+         ('siren:552100554', 'lusha', 'provider-person-2', 'Luc Bernard', NULL, 'Luc B.', NULL, '{}', '{}', '2026-10-01T09:00:01Z', NULL, NULL),
+         ('siren:552100554', 'lusha', 'provider-person-3', 'Jeanne Petit', 'RRH', 'Jeanne P.', 'RRH', ARRAY['jeanne.petit@acme.fr'], '{}', '2026-10-01T09:00:02Z', '2026-10-01T09:10:00Z', '2026-10-01T09:10:00Z')
+       RETURNING id`,
+    );
+    const [claire, luc, jeanne] = rows.map((row) => row.id);
+    // Marie revealed Claire and wrote a note, found Luc; Paul revealed Jeanne, whom Marie never reached.
     await database.query(
-      `INSERT INTO enriched_contact (application_id, provider, provider_person_id, name, job_title, emails, phones, found_at, retrieved_at) VALUES
-         ($1, 'lusha', 'provider-person-1', 'Claire Durand', 'DRH', ARRAY['claire.durand@acme.fr'], ARRAY['+33 6 12 34 56 78'], '2026-10-01T09:00:00Z', '2026-10-01T09:05:00Z'),
-         ($1, 'lusha', 'provider-person-2', 'Luc Bernard', NULL, '{}', '{}', '2026-10-01T09:00:01Z', NULL)`,
-      [application.id],
+      `INSERT INTO candidate_contact (candidate_id, company_contact_id, found_at, revealed_at, shown_at, note) VALUES
+         ($1, $3, '2026-10-01T09:00:00Z', '2026-10-01T09:05:00Z', NULL, 'Rencontrée au salon'),
+         ($1, $4, '2026-10-01T09:00:01Z', NULL, NULL, NULL),
+         ($1, $5, '2026-10-01T09:00:02Z', NULL, NULL, NULL),
+         ($2, $5, '2026-10-01T09:00:02Z', '2026-10-01T09:10:00Z', NULL, 'Note de Paul')`,
+      [candidateId, other, claire, luc, jeanne],
     );
 
-    expect((await candidateData.export(candidateId)).applications[0]!.enrichedContacts).toEqual([
+    const exported = await candidateData.export(candidateId);
+
+    expect(exported.enrichedContacts).toEqual([
       {
-        id: expect.any(String),
+        id: claire,
+        company: "ACME INDUSTRIE",
         name: "Claire Durand",
         jobTitle: "DRH",
         emails: ["claire.durand@acme.fr"],
@@ -1033,9 +1047,19 @@ describe.skipIf(!connectionString)("Candidate data export and account deletion (
         provider: "lusha",
         foundAt: new Date("2026-10-01T09:00:00Z"),
         retrievedAt: new Date("2026-10-01T09:05:00Z"),
+        revealedAt: new Date("2026-10-01T09:05:00Z"),
+        shownAt: null,
+        note: "Rencontrée au salon",
       },
-      { id: expect.any(String), name: "Luc Bernard", jobTitle: null, emails: [], phones: [], provider: "lusha", foundAt: new Date("2026-10-01T09:00:01Z"), retrievedAt: null },
+      { id: luc, company: "ACME INDUSTRIE", name: "Luc B.", jobTitle: null, emails: [], phones: [], provider: "lusha", foundAt: new Date("2026-10-01T09:00:01Z"), retrievedAt: null, revealedAt: null, shownAt: null, note: null },
+      // Found by her search, revealed by Paul only: neither his details nor his note.
+      { id: jeanne, company: "ACME INDUSTRIE", name: "Jeanne P.", jobTitle: "RRH", emails: [], phones: [], provider: "lusha", foundAt: new Date("2026-10-01T09:00:02Z"), retrievedAt: null, revealedAt: null, shownAt: null, note: null },
     ]);
+    expect(JSON.stringify(exported)).not.toMatch(/provider-person|Note de Paul|jeanne\.petit/);
+
+    await candidateData.delete(candidateId);
+    expect((await database.query(`SELECT candidate_id FROM candidate_contact`)).rows).toEqual([{ candidate_id: other }]);
+    expect((await database.query(`SELECT count(*)::int AS n FROM company_contact`)).rows).toEqual([{ n: 3 }]);
   });
 
   it("the export holds each Application's Exchanges, kept on it or offered to it, and deleting the Application deletes them (#1099)", async () => {

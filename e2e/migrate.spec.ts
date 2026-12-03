@@ -97,6 +97,7 @@ test.describe("Candidate accounts database (npm run db:migrate)", () => {
         "back_office_assistant_message", // issue #205: their messages
         "back_office_audit", // issue #203: every change made in the Back Office
         "candidate",
+        "candidate_contact", // issue #1219 (ADR-0122): a Candidate's access to an Enriched Contact, its dates and their private note
         "candidate_plan", // issue #22: Plans and Plan Quotas
         "candidate_recognised_sender", // issue #448: the Recognised senders a Candidate added for themselves (#450), proposed with no name
         "candidate_switched_off_sender", // issue #450: the platform's Recognised senders a Candidate switched off for themselves
@@ -113,14 +114,16 @@ test.describe("Candidate accounts database (npm run db:migrate)", () => {
         "coaching_session_reschedule", // issue #250: a Coaching Session's Reschedule history
         "company", // issue #1218 (ADR-0122): a company, shared by every Candidate, no Candidate; a name key merged into its SIREN's
         "company_careers_site", // issue #406: public careers sites / ATS found per company, shared, no Candidate
+        "company_contact", // issue #1219 (ADR-0122): a person found or revealed at a company, shared, no Candidate
+        "company_contact_search", // issue #1219: the search of a company's contacts running, one at a time
         "company_dossier", // issue #17; since #1218, what is the Application's own of it (its employer, the offer's reading)
         "company_dossier_build", // issue #1218: the build of a company's dossier running, one at a time
         "company_dossier_shared", // issue #1218 (ADR-0122): a company's Company Dossier, shared by every Candidate, no Candidate
         "consumption_backfill", // issue #800: the Consumption backfill's deploy date, recorded by its first run
         "consumption_day", // issue #799: the Candidate's daily count of uses per Tool, kept 12 months
+        "contact_objection", // issue #1219: the people who objected (GDPR art. 21), never found or revealed again
         "discovery_run", // issue #404: the figures of a Job discovery run, with no Candidate
         "discovery_run_detail", // issue #404: what ties a run to its Candidate, kept 30 days
-        "enriched_contact", // issue #23: Enriched Contacts, with their source provider and retrieval date
         "eu_ai_consent", // issue #121: the Candidate's dated EU AI consent
         "eval_case", // issue #231: a Coaching Playbook's Eval Cases, fictional, in each environment
         "eval_run", // issue #231: each Eval Run, with the text of the cases it played
@@ -346,8 +349,10 @@ test.describe("Candidate accounts database (npm run db:migrate)", () => {
         { from_table: "discovery_run_detail", from_column: "job_search_id", to_table: "job_search" },
         { from_table: "discovery_run_detail", from_column: "profile_id", to_table: "profile" },
         { from_table: "discovery_run_detail", from_column: "run_id", to_table: "discovery_run" },
-        // Enriched Contacts (issue #23) go with their Application.
-        { from_table: "enriched_contact", from_column: "application_id", to_table: "application" },
+        // Enriched Contacts (issue #23) are kept by company since issue #1219 (ADR-0122); a Candidate's link and note go with them.
+        { from_table: "candidate_contact", from_column: "candidate_id", to_table: "candidate" },
+        { from_table: "candidate_contact", from_column: "company_contact_id", to_table: "company_contact" },
+        { from_table: "company_contact", from_column: "company_key", to_table: "company" },
         // EU AI consent (issue #121) goes with its Candidate.
         { from_table: "eu_ai_consent", from_column: "candidate_id", to_table: "candidate" },
         // A Coaching Playbook's Eval Cases (issue #231) belong to it; no Candidate in them.

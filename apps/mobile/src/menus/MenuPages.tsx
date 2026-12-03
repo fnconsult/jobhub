@@ -335,12 +335,12 @@ export function ApplicationsMenu() {
 }
 
 /**
- * Recherches d'offres (ADR-0090, variant B): the Offer box (« Offres à traiter ») leads the page, the menu's conversation
- * following it with its box at the foot (on a phone, the box's header behind the Top Bar's filter icon, OfferBoxFilterArea,
- * #899); in it, each active Profile's Job Searches, most recent first, each opening on its Job Offers (#692), then
+ * The Boîte de réception (ADR-0124, ADR-0090 variant B): the Offer box (« Offres à traiter ») leads the page, its source
+ * chip chosen by the address's `source` (#1231), the menu's conversation following it with its box at the foot (on a
+ * phone, the box's header behind the Top Bar's filter icon, OfferBoxFilterArea, #899); in it, each active Profile's Job Searches, most recent first, each opening on its Job Offers (#692), then
  * « Lancer une recherche » (#699): the screen's only way to launch a Job Search, kept in the card so no screen drops it.
  */
-export function JobSearchesMenu() {
+export function JobSearchesMenu({ source }: { source?: string | readonly string[] } = {}) {
   const { t, i18n } = useTranslation();
   const read = useRead(
     "jobSearches",
@@ -352,7 +352,7 @@ export function JobSearchesMenu() {
     timeZone: "Europe/Paris",
   });
   return (
-    <OfferBoxFilterArea>
+    <OfferBoxFilterArea source={source}>
       <CoachConversation
         conversationId={null}
         subject={SUBJECTS.jobSearches}

@@ -1,4 +1,4 @@
-import { offerBoxView, type OfferBoxFilter, type OfferBoxView } from "@jobhub/shared";
+import { offerBoxFilterOf, offerBoxView, type OfferBoxFilter, type OfferBoxView } from "@jobhub/shared";
 import { Funnel } from "lucide-react-native";
 import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type Dispatch, type ReactNode, type Ref, type SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
@@ -35,13 +35,19 @@ export function useOfferBoxFilter(): { filter: OfferBoxFilter; setFilter: (filte
 }
 
 /**
- * Recherches d'offres' page around its conversation (`children`, the Offer box leading its thread): holds the box's
+ * The Boîte de réception's page around its conversation (`children`, the Offer box leading its thread): holds the box's
  * filter for the box and for the compact Top Bar, where, on a phone (#899, as the web's #898), the box's header goes
- * behind the filter icon (OfferBoxFilterPanel). With columns the box keeps its header.
+ * behind the filter icon (OfferBoxFilterPanel). With columns the box keeps its header. `source`: the address's
+ * `source=` (#1231, ADR-0124, a deep link `/recherches?source=email`), which chooses a chip when the page opens, or when a
+ * link brings it to the page already open; an unknown value is ignored.
  */
-export function OfferBoxFilterArea({ children }: { children: ReactNode }) {
-  const [filter, setFilter] = useState<OfferBoxFilter>("all");
+export function OfferBoxFilterArea({ source, children }: { source?: string | readonly string[]; children: ReactNode }) {
+  const chosen = offerBoxFilterOf(source);
+  const [filter, setFilter] = useState<OfferBoxFilter>(chosen ?? "all");
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (chosen) setFilter(chosen);
+  }, [chosen]);
   return (
     <FilterContext.Provider value={{ filter, setFilter, open, setOpen }}>
       <View style={{ flex: 1 }}>

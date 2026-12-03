@@ -1099,6 +1099,17 @@ describe.skipIf(!connectionString)("Company Dossiers (needs Postgres: DATABASE_U
       expect(await sharedRows()).toEqual(["siren:552100554"]);
     });
 
+    it("tells the company an Application's dossier is of, where its Enriched Contacts are kept (#1219), merges followed", async () => {
+      const mine = await applicationFor({ employer: "Acme Industrie" });
+      expect(await dossiers.companyOf(candidateId, mine)).toBeNull();
+
+      await dossiers.build(candidateId, mine);
+
+      expect(await dossiers.companyOf(candidateId, mine)).toEqual({ companyKey: "siren:552100554", name: "Acme Industrie" });
+      expect(await dossiers.companyOf(otherCandidateId, mine)).toBeNull();
+      expect(await dossiers.canonical({ companyKey: "name:acme industrie", name: "Acme" })).toEqual({ companyKey: "siren:552100554", name: "Acme" });
+    });
+
     it("never names the Candidate who built it, nor carries their offer's reading, to another", async () => {
       const mine = await applicationFor({ employer: "Acme Industrie SAS" });
       await dossiers.build(candidateId, mine);

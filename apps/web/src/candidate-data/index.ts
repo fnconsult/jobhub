@@ -460,8 +460,9 @@ export interface CandidateDataExport {
   /** The Job Offers private to the Candidate (ADR-0049: a role a recruiter's message offered them), newest first. */
   privateJobOffers: ExportedPrivateJobOffer[];
   /**
-   * Their Offer box (« Offres à traiter », ADR-0090), oldest first Arrival first: each entry's Job Offer and Profile (null:
-   * « Non classée »), its first Arrival and each Arrival source with its date, where it stands and when it was decided.
+   * Their Offer box (« Boîte de réception », ADR-0090), oldest first Arrival first: each entry's Job Offer and Profile (null:
+   * « Non classée »), the « À capturer » link it was made for (ADR-0124: its title, link and sender's domain), its first
+   * Arrival and each Arrival source with its date, where it stands and when it was decided.
    */
   offerBox: ExportedOfferBoxEntry[];
   /**
@@ -627,7 +628,7 @@ export const EXPORTED_TABLES: Readonly<Record<string, string>> = {
   withdrawal: "withdrawals (the contract, its dates, the name and address given, when the acknowledgement went; no Stripe identifiers)",
   withdrawal_refund: "withdrawals[].refunds (amount, currency and status; no Stripe identifiers)",
   job_offer: "privateJobOffers (only the Job Offers private to the Candidate, ADR-0049; shared ones are no one's and are kept)",
-  offer_box_entry: "offerBox (each entry's Job Offer, Profile, first Arrival, Arrival sources with their dates, where it stands and its decision, ADR-0090)",
+  offer_box_entry: "offerBox (each entry's Job Offer, or « À capturer » link with its title and sender's domain (ADR-0124), Profile, first Arrival, Arrival sources with their dates, where it stands and its decision, ADR-0090)",
   legal_acceptance: "acceptances (each CGU and CGV version accepted, when and how; never the pseudonym kept after deletion, nor Stripe's Checkout session id)",
 };
 

@@ -26,7 +26,7 @@ import { createJobDigests, type JobDigests } from "../job-digests";
 import { createJobOffers, type JobOffers } from "../job-offers";
 import { createJobSearches, type JobSearches } from "../job-searches";
 import { migrateDatabase } from "../migrations";
-import { createOfferBox, type OfferBox } from "../offer-box";
+import { createOfferBox, recordToCapture, type OfferBox } from "../offer-box";
 import { createProfiles, type Profiles } from "../profiles";
 import { createTailoredCvs, type TailoredCvs } from "../tailored-cv";
 import { createTailoredDocuments, type TailoredDocuments } from "../tailored-documents";
@@ -433,7 +433,38 @@ describe.skipIf(!connectionString)("The Candidate's reads over HTTP, the Jobbbox
     it("never gives a Candidate another Candidate's entries", async () => {
       await searched(marie, await createProfile(marie), [await captureOffer()]);
 
-      expect(overHttp(offerBoxResponseSchema, await reads.offerBox(paul))).toEqual({ today: "2026-11-04", toHandle: 0, entries: [] });
+      expect(overHttp(offerBoxResponseSchema, await reads.offerBox(paul))).toEqual({ today: "2026-11-04", toHandle: 0, entries: [], toCapture: [] });
+    });
+
+    it("gives the « À capturer » entries apart, as the shared type says, counted à traiter (ADR-0124, #1232)", async () => {
+      await recordToCapture(database, { candidateId: marie, senderDomain: "linkedin.com", at: NOW, links: [{ title: "DAF H/F", link: "https://www.linkedin.com/jobs/view/4242/" }] });
+
+      const box = overHttp(offerBoxResponseSchema, await reads.offerBox(marie));
+
+      expect(box).toEqual({
+        today: "2026-11-04",
+        toHandle: 1,
+        entries: [],
+        toCapture: [
+          {
+            id: expect.any(String),
+            kind: "to_capture",
+            title: "DAF H/F",
+            link: "https://www.linkedin.com/jobs/view/4242/",
+            senderDomain: "linkedin.com",
+            firstArrivalAt: NOW.toISOString(),
+            arrivalDay: "2026-11-04",
+            sources: [{ source: "email", at: NOW.toISOString() }],
+            state: "to_handle",
+            dismissalReason: null,
+            dismissedAt: null,
+            laterUntil: null,
+          },
+        ],
+      });
+      expect(overHttp(offersToHandleResponseSchema, await reads.offersToHandle(marie))).toEqual({ toHandle: 1 });
+      // It has no Job Offer to open in the Work Pane.
+      expect(await reads.offerBoxOffer(marie, box.toCapture[0]!.id)).toBeNull();
     });
 
     it("gives one entry's Job Offer as its Work Pane shows it in the app: its text and why its Match Score, against the Profile « Suivre » saves it with (#692)", async () => {

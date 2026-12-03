@@ -30,7 +30,7 @@ import { createAcceptances } from "../acceptances";
 import { createFollowUps } from "../follow-ups";
 import { createJobOffers, type JobOffers } from "../job-offers";
 import { migrateDatabase } from "../migrations";
-import { recordArrivals } from "../offer-box";
+import { recordArrivals, recordToCapture } from "../offer-box";
 import { createPushNotifications } from "../push-notifications";
 import { backOfficeAccess } from "../admin/access";
 import { createAssistantConversations } from "../back-office-assistant/conversations";
@@ -1434,8 +1434,14 @@ describe.skipIf(!connectionString)("Candidate data export and account deletion (
     await recordArrivals(database, { candidateId: other, profileId: null, source: "email", at, jobOfferIds: [application.jobOffer.id] });
 
     expect((await candidateData.export(candidateId)).offerBox).toEqual([
-      { jobOfferId: application.jobOffer.id, profileId, firstArrivalAt: at, arrivalSources: [{ source: "job_digest", at }], state: "followed", decidedAt: null, dismissalReason: null, laterUntil: null },
+      { jobOfferId: application.jobOffer.id, profileId, toCapture: null, firstArrivalAt: at, arrivalSources: [{ source: "job_digest", at }], state: "followed", decidedAt: null, dismissalReason: null, laterUntil: null },
     ]);
+
+    // An « À capturer » link's entry too (ADR-0124, #1232): its link, title and sender's domain.
+    await recordToCapture(database, { candidateId, senderDomain: "linkedin.com", at, links: [{ title: "DAF H/F", link: "https://www.linkedin.com/jobs/view/4242/" }] });
+    expect((await candidateData.export(candidateId)).offerBox).toContainEqual(
+      expect.objectContaining({ jobOfferId: null, profileId: null, toCapture: { title: "DAF H/F", link: "https://www.linkedin.com/jobs/view/4242/", senderDomain: "linkedin.com" }, state: "to_handle" }),
+    );
 
     await candidateData.delete(candidateId);
 

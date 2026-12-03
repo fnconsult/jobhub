@@ -252,15 +252,42 @@ export const offerBoxEntrySchema = z.object({
 export type OfferBoxEntryRead = z.infer<typeof offerBoxEntrySchema>;
 
 /**
- * `GET /api/offer-box`: the Candidate's Offer box (« Offres à traiter »), the most recent first Arrival first (those
- * écartées more than 30 days ago left out), with how many entries are à traiter (« Plus tard » included, « Expirées sans
- * décision » not) and today's day in French time, which
+ * One « À capturer » entry (ADR-0124, #1232): a link of one of the Candidate's Received offer emails that made no Job
+ * Offer (a Forbidden site, or a public source that could not be read). Its link's title, the link « Ouvrir pour
+ * capturer » opens (through the Exit Page on the web), the sender's domain and when its email was read (its first
+ * Arrival, `arrivalDay` in French time), its source « Email »; no Profile (« Non classée »), no Match Score (« Peu
+ * adaptées »). À traiter, « Plus tard », « Écartée » or « Expirée sans décision » (30 days after its email was read); never
+ * « Suivie »: once the Job Offer of its link is followed, the entry is that Job Offer's, in `entries`.
+ */
+export const offerBoxToCaptureSchema = z.object({
+  id: z.string(),
+  kind: z.literal("to_capture"),
+  title: z.string(),
+  link: z.string(),
+  senderDomain: z.string(),
+  firstArrivalAt: instant,
+  arrivalDay: day,
+  sources: z.array(z.object({ source: z.enum(ARRIVAL_SOURCES), at: instant })),
+  state: z.enum(["to_handle", "later", "dismissed", "expired"]),
+  dismissalReason: z.enum(DISMISSAL_REASONS).nullable(),
+  dismissedAt: instant.nullable(),
+  laterUntil: instant.nullable(),
+});
+export type OfferBoxToCaptureRead = z.infer<typeof offerBoxToCaptureSchema>;
+
+/**
+ * `GET /api/offer-box`: the Candidate's Offer box (« Boîte de réception »), the most recent first Arrival first (those
+ * écartées more than 30 days ago left out): the Job Offers' entries, then the « À capturer » links' (ADR-0124), with how
+ * many entries are à traiter (« Plus tard » and « À capturer » included, « Expirées sans décision » not) and today's day
+ * in French time, which
  * « Aujourd'hui » and the posting ages are read against. `offerBoxView` (`@jobhub/shared`) lays it out as the web and the app show it.
  */
 export const offerBoxResponseSchema = z.object({
   today: day,
   toHandle: z.number().int().min(0),
   entries: z.array(offerBoxEntrySchema),
+  /** The « À capturer » entries (#1232), apart so that an app built before reads `entries` as it did; none from a web app before. */
+  toCapture: z.array(offerBoxToCaptureSchema).default([]),
 });
 export type OfferBoxResponse = z.infer<typeof offerBoxResponseSchema>;
 

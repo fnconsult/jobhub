@@ -36,6 +36,7 @@ import type {
   OfferBoxEntryRead,
   OfferBoxOfferResponse,
   OfferBoxResponse,
+  OfferBoxToCaptureRead,
   OffersToHandleResponse,
   ProfileResponse,
   ProfilesResponse,
@@ -59,7 +60,7 @@ import type { JobSearches } from "../job-searches";
 import type { Orders } from "../orders";
 import type { Withdrawals } from "../withdrawals";
 import { jobSearchesMenu } from "../job-searches/menu";
-import type { OfferBox, OfferBoxContents, OfferBoxEntry } from "../offer-box";
+import type { OfferBox, OfferBoxContents, OfferBoxEntry, ToCaptureEntry } from "../offer-box";
 import type { Profiles } from "../profiles";
 import type { Reschedule } from "../reschedules";
 import type { TailoredCvs } from "../tailored-cv";
@@ -290,9 +291,25 @@ function offerBoxEntryRead(entry: OfferBoxEntry): OfferBoxEntryRead {
   };
 }
 
+/** One « À capturer » entry as the reads give it (ADR-0124). */
+const toCaptureRead = (entry: ToCaptureEntry): OfferBoxToCaptureRead => ({
+  id: entry.id,
+  kind: "to_capture",
+  title: entry.title,
+  link: entry.link,
+  senderDomain: entry.senderDomain,
+  firstArrivalAt: iso(entry.firstArrivalAt),
+  arrivalDay: entry.arrivalDay,
+  sources: entry.sources.map(({ source, at }) => ({ source, at: iso(at) })),
+  state: entry.state,
+  dismissalReason: entry.dismissalReason,
+  dismissedAt: isoOrNull(entry.dismissedAt),
+  laterUntil: isoOrNull(entry.laterUntil),
+});
+
 /** The Offer box as `GET /api/offer-box` answers it, and as the web page reads it too (ADR-0090): the two cannot drift apart. */
 export function offerBoxResponse(box: OfferBoxContents): OfferBoxResponse {
-  return { today: box.today, toHandle: box.toHandle, entries: box.entries.map(offerBoxEntryRead) };
+  return { today: box.today, toHandle: box.toHandle, entries: box.entries.map(offerBoxEntryRead), toCapture: box.toCapture.map(toCaptureRead) };
 }
 
 /** The menus' cards name no day: the app writes it in the Candidate's language from the instant. */

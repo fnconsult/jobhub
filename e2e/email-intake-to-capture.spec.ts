@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { API_VERSION, API_VERSION_HEADER } from "@jobhub/shared";
 import { offerBoxResponseSchema } from "@jobhub/shared/reads";
+import pg from "pg";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { inboundRequest, type InboundTestEmail } from "../apps/web/src/email-intake/fixtures/inbound-emails";
 import { linkedInDigest, OFFER_EMAILS } from "../apps/web/src/email-intake/fixtures/offer-emails";
@@ -148,5 +149,57 @@ test.describe("« À capturer » links become Offer box entries (#1232, ADR-0124
     await expect(followed.getByText(fr.offerBox.followed, { exact: true })).toBeVisible();
     await expect(followed.getByText(fr.offerBox.sources.extension, { exact: true })).toBeVisible();
     await expect(followed.getByText(fr.offerBox.sources.email, { exact: true })).toBeVisible();
+  });
+
+  test("« Tout écarter » on « Peu adaptées » includes the « À capturer » entries; the export lists them; deleting the account removes them", async ({ page }) => {
+    const email = newAddress("to-capture-all");
+    await signInWithMagicLink(page, email);
+    const created = await page.request.post("/api/profiles", { headers: { origin }, data: { masterCv, searchCriteria: { targetRole: "Contrôleur de gestion", locations: ["Lyon"], contractTypes: ["cdi"] } } });
+    expect(created.status(), await created.text()).toBe(201);
+    const on = await page.request.put("/api/account/email-intake", { headers: { origin } });
+    expect(on.status()).toBe(200);
+    const delivered = await deliver(page.request, linkedInDigest.email((await on.json()).address as string, { messageId: `<${tag}-to-capture-all@mail.example.test>` }));
+    expect(delivered.status()).toBe(200);
+    await workerReads(page);
+    expect((await offerBox(page)).toCapture).toHaveLength(6);
+
+    // The export carries the six « À capturer » links, with their title and sender's domain.
+    const exported = (await (await page.request.get("/api/account/export")).json()).offerBox as { jobOfferId: string | null; toCapture: { title: string; link: string; senderDomain: string } | null; state: string }[];
+    expect(exported).toHaveLength(6);
+    expect(exported.every((entry) => entry.jobOfferId === null && entry.toCapture?.senderDomain === "linkedin.com" && entry.state === "to_handle")).toBe(true);
+    expect(exported.map((entry) => entry.toCapture!.link)).toContain("https://www.linkedin.com/jobs/view/4012345602/");
+
+    // « Tout écarter (6) » is offered on the tiers of « Précédemment »: the links were read three days ago.
+    const candidateId = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string;
+    const db = new pg.Client({ connectionString: databaseUrl });
+    await db.connect();
+    try {
+      await db.query("UPDATE offer_box_entry SET first_arrival_at = now() - interval '3 days' WHERE candidate_id = $1", [candidateId]);
+    } finally {
+      await db.end();
+    }
+    await page.goto("/recherches");
+    const box = page.getByRole("region", { name: new RegExp(`^${fr.offerBox.title}`) });
+    const lessSuited = box.getByRole("region", { name: new RegExp(fr.offerBox.tiers.less_suited) });
+    await lessSuited.getByRole("button", { name: /^Tout écarter dans/ }).click();
+    await expect(page.getByRole("status").filter({ hasText: "6 offres écartées." })).toBeVisible();
+    const read = await offerBox(page);
+    expect(read.toHandle).toBe(0);
+    expect(read.toCapture.map((entry) => entry.state)).toEqual(Array(6).fill("dismissed"));
+
+    // Deleted with the account.
+    const count = async () => {
+      const db = new pg.Client({ connectionString: databaseUrl });
+      await db.connect();
+      try {
+        return (await db.query("SELECT count(*)::int AS n FROM offer_box_entry WHERE capture_link IS NOT NULL AND capture_sender_domain = 'linkedin.com' AND candidate_id = $1", [candidateId])).rows[0].n as number;
+      } finally {
+        await db.end();
+      }
+    };
+    expect(await count()).toBe(6);
+    const deleted = await page.request.delete("/api/account", { data: { email }, headers: { origin } });
+    expect(deleted.status(), await deleted.text()).toBe(204);
+    expect(await count()).toBe(0);
   });
 });

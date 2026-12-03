@@ -72,16 +72,15 @@ test.describe("Email intake: Recognised senders a Candidate adds (#450)", () => 
     expect((await deliver(marie.page.request, marie.address, sender, `<first-${tag}@monster.example>`)).status()).toBe(200);
     expect(await outcomes(marie.page)).toEqual(["unrecognised_sender"]);
 
-    // « Reçues par email », its ignored emails with it, opens in the Work Pane beside Recherches d'offres' conversation (#606).
-    await marie.page.goto("/recherches?recues=1");
-    const received = marie.page.getByRole("complementary", { name: fr.receivedByEmail.title });
-    const row = received.getByRole("list", { name: fr.receivedByEmail.ignored.listLabel }).getByRole("listitem").filter({ hasText: domain });
-    await row.getByRole("button", { name: tr(fr.receivedByEmail.ignored.recogniseLabel, { domain }) }).click();
-    await expect(row.getByRole("status")).toHaveText(fr.receivedByEmail.ignored.recognised);
+    // The emails ignored this week are on Mon compte › Réception par email (ADR-0124, #1233).
+    await marie.page.goto("/compte/reception-email");
+    const row = marie.page.getByRole("list", { name: fr.emailIntake.ignored.listLabel }).getByRole("listitem").filter({ hasText: domain });
+    await row.getByRole("button", { name: tr(fr.emailIntake.ignored.recogniseLabel, { domain }) }).click();
+    await expect(row.getByRole("status")).toHaveText(fr.emailIntake.ignored.recognised);
     await expectAccessible(marie.page);
     // Once added, the row no longer offers it.
     await marie.page.reload();
-    await expect(row.getByRole("status")).toHaveText(fr.receivedByEmail.ignored.recognisedAlready);
+    await expect(row.getByRole("status")).toHaveText(fr.emailIntake.ignored.recognisedAlready);
     await expect(row.getByRole("button")).toHaveCount(0);
 
     expect((await deliver(marie.page.request, marie.address, sender, `<next-${tag}@monster.example>`)).status()).toBe(200);

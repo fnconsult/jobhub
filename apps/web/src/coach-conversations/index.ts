@@ -13,7 +13,8 @@ import { inTransaction, type Queryable } from "../database/pool";
  *    conversation (`subject`'s, started by this message if it has none, attached to the Subject's Profile; a new Free
  *    conversation with neither, attached to the Profile in view when it starts, or to the Profile the page in view
  *    shows: `focus.profileId`) and both messages are saved together. A Subject that is not the Candidate's is "not
- *    found". Nothing is saved when the AI Coach cannot answer, so the Candidate can send again. `helpArticle`, the Help Article the
+ *    found"; a retired menu's conversation (ADR-0124: the Job Digests') is "invalid", whether it exists or not, and is
+ *    still read by `ofSubject`, `list` and `open`. Nothing is saved when the AI Coach cannot answer, so the Candidate can send again. `helpArticle`, the Help Article the
  *    Candidate read just before asking (#342), goes to the AI Coach by its id and is never saved (ADR-0035);
  *  - `ofSubject` the conversation of a Subject with its messages, or null before its first message;
  *  - `list` the Candidate's conversations, most recently active first;
@@ -60,7 +61,7 @@ import { inTransaction, type Queryable } from "../database/pool";
  * Coaches never read them: Coach Access covers Profiles and Applications only.
  */
 import { activityOf } from "@jobhub/ai";
-import { DEFAULT_COACH_CONTEXT_LIMITS, readProvenance, type CoachContextLimits, type FailureReason, type JobOffer, type Provenance, type ProvenanceEvent } from "@jobhub/shared";
+import { DEFAULT_COACH_CONTEXT_LIMITS, readProvenance, takesMessages, type CoachContextLimits, type FailureReason, type JobOffer, type Provenance, type ProvenanceEvent } from "@jobhub/shared";
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import * as z from "zod";
@@ -79,7 +80,8 @@ import { utcBefore } from "../database/before";
 
 /**
  * The Sidebar menus that are each one Coach Conversation per Candidate (ADR-0070), by their Sidebar key:
- * Mes candidatures, Recherches d'offres, Job Digests, Agenda, Mes coachs humains.
+ * Mes candidatures, Recherches d'offres, Job Digests, Agenda, Mes coachs humains. The Job Digests' is retired
+ * (ADR-0124, RETIRED_MENUS): an existing one is still read, never written to.
  */
 export const SUBJECT_MENUS = ["applications", "jobSearches", "jobDigests", "agenda", "humanCoaches"] as const;
 export type SubjectMenu = (typeof SUBJECT_MENUS)[number];
@@ -674,11 +676,14 @@ export function createCoachConversations(database: Pool, deps: CoachConversation
           }
         };
 
+        // A retired menu's conversation (ADR-0124) never starts, and one saved before takes no message.
+        if (subject && !takesMessages(subject)) return { ok: false, error: "invalid" };
         const owned = subject ? await ownSubject(candidateId, subject) : null;
         if (subject && !owned) return { ok: false, error: "not_found" };
         const ofSubject = subject ? await findOfSubject(candidateId, subject) : null;
         const existing = conversationId ? await find(candidateId, conversationId) : ofSubject ? summaryFrom(ofSubject) : null;
         if (conversationId && !existing) return { ok: false, error: "not_found" };
+        if (existing && !takesMessages(existing.subject)) return { ok: false, error: "invalid" };
         // The Candidate's Plan as it is now (ADR-0078): the latest messages it lets the AI Coach read.
         const limits = await limitsOf(candidateId);
         const history = existing ? await lastMessages(candidateId, existing.id, limits.coachContextMessages, true) : [];

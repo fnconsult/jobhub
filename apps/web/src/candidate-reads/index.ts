@@ -15,7 +15,7 @@ import type { Meeting } from "@jobhub/shared/coaching-meeting";
  * which the route answers 404. A session pending its second step never reaches it: the proxy answers it 401
  * `second_step_required` (ADR-0075), and getCurrentCandidate gives no Candidate for it.
  */
-import { matchScoreReliability, type JobOffer, type MatchScore } from "@jobhub/shared";
+import { matchScoreReliability, takesMessages, type JobOffer, type MatchScore } from "@jobhub/shared";
 import type {
   AgendaItemRead,
   AgendaResponse,
@@ -104,7 +104,7 @@ export interface CandidateReads {
   profile(candidateId: string, profileId: string): Promise<ProfileResponse | null>;
   /** The Tailored Documents of one of the Candidate's Applications, with their download links; null when it is not theirs. */
   tailoredDocuments(candidateId: string, applicationId: string): Promise<TailoredDocumentsResponse | null>;
-  /** The Candidate's Coach Conversations, most recently active first; the Free conversations alone when `free`. */
+  /** The Candidate's Coach Conversations, most recently active first; when `free`, the drawer's: the Free conversations and a retired menu's (ADR-0124). */
   coachConversations(candidateId: string, options?: { free?: boolean }): Promise<CoachConversationsResponse>;
   /**
    * The conversation of a Subject (`subject`: untrusted, { kind, id }) with its messages, null until its first message;
@@ -603,7 +603,8 @@ export function createCandidateReads(deps: CandidateReadsDeps): CandidateReads {
 
     async coachConversations(candidateId, { free = false } = {}) {
       const listed = await deps.coachConversations.list(candidateId);
-      return { conversations: listed.filter((conversation) => !free || conversation.subject === null).map(conversationSummary) };
+      // The drawer's list: the Free conversations, and a retired menu's (ADR-0124), readable there alone.
+      return { conversations: listed.filter(({ subject }) => !free || subject === null || !takesMessages(subject)).map(conversationSummary) };
     },
 
     async coachConversationOfSubject(candidateId, subject) {

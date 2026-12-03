@@ -607,7 +607,7 @@ export const coachConversationSummarySchema = z.object({
   lastMessageAt: instant,
 });
 
-/** `GET /api/coach/conversations` (`?free=1`: the Free conversations alone, the drawer's list): most recently active first. */
+/** `GET /api/coach/conversations` (`?free=1`: the drawer's list, the Free conversations and a retired menu's, ADR-0124): most recently active first. */
 export const coachConversationsResponseSchema = z.object({ conversations: z.array(coachConversationSummarySchema) });
 export type CoachConversationsResponse = z.infer<typeof coachConversationsResponseSchema>;
 

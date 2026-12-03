@@ -1,5 +1,6 @@
 import {currentAssociationIdentity} from "@/coach-associations/server";
 import { coachSpaceV2On } from "@/coach-space-v2/server";
+import { takesMessages } from "@jobhub/shared";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { requireAcceptedTerms } from "@/acceptances/server";
@@ -65,13 +66,13 @@ async function sidebarIdentity(candidateId: string): Promise<Omit<SidebarCandida
 }
 
 /**
- * The Candidate's Free conversations for the Sidebar, most recently active first (#601, ADR-0070). Never fails the page:
- * without them, the Sidebar lists none.
+ * The Candidate's Free conversations for the Sidebar, most recently active first (#601, ADR-0070), and a retired menu's
+ * (ADR-0124), which stays readable there. Never fails the page: without them, the Sidebar lists none.
  */
 async function freeConversations(candidateId: string): Promise<{ id: string; title: string }[]> {
   try {
     const conversations = await getCoachConversations().list(candidateId);
-    return conversations.filter((conversation) => conversation.subject === null).map(({ id, title }) => ({ id, title }));
+    return conversations.filter(({ subject }) => subject === null || !takesMessages(subject)).map(({ id, title }) => ({ id, title }));
   } catch (error) {
     console.error("[coach-conversations] could not list the Free conversations", error);
     return [];

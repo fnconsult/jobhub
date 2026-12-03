@@ -47,6 +47,12 @@ A Company Dossier (`company_dossier`, keyed by `application_id`) and Enriched Co
 
    As delivered: `company_contact` holds the person and the newest details any Reveal got; each `candidate_contact` link also keeps the Candidate's own copy (the name and role their search found, the details and retrieval date their own Reveal or « Afficher » gave). Flag off, a Candidate reads only their copy, so another Candidate's Reveal or refresh neither changes nor refreshes it; flag on, they read the shared row. A third party's erasure by address looks in both.
 
+   Also as delivered:
+   - A found person shows under the name and role the Candidate's own search returned, never under the full name another Candidate's Reveal gave.
+   - The search hold (`company_contact_search`) is per company when the flag is on, and per Candidate within a company when it is off; 5 minutes at most. Another Candidate meanwhile sees « Recherche en cours », with no call and nothing counted.
+   - The Data export's contacts moved from `applications[].enrichedContacts` to a top-level `enrichedContacts`, by company.
+   - A third party's erasure or objection goes through a command-line script (`npm run db:contact-person-request -- --email … [--object]`), not a screen.
+
 ## Consequences
 
 - Fewer provider calls and less cost. A Candidate sees at once what another already got.

@@ -48,14 +48,14 @@ function Activity({ running }: { running: boolean }) {
   return <>{useTopBarAction({ id: "activity", rank: TOP_BAR_RANK.activity, label: "Activité", icon: Icons.activity, run: () => {}, running, controls: "activity-column", expanded: false })}</>;
 }
 
-/** Recherches d'offres as SidebarShell lays it out: its title and the compact Top Bar's actions, then the page (#898). */
-function JobSearchesPage({ box: read, running = false }: { box: OfferBoxResponse; running?: boolean }) {
+/** The Boîte de réception as SidebarShell lays it out: its title and the compact Top Bar's actions, then the page (#898); `source`, its address's `source=`. */
+function JobSearchesPage({ box: read, running = false, source }: { box: OfferBoxResponse; running?: boolean; source?: string | string[] }) {
   const state = useTopBarState(true);
   return (
-    <OfferBoxFilterProvider toHandle={read.toHandle}>
+    <OfferBoxFilterProvider toHandle={read.toHandle} source={source}>
       <TopBarActionsProvider state={state}>
         <header>
-          <OfferBoxTopBarTitle title="Recherches d'offres" />
+          <OfferBoxTopBarTitle title="Boîte de réception" />
           <Activity running={running} />
           {state.mode !== "wide" ? <CompactTopBarActions /> : null}
         </header>
@@ -574,6 +574,62 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
       const byId = (id: string) => container.querySelector(`[id="${id}"]`)!;
       expect(byId(icon.getAttribute("aria-labelledby")!).textContent).toBe("Filtrer les offres à traiter : 3 à traiter, toutes les sources");
       expect(byId(icon.getAttribute("aria-controls")!).className).toContain("offer-box-head");
+    });
+  });
+
+  describe("chosen by the address's `source=` (#1231, ADR-0124)", () => {
+    const read = () =>
+      box([
+        entry("by-email", { sources: [{ source: "email", at: "2026-11-05T08:00:00.000Z" }] }),
+        entry("by-search"),
+        entry("by-digest", { sources: [{ source: "job_digest", at: "2026-11-05T08:00:00.000Z" }] }),
+      ]);
+    const shown = () => within(offerBox()).getAllByRole("listitem").map((line) => line.getAttribute("aria-label"));
+    const chip = (name: string) => within(offerBox()).getByRole("button", { name });
+
+    afterEach(() => window.history.replaceState(null, "", "/"));
+
+    it("`source=email` opens the Boîte on the « Email » chip, its entries alone shown", () => {
+      window.history.replaceState(null, "", "/recherches?source=email");
+      renderInFrench(<JobSearchesPage box={read()} source="email" />);
+
+      expect(chip("Email, 1 à traiter").getAttribute("aria-pressed")).toBe("true");
+      expect(chip("Toutes, 3 à traiter").getAttribute("aria-pressed")).toBe("false");
+      expect(shown()).toEqual(["Offre by-email"]);
+    });
+
+    it("an unknown value, or none, is ignored: « Toutes » is chosen", () => {
+      renderInFrench(<JobSearchesPage box={read()} source="inconnue" />);
+      expect(chip("Toutes, 3 à traiter").getAttribute("aria-pressed")).toBe("true");
+      expect(shown()).toHaveLength(3);
+    });
+
+    it("a chip chosen then writes its key in the address, without loading the page again", async () => {
+      window.history.replaceState(null, "", "/recherches?source=email&profil=p1");
+      renderInFrench(<JobSearchesPage box={read()} source="email" />);
+
+      await userEvent.click(chip("Job Digest, 1 à traiter"));
+      expect(shown()).toEqual(["Offre by-digest"]);
+      expect(window.location.pathname + window.location.search).toBe("/recherches?source=job-digest&profil=p1");
+
+      await userEvent.click(chip("Toutes, 3 à traiter"));
+      expect(window.location.pathname + window.location.search).toBe("/recherches?profil=p1");
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it("a later address with another `source=` chooses its chip, as a link followed from the same page does", () => {
+      const view = renderInFrench(<JobSearchesPage box={read()} source="email" />);
+      view.rerender(<I18nProvider locale="fr"><JobSearchesPage box={read()} source="recherche" /></I18nProvider>);
+      expect(chip("Recherche, 1 à traiter").getAttribute("aria-pressed")).toBe("true");
+      view.rerender(<I18nProvider locale="fr"><JobSearchesPage box={read()} /></I18nProvider>);
+      expect(chip("Recherche, 1 à traiter").getAttribute("aria-pressed")).toBe("true");
+    });
+
+    it("outside the Boîte (a Job Search's « Offres trouvées »), a chip leaves the address alone", async () => {
+      window.history.replaceState(null, "", "/recherches/s1");
+      renderInFrench(<OfferBox box={read()} />);
+      await userEvent.click(chip("Email, 1 à traiter"));
+      expect(window.location.pathname + window.location.search).toBe("/recherches/s1");
     });
   });
 

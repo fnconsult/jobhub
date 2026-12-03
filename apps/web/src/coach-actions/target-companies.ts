@@ -2,8 +2,8 @@
  * A company outside the Candidate's Applications, as the AI Coach answers it (ADR-0119 D1, #1157): through the Target
  * Companies of one of their Profiles (../target-companies), each proposal an Action Card the Candidate applies through
  * the module the Profile's « Entreprises cibles » Section calls. A Target Company's Company Dossier is the company's,
- * shared by every Candidate (ADR-0122, #1218), never an Application's; its Enriched Contacts are those of its Spontaneous
- * Application, an Application like any other.
+ * shared by every Candidate (ADR-0122, #1218), never an Application's, and so are its Enriched Contacts (#1219): kept by
+ * company, each Candidate reaching them through their own link, no Spontaneous Application needed.
  *  - `read_target_companies`: the Profile's Target Companies, each with its id, where it came from, its Company Dossier
  *    (the company's), its Spontaneous Application and its contacts (names counted, never their details), and the people
  *    of it the extension read on LinkedIn on the Candidate's click (#1164: name and role only, data read on LinkedIn).
@@ -14,8 +14,8 @@
  *    `propose_company_dossier_rebuild` (`runs`) through the Target Company's own route, no Application prepared, and
  *    opened in the Profile's Work Pane. A fresh one, or one being built, proposes nothing. Counts against no Plan Quota.
  *  - `propose_target_contact_search`: on the conditions of `propose_contact_search` (Premium, a provider, a built
- *    dossier, and its Spontaneous Application where the contacts are kept): without the Plan or a provider, one sentence
- *    and a Typed redirect, never a card.
+ *    dossier), searched at the company without any Application and opened in the Profile's Work Pane (« Contacts
+ *    enrichis »): without the Plan or a provider, one sentence and a Typed redirect, never a card.
  *  - `propose_spontaneous_application`: prepares it (`prepareSpontaneousApplication`).
  * None undoes: a company added stays until the Candidate sets it aside, a dossier built or a search run stays. Each is
  * scoped to the session's Candidate: another's id, an Archived Profile or a company not among the Profile's is `not_found`.
@@ -129,14 +129,14 @@ export function targetCompaniesRead(sources: TargetCompanyReadSources) {
     if (!profile || !companies) return null;
     const page = routes.profileSection(profile.id, "entreprises-cibles");
     const seen: SeenName = { type: "profile", name: profile.name.trim().slice(0, 80) || "—", href: page };
-    const head = `Entreprises cibles du profil « ${profile.name} » (id ${profile.id}), celles que le candidat a ajoutées d'abord. Le dossier entreprise d'une entreprise cible est celui de l'entreprise, commun à tous les candidats, sans candidature ; ses contacts sont ceux de sa candidature spontanée.`;
+    const head = `Entreprises cibles du profil « ${profile.name} » (id ${profile.id}), celles que le candidat a ajoutées d'abord. Le dossier entreprise d'une entreprise cible est celui de l'entreprise, commun à tous les candidats, sans candidature ; ses contacts enrichis aussi sont rattachés à l'entreprise, sans candidature.`;
     if (companies.length === 0)
       return { text: `${head}\nAucune entreprise cible : pour en ajouter une, propose propose_target_company.`, pages: [page], untrusted: false, seen };
     const linkedIn = (await sources.linkedInContacts?.contactsOfTargetCompanies(candidateId, companies.map((company) => company.id))) ?? new Map<string, LinkedInContact[]>();
     const lines = await Promise.all(
       companies.map(async (company) => {
         const application = company.spontaneousApplicationId;
-        const [dossier, contacts] = await Promise.all([sources.companyDossiers.ofCompany(company), application ? sources.enrichedContacts.get(candidateId, application) : null]);
+        const [dossier, contacts] = await Promise.all([sources.companyDossiers.ofCompany(company), sources.enrichedContacts.get(candidateId, { company })]);
         return [
           `- entreprise cible (id ${company.id}) ${company.name}`,
           company.origin === "candidate" ? "ajoutée par le candidat" : `La Bonne Boite${company.hiringScore === null ? "" : `, potentiel d'embauche ${Math.round(company.hiringScore)}/100`}`,
@@ -356,19 +356,19 @@ export function targetCompanyCoachActions(reader: CoachObjectReader, sources: Ta
       const built = await dossierOf(company);
       if (built.status !== "built")
         return told(`Le dossier entreprise de « ${company.name} » n'est pas constitué : les contacts se cherchent à partir de ses fonctions à contacter. Propose d'abord propose_target_company_dossier (targetCompanyId ${company.id}).`);
-      // Its contacts are kept in its Spontaneous Application, until they are the company's (#1219).
-      if (!application)
-        return told(`Les contacts de « ${company.name} » se cherchent dans sa candidature spontanée, qu'il n'a pas : propose d'abord propose_spontaneous_application (targetCompanyId ${company.id}).`);
-      const state = await sources.enrichedContacts.get(call.candidateId, application);
+      const state = await sources.enrichedContacts.get(call.candidateId, { company });
       if (!state) return NOT_FOUND;
+      if (state.searching)
+        return told(`Une recherche de contacts chez « ${company.name} » est en cours : dis au candidat de revenir dans un instant, sans rien proposer.`);
       const { t } = createI18n(call.language);
       const people = state.found.length + state.contacts.length;
+      // The company's « Contacts enrichis », in the Profile's Work Pane: no Application (ADR-0122, #1219).
       const change: ProposedChange = {
-        target: { kind: "application", id: application, name: company.name, href: routes.applicationSection(application, "contacts") },
+        target: { ...onProfile(profile, call.language), href: routes.targetCompanyContacts(profile.id, company.id) },
         what: t("coachProposals.fields.contactSearch"),
         before: people ? t("coachProposals.values.peopleFound", { count: people }) : t("coachProposals.values.noPeople"),
         after: t("coachProposals.values.peopleAt", { employer: built.dossier.employer }),
-        value: { targetCompanyId: company.id, profileId: profile.id },
+        value: { targetCompanyId: company.id },
         fields: [],
         version: String(people),
         quota: await contactQuota(sources, t, call, false),
@@ -376,9 +376,9 @@ export function targetCompanyCoachActions(reader: CoachObjectReader, sources: Ta
       return { ok: true, data: change, pages: [change.target.href] };
     },
     async apply(change, { candidateId, language }) {
-      const company = await stillThere(candidateId, change.value.profileId ?? "", change.value.targetCompanyId);
-      if (!company || company.spontaneousApplicationId !== change.target.id) return NOT_FOUND;
-      return contactsApplied(await sources.enrichedContacts.find(candidateId, change.target.id), language ?? "fr");
+      const company = await stillThere(candidateId, change.target.id, change.value.targetCompanyId);
+      if (!company) return NOT_FOUND;
+      return contactsApplied(await sources.enrichedContacts.find(candidateId, { company }), language ?? "fr");
     },
   });
 

@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import type { QuotaRefusal } from "../billing/upgrade-prompt";
 import type { CompanyDossierState } from "../company-dossiers";
-import type { EnrichedContactsResult, EnrichedContactsState } from "../enriched-contacts";
+import type { ContactsAt, EnrichedContactsResult, EnrichedContactsState } from "../enriched-contacts";
 import type { AddTargetCompanyResult, TargetCompanyOnProfile } from "../target-companies";
 import { candidateObjects, type CandidateObjectSources } from "./candidate-objects";
 import { fictionalObjects } from "./fictional-objects";
@@ -60,7 +60,9 @@ const built: CompanyDossierState = {
 const contacts = (): EnrichedContactsState => ({
   enabled: true,
   searchable: true,
-  found: [{ id: "c-found", name: "Paul Martin", jobTitle: "Talent Acquisition", source: { provider: "lusha", providerPersonId: "p2", foundAt: FOUND_AT } }],
+  shared: false,
+  searching: false,
+  found: [{ id: "c-found", name: "Paul Martin", jobTitle: "Talent Acquisition", showable: false, source: { provider: "lusha", providerPersonId: "p2", foundAt: FOUND_AT } }],
   contacts: [
     {
       id: "c-revealed",
@@ -68,7 +70,7 @@ const contacts = (): EnrichedContactsState => ({
       jobTitle: "DRH",
       emails: ["sophie.bernard@beta.example"],
       phones: ["+33 6 98 76 54 32"],
-      source: { provider: "lusha", providerPersonId: "p1", foundAt: FOUND_AT, retrievedAt: FOUND_AT },
+      reachedAt: FOUND_AT, outdated: false, note: null, source: { provider: "lusha", providerPersonId: "p1", foundAt: FOUND_AT, retrievedAt: FOUND_AT },
     },
   ],
 });
@@ -107,7 +109,8 @@ function world() {
       { id: "l-2", name: "Lou Inventé", role: "", company: "ACME INDUSTRIE", source: "linkedin" as const, readAt: FOUND_AT },
     ],
   };
-  const mine = (candidateId: string, applicationId: string) => candidateId === "marie" && applicationId === "a-beta";
+  /** Marie's contacts are at BETA, read by the company (ADR-0122, #1219); at any other of her companies, none yet. */
+  const at = (candidateId: string, where: ContactsAt) => (candidateId === "marie" && typeof where !== "string" ? where.company.companyKey : null);
   const sources: TargetCompanyActionSources = {
     profiles: { list: async (candidateId) => (candidateId === "marie" ? state.profiles : []) },
     targetCompanies: {
@@ -133,10 +136,15 @@ function world() {
     // The company's dossier (ADR-0122): BETA's built, ACME's not.
     companyDossiers: { ofCompany: async (target) => (target.companyKey === beta.companyKey ? state.dossier : { status: "not_built" }) },
     enrichedContacts: {
-      get: async (candidateId, id) => (mine(candidateId, id) ? state.contacts : null),
-      find: async (candidateId, id) => {
-        if (!mine(candidateId, id)) return { ok: false, error: "not_found" };
-        state.searched.push(id);
+      get: async (candidateId, where) => {
+        const key = at(candidateId, where);
+        if (!key) return null;
+        return key === beta.companyKey ? state.contacts : { ...state.contacts, found: [], contacts: [] };
+      },
+      find: async (candidateId, where) => {
+        const key = at(candidateId, where);
+        if (!key) return { ok: false, error: "not_found" };
+        state.searched.push(key);
         return state.findResult ?? { ok: true, state: state.contacts };
       },
       availability: () => state.availability,
@@ -382,7 +390,8 @@ describe("the Target Companies' Coach Actions (ADR-0119 D1, #1157)", () => {
       const change = await proposed(actions, TARGET_COMPANY_ACTIONS.contacts, { targetCompanyId: "t-beta" });
 
       expect(change).toMatchObject({
-        target: { kind: "application", id: "a-beta", href: "/candidatures/a-beta/contacts" },
+        // In the Profile's Work Pane, no Application (ADR-0122, #1219).
+        target: { kind: "profile", id: "p-daf", href: "/profils/p-daf/entreprises-cibles/t-beta/contacts" },
         what: "Recherche de contacts",
         before: "2 personnes trouvées",
         after: "Les personnes qui occupent les fonctions à contacter chez BETA LOGISTIQUE, sans leurs coordonnées",
@@ -390,7 +399,7 @@ describe("the Target Companies' Coach Actions (ADR-0119 D1, #1157)", () => {
         fields: [],
       });
       expect(await action.apply!(change, applied())).toEqual({ ok: true });
-      expect(state.searched).toEqual(["a-beta"]);
+      expect(state.searched).toEqual([beta.companyKey]);
       state.findResult = { ok: false, error: "quota_exceeded", refusal: NOT_INCLUDED };
       expect(await action.apply!(change, applied())).toMatchObject({ ok: false, error: "quota", prompt: { upgradeTo: "premium" } });
     });
@@ -405,14 +414,18 @@ describe("the Target Companies' Coach Actions (ADR-0119 D1, #1157)", () => {
       expect(JSON.stringify(result)).toContain("propose_target_company_dossier");
     });
 
-    it("says to prepare its Spontaneous Application first, where its contacts are kept, when the company's dossier is built without one", async () => {
+    it("needs no Spontaneous Application: the contacts are the company's, searched from the Profile (ADR-0122, #1219)", async () => {
       const { actions, state } = world();
       state.companies = [{ ...beta, spontaneousApplicationId: null }];
+      const action = actionOf(actions, TARGET_COMPANY_ACTIONS.contacts);
 
-      const result = await run(actions, TARGET_COMPANY_ACTIONS.contacts, { targetCompanyId: "t-beta" });
+      const change = await proposed(actions, TARGET_COMPANY_ACTIONS.contacts, { targetCompanyId: "t-beta" });
 
-      expect(result).toMatchObject({ ok: true, proposes: false });
-      expect(JSON.stringify(result)).toContain("propose_spontaneous_application");
+      expect(JSON.stringify(change)).not.toContain("propose_spontaneous_application");
+      expect(await action.apply!(change, applied())).toEqual({ ok: true });
+      expect(state.searched).toEqual([beta.companyKey]);
+      expect(state.prepared).toEqual([]);
+      expect(await action.apply!(change, applied("paul"))).toEqual({ ok: false, error: "not_found" });
     });
 
     it("on a Plan without Enriched Contacts: one sentence and a Typed redirect to the Plan, never a card", async () => {

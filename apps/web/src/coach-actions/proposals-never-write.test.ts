@@ -290,14 +290,17 @@ describe.skipIf(!connectionString)("a Coach Action never writes: only the Candid
       companyDossiers: {
         // Older than 90 days: the Target Company's may be updated.
         ofCompany: async () => ({ ...builtDossier, outdated: true }),
-        get: async () => builtDossier,
+        // Older than 90 days too: « Mettre à jour » has something to do (#1221 review).
+        get: async () => ({ ...builtDossier, outdated: true }),
         confirmEmployer: write() as never,
       },
       enrichedContacts: {
         get: async () => ({
           enabled: true,
           searchable: true,
-          found: [{ id: "c-found", name: "Paul Martin", jobTitle: "DRH", source: { provider: "lusha", providerPersonId: "p1", foundAt: new Date("2026-11-02T09:00:00Z") } }],
+          shared: false,
+          searching: false,
+          found: [{ id: "c-found", name: "Paul Martin", jobTitle: "DRH", showable: false, source: { provider: "lusha", providerPersonId: "p1", foundAt: new Date("2026-11-02T09:00:00Z") } }],
           contacts: [],
         }),
         find: write() as never,

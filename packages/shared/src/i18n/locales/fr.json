@@ -3097,6 +3097,7 @@
         "EXTENSION_ORIGINS": "Extensions reconnues (origines chrome-extension://)",
         "CONTACT_ENRICHMENT_PROVIDER": "Fournisseur des contacts enrichis",
         "CONTACT_ENRICHMENT_DPA_SIGNED": "Accord de traitement (DPA) signé",
+        "SHARED_ENRICHED_CONTACTS": "Contacts enrichis partagés entre candidats (« Afficher » ; seulement après la Legal Review et l'accord des fournisseurs)",
         "ANTHROPIC_BILLING_URL": "Page de facturation de Claude (Anthropic API) (liens « Quota atteint »)",
         "ANTHROPIC_BEDROCK_BILLING_URL": "Page de facturation de Claude (AWS Bedrock) (liens « Quota atteint »)",
         "ANTHROPIC_VERTEX_BILLING_URL": "Page de facturation de Claude (Google Vertex AI) (liens « Quota atteint »)",

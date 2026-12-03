@@ -37,7 +37,9 @@ const FOUND_AT = new Date("2026-10-31T10:00:00Z");
 const contacts = (): EnrichedContactsState => ({
   enabled: true,
   searchable: true,
-  found: [{ id: "c-found", name: "Paul Martin", jobTitle: "Talent Acquisition", source: { provider: "lusha", providerPersonId: "p2", foundAt: FOUND_AT } }],
+  shared: false,
+  searching: false,
+  found: [{ id: "c-found", name: "Paul Martin", jobTitle: "Talent Acquisition", showable: false, source: { provider: "lusha", providerPersonId: "p2", foundAt: FOUND_AT } }],
   contacts: [
     {
       id: "c-revealed",
@@ -45,7 +47,7 @@ const contacts = (): EnrichedContactsState => ({
       jobTitle: "DRH",
       emails: ["sophie.bernard@airbus.example"],
       phones: ["+33 6 98 76 54 32"],
-      source: { provider: "lusha", providerPersonId: "p1", foundAt: FOUND_AT, retrievedAt: FOUND_AT },
+      reachedAt: FOUND_AT, outdated: false, note: null, source: { provider: "lusha", providerPersonId: "p1", foundAt: FOUND_AT, retrievedAt: FOUND_AT },
     },
   ],
 });
@@ -77,7 +79,7 @@ function world() {
     revealResult: null as EnrichedContactsResult | null,
   };
   const sources: EmployerActionSources = {
-    applications: { get: async (candidateId, id) => mine(candidateId, id) },
+    applications: { get: async (candidateId, id) => mine(candidateId, id as string) },
     profiles: {
       list: async (candidateId) =>
         candidateId === "marie"
@@ -88,22 +90,22 @@ function world() {
           : [],
     },
     companyDossiers: {
-      get: async (candidateId, id) => (mine(candidateId, id) ? state.dossier : null),
+      get: async (candidateId, id) => (mine(candidateId, id as string) ? state.dossier : null),
       confirmEmployer: async (candidateId, id, input) => {
-        if (!mine(candidateId, id)) return { ok: false, error: "not_found" };
+        if (!mine(candidateId, id as string)) return { ok: false, error: "not_found" };
         state.confirmed.push(input);
         return state.confirmResult ?? { ok: true, state: built };
       },
     },
     enrichedContacts: {
-      get: async (candidateId, id) => (mine(candidateId, id) ? state.contacts : null),
+      get: async (candidateId, id) => (mine(candidateId, id as string) ? state.contacts : null),
       find: async (candidateId, id) => {
-        if (!mine(candidateId, id)) return { ok: false, error: "not_found" };
+        if (!mine(candidateId, id as string)) return { ok: false, error: "not_found" };
         state.found += 1;
         return state.findResult ?? { ok: true, state: state.contacts };
       },
       reveal: async (candidateId, id, contactId) => {
-        if (!mine(candidateId, id)) return { ok: false, error: "not_found" };
+        if (!mine(candidateId, id as string)) return { ok: false, error: "not_found" };
         state.revealed.push(contactId);
         return state.revealResult ?? { ok: true, state: state.contacts };
       },

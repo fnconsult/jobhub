@@ -1222,9 +1222,9 @@ describe.skipIf(!connectionString)("Company Dossiers (needs Postgres: DATABASE_U
       let release!: () => void;
       const held = new Promise<void>((resolve) => (release = resolve));
       const search = perplexity.search;
-      perplexity.search = async (asked) => {
-        if ([asked].flat().join("\n").startsWith("Articles de presse")) await held;
-        return search(asked);
+      perplexity.search = async (...asked) => {
+        if ([asked[0]].flat().join("\n").startsWith("Articles de presse")) await held;
+        return search!(...asked);
       };
       const first = dossiers.buildForCompany(candidateId, ACME);
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -1240,9 +1240,9 @@ describe.skipIf(!connectionString)("Company Dossiers (needs Postgres: DATABASE_U
       await age(91);
       let releaseName!: () => void;
       const heldName = new Promise<void>((resolve) => (releaseName = resolve));
-      perplexity.search = async (asked) => {
-        if ([asked].flat().join("\n").startsWith("Articles de presse")) await heldName;
-        return search(asked);
+      perplexity.search = async (...asked) => {
+        if ([asked[0]].flat().join("\n").startsWith("Articles de presse")) await heldName;
+        return search!(...asked);
       };
       const byNameFirst = dossiers.build(candidateId, await applicationFor({ employer: "Acme Industrie" }));
       await new Promise((resolve) => setTimeout(resolve, 50));

@@ -6,8 +6,8 @@ import type { Meeting } from "@jobhub/shared/coaching-meeting";
  * menus' cards and the objects they lead to, each in its type from `@jobhub/shared/reads`.
  *
  * One deep module in front of the modules the pages already read: `createCandidateReads(deps)` gives one read per
- * GET, each calling the same module functions, and the same pure menus (applicationsMenu, jobSearchesMenu,
- * jobDigestsMenu), as the page it mirrors, then writing the answer as JSON: instants as ISO strings, absent values as
+ * GET, each calling the same module functions, and the same pure menus and Sections (applicationsMenu, jobSearchesMenu,
+ * jobDigestsSection), as the page it mirrors, then writing the answer as JSON: instants as ISO strings, absent values as
  * null. No query of its own: a rule a page applies (an Archived Profile left out of a card, the Match Score shown only
  * when computable) is the module's or the menu's, so the page and the app cannot disagree.
  *
@@ -54,7 +54,7 @@ import { applicationsMenu } from "../applications/menu";
 import type { FollowUps } from "../follow-ups";
 import type { HumanCoaches } from "../human-coaches";
 import type { JobDigests } from "../job-digests";
-import { jobDigestsMenu } from "../job-digests/menu";
+import { jobDigestsSection } from "../job-digests/section";
 import type { JobSearches } from "../job-searches";
 import type { Orders } from "../orders";
 import type { Withdrawals } from "../withdrawals";
@@ -88,7 +88,7 @@ export interface CandidateReads {
   offerBoxEntryOf(candidateId: string, jobOfferId: string): Promise<OfferBoxEntryRead | null>;
   /** One of the Candidate's Job Searches and its Job Offers, best Match Score first; null when it is not theirs. */
   jobSearch(candidateId: string, jobSearchId: string): Promise<JobSearchResponse | null>;
-  /** The Job Digests' card: each active Profile, its Job Digest's frequency and those sent, newest first. */
+  /** Mon compte's « Job Digests » Section (ADR-0124): each active Profile, its Job Digest's frequency and those sent, newest first. */
   jobDigests(candidateId: string): Promise<JobDigestsResponse>;
   /** One of the Candidate's Job Digests sent and its Job Offers, best Match Score first; null when it is not theirs. */
   jobDigest(candidateId: string, jobDigestId: string): Promise<JobDigestResponse | null>;
@@ -408,9 +408,8 @@ export function createCandidateReads(deps: CandidateReadsDeps): CandidateReads {
       const settings = new Map(
         await Promise.all(profiles.map(async (profile) => [profile.id, await deps.jobDigests.settings(candidateId, profile.id)] as const)),
       );
-      const menu = jobDigestsMenu({ profiles, digests, dateLabel: NO_DAY_LABEL });
       return {
-        profiles: menu.groups.map(({ profile, digests: sent }) => {
+        profiles: jobDigestsSection({ profiles, digests }).map(({ profile, digests: sent }) => {
           const jobDigest = settings.get(profile.id);
           return {
             profile,

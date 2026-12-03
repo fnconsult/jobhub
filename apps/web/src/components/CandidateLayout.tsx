@@ -21,8 +21,6 @@ import type { SidebarMenus } from "@/components/conversation-first";
 import { getFollowUps } from "@/follow-ups/server";
 import { getRequestLocale } from "@/i18n/server";
 import { currentHasHumanCoachIdentity } from "@/human-coaches/server";
-import { jobDigestsMenu } from "@/job-digests/menu";
-import { getJobDigests } from "@/job-digests/server";
 import { jobSearchesMenu } from "@/job-searches/menu";
 import { inAppWebView } from "@/native-app/in-app";
 import { getJobSearches } from "@/job-searches/server";
@@ -91,19 +89,18 @@ async function closedWelcome(candidateId: string): Promise<boolean> {
 }
 
 /**
- * What the Sidebar's menus with objects unfold into: Mes candidatures' Applications (#604), Recherches d'offres' Job
- * Searches and the Job Digests (#606), the active Profiles' only, and the Offer box's « N » beside Recherches d'offres
+ * What the Sidebar's menus with objects unfold into: Mes candidatures' Applications (#604) and Recherches d'offres' Job
+ * Searches (#606), the active Profiles' only, and the Offer box's « N » beside Recherches d'offres
  * (#818). Never fails the page: without them, the menus are plain
  * links.
  */
 async function sidebarMenus(candidateId: string): Promise<SidebarMenus> {
   try {
-    const [applications, notices, profiles, searches, digests, locale, offersToHandle, conversations] = await Promise.all([
+    const [applications, notices, profiles, searches, locale, offersToHandle, conversations] = await Promise.all([
       getApplications().list(candidateId),
       getFollowUps().notices(candidateId),
       getProfiles().list(candidateId),
       getJobSearches().list(candidateId),
-      getJobDigests().list(candidateId),
       getRequestLocale(),
       // Without its count, Recherches d'offres carries none: the menus still unfold.
       getOfferBox()
@@ -133,7 +130,6 @@ async function sidebarMenus(candidateId: string): Promise<SidebarMenus> {
         }),
       },
       jobSearches: jobSearchesMenu({ profiles: active, searches, dateLabel, offersToHandle }).sidebar,
-      jobDigests: jobDigestsMenu({ profiles: active, digests, dateLabel }).sidebar,
     };
   } catch (error) {
     console.error("[sidebar] could not read the menus' objects", error);
@@ -152,8 +148,8 @@ async function sidebarMenus(candidateId: string): Promise<SidebarMenus> {
  * `title` is the page's `<h1>`, shown in the Top Bar (see SidebarShell).
  * `wide` gives the page room for a board. `aiActivity`: the page's elements for
  * AI Activity's pane, from its page type's loader (ai-activity/server); none on a
- * page with no AI content. The Sidebar lists the Free conversations (#601, ADR-0070), Mes candidatures, Recherches
- * d'offres and Job Digests unfold into their objects (#604, #606), and `fiche`, an object's Fiche, stands beside its
+ * page with no AI content. The Sidebar lists the Free conversations (#601, ADR-0070), Mes candidatures and Recherches
+ * d'offres unfold into their objects (#604, #606), and `fiche`, an object's Fiche, stands beside its
  * conversation (#603). `split`: the first welcome on `/profils/nouveau` (#1051), the conversation and Activité split in two
  * on a wide screen.
  * While a CGU version waits for the Candidate's Acceptance (ADR-0062), only their data and

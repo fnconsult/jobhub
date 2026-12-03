@@ -709,6 +709,7 @@
       "signalements": "Mes signalements",
       "data": "Mes données",
       "reminders": "Rappels",
+      "jobDigests": "Job Digests",
       "security": "Sécurité"
     },
     "tools": {
@@ -6671,8 +6672,8 @@
     "dismissAllError": "Les offres n'ont pas pu être écartées. Réessayez.",
     "undoAllError": "« Annuler » n'a pas abouti : les offres restent écartées. Réessayez avec « Revenir sur ce choix », dans « Écartées »."
   },
-  "jobDigestsMenu": {
-    "introduction": "Voici vos Job Digests, par profil : les nouvelles offres qui correspondent à vos critères, envoyées par email. Demandez-moi lesquelles regarder en premier ; leur fréquence se règle ici.",
+  "jobDigestsSection": {
+    "intro": "Les nouvelles offres de chaque profil, envoyées par email. Choisissez ici leur fréquence ; le coach peut aussi la changer depuis n'importe quelle conversation.",
     "title": "Vos Job Digests par profil",
     "tableLabel": "Job Digests de « {{profile}} »",
     "sentOn": "Envoyé le",

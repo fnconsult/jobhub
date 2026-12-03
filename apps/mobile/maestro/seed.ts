@@ -20,7 +20,7 @@ export const MAESTRO_SEED = {
   addedInterview: { date: "26/11/2031", time: "10:00", note: "Second tour" },
   /**
    * Two Job Offers of one employer found by a done Job Search of the Profile, on a fixed day: in the Offer box, à traiter,
-   * in this order, which Recherches d'offres opens on (ADR-0090). The flow « Recherches d'offres » follows the first.
+   * in this order, which the Boîte de réception opens on (ADR-0090). The flow « Boîte de réception » follows the first.
    */
   jobOffers: ["Cheffe de projet qualité", "Auditrice qualité fournisseurs"],
   jobOffersEmployer: "Industries Démo",

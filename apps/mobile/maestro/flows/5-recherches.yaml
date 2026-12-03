@@ -1,11 +1,12 @@
-# Recherches d'offres: the page opens on its Offer box (« Offres à traiter », ADR-0090), the seeded done Job Search's two
-# Job Offers à traiter (MAESTRO_SEED.jobOfferRows, seed.ts). « Suivre » keeps the first: it goes to « Déjà suivies »,
-# the other stays à traiter. Below the box, the Job Searches by Profile (#690), the seeded one with its two Job Offers
-# found. Setting one aside (« Écarter », with its Dismissal reason) comes to the app with #816, which adds its steps here.
-# On a phone (LAYOUT fullPage, #899) the box's count and source chips are behind the Top Bar's filter icon, named by
-# the count and the source: opened to read them, then closed by choosing « Toutes »; with columns they are in the box.
+# Boîte de réception (the menu « Recherches d'offres » until #1231): the page opens on its Offer box
+# (« Offres à traiter », ADR-0090), the seeded done Job Search's two Job Offers à traiter (MAESTRO_SEED.jobOfferRows,
+# seed.ts). « Suivre » keeps the first: it goes to « Déjà suivies », the other stays à traiter. Below the box, the Job
+# Searches by Profile (#690), the seeded one with its two Job Offers found. Setting one aside (« Écarter », with its
+# Dismissal reason) comes to the app with #816, which adds its steps here. On a phone (LAYOUT fullPage, #899) the box's
+# count and source chips are behind the Top Bar's filter icon, named by the count and the source: opened to read them,
+# then closed by choosing « Toutes »; with columns they are in the box.
 appId: ai.jobbbox.app
-name: Recherches d'offres, garder ou écarter une offre
+name: Boîte de réception, garder ou écarter une offre
 tags:
   - flow
 ---
@@ -13,7 +14,7 @@ tags:
 - runFlow:
     file: ../subflows/menu.yaml
     env:
-      MENU: "Recherches d'offres(, .+)?"
+      MENU: "Boîte de réception(, .+)?"
 - runFlow:
     when:
       true: ${LAYOUT == 'columns'}

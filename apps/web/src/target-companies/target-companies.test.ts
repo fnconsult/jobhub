@@ -249,6 +249,16 @@ describe.skipIf(!connectionString)("Target Companies (needs Postgres: DATABASE_U
       expect(await targets.onProfile("candidate-2", profileId)).toBeNull();
     });
 
+    it("shows the company the Candidate added last on top, under the form that added it", async () => {
+      await targets.refresh("candidate-1", profileId, { key: "k", companies: [acme] }, NOW);
+      await createTargetCompanies(database, { now: () => NOW, register: register([]) }).add("candidate-1", profileId, "Atelier Zéphyr");
+      await createTargetCompanies(database, { now: () => LATER, register: register([]) }).add("candidate-1", profileId, "Brasserie Aval");
+
+      const shown = await targets.onProfile("candidate-1", profileId);
+
+      expect(shown?.map((company) => company.name)).toEqual(["Brasserie Aval", "Atelier Zéphyr", "ACME INDUSTRIE"]);
+    });
+
     it("lists the Job Offers the Profile's Job Searches found there, by the employer's name", async () => {
       await targets.refresh("candidate-1", profileId, { key: "k", companies: [acme, beta] }, NOW);
       const atAcme = await foundBy(profileId, "candidate-1", "Directeur financier", "Acme Industrie SAS");
@@ -276,6 +286,18 @@ describe.skipIf(!connectionString)("Target Companies (needs Postgres: DATABASE_U
 
       // Prepared once: asked again, the same one.
       expect(await targets.prepareSpontaneousApplication("candidate-1", profileId, acmeId)).toEqual(prepared);
+    });
+
+    it("prepares one Spontaneous Application only, however many clicks ask for it at once", async () => {
+      await targets.refresh("candidate-1", profileId, { key: "k", companies: [acme] }, NOW);
+      const acmeId = (await targets.list(profileId))[0]!.id;
+
+      const results = await Promise.all([1, 2, 3].map(() => targets.prepareSpontaneousApplication("candidate-1", profileId, acmeId)));
+
+      const ids = new Set(results.map((result) => (result.ok ? result.applicationId : result.error)));
+      expect(ids.size).toBe(1);
+      const { rows } = await database.query("SELECT id FROM application WHERE candidate_id = 'candidate-1'");
+      expect(rows).toHaveLength(1);
     });
 
     it("prepares it again once the Candidate deleted it, and never for another's Profile or a company set aside", async () => {

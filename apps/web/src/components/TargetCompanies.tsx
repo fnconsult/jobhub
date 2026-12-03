@@ -48,10 +48,11 @@ export interface TargetCompanySearchProps {
 /**
  * « Entreprises cibles » (#409): the Profile's Target Companies, La Bonne Boite's credited to France Travail (its
  * terms ask for its logo), each with what the Candidate can do there: open its Company Dossier, look for Enriched
- * Contacts, prepare a Spontaneous Application (the three happen in that Application), or set it aside for good; a
- * search for companies by the Profile's Search Criteria (#1214), those it found marked « Trouvée par votre recherche »
- * with their source; and a company added by name, resolved in the company register. The people of it the extension
- * read on LinkedIn are on its card, marked « LinkedIn » (#1164).
+ * Contacts, prepare a Spontaneous Application (the three happen in that Application), or set it aside for good; and,
+ * first, above the list, a search for companies by the Profile's Search Criteria (#1214), those it found marked
+ * « Trouvée par votre recherche » with their source, then a company added by name, resolved in the company register,
+ * which then shows on top of the list. The people of it the extension read on LinkedIn are on its card, marked
+ * « LinkedIn » (#1164).
  */
 export function TargetCompanies({ profileId, companies, search }: { profileId: string; companies: TargetCompanyItem[]; search: TargetCompanySearchProps }) {
   const { t, i18n } = useTranslation();
@@ -133,6 +134,46 @@ export function TargetCompanies({ profileId, companies, search }: { profileId: s
       <p className="target-companies-source">
         {t("targetCompanies.source")} <FranceTravailMark />
       </p>
+
+      {/* First, above the list: the search by the Profile's Search Criteria, then the form; the company added shows on top
+          of the list (the Candidate's own first, the latest on top). */}
+      <TargetCompanySearch profileId={profileId} industries={search.industries} criteriaVersion={search.criteriaVersion} latest={search.latest} />
+
+      <form className="stack" onSubmit={add} noValidate aria-labelledby="target-companies-add">
+        <h3 id="target-companies-add">{t("targetCompanies.addTitle")}</h3>
+        <div className="field">
+          <label htmlFor={inputId}>{t("targetCompanies.addLabel")}</label>
+          <p id={`${inputId}-hint`} className="hint">
+            {t("targetCompanies.addHint")}
+          </p>
+          <input
+            id={inputId}
+            className="input"
+            value={name}
+            maxLength={200}
+            autoComplete="organization"
+            aria-invalid={addError ? true : undefined}
+            aria-describedby={addError ? `${inputId}-hint ${inputId}-error` : `${inputId}-hint`}
+            onChange={(event) => setName(event.target.value)}
+          />
+          {addError ? (
+            <p id={`${inputId}-error`} className="field-error">
+              {t(`targetCompanies.errors.${addError}`)}
+            </p>
+          ) : null}
+        </div>
+        <button className="button" type="submit" disabled={working !== null}>
+          {working === "add" ? t("targetCompanies.adding") : t("targetCompanies.add")}
+        </button>
+      </form>
+      <p role="status" className="visually-hidden">
+        {said}
+      </p>
+      {failed ? (
+        <p className="notice notice-failed" role="alert">
+          {t("targetCompanies.failed")}
+        </p>
+      ) : null}
 
       {companies.length === 0 ? (
         <p className="notice">
@@ -230,45 +271,6 @@ export function TargetCompanies({ profileId, companies, search }: { profileId: s
         </ul>
       )}
       {companies.length > 0 ? <p className="hint">{t("targetCompanies.spontaneousHint")}</p> : null}
-
-      <p role="status" className="visually-hidden">
-        {said}
-      </p>
-      {failed ? (
-        <p className="notice notice-failed" role="alert">
-          {t("targetCompanies.failed")}
-        </p>
-      ) : null}
-
-      <TargetCompanySearch profileId={profileId} industries={search.industries} criteriaVersion={search.criteriaVersion} latest={search.latest} />
-
-      <form className="stack" onSubmit={add} noValidate aria-labelledby="target-companies-add">
-        <h3 id="target-companies-add">{t("targetCompanies.addTitle")}</h3>
-        <div className="field">
-          <label htmlFor={inputId}>{t("targetCompanies.addLabel")}</label>
-          <p id={`${inputId}-hint`} className="hint">
-            {t("targetCompanies.addHint")}
-          </p>
-          <input
-            id={inputId}
-            className="input"
-            value={name}
-            maxLength={200}
-            autoComplete="organization"
-            aria-invalid={addError ? true : undefined}
-            aria-describedby={addError ? `${inputId}-hint ${inputId}-error` : `${inputId}-hint`}
-            onChange={(event) => setName(event.target.value)}
-          />
-          {addError ? (
-            <p id={`${inputId}-error`} className="field-error">
-              {t(`targetCompanies.errors.${addError}`)}
-            </p>
-          ) : null}
-        </div>
-        <button className="button" type="submit" disabled={working !== null}>
-          {working === "add" ? t("targetCompanies.adding") : t("targetCompanies.add")}
-        </button>
-      </form>
     </section>
   );
 }

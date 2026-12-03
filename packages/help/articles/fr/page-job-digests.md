@@ -12,7 +12,7 @@ La rubrique les montre par profil actif ; un profil archivé n'y figure pas. Pou
 
 Seules les offres que vous n'avez pas encore vues y figurent. S'il n'y en a aucune, rien n'est envoyé.
 
-La rubrique n'est pas une conversation. Depuis n'importe quelle conversation, votre coach peut vous proposer d'abonner un profil à son Job Digest, d'en changer la fréquence dans la limite de votre offre, ou de l'en désabonner. Chaque proposition s'affiche sous sa réponse et vous la validez : « Appliquer », « Modifier avant d'appliquer » ou « Ignorer ». « Annuler » remet la fréquence d'avant. Si votre offre ne comprend pas la fréquence demandée, la proposition vous montre l'offre qui la comprend.
+La rubrique n'est pas une conversation. Votre coach peut vous proposer, depuis n'importe quelle conversation, d'abonner un profil à son Job Digest, d'en changer la fréquence dans la limite de votre offre, ou de l'en désabonner. Chaque proposition s'affiche sous sa réponse et vous la validez : « Appliquer », « Modifier avant d'appliquer » ou « Ignorer ». « Annuler » remet la fréquence d'avant. Si votre offre ne comprend pas la fréquence demandée, la proposition vous montre l'offre qui la comprend.
 
 « Job Digests » n'est plus dans le menu, et sa conversation est retirée : si vous en aviez commencé une, elle reste dans la liste de vos conversations et s'ouvre en lecture, sans zone de message.
 

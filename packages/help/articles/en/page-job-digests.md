@@ -12,7 +12,7 @@ The section shows them by active profile; an archived profile is not there. For 
 
 Only job offers you have not seen yet are in it. When there are none, nothing is sent.
 
-The section is not a conversation. From any conversation, your coach can propose to subscribe a profile to its Job Digest, to change how often it comes within your plan, or to unsubscribe it. Each proposal shows under its reply and you confirm it: « Apply », « Edit before applying » or « Ignore ». « Undo » puts the frequency before back. When your plan does not include the frequency asked for, the proposal shows you the plan that does.
+The section is not a conversation. Your coach can propose, from any conversation, to subscribe a profile to its Job Digest, to change how often it comes within your plan, or to unsubscribe it. Each proposal shows under its reply and you confirm it: « Apply », « Edit before applying » or « Ignore ». « Undo » puts the frequency before back. When your plan does not include the frequency asked for, the proposal shows you the plan that does.
 
 « Job Digests » is no longer in the menu, and its conversation is retired: if you had started one, it stays in your list of conversations and opens to be read, without a message box.
 

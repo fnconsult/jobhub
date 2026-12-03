@@ -430,8 +430,8 @@ test.describe("An Application's Exchanges: tied by rules, shown in « Échanges 
       `WITH contact AS (
          INSERT INTO company_contact (company_key, provider, provider_person_id, name, found_name, emails, found_at, retrieved_at, last_reached_at)
            VALUES ($2, 'apollo', 'p-1', 'Paul Contact', 'Paul C.', ARRAY['paul.contact@gmail.com'], now(), now(), now()) RETURNING id)
-       INSERT INTO candidate_contact (candidate_id, company_contact_id, found_at, revealed_at)
-         SELECT a.candidate_id, contact.id, now(), now() FROM application a, contact WHERE a.id = $1`,
+       INSERT INTO candidate_contact (candidate_id, company_contact_id, found_at, revealed_at, emails)
+         SELECT a.candidate_id, contact.id, now(), now(), ARRAY['paul.contact@gmail.com'] FROM application a, contact WHERE a.id = $1`,
       [applicationId, companyKey],
     );
     const fromContact = recruiterEmail(address, {

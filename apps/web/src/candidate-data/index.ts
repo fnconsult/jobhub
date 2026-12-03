@@ -1318,23 +1318,23 @@ export function createCandidateData(database: Pool, deps: CandidateDataDeps): Ca
 }
 
 /**
- * The people at companies the Candidate found, revealed or showed (ADR-0122, #1219): their details only once they
- * reached them, their gestures' dates and their note; never the provider's id, nor anything of the shared base they did
- * not reach.
+ * The people at companies the Candidate found, revealed or showed (ADR-0122, #1219), from their own link: the person
+ * as their search found them, the details as their own gesture gave them, their gestures' dates and their note; never
+ * the provider's id, nor anything of the shared base they did not reach.
  */
 async function enrichedContactsOf(database: Pool, candidateId: string): Promise<ExportedEnrichedContact[]> {
   const { rows } = await database.query<ExportedEnrichedContact>(
     `SELECT c.id, COALESCE(k.name, c.company_key) AS company,
-            CASE WHEN reached THEN c.name ELSE c.found_name END AS name,
-            CASE WHEN reached THEN c.job_title ELSE c.found_job_title END AS "jobTitle",
-            CASE WHEN reached THEN c.emails ELSE '{}' END AS emails,
-            CASE WHEN reached THEN c.phones ELSE '{}' END AS phones,
-            c.provider, l.found_at AS "foundAt", CASE WHEN reached THEN c.retrieved_at END AS "retrievedAt",
+            CASE WHEN reached THEN l.name ELSE l.found_name END AS name,
+            CASE WHEN reached THEN l.job_title ELSE l.found_job_title END AS "jobTitle",
+            CASE WHEN reached THEN l.emails ELSE '{}' END AS emails,
+            CASE WHEN reached THEN l.phones ELSE '{}' END AS phones,
+            c.provider, l.found_at AS "foundAt", CASE WHEN reached THEN l.retrieved_at END AS "retrievedAt",
             l.revealed_at AS "revealedAt", l.shown_at AS "shownAt", l.note
        FROM candidate_contact l
        JOIN company_contact c ON c.id = l.company_contact_id
        LEFT JOIN company k ON k.company_key = c.company_key
-       CROSS JOIN LATERAL (SELECT c.retrieved_at IS NOT NULL AND (l.revealed_at IS NOT NULL OR l.shown_at IS NOT NULL) AS reached) r
+       CROSS JOIN LATERAL (SELECT l.retrieved_at IS NOT NULL AND (l.revealed_at IS NOT NULL OR l.shown_at IS NOT NULL) AS reached) r
       WHERE l.candidate_id = $1
       ORDER BY l.found_at, c.id`,
     [candidateId],

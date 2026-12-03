@@ -20,7 +20,9 @@
  *    never read by another Candidate nor by any AI Coach.
  *  - `shared()` false (the flag SHARED_ENRICHED_CONTACTS off, while #1217 is open): each Candidate sees only the people
  *    their own searches found and the contacts they revealed, under the name their search gave; their search and their
- *    reveal ask the provider and count for them, nothing reaching another Candidate.
+ *    reveal ask the provider and count for them, nothing reaching another Candidate. What they see is their own copy on
+ *    their link (as their search found the person, as their Reveal gave the details, fresh or not by its own date):
+ *    another Candidate's reveal or refresh of the same person neither changes nor refreshes it.
  *  - `shared()` true: every Candidate sees the company's people. One revealed and fresh (retrieved less than
  *    CONTACT_FRESH_DAYS ago) is shown with « Afficher »: free, no provider asked, recorded on the Candidate's link, for a
  *    Plan that includes Enriched Contacts (Premium) only. One older is refreshed by a reveal, paid by whoever starts it.
@@ -208,7 +210,12 @@ function searchFor(dossier: CompanyDossier, jobOfferLocation: string | undefined
   return { companyName, jobTitles, limit: SEARCH_LIMIT, ...(companyDomain && { companyDomain }), ...(country && { country }) };
 }
 
-/** A company's contact as the Candidate sees it: the shared row, and their own link to it (null fields without one). */
+/**
+ * A company's contact as the Candidate sees it, and their own link to it (null fields without one). Its details (name,
+ * job title, addresses, phones, when retrieved, and the name a search found it under) are the shared row's while
+ * contacts are shared, else the Candidate's own copy on their link: as their search found it and as their own Reveal or
+ * « Afficher » gave it, never changed by another Candidate's search, reveal or refresh.
+ */
 interface Row {
   id: string;
   provider: ContactProviderId;
@@ -264,9 +271,15 @@ export function createEnrichedContacts(database: Pool, deps: EnrichedContactsDep
   async function rowsOf(candidateId: string, companyKey: string, contactId?: string): Promise<Row[]> {
     if (contactId !== undefined && !UUID.test(contactId)) return [];
     const { rows } = await database.query<Row>(
-      `SELECT c.id, c.provider, c.provider_person_id, c.name, c.job_title, c.found_name, c.found_job_title, c.emails, c.phones,
-              c.found_at, c.retrieved_at, l.candidate_id IS NOT NULL AS linked, l.found_at AS linked_found_at,
-              l.revealed_at, l.shown_at, l.note
+      `SELECT c.id, c.provider, c.provider_person_id,
+              CASE WHEN $3 THEN c.name ELSE l.name END AS name,
+              CASE WHEN $3 THEN c.job_title ELSE l.job_title END AS job_title,
+              CASE WHEN $3 THEN c.found_name ELSE l.found_name END AS found_name,
+              CASE WHEN $3 THEN c.found_job_title ELSE l.found_job_title END AS found_job_title,
+              CASE WHEN $3 THEN c.emails ELSE COALESCE(l.emails, '{}') END AS emails,
+              CASE WHEN $3 THEN c.phones ELSE COALESCE(l.phones, '{}') END AS phones,
+              c.found_at, CASE WHEN $3 THEN c.retrieved_at ELSE l.retrieved_at END AS retrieved_at,
+              l.candidate_id IS NOT NULL AS linked, l.found_at AS linked_found_at, l.revealed_at, l.shown_at, l.note
          FROM company_contact c
          LEFT JOIN candidate_contact l ON l.company_contact_id = c.id AND l.candidate_id = $2
         WHERE c.company_key = $1 AND ($3::boolean OR l.candidate_id IS NOT NULL) AND ($4::uuid IS NULL OR c.id = $4::uuid)
@@ -332,11 +345,16 @@ export function createEnrichedContacts(database: Pool, deps: EnrichedContactsDep
     return { ok: false, error: "unavailable" };
   }
 
-  /** The Candidate's link to a contact, its gesture recorded, and the contact's last reach (its retention runs from it). */
+  /**
+   * The Candidate's link to a contact, its gesture recorded with the details it gave them (the shared row's as they are
+   * now: just revealed, or shown), and the contact's last reach (its retention runs from it).
+   */
   async function recordReach(client: Pick<PoolClient, "query">, candidateId: string, contactId: string, gesture: "revealed_at" | "shown_at", at: Date) {
     await client.query(
-      `INSERT INTO candidate_contact (candidate_id, company_contact_id, found_at, ${gesture}) VALUES ($1, $2, $3, $3)
-       ON CONFLICT (candidate_id, company_contact_id) DO UPDATE SET ${gesture} = EXCLUDED.${gesture}`,
+      `INSERT INTO candidate_contact (candidate_id, company_contact_id, found_at, found_name, found_job_title, ${gesture}, name, job_title, emails, phones, retrieved_at)
+         SELECT $1, c.id, $3, c.found_name, c.found_job_title, $3, c.name, c.job_title, c.emails, c.phones, c.retrieved_at FROM company_contact c WHERE c.id = $2
+       ON CONFLICT (candidate_id, company_contact_id) DO UPDATE SET ${gesture} = EXCLUDED.${gesture}, name = EXCLUDED.name, job_title = EXCLUDED.job_title,
+         emails = EXCLUDED.emails, phones = EXCLUDED.phones, retrieved_at = EXCLUDED.retrieved_at`,
       [candidateId, contactId, at],
     );
     await client.query(`UPDATE company_contact SET last_reached_at = $2 WHERE id = $1`, [contactId, at]);
@@ -376,10 +394,12 @@ export function createEnrichedContacts(database: Pool, deps: EnrichedContactsDep
            RETURNING id`,
           [company.companyKey, searcher.id, person.providerPersonId, person.name, person.jobTitle ?? null, foundAt],
         );
+        // The Candidate's own copy of what their search found: another's later search changes nothing of it.
         await client.query(
-          `INSERT INTO candidate_contact (candidate_id, company_contact_id, found_at) VALUES ($1, $2, $3)
-           ON CONFLICT (candidate_id, company_contact_id) DO UPDATE SET found_at = EXCLUDED.found_at`,
-          [candidateId, rows[0]!.id, foundAt],
+          `INSERT INTO candidate_contact (candidate_id, company_contact_id, found_at, found_name, found_job_title) VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (candidate_id, company_contact_id) DO UPDATE
+             SET found_at = EXCLUDED.found_at, found_name = EXCLUDED.found_name, found_job_title = EXCLUDED.found_job_title`,
+          [candidateId, rows[0]!.id, foundAt, person.name, person.jobTitle ?? null],
         );
       }
     });
@@ -460,6 +480,8 @@ export function createEnrichedContacts(database: Pool, deps: EnrichedContactsDep
         return NOT_FOUND;
       }
       const revealedAt = now();
+      // The shared row takes the newest details (« Afficher » shows them once contacts are shared); the Candidate's link
+      // takes them as theirs. Another Candidate's link keeps what they had: contacts unshared, it reaches no one else.
       await inTransaction(database, async (client) => {
         await client.query(`UPDATE company_contact SET name = $2, job_title = COALESCE($3, job_title), emails = $4, phones = $5, retrieved_at = $6 WHERE id = $1`, [
           row.id,
@@ -521,18 +543,27 @@ export type ContactPerson = { email: string } | { provider: ContactProviderId; p
 export async function eraseContactPerson(database: Pool, person: ContactPerson, { object, at }: { object: boolean; at: Date }): Promise<{ erased: number }> {
   return inTransaction(database, async (client) => {
     const byEmail = "email" in person;
-    const { rows } = await client.query<{ provider: string; provider_person_id: string; emails: string[] }>(
-      byEmail
-        ? `DELETE FROM company_contact WHERE EXISTS (SELECT 1 FROM unnest(emails) address WHERE lower(address) = lower($1)) RETURNING provider, provider_person_id, emails`
-        : `DELETE FROM company_contact WHERE provider = $1 AND provider_person_id = $2 RETURNING provider, provider_person_id, emails`,
+    // Every address kept of them: the shared row's, and each Candidate's own copy (one may hold an older address).
+    const { rows } = await client.query<{ id: string; provider: string; provider_person_id: string; emails: string[] }>(
+      `SELECT c.id, c.provider, c.provider_person_id,
+              c.emails || COALESCE((SELECT array_agg(address) FROM candidate_contact l, unnest(l.emails) address WHERE l.company_contact_id = c.id), '{}') AS emails
+         FROM company_contact c
+        WHERE ${
+          byEmail
+            ? `EXISTS (SELECT 1 FROM unnest(c.emails) address WHERE lower(address) = lower($1))
+               OR EXISTS (SELECT 1 FROM candidate_contact l, unnest(l.emails) address WHERE l.company_contact_id = c.id AND lower(address) = lower($1))`
+            : `c.provider = $1 AND c.provider_person_id = $2`
+        }
+        FOR UPDATE OF c`,
       byEmail ? [person.email.trim()] : [person.provider, person.providerPersonId],
     );
+    await client.query(`DELETE FROM company_contact WHERE id = ANY($1::uuid[])`, [rows.map((row) => row.id)]);
     if (object) {
       const entries = new Map<string, [string | null, string | null, string | null]>();
       const add = (provider: string | null, id: string | null, email: string | null) => entries.set(JSON.stringify([provider, id, email]), [provider, id, email]);
       for (const row of rows) {
         if (row.emails.length === 0) add(row.provider, row.provider_person_id, null);
-        for (const email of row.emails) add(row.provider, row.provider_person_id, email.toLowerCase());
+        for (const email of new Set(row.emails.map((address) => address.toLowerCase()))) add(row.provider, row.provider_person_id, email);
       }
       if (byEmail) {
         const email = person.email.trim().toLowerCase();
@@ -549,8 +580,8 @@ export async function eraseContactPerson(database: Pool, person: ContactPerson, 
 /**
  * Creates or upgrades the Enriched Contacts tables. Run after the Company Dossiers' (their companies) and the Candidate
  * accounts. Safe to run repeatedly. Takes over the Enriched Contacts kept by Application before ADR-0122 (#1219): each
- * goes to the company of its Application's employer, one link per Candidate, the newer details kept for a person found
- * by several; the old table is dropped once empty.
+ * goes to the company of its Application's employer, one link per Candidate holding the details that Candidate revealed,
+ * the shared row the newer details of a person found by several; the old table is dropped once empty.
  */
 export async function migrateEnrichedContacts(database: Pool): Promise<void> {
   await database.query(`
@@ -587,6 +618,22 @@ export async function migrateEnrichedContacts(database: Pool): Promise<void> {
       PRIMARY KEY (candidate_id, company_contact_id)
     );
     CREATE INDEX IF NOT EXISTS candidate_contact_company_contact_id_idx ON candidate_contact (company_contact_id);
+    -- The Candidate's own copy: the person as their search found them, and the details as their last Reveal or
+    -- « Afficher » gave them (retrieved_at null before). What they see while contacts are not shared: never another's.
+    ALTER TABLE candidate_contact
+      ADD COLUMN IF NOT EXISTS found_name text,
+      ADD COLUMN IF NOT EXISTS found_job_title text,
+      ADD COLUMN IF NOT EXISTS name text,
+      ADD COLUMN IF NOT EXISTS job_title text,
+      ADD COLUMN IF NOT EXISTS emails text[] NOT NULL DEFAULT '{}',
+      ADD COLUMN IF NOT EXISTS phones text[] NOT NULL DEFAULT '{}',
+      ADD COLUMN IF NOT EXISTS retrieved_at timestamptz;
+    -- Links kept before the copy: what the shared row holds is all there is to give them.
+    UPDATE candidate_contact l SET found_name = c.found_name, found_job_title = c.found_job_title
+      FROM company_contact c WHERE c.id = l.company_contact_id AND l.found_name IS NULL;
+    UPDATE candidate_contact l SET name = c.name, job_title = c.job_title, emails = c.emails, phones = c.phones, retrieved_at = c.retrieved_at
+      FROM company_contact c
+     WHERE c.id = l.company_contact_id AND l.retrieved_at IS NULL AND c.retrieved_at IS NOT NULL AND (l.revealed_at IS NOT NULL OR l.shown_at IS NOT NULL);
     -- The search running per company (shared), or per Candidate at a company: one at a time.
     CREATE TABLE IF NOT EXISTS company_contact_search (
       holder text PRIMARY KEY,
@@ -655,10 +702,18 @@ async function takeOverApplicationContacts(database: Pool): Promise<void> {
          RETURNING id`,
         [key, row.provider, row.provider_person_id, row.name, row.job_title, row.emails, row.phones, row.found_at, row.retrieved_at],
       );
+      // The Candidate's link keeps the details they revealed themselves, never another's newer ones.
       await client.query(
-        `INSERT INTO candidate_contact (candidate_id, company_contact_id, found_at, revealed_at) VALUES ($1, $2, $3, $4)
-         ON CONFLICT (candidate_id, company_contact_id) DO UPDATE SET revealed_at = GREATEST(candidate_contact.revealed_at, EXCLUDED.revealed_at)`,
-        [row.candidate_id, kept[0]!.id, row.found_at, row.retrieved_at],
+        `INSERT INTO candidate_contact (candidate_id, company_contact_id, found_at, revealed_at, found_name, found_job_title, name, job_title, emails, phones, retrieved_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $5, $6, $7, $8, $4)
+         ON CONFLICT (candidate_id, company_contact_id) DO UPDATE SET
+           revealed_at = GREATEST(candidate_contact.revealed_at, EXCLUDED.revealed_at),
+           name = CASE WHEN EXCLUDED.retrieved_at > COALESCE(candidate_contact.retrieved_at, '-infinity') THEN EXCLUDED.name ELSE candidate_contact.name END,
+           job_title = CASE WHEN EXCLUDED.retrieved_at > COALESCE(candidate_contact.retrieved_at, '-infinity') THEN EXCLUDED.job_title ELSE candidate_contact.job_title END,
+           emails = CASE WHEN EXCLUDED.retrieved_at > COALESCE(candidate_contact.retrieved_at, '-infinity') THEN EXCLUDED.emails ELSE candidate_contact.emails END,
+           phones = CASE WHEN EXCLUDED.retrieved_at > COALESCE(candidate_contact.retrieved_at, '-infinity') THEN EXCLUDED.phones ELSE candidate_contact.phones END,
+           retrieved_at = GREATEST(candidate_contact.retrieved_at, EXCLUDED.retrieved_at)`,
+        [row.candidate_id, kept[0]!.id, row.found_at, row.retrieved_at, row.name, row.job_title, row.emails, row.phones],
       );
       await client.query(`DELETE FROM enriched_contact WHERE id = $1`, [row.id]);
     }

@@ -414,6 +414,50 @@ describe.skipIf(!connectionString)("Enriched Contacts (needs Postgres: DATABASE_
       expect(await used(paul)).toBe(1);
       expect(JSON.stringify(await contacts.get(paul, paulsApplicationId))).not.toContain("Rencontrée au salon");
     });
+
+    it("keeps the details each Candidate revealed to them: another's reveal or refresh neither changes nor refreshes them", async () => {
+      let answer: ContactDetails = { ...CLAIRE_DETAILS, emails: ["claire@old.example"] };
+      const reveals: string[] = [];
+      const { provider } = fakeProvider({
+        getContactDetails: async ({ providerPersonId }) => {
+          reveals.push(providerPersonId);
+          return providerPersonId === CLAIRE.providerPersonId ? answer : null;
+        },
+      });
+      const contacts = contactsWith(provider);
+      await includeEnrichedContacts(20);
+      // Paul revealed Claire 200 days ago: his contact is outdated.
+      const revealedAt = clock.now;
+      const found = await contacts.find(paul, paulsApplicationId);
+      const claire = found.ok ? found.state.found.find((person) => person.name === "Claire M.")!.id : "";
+      await contacts.reveal(paul, paulsApplicationId, claire);
+      clock.now = new Date(clock.now.getTime() + 200 * 86_400_000);
+
+      // Marie's own search finds her, and her reveal asks the provider, counted for her.
+      answer = { ...CLAIRE_DETAILS, emails: ["claire.marie@acme-industrie.fr"] };
+      await marieRevealsClaire(contacts);
+      expect(reveals).toEqual(["p-claire", "p-claire"]);
+      expect(await used(marie)).toBe(1);
+
+      // Paul still has what he revealed, still outdated: nothing of Marie's reveal reached him, no free refresh.
+      for (const at of [paulsApplicationId, AT_ACME]) {
+        expect(await contacts.get(paul, at)).toMatchObject({
+          contacts: [{ id: claire, emails: ["claire@old.example"], outdated: true, reachedAt: revealedAt, source: { retrievedAt: revealedAt } }],
+        });
+      }
+      expect(await contacts.contact(paul, AT_ACME, claire)).toMatchObject({ emails: ["claire@old.example"], outdated: true });
+      expect(JSON.stringify(await contacts.get(paul, AT_ACME))).not.toContain("claire.marie");
+
+      // His refresh asks the provider and is his to pay; Marie keeps what she revealed.
+      answer = { ...CLAIRE_DETAILS, emails: ["claire.paul@acme-industrie.fr"] };
+      // (The quota's week runs on the real clock: his first reveal is still counted in it.)
+      const paidByPaul = await used(paul);
+      expect(await contacts.reveal(paul, AT_ACME, claire)).toMatchObject({ ok: true, state: { contacts: [{ id: claire, emails: ["claire.paul@acme-industrie.fr"], outdated: false }] } });
+      expect(reveals).toEqual(["p-claire", "p-claire", "p-claire"]);
+      expect(await used(paul)).toBe(paidByPaul + 1);
+      expect(await used(marie)).toBe(1);
+      expect(await contacts.get(marie, AT_ACME)).toMatchObject({ contacts: [{ id: claire, emails: ["claire.marie@acme-industrie.fr"] }] });
+    });
   });
 
   describe("flag SHARED_ENRICHED_CONTACTS on", () => {
@@ -449,6 +493,10 @@ describe.skipIf(!connectionString)("Enriched Contacts (needs Postgres: DATABASE_
       expect(await contacts.reveal(paul, paulsApplicationId, claire)).toMatchObject({ ok: true });
       expect(reveals).toEqual(["p-claire"]);
       expect(await used(paul)).toBe(0);
+
+      // What he showed is his: still there once contacts stop being shared.
+      shared = false;
+      expect(await contacts.get(paul, AT_ACME)).toMatchObject({ contacts: [{ id: claire, name: "Claire Martin", emails: ["claire.martin@acme-industrie.fr"] }] });
     });
 
     it("keeps « Afficher » to Plans that include Enriched Contacts (Premium), even with none left this week", async () => {
@@ -572,6 +620,23 @@ describe.skipIf(!connectionString)("Enriched Contacts (needs Postgres: DATABASE_
       ]);
     });
 
+    it("erases a person by an address only one Candidate's own reveal holds, and keeps that address from coming back", async () => {
+      let answer: ContactDetails = { ...CLAIRE_DETAILS, emails: ["claire@old.example"] };
+      const contacts = contactsWith(fakeProvider({ getContactDetails: async () => answer }).provider);
+      await includeEnrichedContacts(20);
+      const found = await contacts.find(paul, paulsApplicationId);
+      await contacts.reveal(paul, paulsApplicationId, found.ok ? found.state.found[0]!.id : "");
+      clock.now = new Date(clock.now.getTime() + 200 * 86_400_000);
+      answer = CLAIRE_DETAILS;
+      await marieRevealsClaire(contacts);
+
+      expect(await eraseContactPerson(t.database, { email: "claire@old.example" }, { object: true, at: clock.now })).toEqual({ erased: 1 });
+
+      expect(await contacts.get(paul, AT_ACME)).toMatchObject({ contacts: [] });
+      expect(await contacts.get(marie, AT_ACME)).toMatchObject({ contacts: [] });
+      expect((await t.database.query(`SELECT email FROM contact_objection ORDER BY email`)).rows).toEqual([{ email: "claire.martin@acme-industrie.fr" }, { email: "claire@old.example" }]);
+    });
+
     it("erases without an objection: the person may be found again", async () => {
       const contacts = contactsWith(fakeProvider().provider);
       await includeEnrichedContacts(20);
@@ -635,8 +700,9 @@ describe.skipIf(!connectionString)("Enriched Contacts (needs Postgres: DATABASE_
     );
 
     await migrateEnrichedContacts(t.database);
+    const contacts = contactsWith(fakeProvider().provider);
 
-    const rows = (await t.database.query(`SELECT company_key, provider_person_id, emails, retrieved_at, last_reached_at FROM company_contact ORDER BY provider_person_id`)).rows;
+    const rows =(await t.database.query(`SELECT company_key, provider_person_id, emails, retrieved_at, last_reached_at FROM company_contact ORDER BY provider_person_id`)).rows;
     expect(rows).toEqual([
       { company_key: "name:acme industrie", provider_person_id: "p-claire", emails: ["claire.martin@acme-industrie.fr"], retrieved_at: new Date("2026-09-20T11:00:00Z"), last_reached_at: new Date("2026-09-20T11:00:00Z") },
       { company_key: "name:acme industrie", provider_person_id: "p-hugo", emails: [], retrieved_at: null, last_reached_at: null },
@@ -647,6 +713,10 @@ describe.skipIf(!connectionString)("Enriched Contacts (needs Postgres: DATABASE_
       { candidate_id: paul, provider_person_id: "p-claire", revealed_at: new Date("2026-09-20T11:00:00Z") },
       { candidate_id: marie, provider_person_id: "p-hugo", revealed_at: null },
     ]);
+    // Contacts not shared: each keeps the details they revealed, Marie her older address.
+    const byName = { company: { companyKey: "name:acme industrie", name: "Acme Industrie" } };
+    expect(await contacts.get(marie, byName)).toMatchObject({ contacts: [{ name: "Claire Martin", emails: ["claire@old.example"], source: { retrievedAt: new Date("2026-09-01T11:00:00Z") } }], found: [{ name: "Hugo B." }] });
+    expect(await contacts.get(paul, byName)).toMatchObject({ contacts: [{ name: "Claire Martin", emails: ["claire.martin@acme-industrie.fr"] }], found: [] });
     expect((await t.database.query(`SELECT to_regclass('enriched_contact') AS legacy`)).rows).toEqual([{ legacy: null }]);
     // Safe to run again.
     await migrateEnrichedContacts(t.database);

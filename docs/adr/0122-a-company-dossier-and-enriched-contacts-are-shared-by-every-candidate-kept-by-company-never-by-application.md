@@ -45,6 +45,8 @@ A Company Dossier (`company_dossier`, keyed by `application_id`) and Enriched Co
 2. **Shared Enriched Contacts** (#1219), behind the flag `SHARED_ENRICHED_CONTACTS`, off while #1217 is open.
    - Flag off: contacts stay per Candidate, attached to the company rather than to an Application. No Application is created, and nothing reaches another Candidate.
 
+   As delivered: `company_contact` holds the person and the newest details any Reveal got; each `candidate_contact` link also keeps the Candidate's own copy (the name and role their search found, the details and retrieval date their own Reveal or « Afficher » gave). Flag off, a Candidate reads only their copy, so another Candidate's Reveal or refresh neither changes nor refreshes it; flag on, they read the shared row. A third party's erasure by address looks in both.
+
 ## Consequences
 
 - Fewer provider calls and less cost. A Candidate sees at once what another already got.

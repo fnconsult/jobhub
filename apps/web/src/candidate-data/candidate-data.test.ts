@@ -1026,11 +1026,11 @@ describe.skipIf(!connectionString)("Candidate data export and account deletion (
     const [claire, luc, jeanne] = rows.map((row) => row.id);
     // Marie revealed Claire and wrote a note, found Luc; Paul revealed Jeanne, whom Marie never reached.
     await database.query(
-      `INSERT INTO candidate_contact (candidate_id, company_contact_id, found_at, revealed_at, shown_at, note) VALUES
-         ($1, $3, '2026-10-01T09:00:00Z', '2026-10-01T09:05:00Z', NULL, 'Rencontrée au salon'),
-         ($1, $4, '2026-10-01T09:00:01Z', NULL, NULL, NULL),
-         ($1, $5, '2026-10-01T09:00:02Z', NULL, NULL, NULL),
-         ($2, $5, '2026-10-01T09:00:02Z', '2026-10-01T09:10:00Z', NULL, 'Note de Paul')`,
+      `INSERT INTO candidate_contact (candidate_id, company_contact_id, found_at, revealed_at, shown_at, note, found_name, found_job_title, name, job_title, emails, phones, retrieved_at) VALUES
+         ($1, $3, '2026-10-01T09:00:00Z', '2026-10-01T09:05:00Z', NULL, 'Rencontrée au salon', 'Claire D.', 'DRH', 'Claire Durand', 'DRH', ARRAY['claire.durand@acme.fr'], ARRAY['+33 6 12 34 56 78'], '2026-10-01T09:05:00Z'),
+         ($1, $4, '2026-10-01T09:00:01Z', NULL, NULL, NULL, 'Luc B.', NULL, NULL, NULL, '{}', '{}', NULL),
+         ($1, $5, '2026-10-01T09:00:02Z', NULL, NULL, NULL, 'Jeanne P.', 'RRH', NULL, NULL, '{}', '{}', NULL),
+         ($2, $5, '2026-10-01T09:00:02Z', '2026-10-01T09:10:00Z', NULL, 'Note de Paul', 'Jeanne P.', 'RRH', 'Jeanne Petit', 'RRH', ARRAY['jeanne.petit@acme.fr'], '{}', '2026-10-01T09:10:00Z')`,
       [candidateId, other, claire, luc, jeanne],
     );
 

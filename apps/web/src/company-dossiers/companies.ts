@@ -157,7 +157,7 @@ export type CompanyStore = ReturnType<typeof createCompanyStore>;
 /**
  * The Enriched Contacts kept by the company `from` follow it into `to` (ADR-0122, #1219), when their tables exist (they
  * are migrated after the companies'): a person found under both keys keeps the row of `to`, with the newer details of
- * the two, the Candidates' links (and their notes) of `from` joining it.
+ * the two, the Candidates' links of `from` joining it with their notes and their own copies (each keeps the newer of theirs).
  */
 async function mergeContacts(client: Queryable, from: string, to: string): Promise<void> {
   const { rows } = await client.query<{ present: boolean }>(`SELECT to_regclass('company_contact') IS NOT NULL AS present`);
@@ -176,16 +176,25 @@ async function mergeContacts(client: Queryable, from: string, to: string): Promi
     [from, to],
   );
   await client.query(
-    `INSERT INTO candidate_contact (candidate_id, company_contact_id, found_at, revealed_at, shown_at, note)
-       SELECT l.candidate_id, t.id, l.found_at, l.revealed_at, l.shown_at, l.note
+    `INSERT INTO candidate_contact (candidate_id, company_contact_id, found_at, revealed_at, shown_at, note,
+                                   found_name, found_job_title, name, job_title, emails, phones, retrieved_at)
+       SELECT l.candidate_id, t.id, l.found_at, l.revealed_at, l.shown_at, l.note,
+              l.found_name, l.found_job_title, l.name, l.job_title, l.emails, l.phones, l.retrieved_at
          FROM candidate_contact l
          JOIN company_contact f ON f.id = l.company_contact_id AND f.company_key = $1
          JOIN company_contact t ON t.company_key = $2 AND t.provider = f.provider AND t.provider_person_id = f.provider_person_id
      ON CONFLICT (candidate_id, company_contact_id) DO UPDATE SET
+       found_name = CASE WHEN EXCLUDED.found_at > candidate_contact.found_at THEN EXCLUDED.found_name ELSE candidate_contact.found_name END,
+       found_job_title = CASE WHEN EXCLUDED.found_at > candidate_contact.found_at THEN EXCLUDED.found_job_title ELSE candidate_contact.found_job_title END,
        found_at = LEAST(candidate_contact.found_at, EXCLUDED.found_at),
        revealed_at = GREATEST(candidate_contact.revealed_at, EXCLUDED.revealed_at),
        shown_at = GREATEST(candidate_contact.shown_at, EXCLUDED.shown_at),
-       note = COALESCE(candidate_contact.note, EXCLUDED.note)`,
+       note = COALESCE(candidate_contact.note, EXCLUDED.note),
+       name = CASE WHEN EXCLUDED.retrieved_at > COALESCE(candidate_contact.retrieved_at, '-infinity') THEN EXCLUDED.name ELSE candidate_contact.name END,
+       job_title = CASE WHEN EXCLUDED.retrieved_at > COALESCE(candidate_contact.retrieved_at, '-infinity') THEN EXCLUDED.job_title ELSE candidate_contact.job_title END,
+       emails = CASE WHEN EXCLUDED.retrieved_at > COALESCE(candidate_contact.retrieved_at, '-infinity') THEN EXCLUDED.emails ELSE candidate_contact.emails END,
+       phones = CASE WHEN EXCLUDED.retrieved_at > COALESCE(candidate_contact.retrieved_at, '-infinity') THEN EXCLUDED.phones ELSE candidate_contact.phones END,
+       retrieved_at = GREATEST(candidate_contact.retrieved_at, EXCLUDED.retrieved_at)`,
     [from, to],
   );
   await client.query(

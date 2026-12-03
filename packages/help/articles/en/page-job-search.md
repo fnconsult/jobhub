@@ -8,13 +8,13 @@ route: /recherches/[id]
 ---
 A job search's page is its conversation with your AI coach: it has the job offers found and their Match Scores with the profile in view. Until you have written anything, suggestions wait above the message box: « Which offers to pick? », « Widen my criteria », « Search again ».
 
-On the right, the search's fiche: its status, the day it started and the profile's search criteria, which « Change the criteria » opens, then « Search again », or « Stop the search » while it is searching. The panel's « Job offers found » view shows its job offers as « Offers to handle », in Job searches, does, without the filters: each with its Match Score, its employer, its place, its source and how old it is, and « Follow », « Set aside », « Later » and « Read the job offer », which opens it beside the conversation; the « Job offers found » section, in the fiche, lists them all. A job offer you already saved carries the label « Saved »; a job offer you set aside in « Offers to handle » carries the label « Set aside »: it can still be read, and « Go back on this choice », in « Set aside », puts it back to handle.
+On the right, the search's fiche: its status, the day it started and the profile's search criteria, which « Change the criteria » opens, then « Search again », or « Stop the search » while it is searching. The panel's « Job offers found » view shows its job offers as « Offers to handle », in the Inbox, does, without the filters: each with its Match Score, its employer, its place, its source and how old it is, and « Follow », « Set aside », « Later » and « Read the job offer », which opens it beside the conversation; the « Job offers found » section, in the fiche, lists them all. A job offer you already saved carries the label « Saved »; a job offer you set aside in « Offers to handle » carries the label « Set aside »: it can still be read, and « Go back on this choice », in « Set aside », puts it back to handle.
 
 The activity shows the search while it runs, then the page's history, in the order of time: the search, with the quota it used (« 1 search from your plan », with the week's use) and the offers it kept, the offers it read, each « ↳ follows » the search, and the coach's replies in this conversation. Each row opens on its detail and leads to its page or its message.
 
 A job offer opens beside the conversation, without hiding it, with its score, what explains it, and « Save as an application » to follow it in your applications. « Close » or the Escape key closes it.
 
-The offers you receive by email for this profile are not among a search's results: they are in « Received by email », on the Job searches page.
+The offers you receive by email for this profile are not among a search's results: they are in the Inbox, with the « Email » chip, and in « Received by email », at its foot.
 
 On a phone, the conversation takes the whole screen. « Fiche » opens the panel over it, full screen, the other views are under « … », and a job offer opens full screen too: « Close » closes them and brings you back to the conversation.
 

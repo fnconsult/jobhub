@@ -14,7 +14,7 @@ The Jobbbox app can show a notification on your phone's or tablet's lock screen 
 - your coach has set, moved or cancelled the date of a session;
 - an application is waiting for a follow-up.
 
-A notification never names a company, a job or a person. Tapping it opens the app on what it announces: the application, the agenda, your job searches or your Job Digests. Each event sends only one notification, even when the processing runs again.
+A notification never names a company, a job or a person. Tapping it opens the app on what it announces: the application, the agenda, your job searches or, for a Job Digest, My account's « Job Digests » section. Each event sends only one notification, even when the processing runs again.
 
 The app does not ask for permission when it first starts. It asks when it is useful: when you start a job search with « Start a search », in Job searches, a screen first explains what notifications are for (« Get notified of new results? »), and the device asks for permission only if you tap « Turn on notifications ». If you tap « Not now » or refuse, the app does not ask again.
 

@@ -213,15 +213,15 @@ async function switchToEnglish(page: Page) {
 }
 
 /**
- * A Profile's Job Digest on the Job Digests page (ADR-0024), named after the Profile: its group on the menu's card (#606),
+ * A Profile's Job Digest in Mon compte's « Job Digests » Section (ADR-0124, #1235), named after the Profile: its group,
  * that Profile's when given, else the first (these Candidates have one active Profile).
  */
 const jobDigestSection = (page: Page, profileId?: string) =>
   profileId ? page.locator(`section[aria-labelledby="job-digests-of-${profileId}"]`) : page.locator('section[aria-labelledby^="job-digests-of-"]').first();
 
-/** Opts in from the Profile page's Job Digest Section, at the frequency it proposes (the Plan's). */
+/** Opts in from Mon compte's « Job Digests » Section, at the frequency it proposes (the Plan's). */
 async function optIn(page: Page, profileId: string, strings = fr) {
-  await page.goto("/job-digests");
+  await page.goto("/compte/job-digests");
   const section = jobDigestSection(page, profileId);
   await section.getByRole("button", { name: strings.jobDigest.subscribe, exact: true }).click();
   await expect(section.getByRole("status")).toHaveText(strings.jobDigest.subscribed);
@@ -388,7 +388,7 @@ test.describe("Job Digest", () => {
   test("is not included in the Free Plan: opting in shows the Upgrade Prompt, and no Job Digest is made", async ({ page }) => {
     await signIn(page, "digest-free");
     const profileId = await createProfile(page);
-    await page.goto("/job-digests");
+    await page.goto("/compte/job-digests");
     const section = jobDigestSection(page);
     await expect(page.getByRole("main")).toContainText(fr.jobDigest.hint);
 
@@ -413,7 +413,7 @@ test.describe("Job Digest", () => {
     const otherProfileId = await createProfile(page, "Responsable financière");
     const justOptedIn = await createProfile(page, "Contrôleuse de gestion");
 
-    await page.goto("/job-digests");
+    await page.goto("/compte/job-digests");
     const section = jobDigestSection(page, profileId);
     await expect(section).toContainText(fr.jobDigest.frequency.weekly);
     await expect(section.getByRole("radio", { name: fr.jobDigest.frequencyOptions.weekly })).toBeChecked();
@@ -494,8 +494,8 @@ test.describe("Job Digest", () => {
     await responsable.getByRole("button", { name: "Enregistrer en candidature" }).click();
     await expect(responsable.getByText("Enregistrée", { exact: true })).toBeVisible();
 
-    // The Job Digests page lists it under its Profile (#606), linking to the same page. The offer saved is « Suivie »: out of the count.
-    await page.goto("/job-digests");
+    // Mon compte's « Job Digests » lists it under its Profile (ADR-0124), linking to the same page. The offer saved is « Suivie »: out of the count.
+    await page.goto("/compte/job-digests");
     await expect(page.getByRole("navigation", { name: fr.sidebar.label }).getByRole("link", { name: /^Recherches d'offres\s*, 1 offre à traiter$/ })).toBeVisible();
     await section.getByRole("table", { name: "Job Digests de « Directrice administrative et financière »" }).getByRole("link").first().click();
     await expect(page).toHaveURL(`${origin}${digestLink.pathname}`);
@@ -523,7 +523,7 @@ test.describe("Job Digest", () => {
     } finally {
       await visitor.close();
     }
-    await page.goto("/job-digests");
+    await page.goto("/compte/job-digests");
     await expect(jobDigestSection(page, profileId).getByRole("button", { name: fr.jobDigest.subscribe, exact: true })).toBeVisible();
     await expect(jobDigestSection(page, profileId).getByText(fr.jobDigest.subscribed)).toHaveCount(0);
     // Only that Profile's Job Digest was stopped.
@@ -535,7 +535,7 @@ test.describe("Job Digest", () => {
     await switchToEnglish(page);
     const profileId = await createProfile(page);
 
-    await page.goto("/job-digests");
+    await page.goto("/compte/job-digests");
     const section = jobDigestSection(page);
     await expect(section).toContainText(en.jobDigest.frequency.daily);
     await expect(section.getByRole("radio", { name: en.jobDigest.frequencyOptions.daily })).toBeChecked();
@@ -616,7 +616,7 @@ test.describe("Job Digest", () => {
 
     // Opting out and back in keeps the weekly Plan Quota: not due again before next Monday's.
     const section = jobDigestSection(page);
-    await page.goto("/job-digests");
+    await page.goto("/compte/job-digests");
     await section.getByRole("button", { name: fr.jobDigest.unsubscribe }).click();
     await expect(section.getByRole("button", { name: fr.jobDigest.subscribe, exact: true })).toBeVisible();
     await section.getByRole("button", { name: fr.jobDigest.subscribe, exact: true }).click();

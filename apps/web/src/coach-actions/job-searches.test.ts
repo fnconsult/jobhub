@@ -301,7 +301,7 @@ describe("propose_job_digest_frequency (#720)", () => {
     const change = await proposed(actionOf(sources, SEARCH_ACTIONS.digestFrequency), { frequency: "weekly" }, call("marie", { inView: { kind: "profile", id: "p-daf" } }));
 
     expect(change).toMatchObject({
-      target: { kind: "profile", id: "p-daf", name: "DAF", href: "/job-digests" },
+      target: { kind: "profile", id: "p-daf", name: "DAF", href: "/compte/job-digests" },
       what: "Job Digest",
       before: "Pas de Job Digest",
       after: "Chaque semaine, le lundi à 7 h",

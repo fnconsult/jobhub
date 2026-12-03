@@ -121,7 +121,7 @@ test.describe("« À capturer » links become Offer box entries (#1232, ADR-0124
     // « Écarter » with a reason: out of the count, under « Écartées ».
     await line.getByRole("button", { name: fr.offerBox.dismiss }).click();
     await line.getByRole("button", { name: fr.offerBox.dismissalReasons.not_for_me }).click();
-    await expect(page.getByRole("status")).toContainText("« Directeur administratif et financier » écartée.");
+    await expect(page.getByRole("status").filter({ hasText: "« Directeur administratif et financier » écartée." })).toBeVisible();
     await expect(lessSuited.getByRole("listitem")).toHaveCount(5);
     expect((await offerBox(page)).toCapture.find((entry) => entry.id === daf.id)).toMatchObject({ state: "dismissed", dismissalReason: "not_for_me" });
 

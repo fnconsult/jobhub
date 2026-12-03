@@ -433,6 +433,50 @@ test.describe("The Boîte de réception (#1231, ADR-0124)", () => {
   });
 });
 
+test.describe("The Boîte de réception's counter and addresses (#1231)", () => {
+  test("over 99 offers à traiter the Sidebar and the phone's drawer show « 99+ » and say the exact number; /recherches/[id] still opens", async ({ browser }) => {
+    const ines = await candidate(browser, "offer-box-99");
+    const search = await withDatabase(databaseUrl, async (db) => {
+      for (let i = 0; i < 105; i++) {
+        const offer = await db.query(
+          `INSERT INTO job_offer (url_key, content_fingerprint, source_url, title, content, posted_at) VALUES ($1, $1, $2, $3, 'Un poste.', now()) RETURNING id`,
+          [`b99-${tag}-${i}`, `https://emploi-e2e.example/${tag}/b99-${i}`, `Beaucoup ${i} ${tag}`],
+        );
+        await db.query(
+          `INSERT INTO offer_box_entry (candidate_id, job_offer_id, profile_id, first_arrival_at, arrival_sources)
+           VALUES ($1, $2, $3, now(), jsonb_build_object('job_search', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')))`,
+          [ines.candidateId, offer.rows[0].id, ines.profileId],
+        );
+      }
+      const done = await db.query(
+        "INSERT INTO job_search (candidate_id, profile_id, status, started_at, finished_at) VALUES ($1, $2, 'done', now(), now()) RETURNING id",
+        [ines.candidateId, ines.profileId],
+      );
+      return done.rows[0].id as string;
+    });
+    const { page } = ines;
+    const exact = /^Boîte de réception\s*, 105 offres à traiter$/;
+    await page.goto("/recherches");
+    const sidebar = page.getByRole("navigation", { name: fr.sidebar.label });
+    const link = sidebar.getByRole("link", { name: exact });
+    await expect(link).toBeVisible();
+    await expect(link).toContainText("99+");
+
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.getByRole("button", { name: fr.sidebar.menu }).click();
+    const drawerLink = page.getByRole("dialog", { name: fr.sidebar.menu }).getByRole("navigation", { name: fr.sidebar.label }).getByRole("link", { name: exact });
+    await expect(drawerLink).toBeVisible();
+    await expect(drawerLink).toContainText("99+");
+
+    await page.keyboard.press("Escape");
+    for (const address of [`/recherches/${search}`, `/recherches?profil=${ines.profileId}`]) {
+      const response = await page.goto(address);
+      expect(response?.status()).toBe(200);
+      await expect(page.getByRole("banner").getByRole("heading", { level: 1 })).toBeVisible();
+    }
+  });
+});
+
 // The deployment's backfill and the nightly purge, on a database of their own: `npm run db:migrate` fills the Offer box
 // from the last 30 days, and runs again without changing it (ADR-0090).
 test.describe("The counter of offers à traiter (#818, ADR-0090)", () => {

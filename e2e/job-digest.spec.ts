@@ -390,7 +390,7 @@ test.describe("Job Digest", () => {
     const profileId = await createProfile(page);
     await page.goto("/compte/job-digests");
     const section = jobDigestSection(page);
-    await expect(page.getByRole("main")).toContainText(fr.jobDigest.hint);
+    await expect(page.getByRole("main")).toContainText(fr.jobDigestsSection.intro);
 
     await section.getByRole("button", { name: fr.jobDigest.subscribe, exact: true }).click();
 

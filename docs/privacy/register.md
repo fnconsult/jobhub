@@ -629,20 +629,20 @@ _Added by #338, from `docs/research/issue-498.md` § 4, item 6 (the runs' own re
 
 ## Offer box (ADR-0090)
 
-_Added by the Offer box decision; its tickets ship the table._
+_Added by the Offer box decision; its tickets ship the table. Amended by #1232 (ADR-0124): the « À capturer » links of Received offer emails are entries too; same data Email intake already kept, same purpose, no new recipient or Tool, so no « Légal : » issue._
 
 | | |
 | --- | --- |
-| Purpose | Show the Candidate every Job Offer that reached them (Job Searches, Job Digests, Email intake, Job Offer links, and the Captures and Share captures they followed, #819) until they decide on it, and remember that decision so an offer set aside is not offered again. A Capture or a Share capture not followed leaves no entry and no new record. |
+| Purpose | Show the Candidate every Job Offer that reached them (Job Searches, Job Digests, Email intake, Job Offer links, and the Captures and Share captures they followed, #819), and every « À capturer » link of their Received offer emails (a Forbidden site's, or a public source that could not be read, ADR-0124), until they decide on it, and remember that decision so an offer set aside is not offered again. A Capture or a Share capture not followed leaves no entry and no new record. |
 | Legal basis | Performance of the contract (GDPR art. 6(1)(b)). |
 | People concerned | Candidates. |
-| Data | One Offer box entry per Candidate and Job Offer: the Profile, the first Arrival and each Arrival source with its date, where it stands (à traiter, « Plus tard » and its date, « Suivie », « Écartée », « Expirée sans décision ») with when it was decided, and the Dismissal reason when given (one of five fixed choices, never free text). |
-| Source | Jobbbox, from the Candidate's Job Searches, Job Digests, Received offer emails, Coach Conversations and Applications (one saved from the extension's Side Panel is an Arrival « Extension »; one of a Job Offer the Candidate sent by Share capture, read from that Share capture's conversation, is an Arrival « Partage », #819); the Candidate's decisions. |
+| Data | One Offer box entry per Candidate and Job Offer: the Profile, the first Arrival and each Arrival source with its date, where it stands (à traiter, « Plus tard » and its date, « Suivie », « Écartée », « Expirée sans décision ») with when it was decided, and the Dismissal reason when given (one of five fixed choices, never free text). One per Candidate and « À capturer » link (#1232): the link, its title and the sender's domain as the Received offer email gave them, the day the email was read, and the same state; it has no Job Offer, Profile or Match Score until the Candidate saves that link's Job Offer as an Application, when it becomes that Job Offer's entry, the link kept with it. |
+| Source | Jobbbox, from the Candidate's Job Searches, Job Digests, Received offer emails (their new Job Offers, and their « À capturer » links), Coach Conversations and Applications (one saved from the extension's Side Panel is an Arrival « Extension »; one of a Job Offer the Candidate sent by Share capture, read from that Share capture's conversation, is an Arrival « Partage », #819); the Candidate's decisions. |
 | Processors | None beyond hosting. No AI reads it. Only the count of entries à traiter leaves Jobbbox (#818): in the Job Digest's line, sent by Brevo with the Job Digest, and as the app icon's badge in the Push notifications already sent, through Apple (APNs) and Google (FCM), outside the EU (see « Push notifications of the app »). |
 | Who can read it | The Candidate. Never Administrators, never the Back Office. |
 | Storage | The `offer_box_entry` table in the app's Postgres database (EU). |
-| Retention | 12 months from the first Arrival; deleted with the account, and with its Profile. |
-| Rights | In the Data export; erased with the account. |
+| Retention | 12 months from the first Arrival (for an « À capturer » link, from the reading of its email: « Expirée sans décision » after 30 days, deleted after 12 months); deleted with the account, and with its Profile. |
+| Rights | In the Data export, « À capturer » entries included; erased with the account. |
 
 ## Email intake (ADR-0050 to ADR-0052)
 

@@ -113,7 +113,7 @@ test.describe("Enriched Contacts", () => {
     await expect(section.getByRole("alert").getByRole("link", { name: /Premium/ })).toBeVisible();
     await expect(section.getByRole("group", { name: t.foundTitle })).toHaveCount(0);
     const state = await (await page.request.get(`/api/applications/${id}/enriched-contacts`)).json();
-    expect(state).toEqual({ enabled: true, searchable: true, found: [], contacts: [] });
+    expect(state).toEqual({ enabled: true, searchable: true, shared: false, searching: false, found: [], contacts: [] });
   });
 
   test("without a Company Dossier there is nothing to look for yet", async ({ page }) => {

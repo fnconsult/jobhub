@@ -5,6 +5,7 @@ import { STARTING_PLAN_QUOTAS } from "../billing";
 import { connectionString, startTestBilling, type TestBilling } from "../billing/test-support";
 import type { CompanyDossier, CompanyDossierState, CompanyRef } from "../company-dossiers";
 import { migrateCompanyDossiers } from "../company-dossiers";
+import { createCompanyStore } from "../company-dossiers/companies";
 import { createJobOffers, migrateJobOffers, type JobOffers } from "../job-offers";
 import { createProfiles, migrateProfiles, type Profiles } from "../profiles";
 import {
@@ -594,6 +595,24 @@ describe.skipIf(!connectionString)("Enriched Contacts (needs Postgres: DATABASE_
       expect(JSON.stringify((await t.database.query(`SELECT * FROM company_contact`)).rows)).not.toContain(marie);
       expect(await contacts.get(paul, AT_ACME)).toMatchObject({ found: [{ id: claire, showable: true }, { name: "Hugo B." }] });
     });
+  });
+
+  it("follows its company into its SIREN when a name key is merged: one person, every Candidate's link and note joining it", async () => {
+    const contacts = contactsWith(fakeProvider().provider);
+    await includeEnrichedContacts(20);
+    const byName = { company: { companyKey: "name:acme industrie", name: "Acme Industrie" } };
+    // Marie found them under the company's name; Paul under its SIREN, and revealed Claire there.
+    await contacts.find(marie, byName);
+    const marieClaire = ((await contacts.get(marie, byName))?.found ?? []).find((person) => person.name === "Claire M.")!;
+    await contacts.reveal(marie, byName, marieClaire.id);
+    await contacts.setNote(marie, byName, marieClaire.id, "Rencontrée au salon");
+    await contacts.find(paul, AT_ACME);
+
+    await createCompanyStore(t.database).merge("name:acme industrie", ACME.companyKey);
+
+    expect((await t.database.query(`SELECT DISTINCT company_key FROM company_contact`)).rows).toEqual([{ company_key: ACME.companyKey }]);
+    expect((await t.database.query(`SELECT count(*)::int AS n FROM company_contact`)).rows).toEqual([{ n: 2 }]);
+    expect(await contacts.get(marie, AT_ACME)).toMatchObject({ contacts: [{ name: "Claire Martin", note: "Rencontrée au salon" }], found: [{ name: "Hugo B." }] });
   });
 
   it("takes over the Enriched Contacts kept by Application: by employer, one link per Candidate, the newer kept", async () => {

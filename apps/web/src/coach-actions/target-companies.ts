@@ -1,19 +1,21 @@
 /**
  * A company outside the Candidate's Applications, as the AI Coach answers it (ADR-0119 D1, #1157): through the Target
  * Companies of one of their Profiles (../target-companies), each proposal an Action Card the Candidate applies through
- * the module the Profile's « Entreprises cibles » Section calls. A Target Company's Company Dossier and Enriched Contacts
- * are those of its Spontaneous Application, an Application like any other.
- *  - `read_target_companies`: the Profile's Target Companies, each with its id, where it came from, its Spontaneous
- *    Application, its dossier and its contacts (names counted, never their details), and the people of it the extension
- *    read on LinkedIn on the Candidate's click (#1164: name and role only, data read on LinkedIn).
+ * the module the Profile's « Entreprises cibles » Section calls. A Target Company's Company Dossier is the company's,
+ * shared by every Candidate (ADR-0122, #1218), never an Application's; its Enriched Contacts are those of its Spontaneous
+ * Application, an Application like any other.
+ *  - `read_target_companies`: the Profile's Target Companies, each with its id, where it came from, its Company Dossier
+ *    (the company's), its Spontaneous Application and its contacts (names counted, never their details), and the people
+ *    of it the extension read on LinkedIn on the Candidate's click (#1164: name and role only, data read on LinkedIn).
  *  - `propose_target_company`: adds a company by name; its card names the Profile and the company as the company register
  *    lists it, the name editable (`targets.add`). A name the register lists as a sole trader's is refused with its reason
  *    (ADR-0007); one already there proposes nothing, the AI Coach told what to propose on it instead.
- *  - `propose_target_company_dossier`: builds or updates its dossier, launched like `propose_company_dossier_rebuild`
- *    (`runs`): its Spontaneous Application prepared first on the click when there is none, through the Target Company's
- *    own route. Counts against no Plan Quota.
+ *  - `propose_target_company_dossier`: builds its dossier, or updates one older than 90 days, launched like
+ *    `propose_company_dossier_rebuild` (`runs`) through the Target Company's own route, no Application prepared, and
+ *    opened in the Profile's Work Pane. A fresh one, or one being built, proposes nothing. Counts against no Plan Quota.
  *  - `propose_target_contact_search`: on the conditions of `propose_contact_search` (Premium, a provider, a built
- *    dossier): without the Plan or a provider, one sentence and a Typed redirect, never a card.
+ *    dossier, and its Spontaneous Application where the contacts are kept): without the Plan or a provider, one sentence
+ *    and a Typed redirect, never a card.
  *  - `propose_spontaneous_application`: prepares it (`prepareSpontaneousApplication`).
  * None undoes: a company added stays until the Candidate sets it aside, a dossier built or a search run stays. Each is
  * scoped to the session's Candidate: another's id, an Archived Profile or a company not among the Profile's is `not_found`.
@@ -41,7 +43,7 @@ import { fittedLines, type CoachObjectReader, type ReadObject } from "./reads";
 export interface TargetCompanyReadSources {
   profiles: Pick<Profiles, "list">;
   targetCompanies: Pick<TargetCompanies, "onProfile">;
-  companyDossiers: Pick<CompanyDossiers, "get">;
+  companyDossiers: Pick<CompanyDossiers, "ofCompany">;
   enrichedContacts: Pick<EnrichedContacts, "get">;
   /** The people of each the extension read on LinkedIn (#1164); none: not told. */
   linkedInContacts?: Pick<LinkedInReadings, "contactsOfTargetCompanies">;
@@ -51,7 +53,7 @@ export interface TargetCompanyReadSources {
 export interface TargetCompanyActionSources {
   profiles: Pick<Profiles, "list">;
   targetCompanies: Pick<TargetCompanies, "onProfile" | "resolve" | "add" | "prepareSpontaneousApplication">;
-  companyDossiers: Pick<CompanyDossiers, "get">;
+  companyDossiers: Pick<CompanyDossiers, "ofCompany">;
   enrichedContacts: Pick<EnrichedContacts, "get" | "find" | "availability">;
   /** The week's Plan Quota of Enriched Contacts: what is used, the limit (null: unlimited) and the refusal without room. */
   enrichedContactQuota(candidateId: string): Promise<WeeklyQuotaUse>;
@@ -74,8 +76,8 @@ const told = (message: string): CoachActionResult => ({ ok: true, proposes: fals
 
 const longDate = (language: "fr" | "en", date: Date) => new Intl.DateTimeFormat(language === "en" ? "en-GB" : "fr-FR", { dateStyle: "long", timeZone: "Europe/Paris" }).format(date);
 
-/** A Target Company's dossier version: when it was built, else what it lacks; a build, or its Spontaneous Application prepared, moves it. */
-const dossierVersion = (state: CompanyDossierState | null) => (!state ? "none:no_application" : state.status === "built" ? state.dossier.builtAt.toISOString() : `none:${state.status}`);
+/** A Target Company's dossier version: when it was built, else what it lacks; a build moves it. */
+const dossierVersion = (state: CompanyDossierState) => (state.status === "built" ? state.dossier.builtAt.toISOString() : `none:${state.status}`);
 
 /** A failure the Candidate's card says as « La proposition n'a pas pu être traitée » (the provider did not answer). */
 class TargetCompanyActionFailed extends Error {
@@ -84,14 +86,13 @@ class TargetCompanyActionFailed extends Error {
 
 const plural = (count: number, one: string, other: string) => `${count} ${count > 1 ? other : one}`;
 
-/** A Target Company's dossier, as `read_target_companies` tells it. */
-function dossierLine(state: CompanyDossierState | null): string {
-  switch (state?.status) {
+/** A Target Company's dossier (the company's, ADR-0122), as `read_target_companies` tells it. */
+function dossierLine(state: CompanyDossierState): string {
+  switch (state.status) {
     case "built":
-      return `dossier entreprise constitué le ${day(state.dossier.builtAt)}`;
-    case "awaiting_confirmation":
-    case "employer_unknown":
-      return "dossier entreprise en attente de l'employeur à nommer ou confirmer (propose_dossier_employer)";
+      return `dossier entreprise constitué le ${day(state.dossier.builtAt)}${state.outdated ? " (plus de 90 jours : à mettre à jour)" : ""}`;
+    case "building":
+      return "dossier entreprise en cours de constitution";
     default:
       return "dossier entreprise non constitué";
   }
@@ -128,22 +129,21 @@ export function targetCompaniesRead(sources: TargetCompanyReadSources) {
     if (!profile || !companies) return null;
     const page = routes.profileSection(profile.id, "entreprises-cibles");
     const seen: SeenName = { type: "profile", name: profile.name.trim().slice(0, 80) || "—", href: page };
-    const head = `Entreprises cibles du profil « ${profile.name} » (id ${profile.id}), celles que le candidat a ajoutées d'abord. Le dossier entreprise et les contacts d'une entreprise cible sont ceux de sa candidature spontanée.`;
+    const head = `Entreprises cibles du profil « ${profile.name} » (id ${profile.id}), celles que le candidat a ajoutées d'abord. Le dossier entreprise d'une entreprise cible est celui de l'entreprise, commun à tous les candidats, sans candidature ; ses contacts sont ceux de sa candidature spontanée.`;
     if (companies.length === 0)
       return { text: `${head}\nAucune entreprise cible : pour en ajouter une, propose propose_target_company.`, pages: [page], untrusted: false, seen };
     const linkedIn = (await sources.linkedInContacts?.contactsOfTargetCompanies(candidateId, companies.map((company) => company.id))) ?? new Map<string, LinkedInContact[]>();
     const lines = await Promise.all(
       companies.map(async (company) => {
         const application = company.spontaneousApplicationId;
-        const [dossier, contacts] = application
-          ? await Promise.all([sources.companyDossiers.get(candidateId, application), sources.enrichedContacts.get(candidateId, application)])
-          : [null, null];
+        const [dossier, contacts] = await Promise.all([sources.companyDossiers.ofCompany(company), application ? sources.enrichedContacts.get(candidateId, application) : null]);
         return [
           `- entreprise cible (id ${company.id}) ${company.name}`,
           originLine(company),
           company.city,
           company.activity,
-          application ? `candidature spontanée (id ${application}) · ${dossierLine(dossier)}` : "aucune candidature spontanée : aucun dossier entreprise",
+          dossierLine(dossier),
+          application ? `candidature spontanée (id ${application})` : "aucune candidature spontanée",
           contactsLine(contacts),
           linkedInLine(linkedIn.get(company.id) ?? []),
         ]
@@ -198,9 +198,8 @@ export function targetCompanyCoachActions(reader: CoachObjectReader, sources: Ta
     href: routes.profileSection(profile.id, "entreprises-cibles"),
   });
 
-  /** Its Spontaneous Application's Company Dossier: null when it has none yet. */
-  const dossierOf = async (candidateId: string, company: TargetCompanyOnProfile) =>
-    company.spontaneousApplicationId ? sources.companyDossiers.get(candidateId, company.spontaneousApplicationId) : null;
+  /** Its Company Dossier: the company's, shared by every Candidate (ADR-0122). */
+  const dossierOf = (company: TargetCompanyOnProfile) => sources.companyDossiers.ofCompany(company);
 
   const read = defineCoachAction({
     name: TARGET_COMPANY_ACTIONS.read,
@@ -278,7 +277,7 @@ export function targetCompanyCoachActions(reader: CoachObjectReader, sources: Ta
   const dossier = defineCoachAction({
     name: TARGET_COMPANY_ACTIONS.dossier,
     description:
-      "Propose de constituer ou de mettre à jour le dossier entreprise d'une entreprise cible d'un profil du candidat (identité, chiffres, fonctions à contacter, actualités), quand il le demande ou qu'il manque pour lui répondre (des contacts, une candidature spontanée). targetCompanyId : son id, lu avec read_target_companies. Le candidat le lance lui-même sous ta réponse (« Mettre à jour ») ; sa candidature spontanée est préparée d'abord s'il n'en a pas. Tu n'écris jamais le contenu du dossier. profileId : omis, le profil consulté ou son seul profil actif.",
+      "Propose de constituer le dossier entreprise d'une entreprise cible d'un profil du candidat (identité, chiffres, fonctions à contacter, actualités), ou de le mettre à jour s'il a plus de 90 jours, quand il le demande ou qu'il manque pour lui répondre (des contacts, une candidature spontanée). targetCompanyId : son id, lu avec read_target_companies. Le dossier est celui de l'entreprise, commun à tous les candidats : aucune candidature n'est créée. Le candidat le lance lui-même sous ta réponse (« Mettre à jour »). Tu n'écris jamais le contenu du dossier. profileId : omis, le profil consulté ou son seul profil actif.",
     schema: z.object({ profileId: id.optional(), targetCompanyId: id }),
     group: "profile",
     kind: "propose",
@@ -287,30 +286,20 @@ export function targetCompanyCoachActions(reader: CoachObjectReader, sources: Ta
       const found = await targetOf(profileId, targetCompanyId, call);
       if ("answer" in found) return found.answer;
       const { profile, company } = found;
-      const application = company.spontaneousApplicationId;
-      const state = await dossierOf(call.candidateId, company);
-      if (application && !state) return NOT_FOUND;
-      if (state?.status === "employer_unknown" || state?.status === "awaiting_confirmation")
-        return told(`Le dossier entreprise de « ${company.name} » attend que son employeur soit nommé ou confirmé : propose-le avec propose_dossier_employer, applicationId ${application}.`);
+      const state = await dossierOf(company);
+      if (state.status === "building")
+        return told(`Le dossier entreprise de « ${company.name} » est en cours de constitution (une recherche commune à tous les candidats est lancée) : dis au candidat de revenir dans un instant, sans rien proposer.`);
+      if (state.status === "built" && !state.outdated)
+        return told(
+          `Le dossier entreprise de « ${company.name} » est à jour (constitué le ${day(state.dossier.builtAt)}, commun à tous les candidats) : rien à mettre à jour avant 90 jours. Il s'ouvre depuis les entreprises cibles du profil (« Dossier entreprise »).`,
+        );
       const { t } = createI18n(call.language);
       const target = onProfile(profile, call.language);
       const change: ProposedChange = {
         target,
         what: t("coachProposals.fields.targetCompanyDossier", { company: company.name }),
-        before: state?.status === "built" ? t("coachProposals.values.dossierOf", { date: longDate(call.language, state.dossier.builtAt) }) : t("coachProposals.values.noDossier"),
+        before: state.status === "built" ? t("coachProposals.values.dossierOf", { date: longDate(call.language, state.dossier.builtAt) }) : t("coachProposals.values.noDossier"),
         after: t("coachProposals.values.dossierRebuilt"),
-        // Applying it prepares the Spontaneous Application where the dossier is built: said on the same card.
-        ...(application
-          ? {}
-          : {
-              also: [
-                {
-                  what: t("coachProposals.fields.spontaneousApplication"),
-                  before: t("coachProposals.values.noSpontaneousApplication"),
-                  after: t("coachProposals.values.spontaneousApplicationPrepared", { company: company.name }),
-                },
-              ],
-            }),
         value: { targetCompanyId: company.id },
         fields: [],
         version: dossierVersion(state),
@@ -320,7 +309,8 @@ export function targetCompanyCoachActions(reader: CoachObjectReader, sources: Ta
           kind: "company_dossier",
           url: `/api/profiles/${encodeURIComponent(profile.id)}/target-companies/${encodeURIComponent(company.id)}/company-dossier`,
           body: {},
-          opens: application ? routes.applicationSection(application, "dossier") : target.href,
+          // In the Profile's Work Pane: no Application is opened (ADR-0122).
+          opens: routes.targetCompanyDossier(profile.id, company.id),
         },
       };
       return { ok: true, data: change, pages: [target.href] };
@@ -328,8 +318,8 @@ export function targetCompanyCoachActions(reader: CoachObjectReader, sources: Ta
     async apply(change, { candidateId }) {
       const company = await stillThere(candidateId, change.target.id, change.value.targetCompanyId);
       if (!company) return NOT_FOUND;
-      // Built, or its Spontaneous Application prepared, since the card was made: not the dossier the Candidate chose to build.
-      return dossierVersion(await dossierOf(candidateId, company)) === change.version ? { ok: true } : CONFLICT;
+      // Built since the card was made (by another Candidate, say): not the dossier the Candidate chose to build.
+      return dossierVersion(await dossierOf(company)) === change.version ? { ok: true } : CONFLICT;
     },
   });
 
@@ -364,11 +354,14 @@ export function targetCompanyCoachActions(reader: CoachObjectReader, sources: Ta
           redirect: { target: "plan" },
         };
       }
-      const state = application ? await sources.enrichedContacts.get(call.candidateId, application) : null;
-      const built = await dossierOf(call.candidateId, company);
-      if (application && (!state || !built)) return NOT_FOUND;
-      if (!application || !state || built?.status !== "built")
+      const built = await dossierOf(company);
+      if (built.status !== "built")
         return told(`Le dossier entreprise de « ${company.name} » n'est pas constitué : les contacts se cherchent à partir de ses fonctions à contacter. Propose d'abord propose_target_company_dossier (targetCompanyId ${company.id}).`);
+      // Its contacts are kept in its Spontaneous Application, until they are the company's (#1219).
+      if (!application)
+        return told(`Les contacts de « ${company.name} » se cherchent dans sa candidature spontanée, qu'il n'a pas : propose d'abord propose_spontaneous_application (targetCompanyId ${company.id}).`);
+      const state = await sources.enrichedContacts.get(call.candidateId, application);
+      if (!state) return NOT_FOUND;
       const { t } = createI18n(call.language);
       const people = state.found.length + state.contacts.length;
       const change: ProposedChange = {

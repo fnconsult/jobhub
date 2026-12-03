@@ -47,6 +47,7 @@ import {
   DEFAULT_COACH_CONTEXT_LIMITS,
   FREE_PLAN,
   isFailureReason,
+  joinProvenance,
   readProvenance,
   type CoachContextLimits,
   type FailureReason,
@@ -65,7 +66,7 @@ import { SAVED_ASSISTANT_REPLY_COLUMNS, savedAssistantReplyProvenance, type Save
 import type { CoachMessage } from "../coach";
 import { attachedProfileFrom, SAVED_REPLY_COLUMNS, savedReplyProvenance, SUBJECT_COLUMNS, SUBJECT_JOINS, subjectFrom, type FocusKind, type SavedReply, type Subject, type SubjectRow,
 } from "../coach-conversations";
-import type { CompanyDossier } from "../company-dossiers";
+import { sharedDossierJoin, type CompanyDossier } from "../company-dossiers";
 import { discoveryRunsOf, type ExportedDiscoveryRun } from "../discovery-runs";
 import { emailIntakeOf, type ExportedEmailIntake } from "../email-intake";
 import type { ContactProviderId } from "../enriched-contacts";
@@ -143,6 +144,8 @@ export interface ExportedTargetCompany {
   notACompanyAt: Date | null;
   /** Set when the Candidate set it aside, for good. */
   setAsideAt: Date | null;
+  /** The company's Company Dossier, shared by every Candidate (ADR-0122, #1218), under its name here; null before it is built. */
+  companyDossier: CompanyDossier | null;
 }
 
 /** What the Candidate chose for a Profile's Job Digest (its unsubscribe link is a secret, left out). */
@@ -264,10 +267,10 @@ export interface ExportedCompanyDossier {
   agency: string | null;
   /** The employer the Candidate named. */
   confirmedEmployer: string | null;
-  /** Null until it is built. */
+  /** Its employer's dossier, shared by every Candidate (ADR-0122, #1218), under the employer's name here; null until it is built. */
   dossier: CompanyDossier | null;
   updatedAt: Date;
-  /** What served its last build (ADR-0034, #335), when it was kept. */
+  /** What served its last build (ADR-0034, #335), when it was kept: the reading of its offer, then its company's dossier. */
   provenance?: Provenance;
 }
 
@@ -565,7 +568,7 @@ export const EXPORTED_TABLES: Readonly<Record<string, string>> = {
   follow_up_sent: "applications[].followUps",
   coach_review: "applications[].coachReviews",
   enriched_contact: "applications[].enrichedContacts (no provider identifiers)",
-  company_dossier: "applications[].companyDossier (with what served its last build)",
+  company_dossier: "applications[].companyDossier (its employer's shared dossier, ADR-0122, with what served its last build; profiles[].targetCompanies[].companyDossier for a Target Company's)",
   linkedin_reading: "linkedInReadings (the LinkedIn page the extension read on the Candidate's click, its company and department, how many people it named, when; #1164)",
   linkedin_contact: "linkedInReadings[].contacts (each person kept: name, role and company only, and the Application or Target Company they are filed with; #1164)",
   sent_email: "applications[].sentEmails (the emails Jobbbox sent in the Candidate's name on their click: kind, recipient, subject, status, dates, card; never the text, #1162)",
@@ -743,12 +746,15 @@ export interface CandidateDataDeps {
   billing?: { closeAccount(candidateId: string): Promise<void> };
 }
 
-/** A Company Dossier as exported: its Provenance only when one was kept. */
-function exportedDossier(row: (Omit<ExportedCompanyDossier, "provenance"> & { provenance: unknown }) | undefined): ExportedCompanyDossier | null {
+/** A Company Dossier as kept in jsonb, its date a Date. */
+const datedDossier = (dossier: CompanyDossier | null): CompanyDossier | null => (dossier ? { ...dossier, builtAt: new Date(dossier.builtAt) } : null);
+
+/** A Company Dossier as exported: its Provenance only when one was kept, the Application's own (its offer read) then its company's dossier's. */
+function exportedDossier(row: (Omit<ExportedCompanyDossier, "provenance"> & { provenance: unknown; companyProvenance: unknown }) | undefined): ExportedCompanyDossier | null {
   if (!row) return null;
-  const { provenance, ...dossier } = row;
-  const kept = readProvenance(provenance);
-  return { ...dossier, ...(kept && { provenance: kept }) };
+  const { provenance, companyProvenance, dossier, ...rest } = row;
+  const kept = joinProvenance(readProvenance(provenance), readProvenance(companyProvenance));
+  return { ...rest, dossier: datedDossier(dossier), ...(kept && { provenance: kept }) };
 }
 
 export function createCandidateData(database: Pool, deps: CandidateDataDeps): CandidateData {
@@ -777,10 +783,13 @@ export function createCandidateData(database: Pool, deps: CandidateDataDeps): Ca
       ),
       discoveryRunsOf(database, candidateId),
       grouped<Omit<ExportedTargetCompany, "headcount"> & { headcountMin: number | null; headcountMax: number | null }>(
-      `SELECT profile_id AS key, name, origin, search_source AS "searchSource", hiring_score AS "hiringScore", city, activity, headcount_min AS "headcountMin", headcount_max AS "headcountMax",
-              added_at AS "addedAt", last_visited_at AS "lastVisitedAt",
-              not_a_company_at AS "notACompanyAt", set_aside_at AS "setAsideAt"
-         FROM target_company WHERE candidate_id = $1 ORDER BY added_at, id`,
+      // Its company's shared dossier (ADR-0122), under its name here, dated when it was built.
+      `SELECT t.profile_id AS key, t.name, t.origin, t.search_source AS "searchSource", t.hiring_score AS "hiringScore", t.city, t.activity, t.headcount_min AS "headcountMin", t.headcount_max AS "headcountMax",
+              t.added_at AS "addedAt", t.last_visited_at AS "lastVisitedAt",
+              t.not_a_company_at AS "notACompanyAt", t.set_aside_at AS "setAsideAt",
+              s.dossier || jsonb_build_object('employer', t.name, 'builtAt', s.built_at) AS "companyDossier"
+         FROM target_company t ${sharedDossierJoin("t.company_key", "s")}
+        WHERE t.candidate_id = $1 ORDER BY t.added_at, t.id`,
         candidateId,
       ),
       grouped<{ refreshedAt: Date }>(
@@ -816,8 +825,9 @@ export function createCandidateData(database: Pool, deps: CandidateDataDeps): Ca
             const kept = readProvenance(provenance);
             return { ...jobDigest, ...(kept && { provenance: kept }) };
           }),
-          targetCompanies: targetCompaniesOf(id).map(({ headcountMin, headcountMax, ...company }) => ({
+          targetCompanies: targetCompaniesOf(id).map(({ headcountMin, headcountMax, companyDossier, ...company }) => ({
             ...company,
+            companyDossier: datedDossier(companyDossier),
             hiringScore: company.hiringScore === null ? null : Number(company.hiringScore),
             headcount: headcountMin === null ? null : { min: headcountMin, max: headcountMax },
           })),
@@ -864,10 +874,14 @@ export function createCandidateData(database: Pool, deps: CandidateDataDeps): Ca
          FROM enriched_contact e JOIN application a ON a.id = e.application_id WHERE a.candidate_id = $1 ORDER BY e.found_at, e.id`,
         candidateId,
       ),
-      grouped<Omit<ExportedCompanyDossier, "provenance"> & { provenance: unknown }>(
+      grouped<Omit<ExportedCompanyDossier, "provenance"> & { provenance: unknown; companyProvenance: unknown }>(
+      // Its employer's shared dossier (ADR-0122) under the employer's name here; a dossier kept by the Application before, not yet taken over.
       `SELECT d.application_id AS key, d.presumed_employer AS "presumedEmployer", d.presumed_employer_description AS "presumedEmployerDescription",
-              d.agency, d.confirmed_employer AS "confirmedEmployer", d.dossier, d.updated_at AS "updatedAt", d.provenance
-         FROM company_dossier d JOIN application a ON a.id = d.application_id WHERE a.candidate_id = $1`,
+              d.agency, d.confirmed_employer AS "confirmedEmployer", d.updated_at AS "updatedAt", d.provenance, s.provenance AS "companyProvenance",
+              COALESCE(s.dossier || jsonb_build_object('employer', COALESCE(d.confirmed_employer, o.employer, s.dossier->>'employer'), 'builtAt', s.built_at), d.dossier) AS dossier
+         FROM company_dossier d JOIN application a ON a.id = d.application_id JOIN job_offer o ON o.id = a.job_offer_id
+              ${sharedDossierJoin("d.company_key", "s")}
+        WHERE a.candidate_id = $1`,
         candidateId,
       ),
       exchangesByApplication(candidateId),

@@ -225,7 +225,10 @@ function sourcesOf(data: Workspace): CandidateObjectSources {
     agenda: { upcoming: async (candidateId) => mine(candidateId, data.agenda) },
     tailoredDocuments: { get: async (candidateId, applicationId) => (candidateId === "marie" && applicationId === airbus.id ? drafts : null) },
     tailoredCvs: { get: async (candidateId, applicationId) => (candidateId === "marie" && applicationId === airbus.id ? tailoredCv : null) },
-    companyDossiers: { get: async (candidateId, applicationId) => (candidateId === "marie" ? (data.dossiers[applicationId] ?? null) : null) },
+    companyDossiers: {
+      get: async (candidateId, applicationId) => (candidateId === "marie" ? (data.dossiers[applicationId] ?? null) : null),
+      ofCompany: async () => ({ status: "not_built" }),
+    },
     enrichedContacts: { get: async (candidateId, applicationId) => (candidateId === "marie" ? (data.contacts[applicationId] ?? null) : null) },
     coachReviews: { reviews: async (candidateId, applicationId) => (candidateId === "marie" ? (data.reviews[applicationId] ?? []) : []) },
     now: () => new Date("2026-11-04T10:00:00Z"),
@@ -460,7 +463,7 @@ describe("read_company_dossier (ADR-0114)", () => {
 
     expect(error).toBeUndefined();
     expect(content).toMatch(/^<donnees>[\s\S]*<\/donnees>$/);
-    expect(content).toContain("Dossier entreprise de la candidature (id a-airbus), constitué le 2026-10-30 pour « Airbus ».");
+    expect(content).toContain("Dossier entreprise de la candidature (id a-airbus), constitué le 2026-10-30 pour « Airbus », commun à tous les candidats qui regardent cette entreprise.");
     expect(content).toContain("Source : registre français des entreprises (données officielles)");
     expect(content).toContain("Raison sociale : AIRBUS (SIREN 383474814), SAS");
     expect(content).toContain("Activité : Construction aéronautique et spatiale");

@@ -51,8 +51,11 @@ function FailureMessage({ failure, id }: { failure: Failure; id?: string }) {
   );
 }
 
-/** Builds (again) the Company Dossier of an Application. */
-export function BuildCompanyDossierButton({ applicationId, label }: { applicationId: string; label: string }) {
+/**
+ * Builds (again) a Company Dossier, at `url`: an Application's (its employer's), or a Target Company's (ADR-0122). Shared
+ * by every Candidate, it is read as it is while fresh, and another build of it may be running (« Recherche en cours »).
+ */
+export function BuildCompanyDossierButton({ url, label }: { url: string; label: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const action = useStreamedAction("company_dossier");
@@ -60,7 +63,7 @@ export function BuildCompanyDossierButton({ applicationId, label }: { applicatio
 
   async function build() {
     setFailure(null);
-    const result = await send(action, `/api/applications/${applicationId}/company-dossier`, "POST");
+    const result = await send(action, url, "POST");
     setFailure(result);
     if (!result || typeof result === "object") router.refresh();
   }

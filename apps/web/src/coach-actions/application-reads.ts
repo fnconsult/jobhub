@@ -66,6 +66,11 @@ export function companyDossierText(applicationId: string, state: CompanyDossierS
         text: `Le dossier entreprise de la candidature (id ${applicationId}) n'est pas encore constitué : propose de le constituer avec propose_company_dossier_rebuild si le candidat en a besoin.`,
         untrusted: false,
       };
+    case "building":
+      return {
+        text: `Le dossier entreprise de l'employeur de la candidature (id ${applicationId}) est en cours de constitution (une recherche est déjà lancée, commune à tous les candidats) : dis au candidat de revenir dans un instant, sans rien proposer.`,
+        untrusted: false,
+      };
     case "employer_unknown":
       return {
         text: `L'offre de la candidature (id ${applicationId}) ne nomme pas l'employeur : aucun dossier entreprise. Propose au candidat de nommer l'employeur avec propose_dossier_employer.`,
@@ -87,7 +92,8 @@ export function companyDossierText(applicationId: string, state: CompanyDossierS
       const { dossier } = state;
       return {
         text: [
-          `Dossier entreprise de la candidature (id ${applicationId}), constitué le ${day(dossier.builtAt)} pour « ${dossier.employer} ». Cite-le en donnant sa source (« d'après le dossier entreprise, source : … »).`,
+          `Dossier entreprise de la candidature (id ${applicationId}), constitué le ${day(dossier.builtAt)} pour « ${dossier.employer} », commun à tous les candidats qui regardent cette entreprise. Cite-le en donnant sa source (« d'après le dossier entreprise, source : … »).`,
+          state.outdated ? "Il date de plus de 90 jours : propose_company_dossier_rebuild le met à jour." : "",
           ...dossierFacts(dossier),
           dossier.suggestedContactRoles.length ? `Fonctions à contacter : ${dossier.suggestedContactRoles.map((role) => t(`companyDossier.contactRoles.${role}`)).join(" ; ")}.` : "",
           dossier.news.length

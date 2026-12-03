@@ -1338,10 +1338,11 @@
     "linkedInFound_other": "{{count}} personnes lues sur LinkedIn",
     "linkedInLabel": "Les personnes de {{name}} lues sur LinkedIn",
     "openDossier": "Dossier entreprise",
+    "dossierTitle": "Dossier entreprise : {{name}}",
     "findContacts": "Contacts enrichis",
     "prepareApplication": "Préparer une candidature spontanée",
     "seeApplication": "Voir la candidature spontanée",
-    "spontaneousHint": "Le dossier entreprise, les contacts enrichis et la lettre se préparent dans une candidature spontanée, ajoutée à vos candidatures « À postuler ».",
+    "spontaneousHint": "Le dossier entreprise s'ouvre ici, sans créer de candidature. Les contacts enrichis et la lettre se préparent dans une candidature spontanée, ajoutée à vos candidatures « À postuler ».",
     "setAside": "Écarter",
     "setAsideConfirm": "Écarter {{name}} pour de bon ? Elle ne reviendra plus pour ce profil.",
     "confirmSetAside": "Oui, l'écarter",
@@ -5328,7 +5329,11 @@
     "newsSearchedOn": "Articles trouvés le {{date}}.",
     "newsNotSearched": "Mettez le dossier à jour pour y ajouter les actualités de l'employeur.",
     "noNews": "Aucun article récent trouvé.",
-    "stopped": "Arrêté à {{time}} : ce qui était terminé est gardé."
+    "stopped": "Arrêté à {{time}} : ce qui était terminé est gardé.",
+    "targetIntro": "Rassemblez les informations publiques sur l'entreprise : identité, adresse, chiffres clés, fonctions à contacter et actualités. Aucune candidature n'est créée.",
+    "building": "Recherche en cours : ce dossier est en train d'être constitué. Revenez dans un instant.",
+    "outdated": "Ce dossier date du {{date}}, il y a plus de 90 jours : mettez-le à jour pour en avoir les dernières informations.",
+    "shared": "Ce dossier est commun à tous les candidats qui s'intéressent à cette entreprise. Il ne contient aucune donnée sur vous."
   },
   "linkedInContacts": {
     "title": "Lus sur LinkedIn",

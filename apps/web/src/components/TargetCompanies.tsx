@@ -34,8 +34,7 @@ export interface TargetCompanyItem {
 
 type AddError = "invalid" | "exists" | "not_a_company";
 
-/** The Spontaneous Application's Sections its Company Dossier and its Enriched Contacts are in. */
-const DOSSIER: ApplicationSection = "dossier";
+/** The Spontaneous Application's Section its Enriched Contacts are in. */
 const CONTACTS: ApplicationSection = "contacts";
 
 /** What the Section's « Rechercher des entreprises » needs (#1214): the Profile's Sectors, Subsectors and Domains, their version, its latest search. */
@@ -47,12 +46,12 @@ export interface TargetCompanySearchProps {
 
 /**
  * « Entreprises cibles » (#409): the Profile's Target Companies, La Bonne Boite's credited to France Travail (its
- * terms ask for its logo), each with what the Candidate can do there: open its Company Dossier, look for Enriched
- * Contacts, prepare a Spontaneous Application (the three happen in that Application), or set it aside for good; and,
- * first, above the list, a search for companies by the Profile's Search Criteria (#1214), those it found marked
- * « Trouvée par votre recherche » with their source, then a company added by name, resolved in the company register,
- * which then shows on top of the list. The people of it the extension read on LinkedIn are on its card, marked
- * « LinkedIn » (#1164).
+ * terms ask for its logo), each with what the Candidate can do there: open its Company Dossier (the company's, shared
+ * by every Candidate, in the Profile's Work Pane: no Application is created, #1218), look for Enriched Contacts or
+ * prepare a Spontaneous Application (both in that Application), or set it aside for good; and, first, above the list, a
+ * search for companies by the Profile's Search Criteria (#1214), those it found marked « Trouvée par votre recherche »
+ * with their source, then a company added by name, resolved in the company register, which then shows on top of the
+ * list. The people of it the extension read on LinkedIn are on its card, marked « LinkedIn » (#1164).
  */
 export function TargetCompanies({ profileId, companies, search }: { profileId: string; companies: TargetCompanyItem[]; search: TargetCompanySearchProps }) {
   const { t, i18n } = useTranslation();
@@ -246,7 +245,9 @@ export function TargetCompanies({ profileId, companies, search }: { profileId: s
                   ) : null}
                 </div>
                 <div className="row-actions">
-                  {toApplication(t("targetCompanies.openDossier"), DOSSIER)}
+                  <Link className="button" href={routes.targetCompanyDossier(profileId, company.id)} aria-describedby={titleId}>
+                    {t("targetCompanies.openDossier")}
+                  </Link>
                   {toApplication(t("targetCompanies.findContacts"), CONTACTS)}
                   {toApplication(t(application ? "targetCompanies.seeApplication" : "targetCompanies.prepareApplication"), undefined, true)}
                   {confirming === company.id ? (

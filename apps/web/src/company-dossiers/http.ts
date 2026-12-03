@@ -55,6 +55,8 @@ function dossierRead(dossier: CompanyDossier): CompanyDossierRead {
  */
 export function companyDossierRead(state: CompanyDossierState): CompanyDossierResponse {
   if (state.status === "built") return { status: "built", dossier: dossierRead(state.dossier) };
+  // Being built for another Candidate (ADR-0122): nothing to show yet, as before it is built.
+  if (state.status === "building") return { status: "not_built" };
   if (state.status === "awaiting_confirmation")
     return { status: state.status, presumedEmployer: state.presumedEmployer, presumedEmployerDescription: state.presumedEmployerDescription ?? null, agency: state.agency ?? null };
   return { status: state.status };

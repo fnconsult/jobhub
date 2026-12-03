@@ -374,6 +374,20 @@ describe.skipIf(!connectionString)("Target Companies (needs Postgres: DATABASE_U
     });
   });
 
+  it("finds one of the Profile's Target Companies shown on its page, never another's, one set aside or « not a company » (#1218)", async () => {
+    await targets.refresh("candidate-1", profileId, { key: "k", companies: [acme, beta] }, NOW);
+    const [first, second] = await targets.list(profileId);
+
+    expect(await targets.find("candidate-1", profileId, first!.id)).toMatchObject({ id: first!.id, companyKey: first!.companyKey, name: first!.name });
+    expect(await targets.find("candidate-2", profileId, first!.id)).toBeNull();
+    expect(await targets.find("candidate-1", otherProfileId, first!.id)).toBeNull();
+    expect(await targets.find("candidate-1", profileId, "not-an-id")).toBeNull();
+    await targets.setAside("candidate-1", profileId, second!.id);
+    expect(await targets.find("candidate-1", profileId, second!.id)).toBeNull();
+    await targets.notACompany(profileId, [first!.id], NOW);
+    expect(await targets.find("candidate-1", profileId, first!.id)).toBeNull();
+  });
+
   it("records the visits of Job discovery", async () => {
     await targets.refresh("candidate-1", profileId, { key: "k", companies: [acme, beta] }, NOW);
     const [first] = await targets.list(profileId);

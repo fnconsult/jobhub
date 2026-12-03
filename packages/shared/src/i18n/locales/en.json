@@ -1338,10 +1338,11 @@
     "linkedInFound_other": "{{count}} people read on LinkedIn",
     "linkedInLabel": "The people of {{name}} read on LinkedIn",
     "openDossier": "Company dossier",
+    "dossierTitle": "Company dossier: {{name}}",
     "findContacts": "Enriched contacts",
     "prepareApplication": "Prepare a spontaneous application",
     "seeApplication": "See the spontaneous application",
-    "spontaneousHint": "The company dossier, the enriched contacts and the letter are prepared in a spontaneous application, added to your applications as “To apply”.",
+    "spontaneousHint": "The company dossier opens here, without creating an application. The enriched contacts and the letter are prepared in a spontaneous application, added to your applications as “To apply”.",
     "setAside": "Set aside",
     "setAsideConfirm": "Set {{name}} aside for good? It will not come back for this profile.",
     "confirmSetAside": "Yes, set it aside",
@@ -5328,7 +5329,11 @@
     "newsSearchedOn": "Articles found on {{date}}.",
     "newsNotSearched": "Update the dossier to add the employer's news.",
     "noNews": "No recent article found.",
-    "stopped": "Stopped at {{time}}: what was finished is kept."
+    "stopped": "Stopped at {{time}}: what was finished is kept.",
+    "targetIntro": "Gather public information about the company: identity, address, key figures, roles to contact and news. No application is created.",
+    "building": "Research in progress: this dossier is being compiled. Come back in a moment.",
+    "outdated": "This dossier dates from {{date}}, more than 90 days ago: update it to get the latest information.",
+    "shared": "This dossier is shared by every candidate interested in this company. It holds no data about you."
   },
   "linkedInContacts": {
     "title": "Read on LinkedIn",

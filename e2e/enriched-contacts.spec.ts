@@ -78,7 +78,7 @@ test.describe("Enriched Contacts", () => {
 
     await found.getByRole("button", { name: t.revealFor.replace("{{name}}", "Claire Ma***n") }).click();
     const contacts = section.getByRole("group", { name: t.contactsTitle });
-    await expect(contacts.getByText("Claire Martin")).toBeVisible();
+    await expect(contacts.getByText("Claire Martin", { exact: true })).toBeVisible();
     await expect(contacts.getByRole("link", { name: "claire.martin@acme-industrie.example" })).toBeVisible();
     await expect(contacts.getByText(/Source : Apollo, coordonnées obtenues le \d+/)).toBeVisible();
 

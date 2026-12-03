@@ -216,11 +216,14 @@ test.describe("flag on", () => {
       await expectNoAxeViolations(other);
 
       // Without Enriched Contacts in their Plan: the Upgrade Prompt, nothing shown.
-      const freePage = await context.newPage();
+      // A Candidate of their own, signed in apart.
+      const freeContext = await browser.newContext({ baseURL: origin });
+      const freePage = await freeContext.newPage();
       const free = await candidateAt(freePage, "shared-contacts-on-free", "free", company);
       const refused = await freePage.request.post(at(`${contactsUrl(free)}/${claire.id}/show`), { headers });
       expect(refused.status()).toBe(402);
       expect(JSON.stringify(await (await freePage.request.get(at(contactsUrl(free)))).json())).not.toContain("claire.martin");
+      await freeContext.close();
       await context.close();
     } finally {
       server.stop();

@@ -213,6 +213,13 @@ export interface CompanyDossiers {
    * by its name. `not_a_company` when the register does not list that SIREN, or lists the name as a sole trader's.
    */
   buildForCompany(candidateId: string, company: CompanyRef, options?: BuildOptions): Promise<CompanyDossierResult>;
+  /**
+   * The company an Application's dossier is of (its key as kept, merges followed, and its employer's name), where its
+   * Enriched Contacts are kept (ADR-0122, #1219); null when it names none yet, or the Application is not the Candidate's.
+   */
+  companyOf(candidateId: string, applicationId: string): Promise<CompanyRef | null>;
+  /** A company's key as kept: a `name:` key merged into its SIREN gives the SIREN's. */
+  canonical(company: CompanyRef): Promise<CompanyRef>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -882,6 +889,18 @@ export function createCompanyDossiers(
     },
 
     ofCompany,
+
+    async companyOf(candidateId, applicationId) {
+      const application = await ownApplication(candidateId, applicationId);
+      if (!application) return null;
+      const row = await rowOf(applicationId);
+      const key = row?.company_key ?? (!row ? ((await spontaneousCompanyOf(applicationId))?.companyKey ?? null) : null);
+      return key ? { companyKey: await companies.canonical(key), name: employerOf(row, application) } : null;
+    },
+
+    async canonical(company) {
+      return { ...company, companyKey: await companies.canonical(company.companyKey) };
+    },
 
     async buildForCompany(candidateId, company, options = {}) {
       return attempt(() => ofCompany(company), options, async (record) => {

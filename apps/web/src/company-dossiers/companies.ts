@@ -144,6 +144,7 @@ export function createCompanyStore(database: Pool) {
         );
         await client.query(`DELETE FROM company_dossier_shared WHERE company_key = $1`, [from]);
         await client.query(`UPDATE company_dossier SET company_key = $2 WHERE company_key = $1`, [from, to]);
+        await mergeContacts(client, from, to);
       };
       if (within) await run(within);
       else await inTransaction(database, run);
@@ -152,6 +153,31 @@ export function createCompanyStore(database: Pool) {
 }
 
 export type CompanyStore = ReturnType<typeof createCompanyStore>;
+
+/**
+ * The Enriched Contacts kept by the company `from` follow it into `to` (ADR-0122, #1219), when their tables exist (they
+ * are migrated after the companies'): a person found under both keys keeps the row of `to`, the Candidates' links (and
+ * their notes) of `from` joining it.
+ */
+async function mergeContacts(client: Queryable, from: string, to: string): Promise<void> {
+  const { rows } = await client.query<{ present: boolean }>(`SELECT to_regclass('company_contact') IS NOT NULL AS present`);
+  if (!rows[0]?.present) return;
+  await client.query(
+    `INSERT INTO candidate_contact (candidate_id, company_contact_id, found_at, revealed_at, shown_at, note)
+       SELECT l.candidate_id, t.id, l.found_at, l.revealed_at, l.shown_at, l.note
+         FROM candidate_contact l
+         JOIN company_contact f ON f.id = l.company_contact_id AND f.company_key = $1
+         JOIN company_contact t ON t.company_key = $2 AND t.provider = f.provider AND t.provider_person_id = f.provider_person_id
+     ON CONFLICT (candidate_id, company_contact_id) DO NOTHING`,
+    [from, to],
+  );
+  await client.query(
+    `DELETE FROM company_contact f USING company_contact t
+      WHERE f.company_key = $1 AND t.company_key = $2 AND t.provider = f.provider AND t.provider_person_id = f.provider_person_id`,
+    [from, to],
+  );
+  await client.query(`UPDATE company_contact SET company_key = $2 WHERE company_key = $1`, [from, to]);
+}
 
 /**
  * An Application's Provenance kept before ADR-0122, split in two: what is its own (the reading of its offer, the offer's

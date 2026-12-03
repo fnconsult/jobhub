@@ -49,6 +49,7 @@ import type { QuotaDecision } from "../billing";
 import type { QuotaRefusal } from "../billing/upgrade-prompt";
 import type { CompanyDossier, CompanyDossiers, CompanyDossierState, CompanyRef, SuggestedContactRole } from "../company-dossiers";
 import { employerKeyOf } from "../company-dossiers/companies";
+import { utcBefore } from "../database/before";
 import { inTransaction } from "../database/pool";
 import { countryIn, type CountryCode } from "./countries";
 import { ContactProviderError, type ContactEnrichmentProvider, type ContactProviderId, type PeopleSearch } from "./providers/types";
@@ -503,7 +504,7 @@ export async function purgeExpiredEnrichedContacts(database: Pick<Pool, "query">
   const { rowCount } = await database.query(
     `DELETE FROM company_contact c
       WHERE COALESCE(c.last_reached_at, (SELECT max(l.found_at) FROM candidate_contact l WHERE l.company_contact_id = c.id), c.found_at)
-            < $1::timestamptz - make_interval(days => $2)`,
+            < ${utcBefore("$1", "make_interval(days => $2)")}`,
     [now, CONTACT_RETENTION_DAYS],
   );
   return rowCount ?? 0;

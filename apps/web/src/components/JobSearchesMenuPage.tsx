@@ -7,20 +7,18 @@ import { JobOfferInPane } from "@/components/JobOfferInPane";
 import { RefreshWhileSearching } from "@/components/JobSearchControls";
 import { JobSearchesMenuSuggestions } from "@/components/JobSearchesMenuSuggestions";
 import { OfferBox } from "@/components/OfferBox";
-import { EmailIntakeStanding, ReceivedByEmail } from "@/components/ReceivedByEmail";
+import { EmailIntakeUnsorted, ReceivedByEmail } from "@/components/ReceivedByEmail";
 import { InWorkPane } from "@/components/WorkPane";
 import type { AddressedKind } from "@/components/work-pane";
 import { buttonClass } from "@/design/button-class";
 import { EmptyState } from "@/design/EmptyState";
 import { Pill, type Tone } from "@/design/Pill";
 import { Table, type Column } from "@/design/Table";
-import { emailIntakeLimits } from "@/email-intake/domain";
-import { getCandidateSenders, getEmailIntake, getReceivedOffers } from "@/email-intake/server";
+import { getReceivedOffers } from "@/email-intake/server";
 import { getRequestLocale, getServerT } from "@/i18n/server";
 import type { JobSearchStatus, JobSearchSummary } from "@/job-searches";
 import { jobSearchesMenu, type JobSearchesMenuGroup } from "@/job-searches/menu";
 import { getJobSearches } from "@/job-searches/server";
-import { getPlatformSettingsResolver } from "@/platform-settings/server";
 import type { OfferBoxContents } from "@/offer-box";
 import { readOfferBox } from "@/offer-box/server";
 import { getProfiles } from "@/profiles/server";
@@ -152,18 +150,11 @@ function JobSearchesByProfile({ groups, locale, t }: { groups: JobSearchesMenuGr
 }
 
 /**
- * « Reçues par email » (#447) in the Work Pane: each active Profile's Job Offers from Email intake, then what Email intake
- * did for the Candidate as a whole (« Non classées », the emails ignored this week, « Filtre trop large »).
+ * « Reçues par email » (#447) in the Work Pane: each active Profile's Job Offers from Email intake, then those outside
+ * any Profile (« À capturer », « Non classées »). The emails ignored and « Filtre trop large » are on Mon compte (ADR-0124).
  */
 async function ReceivedByEmailPane({ candidateId, profiles, t, locale }: { candidateId: string; profiles: Profile[]; t: T; locale: string }) {
-  const { broadFilterThreshold } = emailIntakeLimits(getPlatformSettingsResolver().current());
-  const [overview, address, senders] = await Promise.all([
-    getReceivedOffers().overview(candidateId, { broadFilterThreshold }),
-    getEmailIntake().forwardingAddress(candidateId),
-    getCandidateSenders().list(candidateId),
-  ]);
-  // The domains the Candidate added (#450): their ignored emails no longer offer « C'est une alerte d'offres ».
-  const ownSenders = senders.own.filter((sender) => sender.match === "domain").map((sender) => sender.value);
+  const overview = await getReceivedOffers().overview(candidateId);
   return (
     <InWorkPane kind={SECTION} title={t("receivedByEmail.title")} href={routes.receivedByEmail} back={routes.jobSearches()}>
       {profiles.map((profile) => (
@@ -172,7 +163,7 @@ async function ReceivedByEmailPane({ candidateId, profiles, t, locale }: { candi
           <ReceivedByEmail profile={profile} group={overview.byProfile[profile.id]} t={t} locale={locale} headingLevel={4} />
         </section>
       ))}
-      <EmailIntakeStanding overview={overview} switchedOn={address !== null} ownSenders={ownSenders} t={t} locale={locale} headingLevel={3} />
+      <EmailIntakeUnsorted overview={overview} t={t} locale={locale} headingLevel={3} />
     </InWorkPane>
   );
 }

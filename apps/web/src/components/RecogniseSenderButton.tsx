@@ -17,12 +17,12 @@ export function RecogniseSenderButton({ domain, recognised = false }: { domain: 
 
   if (isSharedSendingPlatform(domain)) {
     return (
-      <Link className="props-action" href={routes.accountEmailIntake} title={t("receivedByEmail.ignored.pasteAddressHint")}>
-        {t("receivedByEmail.ignored.pasteAddress")}
+      <Link className="props-action" href={routes.accountEmailIntake} title={t("emailIntake.ignored.pasteAddressHint")}>
+        {t("emailIntake.ignored.pasteAddress")}
       </Link>
     );
   }
-  if (state === "added") return <span role="status">{t(recognised ? "receivedByEmail.ignored.recognisedAlready" : "receivedByEmail.ignored.recognised")}</span>;
+  if (state === "added") return <span role="status">{t(recognised ? "emailIntake.ignored.recognisedAlready" : "emailIntake.ignored.recognised")}</span>;
   if (state === "already_recognised") {
     return (
       <span role="status">
@@ -48,8 +48,8 @@ export function RecogniseSenderButton({ domain, recognised = false }: { domain: 
 
   return (
     <>
-      <button className="button" type="button" disabled={state === "working"} aria-label={t("receivedByEmail.ignored.recogniseLabel", { domain })} onClick={() => void recognise()}>
-        {t("receivedByEmail.ignored.recognise")}
+      <button className="button" type="button" disabled={state === "working"} aria-label={t("emailIntake.ignored.recogniseLabel", { domain })} onClick={() => void recognise()}>
+        {t("emailIntake.ignored.recognise")}
       </button>
       {state === "error" ? (
         <span className="field-error" role="alert">

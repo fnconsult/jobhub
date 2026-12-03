@@ -2,7 +2,6 @@ import type { TFunction } from "i18next";
 import Link from "next/link";
 import type { ReceivedOffer, ReceivedOffersOverview } from "@/email-intake/received-offers";
 import { JobOfferResults } from "@/components/JobOfferResults";
-import { RecogniseSenderButton } from "@/components/RecogniseSenderButton";
 import { MicroAnimation } from "@/design/MicroAnimation";
 import { ExternalLink } from "@/components/ExternalLink";
 import { routes } from "@/routes";
@@ -66,57 +65,26 @@ export function ReceivedByEmail({
 }
 
 /**
- * What Email intake did for the Candidate as a whole (#447): « Filtre trop large » past the daily threshold (leading
- * to the forwarding setup wizard), the « Non classées » Job Offers, and the emails ignored this week with their reason,
- * sender's domain and date, never their content. With Email intake off and nothing received: an invitation to set it up.
- * An email ignored as from an unrecognised sender offers « C'est une alerte d'offres » (#450), unless the Candidate
- * already added its domain (`ownSenders`: the domains they added).
+ * What Email intake gave the Candidate outside any Profile (#447): the links « À capturer » and the « Non classées » Job
+ * Offers. The emails ignored this week and « Filtre trop large » are on Mon compte › Réception par email (ADR-0124).
  */
-export function EmailIntakeStanding({
+export function EmailIntakeUnsorted({
   overview,
-  switchedOn,
-  ownSenders = [],
   t,
   locale,
   headingLevel,
 }: {
   overview: ReceivedOffersOverview;
-  switchedOn: boolean;
-  ownSenders?: readonly string[];
   t: TFunction;
   locale: string;
   headingLevel: 2 | 3;
 }) {
-  const addedByThem = (domain: string) => ownSenders.some((own) => domain === own || domain.endsWith(`.${own}`));
   const Heading = headingLevel === 2 ? "h2" : "h3";
   const RowHeading = headingLevel === 2 ? "h3" : "h4";
   const day = dayFormat(locale);
-  const { unclassified, ignored, tooBroad, toCapture } = overview;
-  const anything = toCapture.length > 0 || unclassified.offers.length > 0 || ignored.length > 0 || tooBroad !== null || Object.keys(overview.byProfile).length > 0;
-  if (!switchedOn && !anything) {
-    return (
-      <p className="hint">
-        {t("receivedByEmail.off")} <Link className="props-action" href={routes.accountEmailIntakeWizard}>
-          {t("receivedByEmail.setUp")}
-        </Link>
-      </p>
-    );
-  }
+  const { unclassified, toCapture } = overview;
   return (
     <>
-      {tooBroad ? (
-        <div className="notice notice-failed" role="note" aria-labelledby="email-intake-too-broad">
-          <p>
-            <strong id="email-intake-too-broad">{t("receivedByEmail.tooBroad.title")}</strong>{" "}
-            {t("receivedByEmail.tooBroad.text", { count: tooBroad.count, date: day.format(new Date(`${tooBroad.day}T12:00:00Z`)) })}
-          </p>
-          <p>
-            <Link className="props-action" href={routes.accountEmailIntakeWizard}>
-              {t("receivedByEmail.tooBroad.link")}
-            </Link>
-          </p>
-        </div>
-      ) : null}
       {toCapture.length > 0 ? (
         <section className="section received-by-email" aria-labelledby="received-by-email-to-capture">
           <div className="section-head">
@@ -171,34 +139,6 @@ export function EmailIntakeStanding({
         ) : (
           <p className="notice">{t("receivedByEmail.unclassified.none")}</p>
         )}
-      </section>
-      <section className="section received-by-email" aria-labelledby="received-by-email-ignored">
-        <div className="section-head">
-          <Heading id="received-by-email-ignored">{t("receivedByEmail.ignored.title", { count: ignored.length })}</Heading>
-        </div>
-        {ignored.length > 0 ? (
-          <>
-            <p className="hint">{t("receivedByEmail.ignored.intro")}</p>
-            <ul className="received-by-email-ignored" aria-label={t("receivedByEmail.ignored.listLabel")}>
-              {ignored.map((email, index) => (
-                <li key={`${email.receivedAt.toISOString()}-${index}`}>
-                  {t("receivedByEmail.ignored.item", {
-                    reason: t(`receivedByEmail.ignored.reasons.${email.reason}`),
-                    domain: email.senderDomain,
-                    date: day.format(email.receivedAt),
-                  })}
-                  {email.reason === "unrecognised_sender" ? (
-                    <>
-                      {" "}
-                      <RecogniseSenderButton domain={email.senderDomain} recognised={addedByThem(email.senderDomain)} />
-                    </>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-            {ignored.some((email) => email.reason === "not_a_forward") ? <p className="hint">{t("receivedByEmail.ignored.notAForward")}</p> : null}
-          </>
-        ) : null}
       </section>
     </>
   );

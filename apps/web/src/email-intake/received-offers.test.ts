@@ -82,7 +82,8 @@ describe.skipIf(!connectionString)("Email intake: what it gave the Candidate, fo
       offers: jobOfferIds.map((jobOfferId) => ({ disposition: "new" as const, jobOfferId, profileId: profile, matchScore: profile ? 100 : 45 })),
     });
 
-  const overviewOf = (owner: string) => received.overview(owner, { broadFilterThreshold: threshold });
+  const overviewOf = (owner: string) => received.overview(owner);
+  const standingOf = (owner: string) => received.standing(owner, { broadFilterThreshold: threshold });
 
   beforeEach(async () => {
     testAuth = await startTestAuth();
@@ -213,7 +214,7 @@ describe.skipIf(!connectionString)("Email intake: what it gave the Candidate, fo
     await ignored(paul, 1, "other", "paul.example");
     await alert(marie, 1, daf, await offer("DAF"));
 
-    expect((await overviewOf(marie)).ignored).toEqual([
+    expect((await standingOf(marie)).ignored).toEqual([
       { reason: "failed", senderDomain: "cadremploi.fr", receivedAt: hoursAgo(2) },
       { reason: "guardrail", senderDomain: "piege.example", receivedAt: hoursAgo(20) },
       { reason: "unrecognised_sender", senderDomain: "inconnu.example", receivedAt: hoursAgo(30) },
@@ -229,12 +230,24 @@ describe.skipIf(!connectionString)("Email intake: what it gave the Candidate, fo
     await emails(5, 4 * 24); // Sunday: last week
     await emails(2, 2 * 24);
     await seedReceivedOfferEmail(database, { candidateId: marie, outcome: "forwarding_confirmation", senderDomain: "google.com", receivedAt: hoursAgo(2 * 24) });
-    expect((await overviewOf(marie)).tooBroad).toBeNull();
+    expect((await standingOf(marie)).tooBroad).toBeNull();
 
     await emails(3, 3 * 24); // Monday
-    expect((await overviewOf(marie)).tooBroad).toEqual({ day: "2026-11-02", count: 3 });
+    expect((await standingOf(marie)).tooBroad).toEqual({ day: "2026-11-02", count: 3 });
     await emails(4, 1); // Thursday
-    expect((await overviewOf(marie)).tooBroad).toEqual({ day: "2026-11-05", count: 4 });
-    expect((await overviewOf(paul)).tooBroad).toBeNull();
+    expect((await standingOf(marie)).tooBroad).toEqual({ day: "2026-11-05", count: 4 });
+    expect((await standingOf(paul)).tooBroad).toBeNull();
+  });
+
+  it("gives Mon compte › Réception par email only the emails ignored and « Filtre trop large », none of the Job Offers (ADR-0124)", async () => {
+    threshold = 1;
+    await alert(marie, 1, daf, await offer("DAF"));
+    await seedReceivedOfferEmail(database, { candidateId: marie, outcome: "unrecognised_sender", senderDomain: "inconnu.example", receivedAt: hoursAgo(1) });
+
+    expect(await standingOf(marie)).toEqual({
+      ignored: [{ reason: "unrecognised_sender", senderDomain: "inconnu.example", receivedAt: hoursAgo(1) }],
+      tooBroad: { day: "2026-11-05", count: 2 },
+    });
+    expect(Object.keys(await overviewOf(marie)).sort()).toEqual(["byProfile", "toCapture", "unclassified"]);
   });
 });

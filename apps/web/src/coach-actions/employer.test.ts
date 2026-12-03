@@ -151,8 +151,9 @@ describe("the employer's Coach Actions (ADR-0114)", () => {
   });
 
   describe("propose_company_dossier_rebuild: a card « Mettre à jour »", () => {
-    it("runs the dossier's build through its page's route, live, its Plan Quota said, and opens the Dossier Section", async () => {
-      const { sources } = world();
+    it("runs the dossier's build through its page's route, live, and opens the Dossier Section; no Plan Quota said, a build counts in none", async () => {
+      const { sources, state } = world();
+      state.dossier = { ...built, outdated: true };
 
       const change = await proposed(actionOf(sources, EMPLOYER_ACTIONS.rebuild), {});
 
@@ -164,19 +165,39 @@ describe("the employer's Coach Actions (ADR-0114)", () => {
         value: {},
         fields: [],
         version: BUILT_AT.toISOString(),
-        quota: { label: "Ne compte dans aucun quota de votre offre" },
         launches: true,
         runs: { kind: "company_dossier", url: "/api/applications/a1/company-dossier", body: {}, opens: "/candidatures/a1/dossier" },
       });
     });
 
+    it("proposes nothing for a fresh dossier, or one being built: « Mettre à jour » would do nothing (#1221 review)", async () => {
+      const { sources, state } = world();
+      const action = actionOf(sources, EMPLOYER_ACTIONS.rebuild);
+
+      const fresh = await action.run(action.schema.parse({}), onApplication());
+      expect(fresh).toMatchObject({ ok: true, proposes: false });
+      expect(JSON.stringify(fresh)).toContain("à jour");
+
+      state.dossier = { status: "building" };
+      const building = await action.run(action.schema.parse({}), onApplication());
+      expect(building).toMatchObject({ ok: true, proposes: false });
+      expect(JSON.stringify(building)).toContain("en cours");
+
+      state.dossier = { ...built, outdated: true, building: true };
+      expect(await action.run(action.schema.parse({}), onApplication())).toMatchObject({ ok: true, proposes: false });
+
+      state.dossier = { status: "not_built" };
+      expect(await action.run(action.schema.parse({}), onApplication())).toMatchObject({ ok: true, data: { before: "Aucun dossier" } });
+    });
+
     it("is launched from the dossier seen; rebuilt since, a conflict", async () => {
       const { sources, state } = world();
+      state.dossier = { ...built, outdated: true };
       const action = actionOf(sources, EMPLOYER_ACTIONS.rebuild);
       const change = await proposed(action, {});
 
       expect(await action.apply!(change, applied())).toEqual({ ok: true });
-      state.dossier = { ...built, dossier: { ...(built as Extract<CompanyDossierState, { status: "built" }>).dossier, builtAt: new Date("2026-11-04T10:00:00Z") } };
+      state.dossier = { ...built, outdated: true, dossier: { ...(built as Extract<CompanyDossierState, { status: "built" }>).dossier, builtAt: new Date("2026-11-04T10:00:00Z") } };
       expect(await action.apply!(change, applied())).toEqual({ ok: false, error: "conflict" });
       expect(await action.apply!(change, applied("paul"))).toEqual({ ok: false, error: "not_found" });
     });

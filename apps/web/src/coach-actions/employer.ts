@@ -4,9 +4,9 @@
  * them with read_company_dossier and read_enriched_contacts (./reads); it never writes the dossier's content, and an
  * Enriched Contact's email or phone never reaches it, on a card or in what it is told.
  *  - `propose_company_dossier_rebuild`: « Mettre à jour » runs the dossier's build through its route, live on the card
- *    beside « Arrêter » (`runs`), then opens the Dossier Section; its card says the Plan Quota it uses (none: a dossier
- *    counts against no Plan Quota). Launched from the dossier seen (rebuilt since: a conflict). Not while the employer is
- *    to be named or confirmed: that is `propose_dossier_employer`.
+ *    beside « Arrêter » (`runs`), then opens the Dossier Section; its card says no Plan Quota (a dossier counts against
+ *    none). Launched from the dossier seen (rebuilt since: a conflict). Not while the employer is to be named or
+ *    confirmed (that is `propose_dossier_employer`), nor for a fresh dossier or one being built: the AI Coach is told why.
  *  - `propose_dossier_employer`: confirms or corrects the employer (the Presumed Employer of an agency's posting, or the
  *    one an offer does not name), with the dossier's form; « Appliquer » names the employer the form holds, and the dossier
  *    is built for it (`confirmEmployer`). Its name is read in full on the form and applied by the Candidate: offered with
@@ -121,7 +121,7 @@ export function employerCoachActions(sources: EmployerActionSources): CoachActio
   const rebuild = defineCoachAction({
     name: EMPLOYER_ACTIONS.rebuild,
     description:
-      "Propose de constituer ou de mettre à jour le dossier entreprise d'une candidature du candidat (identité, chiffres, fonctions à contacter, actualités de l'employeur), quand il le demande ou que le dossier manque pour lui répondre. Le candidat le lance lui-même sous ta réponse (« Mettre à jour ») ; la carte dit le quota qu'il utilise. Tu n'écris jamais le contenu du dossier : seule cette mise à jour le change. applicationId : omis, la candidature consultée.",
+      "Propose de constituer ou de mettre à jour le dossier entreprise d'une candidature du candidat (identité, chiffres, fonctions à contacter, actualités de l'employeur), quand il le demande ou que le dossier manque pour lui répondre. Le candidat le lance lui-même sous ta réponse (« Mettre à jour ») ; il ne compte dans aucun quota. Un dossier à jour (moins de 90 jours) ou en cours de constitution ne se propose pas. Tu n'écris jamais le contenu du dossier : seule cette mise à jour le change. applicationId : omis, la candidature consultée.",
     schema: z.object({ applicationId: id.optional() }),
     group: "applications",
     kind: "propose",
@@ -134,6 +134,11 @@ export function employerCoachActions(sources: EmployerActionSources): CoachActio
       if (!application || !state) return NOT_FOUND;
       if (state.status === "employer_unknown" || state.status === "awaiting_confirmation")
         return told("L'employeur de cette candidature est à nommer ou à confirmer avant de constituer son dossier : propose-le avec propose_dossier_employer.");
+      // « Mettre à jour » on a fresh dossier, or one being built, would do nothing (#1221 review): the AI Coach is told why.
+      if (state.status === "building" || (state.status === "built" && state.building))
+        return told("Le dossier entreprise de cette candidature est en cours de constitution (une recherche commune à tous les candidats est lancée) : dis au candidat de revenir dans un instant, sans rien proposer.");
+      if (state.status === "built" && !state.outdated)
+        return told(`Le dossier entreprise de cette candidature est à jour (constitué le ${longDate("fr", state.dossier.builtAt)}, commun à tous les candidats) : rien à mettre à jour avant 90 jours. Il est dans la section Dossier de la candidature.`);
       const { t } = createI18n(call.language);
       const href = routes.applicationSection(application.id, "dossier");
       const change: ProposedChange = {
@@ -144,7 +149,6 @@ export function employerCoachActions(sources: EmployerActionSources): CoachActio
         value: {},
         fields: [],
         version: dossierVersion(state),
-        quota: { label: t("coachProposals.quota.companyDossier") },
         launches: true,
         runs: { kind: "company_dossier", url: `/api/applications/${encodeURIComponent(application.id)}/company-dossier`, body: {}, opens: href },
       };

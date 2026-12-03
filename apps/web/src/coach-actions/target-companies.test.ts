@@ -326,7 +326,6 @@ describe("the Target Companies' Coach Actions (ADR-0119 D1, #1157)", () => {
         value: { targetCompanyId: "t-acme" },
         fields: [],
         version: "none:not_built",
-        quota: { label: "Ne compte dans aucun quota de votre offre" },
         launches: true,
         runs: { kind: "company_dossier", url: "/api/profiles/p-daf/target-companies/t-acme/company-dossier", body: {}, opens: "/profils/p-daf/entreprises-cibles/t-acme" },
       });

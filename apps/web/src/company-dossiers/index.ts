@@ -491,7 +491,11 @@ class BuildStopped extends Error {
  * A dossier, and whether the Candidate stopped its build during the news search (its facts are then kept, without news);
  * or the key of the SIREN the register matched, whose fresh dossier is read as it is (`known`).
  */
-type Built = { dossier: CompanyDossier; newsStopped: boolean } | { known: string };
+/**
+ * What a build found: a dossier; or the SIREN its name resolves to, whose dossier is fresh (`known`) or being built by
+ * another build that holds it (`busy`): nothing more is searched for either.
+ */
+type Built = { dossier: CompanyDossier; newsStopped: boolean } | { known: string } | { busy: string };
 
 export function createCompanyDossiers(
   database: Pool,
@@ -619,11 +623,23 @@ export function createCompanyDossiers(
    * sole trader, or a SIREN the register does not list): nothing is searched for it.
    * Throws BuildStopped when stopped before its facts were found; stopped during the news search, its facts are kept.
    */
-  async function dossierFor(candidateId: string, employer: string, recorder: ProvenanceRecorder, signal?: AbortSignal, siren?: string | null): Promise<Built | null> {
+  async function dossierFor(
+    candidateId: string,
+    employer: string,
+    recorder: ProvenanceRecorder,
+    signal: AbortSignal | undefined,
+    siren: string | null | undefined,
+    hold: (key: string) => Promise<boolean>,
+  ): Promise<Built | null> {
     const dossier = await companyDossierFor(candidateId, employer, recorder, signal, siren);
     if (!dossier) return null;
-    // The register gave a SIREN whose dossier is fresh (built for another name of it): read as it is, its news not searched again.
-    if (dossier.source === "french_register" && !siren && (await freshAt(`siren:${dossier.siren}`))) return { known: `siren:${dossier.siren}` };
+    if (dossier.source === "french_register" && !siren) {
+      const resolved = `siren:${dossier.siren}`;
+      // The register gave a SIREN whose dossier is fresh (built for another name of it): read as it is, its news not searched again.
+      if (await freshAt(resolved)) return { known: resolved };
+      // Built meanwhile under its SIREN (or another name of it): one build per company, the resolved key held too (#1221 review).
+      if (!(await hold(resolved))) return { busy: resolved };
+    }
     for (const page of pagesOf(dossier)) recorder.site(page);
     // The task Playbook's words, on the web-search provider it names (else the configured one).
     const run = await taskRun(taskPlaybooks, "company-news-search", ai);
@@ -704,10 +720,23 @@ export function createCompanyDossiers(
     if (await freshAt(key)) return { key, building: false };
     const startedAt = now();
     if (!(await companies.startBuild(key, startedAt))) return { key, building: true };
+    // The keys this build holds: its own, and the SIREN its name resolves to.
+    const held = [key];
+    const hold = async (resolved: string) => {
+      if (held.includes(resolved)) return true;
+      if (!(await companies.startBuild(resolved, startedAt))) return false;
+      held.push(resolved);
+      return true;
+    };
     try {
       const recorder = record();
-      const built = await dossierFor(candidateId, employer, recorder, signal, sirenOfKey(key));
+      const built = await dossierFor(candidateId, employer, recorder, signal, sirenOfKey(key), hold);
       if (!built) return null;
+      if ("busy" in built) {
+        // The name is known as that SIREN, being built: whoever asked reads it once built.
+        await companies.merge(key, built.busy);
+        return { key: built.busy, building: true };
+      }
       if ("known" in built) {
         // The name is now known as that SIREN: the next look at it reads its dossier with no lookup.
         await companies.merge(key, built.known);
@@ -726,7 +755,7 @@ export function createCompanyDossiers(
       });
       return { key: kept, building: false };
     } finally {
-      await companies.endBuild(key, startedAt);
+      for (const each of held) await companies.endBuild(each, startedAt);
     }
   }
 

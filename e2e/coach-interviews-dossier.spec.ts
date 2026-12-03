@@ -267,15 +267,15 @@ test.describe("the AI Coach in an Application's Entretiens, Dossier, Contacts an
     const before = await ask(candidate.page, "read_company_dossier", { id: applicationId });
     expect(toolResult(before.reply, "read_company_dossier")).toContain("propose_company_dossier_rebuild");
 
-    // « Mettre à jour »: a card with the Plan Quota, nothing written until the Candidate applies it.
+    // « Mettre à jour »: a card without any Plan Quota (a build counts in none), nothing written until the Candidate applies it.
     const proposed = await ask(candidate.page, "propose_company_dossier_rebuild", { applicationId }, { message: "Constitue le dossier." });
     expect(proposed.cards).toHaveLength(1);
-    expect(proposed.cards[0]!.change.quota?.label).toBe(texts.quota.companyDossier);
+    expect(proposed.cards[0]!.change.quota).toBeUndefined();
     expect(await query("SELECT 1 FROM company_dossier WHERE application_id = $1", [applicationId]).catch(() => [])).toHaveLength(0);
     await candidate.page.goto(`/conversations/${proposed.conversationId}`);
     const card = cardOf(candidate.page, texts.fields.companyDossier);
     await expect(card).toBeVisible({ timeout: 30_000 });
-    await expect(card).toContainText(texts.quota.companyDossier);
+    await expect(card).not.toContainText(texts.quota.companyDossier);
     await card.getByRole("button", { name: texts.update, exact: true }).click();
     await expect(card.getByText(texts.runResult.company_dossier)).toBeVisible({ timeout: 60_000 });
 

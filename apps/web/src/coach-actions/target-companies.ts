@@ -303,7 +303,6 @@ export function targetCompanyCoachActions(reader: CoachObjectReader, sources: Ta
         value: { targetCompanyId: company.id },
         fields: [],
         version: dossierVersion(state),
-        quota: { label: t("coachProposals.quota.companyDossier") },
         launches: true,
         runs: {
           kind: "company_dossier",

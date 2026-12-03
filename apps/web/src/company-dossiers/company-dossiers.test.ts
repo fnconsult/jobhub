@@ -1217,6 +1217,41 @@ describe.skipIf(!connectionString)("Company Dossiers (needs Postgres: DATABASE_U
       expect(await dossiers.get(otherCandidateId, theirs)).toMatchObject({ status: "built", dossier: { siren: "552100554" } });
     });
 
+    it("holds the SIREN a name resolves to: a build by name meanwhile a build by SIREN runs searches nothing more (#1221 review)", async () => {
+      // The SIREN's build is held at its news search, after the register.
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const search = perplexity.search;
+      perplexity.search = async (asked) => {
+        if ([asked].flat().join("\n").startsWith("Articles de presse")) await held;
+        return search(asked);
+      };
+      const first = dossiers.buildForCompany(candidateId, ACME);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      const byName = await dossiers.build(otherCandidateId, await applicationFor({ employer: "Acme Industrie" }, otherCandidateId, otherProfileId));
+      release();
+      await first;
+
+      expect(byName).toEqual({ ok: true, state: { status: "building" } });
+      expect(newsQueries).toHaveLength(1);
+      expect(await sharedRows()).toEqual(["siren:552100554"]);
+      // And the other way round: a build by name holds the SIREN it resolves to.
+      await age(91);
+      let releaseName!: () => void;
+      const heldName = new Promise<void>((resolve) => (releaseName = resolve));
+      perplexity.search = async (asked) => {
+        if ([asked].flat().join("\n").startsWith("Articles de presse")) await heldName;
+        return search(asked);
+      };
+      const byNameFirst = dossiers.build(candidateId, await applicationFor({ employer: "Acme Industrie" }));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(await dossiers.buildForCompany(otherCandidateId, ACME)).toMatchObject({ ok: true, state: { status: "built", building: true } });
+      releaseName();
+      await byNameFirst;
+      expect(newsQueries).toHaveLength(2);
+    });
+
     it("still shows an outdated dossier while it is built again, saying so", async () => {
       await dossiers.buildForCompany(candidateId, ACME);
       await age(100);

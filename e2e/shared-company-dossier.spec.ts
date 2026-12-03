@@ -141,3 +141,29 @@ test("two Candidates, one company: the Company Dossier is built once, read by bo
   await expectNoAxeViolations(second);
   await context.close();
 });
+
+test("« Recherche en cours » shows the dossier once built, with no reload (#1221 review)", async ({ page }) => {
+  const company = `Attente Robotics ${Date.now().toString(36)}`;
+  const key = `name:${company.toLowerCase()}`;
+  const { profileId } = await candidateWithProfile(page, "shared-dossier-waiting");
+  await addTargetCompany(page, profileId, company);
+  // Another Candidate's build of it is running.
+  await query("INSERT INTO company_dossier_build (company_key, started_at) VALUES ($1, now())", [key]);
+
+  const dossier = await openDossier(page, profileId, company);
+  await expect(dossier.getByRole("status")).toHaveText(d.building);
+  await expect(dossier.getByRole("button", { name: d.build })).toHaveCount(0);
+  await expectNoAxeViolations(page);
+  let reloaded = false;
+  page.on("load", () => (reloaded = true));
+
+  // That build ends: its dossier is kept, and the pane shows it by itself.
+  const dossierJson = { source: "web", reliability: "less_reliable", employer: company, builtAt: new Date().toISOString(), country: "France", sources: [], suggestedContactRoles: ["hr_director"], news: [], newsSearched: true };
+  await query("INSERT INTO company (company_key, name) VALUES ($1, $2) ON CONFLICT DO NOTHING", [key, company]);
+  await query("INSERT INTO company_dossier_shared (company_key, dossier, built_at) VALUES ($1, $2, now())", [key, JSON.stringify(dossierJson)]);
+  await query("DELETE FROM company_dossier_build WHERE company_key = $1", [key]);
+
+  await expect(dossier.getByText(d.reliability.less_reliable)).toBeVisible({ timeout: 20_000 });
+  await expect(dossier.getByRole("status")).toHaveCount(0);
+  expect(reloaded).toBe(false);
+});

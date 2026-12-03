@@ -7,7 +7,7 @@ Il répond aux cinq points de l'issue :
 1. la liste des règles (§ 2) ;
 2. leur classement (§ 2, colonne « Cat. ») ;
 3. pour chaque règle A, sa destination, ses Eval Cases, son risque et le garde-fou qui reste (§ 3) ;
-4. l'ordre de priorité, actuel puis proposé (§ 4 et brouillon d'ADR-0122) ;
+4. l'ordre de priorité, actuel puis proposé (§ 4 et brouillon d'ADR-0125) ;
 5. le plan de migration, en tickets (§ 5).
 
 Les décisions attendues du PO sont regroupées au § 6.
@@ -249,7 +249,7 @@ Rien ne l'écrit en un seul endroit. Il résulte de quatre choses :
 
 Soit : **Guardrails > règles du code > Core Digest > avis des Playbook Agents > connaissances générales**, sur tous les sujets, conseil compris. C'est ce qui s'est passé dans #1212 : une règle de code (« pas même une liste de compétences ») l'a emporté sur ce que dit un Playbook sur le CV.
 
-### 4.2 Proposé (brouillon d'ADR-0122)
+### 4.2 Proposé (brouillon d'ADR-0125)
 
 La règle : **le code dit ce qui est permis et possible, le Core Digest et les Coaching Playbooks disent ce qu'est un bon conseil.**
 
@@ -268,7 +268,7 @@ Ordre : T1 d'abord ; T2 avant T3 si le PO veut des Eval Cases pour le Core Diges
 
 | Ticket | Règles déplacées | Première Playbook Version, à faire valider en Production | Ce qui reste dans le code |
 |--------|------------------|------------------------------------------------------------|---------------------------|
-| **T1. Précédence** (ADR-0122) | Aucune. G1 réécrit, G2 et CA26 mis d'accord (D7) | Core Digest v(n+1) : le préambule dit l'ordre retenu (D1) | G1 réécrit, G2 et CA26 cohérents, une ligne dans `docs/agents/` : « une nouvelle règle de prompt dans le code est B ou C » |
+| **T1. Précédence** (ADR-0125) | Aucune. G1 réécrit, G2 et CA26 mis d'accord (D7) | Core Digest v(n+1) : le préambule dit l'ordre retenu (D1) | G1 réécrit, G2 et CA26 cohérents, une ligne dans `docs/agents/` : « une nouvelle règle de prompt dans le code est B ou C » |
 | **T2. Eval Cases du Core Digest** (si D2 = oui) | Aucune | Sans objet. Le Core Digest reçoit des Eval Cases, et sa validation exige un Eval Run comme un Coaching Playbook | `isPlaybook` et `no_eval_run` étendus au Core Digest |
 | **T3. Ton et style → Core Digest** | Parties A de P1, P3 et G4, et P8 (P4 selon D4) | Core Digest v(n+2) : les quatre phrases, déjà presque présentes, relues. Eval Cases si T2 est fait : « sans jargon », « demande la donnée qui manque » (repris de `fit-missing-experience`) | Le rôle (P1-B), la langue (P3-B), « sans chiffre » (G4-C), P2, P5, P9, et P4 si D4 = rester |
 | **T4. Playbook « Conseil sur le CV de référence »** (ou un existant, D3) | Partie A de CA12, P6 | Nouveau Coaching Playbook v1, avec ses Sources, son « quand le consulter » et ses Eval Cases (§ 3.1, § 3.2) | `CV_ADVICE_RULE` réduit à sa partie B/C (§ 3.1) ; X10 inchangé ; `coach-actions.test.ts:642-643` adapté ; `coach-action-profile-master-cv-skills-advice` gardé pour la partie B |
@@ -288,7 +288,7 @@ Ordre : T1 d'abord ; T2 avant T3 si le PO veut des Eval Cases pour le Core Diges
 | D6 | Reformuler les consignes de réécriture de `content_in_reply` et `ungrounded_answer` pour qu'elles ne portent plus de conseil (T7) ? | Oui, après T4 et T5 |
 | D7 | G2 (« aucun chiffre absent du socle ou d'un avis ») contredit CA26 et ADR-0119 (une fourchette sourcée par l'offre, le dossier ou le web). Laquelle fait foi ? | ADR-0119 : tout chiffre avec une source citée ; G2 réécrit dans T1 |
 | D8 | Une version du Core Digest est-elle Human-validated en Production aujourd'hui ? Le fichier d'import est marqué « brouillon ». Si aucune ne l'est, rien de ce qui passe au Core Digest n'atteint la Production | À vérifier dans le Back Office de Production avant T3 |
-| D9 | Accepter le brouillon d'ADR-0122 (§ 4.2) | Oui, avec les réponses à D1 et D7 |
+| D9 | Accepter le brouillon d'ADR-0125 (§ 4.2) | Oui, avec les réponses à D1 et D7 |
 
 ## 7. Annexe : prompts voisins, dans le code
 

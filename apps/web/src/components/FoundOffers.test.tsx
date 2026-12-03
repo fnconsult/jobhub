@@ -29,7 +29,7 @@ function entry(id: string, matchScore: number, overrides: Partial<OfferBoxEntryR
   };
 }
 
-const box = (entries: OfferBoxEntryRead[]): OfferBoxResponse => ({ today: TODAY, toHandle: entries.length, entries });
+const box = (entries: OfferBoxEntryRead[]): OfferBoxResponse => ({ today: TODAY, toHandle: entries.length, entries, toCapture: [] });
 
 describe("« Offres trouvées » as Recherches d'offres shows them", () => {
   it("lists each Job Offer with its Match Score and its actions, by day and Importance tier, without the box's header and source chips", () => {

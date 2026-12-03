@@ -208,7 +208,7 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
       expect(stored[0]!.postedAt).toBeUndefined();
       // Each new one reaches the Candidate's Offer box (ADR-0090), with the Profile it went to: none, « Non classées ».
       const box = await offerBoxOf(database, marie);
-      expect(box.map(({ jobOfferId, profileId: profile, arrivalSources }) => ({ jobOfferId, profile, sources: arrivalSources.map((arrival) => arrival.source) })).sort((a, b) => (a.jobOfferId < b.jobOfferId ? -1 : 1))).toEqual(
+      expect(box.map(({ jobOfferId, profileId: profile, arrivalSources }) => ({ jobOfferId: jobOfferId!, profile, sources: arrivalSources.map((arrival) => arrival.source) })).sort((a, b) => (a.jobOfferId < b.jobOfferId ? -1 : 1))).toEqual(
         email.offers
           .map((offer) => ({ jobOfferId: offer.jobOfferId!, profile: offer.profileId ?? null, sources: ["email"] }))
           .sort((a, b) => (a.jobOfferId < b.jobOfferId ? -1 : 1)),

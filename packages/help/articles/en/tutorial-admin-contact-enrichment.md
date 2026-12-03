@@ -15,3 +15,7 @@ Enriched contacts stay off until the DPA (the data processing agreement) with th
 6. Asked « Mark the DPA signed? », click « Yes, the DPA is signed » if it is true, else « Cancel ».
 
 Enriched contacts then turn on. To stop them, set the same setting back to false, or click « Restore ».
+
+The same tab holds « Enriched contacts shared between Candidates (« Show »; only after the Legal Review and the providers' agreement) » (SHARED_ENRICHED_CONTACTS), false by default. Off, each candidate sees only the contacts their own searches found and their own requests obtained, kept by company with no application. On, a contact another candidate obtained less than 180 days ago shows with « Show », free, and a single search at a time runs per company. Switch it on only once the legal review is done and the providers' terms checked; switching it on asks for the same confirmation.
+
+Erasure or objection requests from a person found are handled with `npm run db:contact-person-request -- --email <address> [--object]`: the person is erased for every candidate and, with --object, put on the objection list.

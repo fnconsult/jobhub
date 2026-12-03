@@ -277,7 +277,7 @@
       "matchScore": "Match Score",
       "nav": {
         "conversation": "Nouvelle conversation",
-        "searches": "Recherches d'offres",
+        "searches": "Boîte de réception",
         "applications": "Candidatures",
         "agenda": "Agenda",
         "humanCoaches": "Mes coachs humains"
@@ -572,7 +572,7 @@
     "menu": "Menu",
     "close": "Fermer le menu",
     "collapse": "Masquer le menu",
-    "jobSearches": "Recherches d'offres",
+    "jobSearches": "Boîte de réception",
     "jobDigests": "Job Digests",
     "subscription": "Abonnement",
     "mainMenu": "Menu principal",
@@ -937,7 +937,7 @@
       "notAForward": "Il vient de votre propre adresse sans transférer de message : il n'a pas été lu. Transférez une de vos alertes pour vérifier."
     },
     "done": {
-      "explanation": "Les offres des emails transférés apparaîtront dans « Reçues par email », sur la page Recherches d'offres.",
+      "explanation": "Les offres des emails transférés apparaîtront dans la Boîte de réception, avec la puce « Email ».",
       "back": "Retour à Réception par email"
     },
     "error": "Une erreur est survenue. Réessayez."

@@ -1097,7 +1097,7 @@ describe.skipIf(!connectionString)("Coach Conversations (needs Postgres: DATABAS
         [{ kind: "job_search", id: jobSearchId }, "Recherche d'offres du 13 octobre 2026 · Directrice financière"],
         [{ kind: "job_digest", id: jobDigestId }, "Job Digest du 14 octobre 2026 · Directrice financière"],
         [{ kind: "menu", id: "applications" }, "Mes candidatures"],
-        [{ kind: "menu", id: "jobSearches" }, "Recherches d'offres"],
+        [{ kind: "menu", id: "jobSearches" }, "Boîte de réception"],
         [{ kind: "menu", id: "jobDigests" }, "Job Digests"],
         [{ kind: "menu", id: "agenda" }, "Agenda"],
         [{ kind: "menu", id: "humanCoaches" }, "Mes coachs humains"],

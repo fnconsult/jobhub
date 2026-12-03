@@ -20,6 +20,11 @@ describe("sidebarNav", () => {
     ]);
   });
 
+  it("keeps the Boîte de réception's technical key `jobSearches` and its address `/recherches`, whatever its label (#1231, ADR-0124)", () => {
+    const inbox = sidebarNav({ pathname: "/recherches", profiles: [daf] }).find((item) => item.key === "jobSearches");
+    expect(inbox).toEqual({ key: "jobSearches", href: "/recherches?profil=p-daf", current: true });
+  });
+
   it("adds the Coach space for a Human Coach and the Back Office for an Administrator", () => {
     const keys = (flags: { isHumanCoach?: boolean; isAdministrator?: boolean }) => sidebarNav({ pathname: "/compte", profiles: [], ...flags }).map((item) => item.key);
     expect(keys({})).toEqual(["applications", "agenda", "humanCoaches"]);

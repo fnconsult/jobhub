@@ -2,7 +2,7 @@
 
 Status: accepted (product owner, 2026-11-05: variant B of the prototype https://claude.ai/artifact/NCr5FgAZxnSuzVcAiAXkpb, its header, day and tier sticky while scrolling, « À ne pas manquer » set off by a turning border). Tracking #820, tickets #815 to #819, Legal Text issue #814. Amends ADR-0070 for the Recherches d'offres menu. Re-scopes #692 (the app's Recherches d'offres), now blocked by #815.
 
-Amended by ADR-0122: the menu entry is « Boîte de réception », « Reçues par email » is removed, and Job Digests move under Mon compte (their menu conversation retired).
+Amended by ADR-0124: the menu entry is « Boîte de réception », « Reçues par email » is removed, and Job Digests move under Mon compte (their menu conversation retired).
 
 Job Offers reach a Candidate through four doors today, each with its own page and its own idea of « new »: a Job Search's results (« Nouveaux résultats » until its Job Search Notification is dismissed), a Job Digest (an offer never shown before for the Profile), « Reçues par email » (the count of « nouvelles » this week) and a Job Offer link's card in the conversation (« À traiter » until followed). Nothing records what the Candidate decided about a Job Offer they did not save: an offer they looked at and left is indistinguishable from one they never saw, so offers slip through. The product owner wants « a kind of inbox zero: keep involving the user until every entry is at least treated ».
 

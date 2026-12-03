@@ -2,7 +2,7 @@
 
 Status: accepted (map #585; tickets #586, #588, #590, #608)
 
-Amended by ADR-0122: the menu entry is « Boîte de réception », « Reçues par email » is removed, and Job Digests move under Mon compte (their menu conversation retired).
+Amended by ADR-0124: the menu entry is « Boîte de réception », « Reçues par email » is removed, and Job Digests move under Mon compte (their menu conversation retired).
 
 On the Candidate's pages, the conversation with the AI Coach is no longer a side panel opened by « Aide et coach »: it is the page. This changes how every Candidate page is built and how Coach Conversations are stored, so it is costly to undo.
 

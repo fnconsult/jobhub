@@ -505,7 +505,7 @@ async function expectOnTheFloor(page: Page) {
 // Firefox (and older Safari) has no `field-sizing: content`: the page's textareas
 // must still grow with their text there, as in the prototype. Chromium stands in
 // for such a browser: CSS.supports says no and the property is overridden.
-test("where field-sizing is unsupported, the name and the Master CV's texts still show in full", async ({ page }) => {
+async function withoutFieldSizing(page: Page) {
   await page.addInitScript(() => {
     const supports = CSS.supports.bind(CSS);
     CSS.supports = ((...args: [string, string?]) => (args.join(" ").includes("field-sizing") ? false : supports(...(args as [string, string])))) as typeof CSS.supports;
@@ -515,6 +515,10 @@ test("where field-sizing is unsupported, the name and the Master CV's texts stil
       document.head.append(style);
     });
   });
+}
+
+test("where field-sizing is unsupported, the name and the Master CV's texts still show in full", async ({ page }) => {
+  await withoutFieldSizing(page);
   await page.setViewportSize({ width: 375, height: 812 });
   const id = await candidateWithProfile(page, "profile-no-field-sizing");
   await page.goto(`/profils/${id}/cv-de-reference`);
@@ -535,6 +539,41 @@ test("where field-sizing is unsupported, the name and the Master CV's texts stil
   await skills.fill(Array.from({ length: 12 }, (_, i) => `Compétence ${i + 1}`).join("\n"));
   await expect.poll(() => clipped(skills)).toBeLessThanOrEqual(0);
 });
+
+// The name took the 20 columns a textarea has by default where field-sizing is missing (Safari): it wrapped half way
+// across a wide Top Bar, its dashed line as short. It takes the room up to the Top Bar's icons, as where it is supported.
+for (const fieldSizing of [true, false]) {
+  test(`on a wide screen, the name takes the Top Bar's width up to its icons, on one line (field-sizing ${fieldSizing ? "supported" : "unsupported"})`, async ({ page }) => {
+    if (!fieldSizing) await withoutFieldSizing(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const id = await candidateWithProfile(page, `profile-wide-title-${fieldSizing}`);
+    await page.goto(`/profils/${id}`);
+    await title(page).fill("HEAD OF BU / PROFESSIONAL SERVICES");
+    await title(page).press("Enter");
+    await expect(page.getByText(fr.profilePage.nameSaved)).toBeVisible();
+    await page.reload();
+    await expect(title(page)).toHaveValue("HEAD OF BU / PROFESSIONAL SERVICES");
+
+    // One line, as wide as its words.
+    const line = await title(page).evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+    await expect.poll(async () => (await title(page).boundingBox())!.height).toBeLessThan(line * 1.8);
+    const words = await title(page).evaluate((el) => {
+      const probe = document.createElement("span");
+      probe.style.cssText = `font: ${getComputedStyle(el).font}; white-space: pre; position: absolute;`;
+      probe.textContent = (el as HTMLTextAreaElement).value;
+      document.body.append(probe);
+      const width = probe.getBoundingClientRect().width;
+      probe.remove();
+      return width;
+    });
+    expect((await title(page).boundingBox())!.width).toBeGreaterThanOrEqual(words);
+
+    // A longer name goes on to the Top Bar's icons before it wraps.
+    await title(page).fill("HEAD OF BU / PROFESSIONAL SERVICES, TRANSFORMATION, DATA ET CONSEIL AUX DIRECTIONS FINANCIÈRES DES GROUPES");
+    const bar = (await page.locator(".topbar-title").boundingBox())!;
+    await expect.poll(async () => (await title(page).boundingBox())!.width).toBeGreaterThan(bar.width * 0.8);
+  });
+}
 
 // For the review against the prototype: PROFILE_SCREENSHOTS_DIR=<dir> keeps them there.
 test.describe("the Profile page's Sections (ADR-0024)", () => {

@@ -1344,7 +1344,7 @@
     "setAsideDone": "{{name}} est écartée.",
     "addTitle": "Ajouter une entreprise",
     "addLabel": "Nom de l'entreprise",
-    "addHint": "Son nom ou son SIREN : elle est cherchée dans le registre des entreprises et passe avant celles de La Bonne Boite.",
+    "addHint": "Son nom ou son SIREN : elle est cherchée dans le registre des entreprises et apparaît en haut de la liste, avant celles de La Bonne Boite.",
     "add": "Ajouter",
     "adding": "Recherche dans le registre…",
     "added": "{{name}} est ajoutée.",

@@ -102,15 +102,28 @@ export function InlineNotice({ notice, savedLabel, id }: { notice: Notice; saved
  * it where supported; elsewhere (Firefox, older Safari) its height follows its
  * text, refitted on each change, once the fonts are in and when its width
  * changes (the lines wrap differently), as the approved prototype (#132) does.
+ * `fitWidth`: as wide as its text on one line, measured in every browser and given
+ * as `--fit-width`, which app.css makes its width up to its `max-width` (a page's
+ * title). Neither `field-sizing` (its width taken a little short, the last word
+ * wrapping half way across the Top Bar) nor a textarea's 20 default columns, where
+ * it is missing, gave it the room its words take.
  */
-export function GrowingTextarea(props: ComponentProps<"textarea">) {
+export function GrowingTextarea({ fitWidth = false, ...props }: ComponentProps<"textarea"> & { fitWidth?: boolean }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
-    if (ref.current && !growsByItself()) fitToText(ref.current);
-  }, [props.value]);
+    if (!ref.current) return;
+    if (fitWidth) fitWidthToText(ref.current);
+    if (!growsByItself()) fitToText(ref.current);
+  }, [props.value, fitWidth]);
   useEffect(() => {
     const textarea = ref.current;
-    if (!textarea || growsByItself() || typeof ResizeObserver === "undefined") return;
+    if (!textarea) return;
+    void document.fonts?.ready.then(() => {
+      if (!textarea.isConnected) return;
+      if (fitWidth) fitWidthToText(textarea);
+      if (!growsByItself()) fitToText(textarea);
+    });
+    if (growsByItself() || typeof ResizeObserver === "undefined") return;
     let width = textarea.clientWidth;
     const observer = new ResizeObserver(() => {
       if (textarea.clientWidth === width) return;
@@ -118,9 +131,8 @@ export function GrowingTextarea(props: ComponentProps<"textarea">) {
       fitToText(textarea);
     });
     observer.observe(textarea);
-    void document.fonts?.ready.then(() => textarea.isConnected && fitToText(textarea));
     return () => observer.disconnect();
-  }, []);
+  }, [fitWidth]);
   return <textarea ref={ref} {...props} />;
 }
 
@@ -132,4 +144,23 @@ function fitToText(textarea: HTMLTextAreaElement) {
   textarea.style.height = "auto";
   // border-box: the height takes in the borders, which scrollHeight leaves out.
   textarea.style.height = `${textarea.scrollHeight + textarea.offsetHeight - textarea.clientHeight}px`;
+}
+
+/** Its text on one line, in its own font, measured off screen; with its padding, borders and a pixel for rounding. */
+function fitWidthToText(textarea: HTMLTextAreaElement) {
+  const style = getComputedStyle(textarea);
+  const probe = document.createElement("span");
+  probe.style.cssText = "position: absolute; visibility: hidden; white-space: pre; left: -10000px; top: 0;";
+  probe.style.font = style.font;
+  probe.style.letterSpacing = style.letterSpacing;
+  probe.style.textTransform = style.textTransform;
+  probe.textContent = textarea.value || textarea.placeholder || " ";
+  document.body.append(probe);
+  const text = probe.getBoundingClientRect().width;
+  probe.remove();
+  const frame = ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"].reduce((sum, side) => sum + (parseFloat(style[side as "paddingLeft"]) || 0), 0);
+  // On its title field too, whose flex basis it is: sized by the textarea's own idea of its width, the field kept it short.
+  const width = `${Math.ceil(text + frame) + 1}px`;
+  textarea.style.setProperty("--fit-width", width);
+  (textarea.closest<HTMLElement>(".title-field") ?? textarea).style.setProperty("--fit-width", width);
 }

@@ -175,6 +175,10 @@ _Avoid_: Focus (that is per reply), owner, topic
 **Introduction**:
 The first message of a conversation page, shown until the Candidate sends one: the AI disclosure, the page's own text and, while it applies, the note that the page is under construction.
 
+**Retired menu conversation**:
+A Sidebar menu's Coach Conversation that is still read but takes no message (ADR-0124; `RETIRED_MENUS` and `takesMessages` in `packages/shared`). The Job Digests menu's is the only one: no new one starts, a new message in an existing one is refused, and it stays in the conversation history (the web Sidebar, and the app's drawer beside the Free conversations), opening without a message box and with a note linking to Mon compte › Job Digests (`/compte/job-digests`).
+_Avoid_: Archived conversation (Archived is for Profiles)
+
 **Free conversation**:
 A Coach Conversation with no object or menu as its Subject, started from « Nouvelle conversation » or « Coach » in the Sidebar, where it is listed. The home page is a new Free conversation.
 _Avoid_: General chat, scratch conversation

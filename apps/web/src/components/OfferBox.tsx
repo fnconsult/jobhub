@@ -101,9 +101,12 @@ export function OfferBoxFilterProvider({ toHandle, source, children }: { toHandl
   const chosen = offerBoxFilterOf(source);
   const state = useFilterState(toHandle, chosen);
   const { setFilter } = state;
-  useEffect(() => {
+  // A link to the page already open, with another `source=`: its chip, chosen as the address changes.
+  const [read, setRead] = useState(chosen);
+  if (chosen !== read) {
+    setRead(chosen);
     if (chosen) setFilter(chosen);
-  }, [chosen, setFilter]);
+  }
   const choose = (filter: OfferBoxFilter) => {
     setFilter(filter);
     writeSource(filter);

@@ -45,9 +45,12 @@ export function OfferBoxFilterArea({ source, children }: { source?: string | rea
   const chosen = offerBoxFilterOf(source);
   const [filter, setFilter] = useState<OfferBoxFilter>(chosen ?? "all");
   const [open, setOpen] = useState(false);
-  useEffect(() => {
+  // A link to the page already open, with another `source=`: its chip, chosen as the address changes.
+  const [read, setRead] = useState(chosen);
+  if (chosen !== read) {
+    setRead(chosen);
     if (chosen) setFilter(chosen);
-  }, [chosen]);
+  }
   return (
     <FilterContext.Provider value={{ filter, setFilter, open, setOpen }}>
       <View style={{ flex: 1 }}>

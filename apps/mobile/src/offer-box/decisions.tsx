@@ -1,3 +1,4 @@
+import { entryTitle, isToCapture, type OfferBoxItem } from "@jobhub/shared";
 import { DISMISSAL_REASONS, type DismissalReason, type OfferBoxEntryRead, type OfferBoxEntryState } from "@jobhub/shared/reads";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
@@ -43,20 +44,23 @@ export function useFollowJobOffer(): (jobOfferId: string, profileId: string) => 
   };
 }
 
-/** What the Candidate decides on an Offer box entry, each answering whether it was done (the reads then read again). */
+/**
+ * What the Candidate decides on an Offer box entry, each answering whether it was done (the reads then read again). An
+ * « À capturer » entry (ADR-0124) takes each but « Suivre »: it has no Job Offer to save.
+ */
 export interface OfferBoxDecisions {
   /** « Suivre », with the Profile the entry is scored against. */
   follow(entry: OfferBoxEntryRead): Promise<boolean>;
   /** « Écarter », with a Dismissal reason or none (`POST /api/offer-box/:id/dismissal`, #816). */
-  dismiss(entry: OfferBoxEntryRead, reason: DismissalReason | null): Promise<boolean>;
+  dismiss(entry: OfferBoxItem, reason: DismissalReason | null): Promise<boolean>;
   /** « Revenir sur ce choix », and the notice's « Annuler » (its `DELETE`). */
-  reconsider(entry: OfferBoxEntryRead): Promise<boolean>;
+  reconsider(entry: OfferBoxItem): Promise<boolean>;
   /** « Plus tard » (#817, `POST /api/offer-box/:id/later`): the Monday 00:00 Paris time it comes back, or null when it was not done. */
-  later(entry: OfferBoxEntryRead): Promise<string | null>;
+  later(entry: OfferBoxItem): Promise<string | null>;
   /** The « Plus tard » notice's « Annuler » (its `DELETE`). */
-  cancelLater(entry: OfferBoxEntryRead): Promise<boolean>;
+  cancelLater(entry: OfferBoxItem): Promise<boolean>;
   /** « Tout écarter (n) » (#817, `POST /api/offer-box/dismissals`): the ids it écarta, or null when it was not done. */
-  dismissAll(entries: OfferBoxEntryRead[]): Promise<string[] | null>;
+  dismissAll(entries: OfferBoxItem[]): Promise<string[] | null>;
   /** The « Tout écarter » notice's « Annuler » (its `DELETE`): the ids it écarta, à traiter again. */
   reconsiderAll(entryIds: string[]): Promise<boolean>;
 }
@@ -71,8 +75,8 @@ const answerOf = async (response: Response | null): Promise<Record<string, unkno
 export function useOfferBoxDecisions(): OfferBoxDecisions {
   const write = useDecisionWrite();
   const followJobOffer = useFollowJobOffer();
-  const dismissal = (entry: OfferBoxEntryRead) => `/api/offer-box/${encodeURIComponent(entry.id)}/dismissal`;
-  const later = (entry: OfferBoxEntryRead) => `/api/offer-box/${encodeURIComponent(entry.id)}/later`;
+  const dismissal = (entry: OfferBoxItem) => `/api/offer-box/${encodeURIComponent(entry.id)}/dismissal`;
+  const later = (entry: OfferBoxItem) => `/api/offer-box/${encodeURIComponent(entry.id)}/later`;
   return {
     follow: async (entry) => (entry.scoredWith ? (await followJobOffer(entry.jobOffer.id, entry.scoredWith.id)) !== null : false),
     dismiss: async (entry, reason) => (await write(dismissal(entry), { method: "POST", body: JSON.stringify({ reason }) }, [204])) !== null,
@@ -147,13 +151,13 @@ export function useDismissalNotice(decisions: OfferBoxDecisions, returnFocus?: (
     dismiss: async (entry, reason) =>
       (await noticed(
         async () => ((await decisions.dismiss(entry, reason)) ? true : null),
-        () => ({ message: t("offerBox.dismissedToast", { title: entry.jobOffer.title }), undo: () => decisions.reconsider(entry), undoError: t("offerBox.undoError") }),
+        () => ({ message: t("offerBox.dismissedToast", { title: entryTitle(entry) }), undo: () => decisions.reconsider(entry), undoError: t("offerBox.undoError") }),
       )) !== null,
     later: (entry) =>
       noticed(
         () => decisions.later(entry),
         (laterUntil) => ({
-          message: t("offerBox.laterToast", { title: entry.jobOffer.title, date: parisDate(laterUntil, i18n.language) }),
+          message: t("offerBox.laterToast", { title: entryTitle(entry), date: parisDate(laterUntil, i18n.language) }),
           undo: () => decisions.cancelLater(entry),
           undoError: t("offerBox.laterUndoError"),
         }),
@@ -205,12 +209,13 @@ export function OfferDecision({
   entry,
   state = entry.state,
   decisions,
-  canFollow = entry.scoredWith !== null,
+  canFollow = !isToCapture(entry) && entry.scoredWith !== null,
   offerLater = false,
   followed,
   followNote,
 }: {
-  entry: OfferBoxEntryRead;
+  /** A Job Offer's entry, or an « À capturer » one (ADR-0124), never offered « Suivre ». */
+  entry: OfferBoxItem;
   /** Whether « Suivre » is offered: when the entry has a Profile to be saved with, unless the place gives one. */
   canFollow?: boolean;
   /** Whether « Plus tard » is offered on an entry à traiter: in the Offer box (#817). */
@@ -226,7 +231,7 @@ export function OfferDecision({
   const [working, setWorking] = useState(false);
   const [failed, setFailed] = useState<keyof typeof FAILURES | null>(null);
   const [reasonsOpen, setReasonsOpen] = useState(false);
-  const { title } = entry.jobOffer;
+  const title = entryTitle(entry);
   /** One decision on the entry: its failure said under it. */
   const decide = async (kind: keyof typeof FAILURES, run: () => Promise<boolean>) => {
     setWorking(true);
@@ -236,7 +241,7 @@ export function OfferDecision({
     setFailed(done ? null : kind);
     if (done) setReasonsOpen(false);
   };
-  const follow = () => void decide("follow", () => decisions.follow(entry));
+  const follow = () => void decide("follow", async () => !isToCapture(entry) && (await decisions.follow(entry)));
   const dismiss = (reason: DismissalReason | null) => void decide("dismiss", () => decisions.dismiss(entry, reason));
   const reconsider = () => void decide("reconsider", () => decisions.reconsider(entry));
   const later = () => void decide("later", async () => (await decisions.later(entry)) !== null);
@@ -258,7 +263,7 @@ export function OfferDecision({
       ) : (
         <>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[2] }}>
-            {canFollow ? (
+            {canFollow && !isToCapture(entry) ? (
               <Control
                 label={working ? t("offerBox.following") : t("offerBox.follow")}
                 accessibleName={`${t("offerBox.follow")} : ${title}`}

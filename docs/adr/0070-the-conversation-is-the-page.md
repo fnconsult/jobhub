@@ -2,6 +2,8 @@
 
 Status: accepted (map #585; tickets #586, #588, #590, #608)
 
+Amended by ADR-0122: the menu entry is « Boîte de réception », « Reçues par email » is removed, and Job Digests move under Mon compte (their menu conversation retired).
+
 On the Candidate's pages, the conversation with the AI Coach is no longer a side panel opened by « Aide et coach »: it is the page. This changes how every Candidate page is built and how Coach Conversations are stored, so it is costly to undo.
 
 - **Every page is a Coach Conversation with a Subject.** An Application, a Profile, a Job Search and a Job Digest each have at most one; so does each Sidebar menu (Mes candidatures, Recherches d'offres, Job Digests, Agenda, Mes coachs humains), one per Candidate. « Coach » in the Sidebar starts Free conversations. A conversation is created at its first message; an archived object keeps it. The box sits at the foot of the page, as in an agent harness.

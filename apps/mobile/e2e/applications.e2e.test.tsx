@@ -576,6 +576,12 @@ describe("An Application's Company Dossier and Enriched Contacts, to read in the
     expect(await screen.findByText("Le dossier entreprise se constitue sur jobbbox.ai : il apparaîtra ici une fois constitué.")).toBeOnTheScreen();
   });
 
+  it("says « Recherche en cours » while the company's dossier is being built, never that it is still to build (#1221 review)", async () => {
+    await launch(`/candidatures/${RHONE.id}/dossier`, [{ application: RHONE, companyDossier: { status: "building" } }]);
+    expect(await screen.findByText("Recherche en cours : ce dossier est en train d'être constitué. Revenez dans un instant.")).toBeOnTheScreen();
+    expect(screen.queryByText("Le dossier entreprise se constitue sur jobbbox.ai : il apparaîtra ici une fois constitué.")).toBeNull();
+  });
+
   it("opens the Contacts: the people found, and the Enriched Contacts with their details and where they come from", async () => {
     const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
     await openFiche();

@@ -559,11 +559,13 @@ export type CompanyDossierRead = z.infer<typeof companyDossierSchema>;
 
 /**
  * `GET /api/applications/:id/company-dossier`: the Application's Company Dossier as last built; before it is built,
- * whether its employer is still to be named (`employer_unknown`) or a Presumed Employer confirmed
- * (`awaiting_confirmation`, a recruiting agency's posting).
+ * whether it is being built (`building`), its employer is still to be named (`employer_unknown`) or a Presumed
+ * Employer confirmed (`awaiting_confirmation`, a recruiting agency's posting).
  */
 export const companyDossierResponseSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("not_built") }),
+  /** Its company's dossier is being built (for another Candidate, say): « Recherche en cours », nothing to build (ADR-0122). */
+  z.object({ status: z.literal("building") }),
   z.object({ status: z.literal("employer_unknown") }),
   z.object({ status: z.literal("awaiting_confirmation"), presumedEmployer: z.string().nullable(), presumedEmployerDescription: z.string().nullable(), agency: z.string().nullable(),
   }),

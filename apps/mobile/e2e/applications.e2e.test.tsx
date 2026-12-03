@@ -125,7 +125,9 @@ const AEROLINE_DOSSIER: CompanyDossierResponse = {
 const AEROLINE_CONTACTS: EnrichedContactsResponse = {
   enabled: true,
   searchable: true,
-  found: [{ id: "contact-found", name: "Paul Martin", jobTitle: "Responsable recrutement" }],
+  shared: false,
+  searching: false,
+  found: [{ id: "contact-found", name: "Paul Martin", jobTitle: "Responsable recrutement", showable: false }],
   contacts: [
     {
       id: "contact-claire",
@@ -133,6 +135,9 @@ const AEROLINE_CONTACTS: EnrichedContactsResponse = {
       jobTitle: "DRH",
       emails: ["claire.durand@aeroline.fr"],
       phones: ["+33 5 61 00 00 00"],
+      reachedAt: "2026-11-03T08:00:00.000Z",
+      outdated: false,
+      note: null,
       source: { provider: "lusha", retrievedAt: "2026-11-03T08:00:00.000Z" },
     },
   ],

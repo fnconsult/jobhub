@@ -16,6 +16,7 @@ import { InterviewFacts, InterviewTimes } from "@/components/InterviewDetails";
 import { CoachReviewList } from "@/components/CoachReviewList";
 import { CompanyDossierView } from "@/components/CompanyDossierView";
 import { EnrichedContactsPanel } from "@/components/EnrichedContactsPanel";
+import { enrichedContactsRead } from "@/enriched-contacts/http";
 import { JobOfferView } from "@/components/JobOfferView";
 import { MatchScoreView } from "@/components/MatchScoreView";
 import { OriginDisclosure } from "@/components/OriginDisclosure";
@@ -234,8 +235,8 @@ function SectionView({ data, section, result }: { data: ApplicationPageData; sec
           {data.enrichedContacts && (data.enrichedContacts.enabled || data.enrichedContacts.contacts.length > 0) ? (
             <EnrichedContactsPanel
               key={`enriched-contacts-${application.id}`}
-              applicationId={application.id}
-              initial={data.enrichedContacts}
+              url={`/api/applications/${encodeURIComponent(application.id)}/enriched-contacts`}
+              initial={enrichedContactsRead(data.enrichedContacts)}
               hasDossier={data.companyDossier?.status === "built"}
               locale={locale}
             />

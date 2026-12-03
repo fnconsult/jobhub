@@ -30,9 +30,6 @@ export interface TargetCompanyItem {
 
 type AddError = "invalid" | "exists" | "not_a_company";
 
-/** The Spontaneous Application's Section its Enriched Contacts are in. */
-const CONTACTS: ApplicationSection = "contacts";
-
 /**
  * « Entreprises cibles » (#409): the Profile's Target Companies, La Bonne Boite's credited to France Travail (its
  * terms ask for its logo), each with what the Candidate can do there: open its Company Dossier (the company's, shared
@@ -232,7 +229,10 @@ export function TargetCompanies({ profileId, companies }: { profileId: string; c
                   <Link className="button" href={routes.targetCompanyDossier(profileId, company.id)} aria-describedby={titleId}>
                     {t("targetCompanies.openDossier")}
                   </Link>
-                  {toApplication(t("targetCompanies.findContacts"), CONTACTS)}
+                  {/* The company's « Contacts enrichis », in the Profile's Work Pane: no Application (ADR-0122, #1219). */}
+                  <Link className="button" href={routes.targetCompanyContacts(profileId, company.id)} aria-describedby={titleId}>
+                    {t("targetCompanies.findContacts")}
+                  </Link>
                   {toApplication(t(application ? "targetCompanies.seeApplication" : "targetCompanies.prepareApplication"), undefined, true)}
                   {confirming === company.id ? (
                     <span className="target-company-confirm" role="group" aria-label={t("targetCompanies.setAside")}>

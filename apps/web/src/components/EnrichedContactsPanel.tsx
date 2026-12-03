@@ -1,25 +1,24 @@
 "use client";
 
+import type { EnrichedContactsResponse } from "@jobhub/shared/reads";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { UpgradePrompt as Prompt } from "@/billing/upgrade-prompt";
-import type { ContactProviderId } from "@/enriched-contacts/providers/types";
 import { UpgradePrompt, upgradePromptIn } from "./UpgradePrompt";
 
-/** The Enriched Contacts state as it comes from the server (dates as strings once serialised). */
-export interface EnrichedContactsData {
-  enabled: boolean;
-  searchable: boolean;
-  found: { id: string; name: string; jobTitle?: string }[];
-  contacts: { id: string; name: string; jobTitle?: string; emails: string[]; phones: string[]; source: { provider: ContactProviderId; retrievedAt: Date | string } }[];
-}
+/** The Enriched Contacts as their routes answer them (`@jobhub/shared/reads`): dates as strings. */
+export type EnrichedContactsData = EnrichedContactsResponse;
 
 type Failure = "unavailable" | "noDetails" | "searchUnsupported" | "needsDossier" | "error";
 
-async function send(url: string): Promise<{ state?: EnrichedContactsData; failure?: Failure; prompt?: Prompt }> {
+/** How often a search running for the company is asked about, and for how long at most (a search holds it 5 minutes). */
+const EVERY_MS = 3_000;
+const AT_MOST_MS = 5 * 60_000;
+
+async function send(url: string, init: RequestInit = { method: "POST" }): Promise<{ state?: EnrichedContactsData; failure?: Failure; prompt?: Prompt }> {
   try {
-    const response = await fetch(url, { method: "POST" });
+    const response = await fetch(url, init);
     const body: unknown = await response.json().catch(() => null);
     if (response.ok) return { state: body as EnrichedContactsData };
     if (response.status === 402) {
@@ -38,12 +37,14 @@ async function send(url: string): Promise<{ state?: EnrichedContactsData; failur
 }
 
 /**
- * The Enriched Contacts of an Application (Premium): people found at the employer
- * by the Company Dossier's Suggested Contact Roles, whose contact details the
- * Candidate asks for one by one, each counted against the Plan Quota. Every
- * contact shows where and when its details were obtained.
+ * The Enriched Contacts at a company (Premium), kept by company (ADR-0122, #1219): an Application's employer's, or a
+ * Target Company's in the Profile's Work Pane, `url` being their route. People found by the Company Dossier's Suggested
+ * Contact Roles, whose contact details the Candidate asks for one by one, each counted against the Plan Quota; one
+ * another Candidate revealed recently, while contacts are shared, shown for free with « Afficher ». While a search runs
+ * for the company, « Recherche en cours », asked again until it ends. Each contact shows where and when its details were
+ * obtained, « Mettre à jour » past 180 days, and the Candidate's private note.
  */
-export function EnrichedContactsPanel({ applicationId, initial, hasDossier, locale }: { applicationId: string; initial: EnrichedContactsData; hasDossier: boolean; locale: string }) {
+export function EnrichedContactsPanel({ url, initial, hasDossier, locale }: { url: string; initial: EnrichedContactsData; hasDossier: boolean; locale: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const id = useId();
@@ -51,14 +52,41 @@ export function EnrichedContactsPanel({ applicationId, initial, hasDossier, loca
   const [working, setWorking] = useState<string | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [prompt, setPrompt] = useState<Prompt | null>(null);
-  const url = `/api/applications/${applicationId}/enriched-contacts`;
+  const [saved, setSaved] = useState<string | null>(null);
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "Europe/Paris" });
 
-  async function run(key: string, target: string) {
+  // A search running (another Candidate's, say): asked again until it ends, then shown; never once gone from the page.
+  useEffect(() => {
+    if (!state.searching) return;
+    const controller = new AbortController();
+    const started = Date.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = async () => {
+      try {
+        const response = await fetch(url, { signal: controller.signal, headers: { accept: "application/json" } });
+        const read = response.ok ? ((await response.json()) as EnrichedContactsData) : null;
+        if (read && !read.searching) {
+          setState(read);
+          return;
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+      if (!controller.signal.aborted && Date.now() - started < AT_MOST_MS) timer = setTimeout(ask, EVERY_MS);
+    };
+    timer = setTimeout(ask, EVERY_MS);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [state.searching, url]);
+
+  async function run(key: string, target: string, init?: RequestInit) {
     setWorking(key);
     setFailure(null);
     setPrompt(null);
-    const result = await send(target);
+    setSaved(null);
+    const result = await send(target, init);
     setWorking(null);
     if (result.state) {
       setState(result.state);
@@ -67,18 +95,32 @@ export function EnrichedContactsPanel({ applicationId, initial, hasDossier, loca
     }
     setFailure(result.failure ?? null);
     setPrompt(result.prompt ?? null);
+    return !!result.state;
   }
 
+  async function saveNote(contactId: string, form: HTMLFormElement) {
+    const note = String(new FormData(form).get("note") ?? "");
+    const ok = await run(`note-${contactId}`, `${url}/${contactId}/note`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ note }) });
+    if (ok) setSaved(contactId);
+  }
+
+  const busy = working !== null;
   return (
     <section className="stack enriched-contacts" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>{t("enrichedContacts.title")}</h2>
       <p>{t("enrichedContacts.intro")}</p>
-      {!state.searchable ? (
+      {!state.enabled ? (
+        <p className="notice">{t("enrichedContacts.off")}</p>
+      ) : state.searching ? (
+        <p className="notice" role="status">
+          {t("enrichedContacts.searching")}
+        </p>
+      ) : !state.searchable ? (
         <p className="notice">{t("enrichedContacts.searchUnsupported")}</p>
       ) : !hasDossier ? (
         <p className="notice">{t("enrichedContacts.needsDossier")}</p>
       ) : (
-        <button className="button button-primary" type="button" onClick={() => run("find", url)} disabled={working !== null}>
+        <button className="button button-primary" type="button" onClick={() => run("find", url)} disabled={busy}>
           {working === "find" ? t("enrichedContacts.working") : t(state.found.length || state.contacts.length ? "enrichedContacts.findAgain" : "enrichedContacts.find")}
         </button>
       )}
@@ -95,6 +137,11 @@ export function EnrichedContactsPanel({ applicationId, initial, hasDossier, loca
           <p id={`${id}-reveal-hint`} className="hint">
             {t("enrichedContacts.revealHint")}
           </p>
+          {state.found.some((person) => person.showable) ? (
+            <p id={`${id}-show-hint`} className="hint">
+              {t("enrichedContacts.showHint")}
+            </p>
+          ) : null}
           <ul className="contact-list">
             {state.found.map((person) => (
               <li key={person.id} className="contact">
@@ -102,16 +149,29 @@ export function EnrichedContactsPanel({ applicationId, initial, hasDossier, loca
                   <strong>{person.name}</strong>
                   {person.jobTitle ? ` · ${person.jobTitle}` : null}
                 </p>
-                <button
-                  className="button"
-                  type="button"
-                  onClick={() => run(person.id, `${url}/${person.id}`)}
-                  disabled={working !== null}
-                  aria-label={t("enrichedContacts.revealFor", { name: person.name })}
-                  aria-describedby={`${id}-reveal-hint`}
-                >
-                  {working === person.id ? t("enrichedContacts.revealing") : t("enrichedContacts.reveal")}
-                </button>
+                {person.showable ? (
+                  <button
+                    className="button"
+                    type="button"
+                    onClick={() => run(person.id, `${url}/${person.id}/show`)}
+                    disabled={busy}
+                    aria-label={t("enrichedContacts.showFor", { name: person.name })}
+                    aria-describedby={`${id}-show-hint`}
+                  >
+                    {working === person.id ? t("enrichedContacts.showing") : t("enrichedContacts.show")}
+                  </button>
+                ) : (
+                  <button
+                    className="button"
+                    type="button"
+                    onClick={() => run(person.id, `${url}/${person.id}`)}
+                    disabled={busy}
+                    aria-label={t("enrichedContacts.revealFor", { name: person.name })}
+                    aria-describedby={`${id}-reveal-hint`}
+                  >
+                    {working === person.id ? t("enrichedContacts.revealing") : t("enrichedContacts.reveal")}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -123,42 +183,86 @@ export function EnrichedContactsPanel({ applicationId, initial, hasDossier, loca
           <h3 id={`${id}-contacts`}>{t("enrichedContacts.contactsTitle")}</h3>
           <p className="hint">{t("enrichedContacts.personalData")}</p>
           <ul className="contact-list">
-            {state.contacts.map((contact) => (
-              <li key={contact.id} className="contact">
-                <p>
-                  <strong>{contact.name}</strong>
-                  {contact.jobTitle ? ` · ${contact.jobTitle}` : null}
-                </p>
-                <dl>
-                  {contact.emails.map((email) => (
-                    <div key={email}>
-                      <dt>{t("enrichedContacts.email")}</dt>
-                      <dd>
-                        <a href={`mailto:${email}`}>{email}</a>
-                      </dd>
+            {state.contacts.map((contact) => {
+              const noteId = `${id}-note-${contact.id}`;
+              return (
+                <li key={contact.id} className="contact">
+                  <p>
+                    <strong>{contact.name}</strong>
+                    {contact.jobTitle ? ` · ${contact.jobTitle}` : null}
+                  </p>
+                  <dl>
+                    {contact.emails.map((email) => (
+                      <div key={email}>
+                        <dt>{t("enrichedContacts.email")}</dt>
+                        <dd>
+                          <a href={`mailto:${email}`}>{email}</a>
+                        </dd>
+                      </div>
+                    ))}
+                    {contact.phones.map((phone) => (
+                      <div key={phone}>
+                        <dt>{t("enrichedContacts.phone")}</dt>
+                        <dd>
+                          <a href={`tel:${phone.replace(/[^\d+]/g, "")}`}>{phone}</a>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p className="hint">
+                    {t("enrichedContacts.source", {
+                      provider: t(`enrichedContacts.providers.${contact.source.provider}`),
+                      date: date.format(new Date(contact.source.retrievedAt)),
+                    })}{" "}
+                    {t("enrichedContacts.reachedOn", { date: date.format(new Date(contact.reachedAt)) })}
+                  </p>
+                  {contact.outdated ? (
+                    <>
+                      <p className="notice" id={`${id}-outdated-${contact.id}`}>
+                        {t("enrichedContacts.outdated")} {t("enrichedContacts.refreshHint")}
+                      </p>
+                      <button
+                        className="button"
+                        type="button"
+                        onClick={() => run(contact.id, `${url}/${contact.id}`)}
+                        disabled={busy}
+                        aria-label={t("enrichedContacts.refreshFor", { name: contact.name })}
+                        aria-describedby={`${id}-outdated-${contact.id}`}
+                      >
+                        {working === contact.id ? t("enrichedContacts.revealing") : t("enrichedContacts.refresh")}
+                      </button>
+                    </>
+                  ) : null}
+                  <form
+                    className="stack"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void saveNote(contact.id, event.currentTarget);
+                    }}
+                  >
+                    <label htmlFor={noteId}>{t("enrichedContacts.noteLabel", { name: contact.name })}</label>
+                    <p className="hint" id={`${noteId}-hint`}>
+                      {t("enrichedContacts.noteHint")}
+                    </p>
+                    <textarea id={noteId} name="note" rows={2} maxLength={2000} defaultValue={contact.note ?? ""} aria-describedby={`${noteId}-hint`} />
+                    <div>
+                      <button className="button" type="submit" disabled={busy}>
+                        {t("enrichedContacts.saveNote")}
+                      </button>
                     </div>
-                  ))}
-                  {contact.phones.map((phone) => (
-                    <div key={phone}>
-                      <dt>{t("enrichedContacts.phone")}</dt>
-                      <dd>
-                        <a href={`tel:${phone.replace(/[^\d+]/g, "")}`}>{phone}</a>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                <p className="hint">
-                  {t("enrichedContacts.source", {
-                    provider: t(`enrichedContacts.providers.${contact.source.provider}`),
-                    date: date.format(new Date(contact.source.retrievedAt)),
-                  })}
-                </p>
-              </li>
-            ))}
+                    {saved === contact.id ? (
+                      <p className="hint" role="status">
+                        {t("enrichedContacts.noteSaved")}
+                      </p>
+                    ) : null}
+                  </form>
+                </li>
+              );
+            })}
           </ul>
           <p className="hint">{t("enrichedContacts.useInOutreach")}</p>
         </div>
-      ) : state.found.length === 0 ? (
+      ) : state.found.length === 0 && !state.searching ? (
         <p>{t("enrichedContacts.foundNone")}</p>
       ) : null}
     </section>

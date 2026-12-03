@@ -576,12 +576,18 @@ export type CompanyDossierResponse = z.infer<typeof companyDossierResponseSchema
 /**
  * `GET /api/applications/:id/enriched-contacts`: whether a contact-data provider is on (`enabled`) and can find people
  * by job title (`searchable`), the people found at the employer (not revealed: a name and a position), and the
- * Enriched Contacts, with their work emails and phones and where and when those were obtained.
+ * Enriched Contacts the Candidate reached, with their work emails and phones and where and when those were obtained.
+ * Kept by company (ADR-0122): the same at every Application to that employer, and at its Target Company.
  */
 export const enrichedContactsResponseSchema = z.object({
   enabled: z.boolean(),
   searchable: z.boolean(),
-  found: z.array(z.object({ id: z.string(), name: z.string(), jobTitle: z.string().nullable() })),
+  /** Contacts are shared between Candidates (SHARED_ENRICHED_CONTACTS, ADR-0122). */
+  shared: z.boolean(),
+  /** A search of the company's contacts runs (« Recherche en cours »). */
+  searching: z.boolean(),
+  /** `showable`: revealed by another Candidate and fresh, « Afficher » shows them for free (contacts shared). */
+  found: z.array(z.object({ id: z.string(), name: z.string(), jobTitle: z.string().nullable(), showable: z.boolean() })),
   contacts: z.array(
     z.object({
       id: z.string(),
@@ -589,6 +595,11 @@ export const enrichedContactsResponseSchema = z.object({
       jobTitle: z.string().nullable(),
       emails: z.array(z.string()),
       phones: z.array(z.string()),
+      /** When the Candidate revealed or showed them; `outdated`, obtained more than 180 days ago (« Mettre à jour »). */
+      reachedAt: instant,
+      outdated: z.boolean(),
+      /** The Candidate's own private note on them, or null: never another Candidate's. */
+      note: z.string().nullable(),
       source: z.object({ provider: z.enum(CONTACT_PROVIDERS), retrievedAt: instant }),
     }),
   ),

@@ -166,6 +166,21 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
         })),
       );
       expect(await jobOfferCount()).toBe(0);
+      // Each link is an « À capturer » entry of the Offer box (ADR-0124, #1232), dated by when the email was read.
+      const box = await offerBoxOf(database, marie);
+      expect(box).toHaveLength(6);
+      expect(box).toEqual(
+        expect.arrayContaining(
+          email.offers.map((offer) =>
+            expect.objectContaining({ jobOfferId: null, profileId: null, toCapture: { title: offer.title, link: offer.link, senderDomain: "linkedin.com" }, arrivalSources: [{ source: "email", at: now }], state: "to_handle" }),
+          ),
+        ),
+      );
+
+      // The same digest again adds no entry.
+      const [again] = await deliver(linkedInDigest.email(address));
+      await reading.read(again!);
+      expect(await offerBoxOf(database, marie)).toHaveLength(6);
     });
 
     it("a Cadremploi alert whose text part is only CSS: its 3 offers read from the HTML, shared Job Offers, each under the Profile it matches or « Non classées »", async () => {

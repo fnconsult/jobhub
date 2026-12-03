@@ -13,12 +13,13 @@
  * deleted and its live steps cleared; what is kept is the kind, the outcome, the sender's domain and the offers it
  * gave (`received_offer_email_offer`): the Job Offers new for the Candidate with the Profile each went to (none:
  * « Non classées ») and its Match Score, those already there for them, and those « À capturer » (a Forbidden site's,
- * kept with their title and link, no Job Offer). The new ones reach the Candidate's Offer box (ADR-0090) with their Profile.
+ * kept with their title and link, no Job Offer). The new ones reach the Candidate's Offer box (ADR-0090) with their Profile;
+ * each « À capturer » link is an entry of it too, once per link (ADR-0124, `recordToCapture`).
  */
 import type { ProvenanceEvent } from "@jobhub/shared";
 import type { Pool } from "pg";
 import { inTransaction } from "../database/pool";
-import { dismissedJobOffers, migrateOfferBox, recordArrivals } from "../offer-box";
+import { dismissedJobOffers, migrateOfferBox, recordArrivals, recordToCapture } from "../offer-box";
 import { recordReading } from "./activity";
 import type { SecretCipher } from "../provider-secrets/cipher";
 import { receivedTextOf } from "./inbound";
@@ -125,13 +126,14 @@ export function createEmailReadings(database: Pool, options: { cipher: () => Sec
 
     async read(id, { kind, offers }) {
       await inTransaction(database, async (client) => {
-        const { rows } = await client.query<{ candidateId: string }>(
+        const readAt = now();
+        const { rows } = await client.query<{ candidateId: string; senderDomain: string }>(
           `UPDATE received_offer_email
               SET outcome = $2, kind = $3, read_at = $4, progress = NULL,
                   text_ciphertext = NULL, text_iv = NULL, text_tag = NULL, text_key_version = NULL
             WHERE id = $1 AND outcome = 'awaiting_reading'
-            RETURNING candidate_id AS "candidateId"`,
-          [id, offers.length > 0 ? "offers_found" : "other", kind, now()],
+            RETURNING candidate_id AS "candidateId", sender_domain AS "senderDomain"`,
+          [id, offers.length > 0 ? "offers_found" : "other", kind, readAt],
         );
         const candidateId = rows[0]?.candidateId;
         if (!candidateId) return;
@@ -164,8 +166,11 @@ export function createEmailReadings(database: Pool, options: { cipher: () => Sec
         const newOffers = offers.filter((offer) => offer.disposition === "new");
         for (const profileId of new Set(newOffers.map((offer) => offer.profileId))) {
           const jobOfferIds = newOffers.filter((offer) => offer.profileId === profileId).map((offer) => offer.jobOfferId);
-          await recordArrivals(client, { candidateId, profileId, source: "email", at: now(), jobOfferIds });
+          await recordArrivals(client, { candidateId, profileId, source: "email", at: readAt, jobOfferIds });
         }
+        // Each « À capturer » link is an entry of it too, once per link (ADR-0124).
+        const links = offers.flatMap((offer) => (offer.disposition === "to_capture" ? [{ title: offer.title, link: offer.link }] : []));
+        await recordToCapture(client, { candidateId, senderDomain: rows[0]!.senderDomain, at: readAt, links });
       });
     },
 

@@ -34,12 +34,14 @@ const company = (more: Partial<TargetCompanyOnProfile> & Pick<TargetCompanyOnPro
   ...more,
 });
 
-/** ACME, the Candidate's own, with no Spontaneous Application yet; BETA, La Bonne Boite's, with one whose dossier is built. */
+/** ACME, the Candidate's own, with no Spontaneous Application yet and no dossier; BETA, La Bonne Boite's, with one, its company's dossier built. */
 const acme = company({ id: "t-acme", name: "ACME INDUSTRIE", companyKey: "siren:552100554", city: "Lyon" });
 const beta = company({ id: "t-beta", name: "BETA LOGISTIQUE", origin: "la_bonne_boite", hiringScore: 64, city: "Vénissieux", spontaneousApplicationId: "a-beta" });
 
 const built: CompanyDossierState = {
   status: "built",
+  outdated: true,
+  building: false,
   dossier: {
     source: "french_register",
     reliability: "official",
@@ -128,7 +130,8 @@ function world() {
         return { ok: true, applicationId: "a-new" };
       },
     },
-    companyDossiers: { get: async (candidateId, id) => (mine(candidateId, id) ? state.dossier : null) },
+    // The company's dossier (ADR-0122): BETA's built, ACME's not.
+    companyDossiers: { ofCompany: async (target) => (target.companyKey === beta.companyKey ? state.dossier : { status: "not_built" }) },
     enrichedContacts: {
       get: async (candidateId, id) => (mine(candidateId, id) ? state.contacts : null),
       find: async (candidateId, id) => {
@@ -197,8 +200,11 @@ describe("the Target Companies' Coach Actions (ADR-0119 D1, #1157)", () => {
       expect(result).toMatchObject({ ok: true, untrusted: true, pages: ["/profils/p-daf/entreprises-cibles"], seen: [{ type: "profile", name: "DAF" }] });
       const text = (result as { data: string }).data;
       expect(text).toContain("Entreprises cibles du profil « DAF » (id p-daf)");
-      expect(text).toMatch(/entreprise cible \(id t-acme\) ACME INDUSTRIE · ajoutée par le candidat · Lyon · aucune candidature spontanée : aucun dossier entreprise/);
-      expect(text).toMatch(/entreprise cible \(id t-beta\) BETA LOGISTIQUE · La Bonne Boite, potentiel d'embauche 64\/100 · Vénissieux · candidature spontanée \(id a-beta\) · dossier entreprise constitué le 2026-10-30 · 1 personne trouvée, 1 contact révélé/);
+      expect(text).toContain("Le dossier entreprise d'une entreprise cible est celui de l'entreprise, commun à tous les candidats, sans candidature");
+      expect(text).toMatch(/entreprise cible \(id t-acme\) ACME INDUSTRIE · ajoutée par le candidat · Lyon · dossier entreprise non constitué · aucune candidature spontanée/);
+      expect(text).toMatch(
+        /entreprise cible \(id t-beta\) BETA LOGISTIQUE · La Bonne Boite, potentiel d'embauche 64\/100 · Vénissieux · dossier entreprise constitué le 2026-10-30 \(plus de 90 jours : à mettre à jour\) · candidature spontanée \(id a-beta\) · 1 personne trouvée, 1 contact révélé/,
+      );
       // Names and roles only, never an Enriched Contact's details.
       expect(text).not.toMatch(/@beta|98 76|Sophie/);
     });
@@ -221,7 +227,7 @@ describe("the Target Companies' Coach Actions (ADR-0119 D1, #1157)", () => {
 
       const text = (await run(actions, TARGET_COMPANY_ACTIONS.read, { profileId: "p-daf" })) as { data: string };
 
-      expect(text.data).toMatch(/candidature spontanée \(id a-beta\) · dossier entreprise non constitué · recherche de contacts indisponible/);
+      expect(text.data).toMatch(/dossier entreprise non constitué · candidature spontanée \(id a-beta\) · recherche de contacts indisponible/);
     });
 
     it("reads an Eval Case's fictional Target Companies by the Profile's id, on no one's domain (ADR-0023)", async () => {
@@ -306,9 +312,9 @@ describe("the Target Companies' Coach Actions (ADR-0119 D1, #1157)", () => {
     });
   });
 
-  describe("propose_target_company_dossier: launched like « Mettre à jour »", () => {
-    it("with no Spontaneous Application yet, prepares it on the click and builds its dossier through the Target Company's route", async () => {
-      const { actions } = world();
+  describe("propose_target_company_dossier: launched like « Mettre à jour », the company's dossier (ADR-0122, #1218)", () => {
+    it("builds it through the Target Company's route, opened in the Profile's Work Pane: no Spontaneous Application prepared nor proposed", async () => {
+      const { actions, state } = world();
 
       const change = await proposed(actions, TARGET_COMPANY_ACTIONS.dossier, { targetCompanyId: "t-acme" });
 
@@ -317,17 +323,18 @@ describe("the Target Companies' Coach Actions (ADR-0119 D1, #1157)", () => {
         what: "Dossier entreprise de ACME INDUSTRIE",
         before: "Aucun dossier",
         after: "Mis à jour quand vous lancerez « Mettre à jour » : registre des entreprises ou pages web, et actualités",
-        also: [{ what: "Candidature spontanée", before: "Aucune candidature spontanée", after: "Préparée chez ACME INDUSTRIE, pour le poste du profil : son dossier entreprise, ses contacts et ses documents" }],
         value: { targetCompanyId: "t-acme" },
         fields: [],
-        version: "none:no_application",
+        version: "none:not_built",
         quota: { label: "Ne compte dans aucun quota de votre offre" },
         launches: true,
-        runs: { kind: "company_dossier", url: "/api/profiles/p-daf/target-companies/t-acme/company-dossier", body: {}, opens: "/profils/p-daf/entreprises-cibles" },
+        runs: { kind: "company_dossier", url: "/api/profiles/p-daf/target-companies/t-acme/company-dossier", body: {}, opens: "/profils/p-daf/entreprises-cibles/t-acme" },
       });
+      expect(await actionOf(actions, TARGET_COMPANY_ACTIONS.dossier).apply!(change, applied())).toEqual({ ok: true });
+      expect(state.prepared).toEqual([]);
     });
 
-    it("with one, updates its dossier, opened in its Dossier Section once built; built again since, a conflict", async () => {
+    it("updates one older than 90 days; built again since (by another Candidate, say), a conflict", async () => {
       const { actions, state } = world();
       const action = actionOf(actions, TARGET_COMPANY_ACTIONS.dossier);
 
@@ -336,7 +343,7 @@ describe("the Target Companies' Coach Actions (ADR-0119 D1, #1157)", () => {
       expect(change).toMatchObject({
         before: "Dossier du 30 octobre 2026",
         version: BUILT_AT.toISOString(),
-        runs: { kind: "company_dossier", url: "/api/profiles/p-daf/target-companies/t-beta/company-dossier", opens: "/candidatures/a-beta/dossier" },
+        runs: { kind: "company_dossier", url: "/api/profiles/p-daf/target-companies/t-beta/company-dossier", opens: "/profils/p-daf/entreprises-cibles/t-beta" },
       });
       expect(change.also).toBeUndefined();
       expect(await action.apply!(change, applied())).toEqual({ ok: true });
@@ -346,14 +353,18 @@ describe("the Target Companies' Coach Actions (ADR-0119 D1, #1157)", () => {
       expect(await action.apply!(change, applied())).toEqual({ ok: false, error: "not_found" });
     });
 
-    it("says to confirm the employer first when the dossier waits for it, proposing nothing", async () => {
+    it("proposes nothing for a fresh dossier, nor while one is being built: says why", async () => {
       const { actions, state } = world();
-      state.dossier = { status: "awaiting_confirmation", presumedEmployer: "BETA", agency: "Cabinet Exemple" };
+      state.dossier = { ...built, outdated: false } as CompanyDossierState;
 
-      const result = await run(actions, TARGET_COMPANY_ACTIONS.dossier, { targetCompanyId: "t-beta" });
+      const fresh = await run(actions, TARGET_COMPANY_ACTIONS.dossier, { targetCompanyId: "t-beta" });
+      state.dossier = { status: "building" };
+      const building = await run(actions, TARGET_COMPANY_ACTIONS.dossier, { targetCompanyId: "t-beta" });
 
-      expect(result).toMatchObject({ ok: true, proposes: false });
-      expect(JSON.stringify(result)).toMatch(/propose_dossier_employer.*a-beta/);
+      expect(fresh).toMatchObject({ ok: true, proposes: false });
+      expect(JSON.stringify(fresh)).toMatch(/à jour.*90 jours/);
+      expect(building).toMatchObject({ ok: true, proposes: false });
+      expect(JSON.stringify(building)).toMatch(/en cours de constitution/);
     });
 
     it("finds nothing for a company not among the Profile's, nor for another Candidate", async () => {
@@ -393,6 +404,16 @@ describe("the Target Companies' Coach Actions (ADR-0119 D1, #1157)", () => {
       const result = await run(actions, TARGET_COMPANY_ACTIONS.contacts, { targetCompanyId: "t-beta" });
       expect(result).toMatchObject({ ok: true, proposes: false });
       expect(JSON.stringify(result)).toContain("propose_target_company_dossier");
+    });
+
+    it("says to prepare its Spontaneous Application first, where its contacts are kept, when the company's dossier is built without one", async () => {
+      const { actions, state } = world();
+      state.companies = [{ ...beta, spontaneousApplicationId: null }];
+
+      const result = await run(actions, TARGET_COMPANY_ACTIONS.contacts, { targetCompanyId: "t-beta" });
+
+      expect(result).toMatchObject({ ok: true, proposes: false });
+      expect(JSON.stringify(result)).toContain("propose_spontaneous_application");
     });
 
     it("on a Plan without Enriched Contacts: one sentence and a Typed redirect to the Plan, never a card", async () => {

@@ -34,8 +34,11 @@ export interface CandidateObjectSources {
   agenda: CoachAgendaSource;
   tailoredDocuments: Pick<TailoredDocuments, "get">;
   tailoredCvs: Pick<TailoredCvs, "get">;
-  /** An Application's Company Dossier, Enriched Contacts and Coach Reviews (ADR-0114); never a Private Coach Note. */
-  companyDossiers: Pick<CompanyDossiers, "get">;
+  /**
+   * An Application's Company Dossier, Enriched Contacts and Coach Reviews (ADR-0114); never a Private Coach Note. A Target
+   * Company's dossier is the company's (`ofCompany`, ADR-0122).
+   */
+  companyDossiers: Pick<CompanyDossiers, "get" | "ofCompany">;
   enrichedContacts: Pick<EnrichedContacts, "get">;
   coachReviews: Pick<HumanCoaches, "reviews">;
   /** A Profile's Target Companies (#1157), each with its Spontaneous Application's dossier and contacts; none: not found. */

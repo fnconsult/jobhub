@@ -6,10 +6,11 @@ import { actionResponse } from "@/ndjson";
 import { getTargetCompanies } from "@/target-companies/server";
 
 /**
- * Builds (again) the Company Dossier of one of a Profile's Target Companies (#1157): its Spontaneous Application prepared
- * first when it has none (#409), then its dossier built as the Application's own route builds it, with its Provenance.
- * What the AI Coach's card « Mettre à jour » runs on the Candidate's click (ADR-0119).
- * 200 CompanyDossierState · 401 · 403 · 404 · 499 { error: "stopped", state } · 503 { error: "unavailable", reason? }
+ * Builds (again) the Company Dossier of one of a Profile's Target Companies (#1157): the company's own, shared by every
+ * Candidate (ADR-0122, #1218), never an Application's: no Spontaneous Application is prepared or opened. Read as it is
+ * while fresh; `building` while another build of it runs. What the Profile's « Dossier entreprise » and the AI Coach's
+ * card « Mettre à jour » run on the Candidate's click (ADR-0119).
+ * 200 CompanyDossierState · 400 { errors } (not a company) · 401 · 403 · 404 · 499 { error: "stopped", state } · 503 { error: "unavailable", reason? }
  *
  * Live, with `Accept: application/x-ndjson`, as /api/applications/[id]/company-dossier: aborting the request is the Stop.
  */
@@ -18,7 +19,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/prof
   const candidate = await getCurrentCandidate();
   if (!candidate) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { id, companyId } = await params;
-  const prepared = await getTargetCompanies().prepareSpontaneousApplication(candidate.id, id, companyId);
-  if (!prepared.ok) return NextResponse.json({ error: prepared.error }, { status: 404 });
-  return actionResponse(request, async (live) => companyDossierOutcome(await getCompanyDossiers().build(candidate.id, prepared.applicationId, live)));
+  const company = await getTargetCompanies().find(candidate.id, id, companyId);
+  if (!company) return NextResponse.json({ error: "not_found" }, { status: 404 });
+  return actionResponse(request, async (live) => companyDossierOutcome(await getCompanyDossiers().buildForCompany(candidate.id, company, live)));
 }

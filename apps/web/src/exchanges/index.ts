@@ -29,6 +29,7 @@
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import type { Queryable } from "../database/pool";
+import { sharedDossierJoin } from "../company-dossiers/companies";
 import { utcBefore } from "../database/before";
 import { HIDDEN_TEXT_CLOSE, HIDDEN_TEXT_OPEN } from "../guardrails/email";
 import type { SealedSecret, SecretCipher, SecretPlace } from "../provider-secrets/cipher";
@@ -191,10 +192,11 @@ export function createExchanges(database: Queryable, options: ExchangesOptions):
   /** What the rules know of each of the Candidate's Applications. */
   async function leadsOf(client: Queryable, candidateId: string): Promise<ApplicationLead[]> {
     const { rows } = await client.query<ApplicationLead>(
-      `SELECT a.id, COALESCE(d.confirmed_employer, o.employer) AS employer, d.dossier->>'website' AS website,
+      `SELECT a.id, COALESCE(d.confirmed_employer, o.employer) AS employer, COALESCE(s.dossier, d.dossier)->>'website' AS website,
               COALESCE((SELECT array_agg(DISTINCT lower(address)) FROM enriched_contact c, unnest(c.emails) address WHERE c.application_id = a.id), '{}') AS "contactEmails",
               COALESCE((SELECT array_agg(x.message_id) FROM exchange x WHERE x.application_id = a.id AND x.state = 'kept'), '{}') AS "messageIds"
          FROM application a JOIN job_offer o ON o.id = a.job_offer_id LEFT JOIN company_dossier d ON d.application_id = a.id
+              ${sharedDossierJoin("d.company_key", "s")}
         WHERE a.candidate_id = $1 ORDER BY a.created_at, a.id`,
       [candidateId],
     );

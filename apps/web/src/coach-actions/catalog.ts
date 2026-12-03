@@ -38,7 +38,10 @@ export type CoachActionDomain = Omit<ApplicationActionSources, "applications" | 
     profiles: ApplicationActionSources["profiles"] & SearchActionSources["profiles"];
     /** The Profil group's: Search Criteria, Master CV, archive and restore, Coach Memory. */
     profile: ProfileActionSources;
-  } & Pick<EmployerActionSources, "companyDossiers" | "enrichedContactQuota"> & {
+  } & Pick<EmployerActionSources, "enrichedContactQuota"> & {
+    /** An Application's Company Dossier, and a Target Company's, the company's own (ADR-0122). */
+    companyDossiers: EmployerActionSources["companyDossiers"] & TargetCompanyActionSources["companyDossiers"];
+  } & {
     /** The Tailored CV: proposed (#721), read in full and reworked from the conversation (ADR-0113). */
     tailoredCvs: DocumentActionSources["tailoredCvs"] & TailoredCvActionSources["tailoredCvs"];
     /**
@@ -163,7 +166,7 @@ export const NO_DOMAIN: CoachActionDomain = {
     reviseProposal: async () => ({ ok: false, error: "not_found" }),
     answerAll: async () => ({ ok: false, error: "not_found" }),
   },
-  companyDossiers: { get: async () => null, confirmEmployer: async () => ({ ok: false, error: "not_found" }) },
+  companyDossiers: { get: async () => null, confirmEmployer: async () => ({ ok: false, error: "not_found" }), ofCompany: async () => ({ status: "not_built" }) },
   enrichedContacts: {
     get: async () => null,
     find: async () => ({ ok: false, error: "not_found" }),

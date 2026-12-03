@@ -823,6 +823,49 @@ describe.skipIf(!connectionString)("Candidate data export and account deletion (
     expect(JSON.stringify(exported)).not.toContain("daf|lyon");
   });
 
+  it("the export holds the shared Company Dossier of the Candidate's companies, Target Companies' and Applications' employers', none other; deleting the account leaves it (ADR-0122, #1218)", async () => {
+    const profileId = await createProfile(candidateId, "DAF");
+    const targets = createTargetCompanies(database, { now: () => new Date("2026-10-01T08:00:00Z") });
+    await targets.refresh(candidateId, profileId, { key: "daf|lyon", companies: [{ siret: "55210055400013", name: "ACME INDUSTRIE", hiringScore: 82.5 }] }, new Date("2026-10-02T08:00:00Z"));
+    const application = await saveApplication(candidateId, profileId);
+    const shared = (siren: string, name: string, builtAt: string) => ({
+      source: "french_register",
+      reliability: "official",
+      employer: name,
+      builtAt,
+      siren,
+      name,
+      financials: [],
+      executiveRoles: [],
+      suggestedContactRoles: ["hr_director"],
+      news: [],
+    });
+    await database.query(
+      `INSERT INTO company (company_key, siren, name) VALUES ('siren:552100554', '552100554', 'ACME INDUSTRIE'), ('siren:380129866', '380129866', 'BETA LOGISTIQUE'), ('siren:999888777', '999888777', 'AUTRE SA')`,
+    );
+    await database.query(
+      `INSERT INTO company_dossier_shared (company_key, dossier, built_at) VALUES ('siren:552100554', $1, '2026-10-03T08:00:00Z'), ('siren:380129866', $2, '2026-10-04T08:00:00Z'), ('siren:999888777', $3, '2026-10-05T08:00:00Z')`,
+      [shared("552100554", "ACME INDUSTRIE", "2026-10-03T08:00:00.000Z"), shared("380129866", "BETA LOGISTIQUE", "2026-10-04T08:00:00.000Z"), shared("999888777", "AUTRE SA", "2026-10-05T08:00:00.000Z")],
+    );
+    await database.query(`INSERT INTO company_dossier (application_id, confirmed_employer, company_key) VALUES ($1, 'Beta Logistique', 'siren:380129866')`, [application.id]);
+
+    const exported = await candidateData.export(candidateId);
+
+    expect(exported.profiles.find((profile) => profile.id === profileId)!.targetCompanies).toMatchObject([
+      { name: "ACME INDUSTRIE", companyDossier: { source: "french_register", siren: "552100554", employer: "ACME INDUSTRIE", builtAt: new Date("2026-10-03T08:00:00Z") } },
+    ]);
+    expect(exported.applications[0]!.companyDossier).toMatchObject({
+      confirmedEmployer: "Beta Logistique",
+      dossier: { siren: "380129866", employer: "Beta Logistique", builtAt: new Date("2026-10-04T08:00:00Z") },
+    });
+    expect(JSON.stringify(exported)).not.toContain("999888777");
+
+    await candidateData.delete(candidateId);
+
+    const left = await database.query<{ company_key: string }>(`SELECT company_key FROM company_dossier_shared ORDER BY company_key`);
+    expect(left.rows.map((row) => row.company_key)).toEqual(["siren:380129866", "siren:552100554", "siren:999888777"]);
+  });
+
   it("the export holds every Coach Conversation with its Subject (#600) and all its messages, the Candidate's and the AI Coach's, blocked ones marked (#228), each reply's Provenance and focus (#327), but not what each reply cost", async () => {
     const profileId = await createProfile(candidateId, "DAF");
     let replies = 0;

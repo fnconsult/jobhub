@@ -14,7 +14,9 @@
  *   await targets.add(candidateId, profileId, "Acme Industrie");    // the Candidate's own, resolved in the company register
  *   await targets.setAside(candidateId, profileId, id);             // for good: La Bonne Boite never brings it back
  *   await targets.onProfile(candidateId, profileId);                // as the Profile's page shows them (#409), with the Job Offers found there
- *   await targets.prepareSpontaneousApplication(candidateId, profileId, id); // { ok, applicationId }: its dossier, contacts and documents
+ *   await targets.find(candidateId, profileId, id);                 // one shown on the Profile's page, or null (its Company Dossier is the company's, #1218)
+ *   await targets.ofSpontaneousApplication(applicationId);           // { companyKey, name } of the company a Spontaneous Application is to, or null
+ *   await targets.prepareSpontaneousApplication(candidateId, profileId, id); // { ok, applicationId }: its contacts and documents
  *   await webSearchableName(register, company);                     // { name } a web search may carry, else { refused } (ADR-0007)
  *
  * A company is the same across Profiles by its key: its SIREN when known (`siren:552100554`, an
@@ -25,6 +27,7 @@
 import type { Pool } from "pg";
 import type { Applications } from "../applications";
 import { offerTitleFor, visibleTo, type JobOffers } from "../job-offers";
+import { companyKeyOf } from "../company-dossiers/companies";
 import { nameKey, sirenIn } from "../company-dossiers/company-names";
 import type { CompanyRegister } from "../company-dossiers/french-register";
 
@@ -129,10 +132,22 @@ export interface TargetCompanies extends TargetCompanyStore {
    */
   onProfile(candidateId: string, profileId: string): Promise<TargetCompanyOnProfile[] | null>;
   /**
+   * One of the Profile's Target Companies its page shows (neither set aside nor « not a company »): what its Company
+   * Dossier, the company's and no Application's (ADR-0122, #1218), is read and built for. Null when the Profile is not
+   * the Candidate's or the company is not one shown.
+   */
+  find(candidateId: string, profileId: string, id: string): Promise<TargetCompany | null>;
+  /**
+   * The company a Spontaneous Application is to (#409), by its key and name: the Company Dossier it reads, its Target
+   * Company's (ADR-0122), never another company of the same name. Null for any other Application. The caller has
+   * checked the Application is the Candidate's.
+   */
+  ofSpontaneousApplication(applicationId: string): Promise<{ companyKey: string; name: string } | null>;
+  /**
    * The Candidate's Spontaneous Application to one of the Profile's Target Companies, prepared the first time
    * (« À postuler »): an Application with the Profile, on a Job Offer that is no posting, for the Profile's job
-   * (its Search Criteria title) at the company, where its Company Dossier is built, its Enriched Contacts looked for
-   * and its documents written. The same one afterwards, while the Candidate keeps it. `not_found`: the Profile is
+   * (its Search Criteria title) at the company, where its Enriched Contacts are looked for and its documents written;
+   * it reads the company's Company Dossier. The same one afterwards, while the Candidate keeps it. `not_found`: the Profile is
    * not theirs, or the company is not one of its Target Companies shown (set aside, or not a company).
    */
   prepareSpontaneousApplication(candidateId: string, profileId: string, id: string): Promise<PrepareSpontaneousApplicationResult>;
@@ -161,12 +176,8 @@ export interface TargetCompaniesOptions {
   now?: () => Date;
 }
 
-/** The key a company is known by across Profiles: its SIREN when known (from a SIREN or a SIRET), else its compared name. */
-export function companyKeyOf(company: { siret?: string | null; siren?: string | null; name: string }): string {
-  const siren = company.siren ?? company.siret?.slice(0, 9);
-  if (siren && /^\d{9}$/.test(siren)) return `siren:${siren}`;
-  return `name:${nameKey(company.name)}`;
-}
+/** The key a company is known by across Profiles and Candidates (its Company Dossier's, ADR-0122). */
+export { companyKeyOf };
 
 /**
  * What the company register says of a Target Company's name for a web search « title + company » (ADR-0007: a
@@ -323,6 +334,21 @@ export function createTargetCompanies(database: Pick<Pool, "query" | "connect">,
           spontaneousApplicationId: row.spontaneous_application_id,
         };
       });
+    },
+
+    async find(candidateId, profileId, id) {
+      if (!UUID.test(id) || !(await owns(candidateId, profileId))) return null;
+      const row = (await shown(profileId, id))[0];
+      return row ? companyOf(row) : null;
+    },
+
+    async ofSpontaneousApplication(applicationId) {
+      if (!UUID.test(applicationId)) return null;
+      const { rows } = await database.query<{ company_key: string; name: string }>(
+        `SELECT company_key, name FROM target_company WHERE spontaneous_application_id = $1 ORDER BY added_at LIMIT 1`,
+        [applicationId],
+      );
+      return rows[0] ? { companyKey: rows[0].company_key, name: rows[0].name } : null;
     },
 
     async prepareSpontaneousApplication(candidateId, profileId, id) {

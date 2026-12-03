@@ -111,8 +111,11 @@ test.describe("Candidate accounts database (npm run db:migrate)", () => {
         "coaching_playbook", // issue #225: the Coaching Playbooks, the Core Digest and the Sources list
         "coaching_session", // issue #24: Coaching Sessions paid through Stripe
         "coaching_session_reschedule", // issue #250: a Coaching Session's Reschedule history
+        "company", // issue #1218 (ADR-0122): a company, shared by every Candidate, no Candidate; a name key merged into its SIREN's
         "company_careers_site", // issue #406: public careers sites / ATS found per company, shared, no Candidate
-        "company_dossier", // issue #17
+        "company_dossier", // issue #17; since #1218, what is the Application's own of it (its employer, the offer's reading)
+        "company_dossier_build", // issue #1218: the build of a company's dossier running, one at a time
+        "company_dossier_shared", // issue #1218 (ADR-0122): a company's Company Dossier, shared by every Candidate, no Candidate
         "consumption_backfill", // issue #800: the Consumption backfill's deploy date, recorded by its first run
         "consumption_day", // issue #799: the Candidate's daily count of uses per Tool, kept 12 months
         "discovery_run", // issue #404: the figures of a Job discovery run, with no Candidate
@@ -331,8 +334,11 @@ test.describe("Candidate accounts database (npm run db:migrate)", () => {
         { from_table: "coaching_session", from_column: "coach_id", to_table: "human_coach" },
         // Reschedule histories (issue #250) go with their Interview or Coaching Session.
         { from_table: "coaching_session_reschedule", from_column: "coaching_session_id", to_table: "coaching_session" },
-        // A Company Dossier (issue #17) goes with its Application.
+        // A company known by name merged into its SIREN's stays as its alias (issue #1218).
+        { from_table: "company", from_column: "merged_into", to_table: "company" },
+        // A Company Dossier (issue #17) goes with its Application; the shared one (issue #1218) with its company.
         { from_table: "company_dossier", from_column: "application_id", to_table: "application" },
+        { from_table: "company_dossier_shared", from_column: "company_key", to_table: "company" },
         // A day of Consumption (issue #799) goes with its Candidate.
         { from_table: "consumption_day", from_column: "candidate_id", to_table: "candidate" },
         // A Discovery Run's detail (issue #404) goes with its run, its Candidate, Profile and Job Search.

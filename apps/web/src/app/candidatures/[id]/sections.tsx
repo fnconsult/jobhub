@@ -227,7 +227,7 @@ function SectionView({ data, section, result }: { data: ApplicationPageData; sec
     case "avis":
       return <CoachReviewList reviews={data.coachReviews} />;
     case "dossier":
-      return <CompanyDossierView applicationId={application.id} state={data.companyDossier} t={t} locale={locale} />;
+      return <CompanyDossierView of={{ kind: "application", id: application.id }} state={data.companyDossier} t={t} locale={locale} />;
     case "contacts":
       return (
         <>

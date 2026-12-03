@@ -295,7 +295,8 @@ export function createTargetCompanies(database: Pick<Pool, "query" | "connect">,
 
   /**
    * The Profile's Target Companies its page shows (or the one with `id`): neither set aside nor « not a company », the
-   * Candidate's own first, then by hiring score, then by name; with their Spontaneous Application while it exists.
+   * Candidate's own first, the latest added on top (the one just added shows under the form that added it), then La
+   * Bonne Boite's by hiring score, then by name; with their Spontaneous Application while it exists.
    */
   async function shown(profileId: string, id?: string): Promise<ShownRow[]> {
     const { rows } = await database.query<ShownRow>(
@@ -303,7 +304,7 @@ export function createTargetCompanies(database: Pick<Pool, "query" | "connect">,
          FROM target_company t
          LEFT JOIN application a ON a.id = t.spontaneous_application_id AND a.candidate_id = t.candidate_id
         WHERE t.profile_id = $1 AND t.set_aside_at IS NULL AND t.not_a_company_at IS NULL AND ($2::uuid IS NULL OR t.id = $2::uuid)
-        ORDER BY t.origin = 'candidate' DESC, t.hiring_score DESC NULLS LAST, t.name, t.id`,
+        ORDER BY t.origin = 'candidate' DESC, CASE WHEN t.origin = 'candidate' THEN t.added_at END DESC NULLS LAST, t.hiring_score DESC NULLS LAST, t.name, t.id`,
       [profileId, id ?? null],
     );
     return rows;

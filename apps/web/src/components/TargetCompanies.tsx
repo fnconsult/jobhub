@@ -37,8 +37,9 @@ const CONTACTS: ApplicationSection = "contacts";
  * « Entreprises cibles » (#409): the Profile's Target Companies, La Bonne Boite's credited to France Travail (its
  * terms ask for its logo), each with what the Candidate can do there: open its Company Dossier (the company's, shared
  * by every Candidate, in the Profile's Work Pane: no Application is created, #1218), look for Enriched Contacts or
- * prepare a Spontaneous Application (both in that Application), or set it aside for good; and a company added by name,
- * resolved in the company register. The people of it the extension read on LinkedIn are on its
+ * prepare a Spontaneous Application (both in that Application), or set it aside for good; and, first, above the list, a
+ * company added by name, resolved in the company register, which then shows on top of the list. The people of it the
+ * extension read on LinkedIn are on its
  * card, marked « LinkedIn » (#1164).
  */
 export function TargetCompanies({ profileId, companies }: { profileId: string; companies: TargetCompanyItem[] }) {
@@ -121,6 +122,43 @@ export function TargetCompanies({ profileId, companies }: { profileId: string; c
       <p className="target-companies-source">
         {t("targetCompanies.source")} <FranceTravailMark />
       </p>
+
+      {/* First, above the list: the company added shows on top of it (the Candidate's own first, the latest on top). */}
+      <form className="stack" onSubmit={add} noValidate aria-labelledby="target-companies-add">
+        <h3 id="target-companies-add">{t("targetCompanies.addTitle")}</h3>
+        <div className="field">
+          <label htmlFor={inputId}>{t("targetCompanies.addLabel")}</label>
+          <p id={`${inputId}-hint`} className="hint">
+            {t("targetCompanies.addHint")}
+          </p>
+          <input
+            id={inputId}
+            className="input"
+            value={name}
+            maxLength={200}
+            autoComplete="organization"
+            aria-invalid={addError ? true : undefined}
+            aria-describedby={addError ? `${inputId}-hint ${inputId}-error` : `${inputId}-hint`}
+            onChange={(event) => setName(event.target.value)}
+          />
+          {addError ? (
+            <p id={`${inputId}-error`} className="field-error">
+              {t(`targetCompanies.errors.${addError}`)}
+            </p>
+          ) : null}
+        </div>
+        <button className="button" type="submit" disabled={working !== null}>
+          {working === "add" ? t("targetCompanies.adding") : t("targetCompanies.add")}
+        </button>
+      </form>
+      <p role="status" className="visually-hidden">
+        {said}
+      </p>
+      {failed ? (
+        <p className="notice notice-failed" role="alert">
+          {t("targetCompanies.failed")}
+        </p>
+      ) : null}
 
       {companies.length === 0 ? (
         <p className="notice">
@@ -219,42 +257,7 @@ export function TargetCompanies({ profileId, companies }: { profileId: string; c
       )}
       {companies.length > 0 ? <p className="hint">{t("targetCompanies.spontaneousHint")}</p> : null}
 
-      <p role="status" className="visually-hidden">
-        {said}
-      </p>
-      {failed ? (
-        <p className="notice notice-failed" role="alert">
-          {t("targetCompanies.failed")}
-        </p>
-      ) : null}
 
-      <form className="stack" onSubmit={add} noValidate aria-labelledby="target-companies-add">
-        <h3 id="target-companies-add">{t("targetCompanies.addTitle")}</h3>
-        <div className="field">
-          <label htmlFor={inputId}>{t("targetCompanies.addLabel")}</label>
-          <p id={`${inputId}-hint`} className="hint">
-            {t("targetCompanies.addHint")}
-          </p>
-          <input
-            id={inputId}
-            className="input"
-            value={name}
-            maxLength={200}
-            autoComplete="organization"
-            aria-invalid={addError ? true : undefined}
-            aria-describedby={addError ? `${inputId}-hint ${inputId}-error` : `${inputId}-hint`}
-            onChange={(event) => setName(event.target.value)}
-          />
-          {addError ? (
-            <p id={`${inputId}-error`} className="field-error">
-              {t(`targetCompanies.errors.${addError}`)}
-            </p>
-          ) : null}
-        </div>
-        <button className="button" type="submit" disabled={working !== null}>
-          {working === "add" ? t("targetCompanies.adding") : t("targetCompanies.add")}
-        </button>
-      </form>
     </section>
   );
 }

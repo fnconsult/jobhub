@@ -11,6 +11,7 @@ import {
   enrichedContactsResponseSchema,
   gettingStartedResponseSchema,
   jobDigestResponseSchema,
+  jobDigestsResponseSchema,
   jobSearchResponseSchema,
   offerBoxEntryOfResponseSchema,
   offerBoxOfferResponseSchema,
@@ -25,6 +26,7 @@ import {
   type EnrichedContactsResponse,
   type GettingStartedResponse,
   type JobDigestResponse,
+  type JobDigestsResponse,
   type JobSearchResponse,
   type OfferBoxEntryOfResponse,
   type OfferBoxOfferResponse,
@@ -167,6 +169,12 @@ export const useJobSearch = (id: string): Read<JobSearchResponse> =>
   useRead("jobSearch", `/api/job-searches/${segment(id)}`, jobSearchResponseSchema, [id], true, {
     readAgain: (search) => (search?.status === "searching" ? WHILE_SEARCHING_MS : false),
   });
+
+/**
+ * `GET /api/job-digests`: Mon compte's « Job Digests » (ADR-0124), each active Profile's frequency and the Job Digests sent;
+ * kept on the device (READS).
+ */
+export const useJobDigests = (): Read<JobDigestsResponse> => useRead("jobDigests", "/api/job-digests", jobDigestsResponseSchema, []);
 
 /** `GET /api/job-digests/:id`: one of the Candidate's Job Digests sent and its Job Offers, best Match Score first; kept on the device (READS). */
 export const useJobDigest = (id: string): Read<JobDigestResponse> => useRead("jobDigest", `/api/job-digests/${segment(id)}`, jobDigestResponseSchema, [id]);

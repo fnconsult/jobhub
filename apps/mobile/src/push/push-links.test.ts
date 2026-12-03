@@ -14,9 +14,9 @@ describe("where a Push notification opens in the app (#699)", () => {
     expect(pushLinkOf(tapped({ path: "/" }))).toBe("/");
   });
 
-  it("opens Recherches d'offres and Job Digests for a Job Search's or a Job Digest's results, the app's pages for them", () => {
+  it("opens Recherches d'offres for a Job Search's results, and Mon compte's « Job Digests » for a Job Digest's (ADR-0124, #1235)", () => {
     expect(pushLinkOf(tapped({ path: `/recherches/${ID}` }))).toBe("/recherches");
-    expect(pushLinkOf(tapped({ path: `/job-digests/${ID}` }))).toBe("/job-digests");
+    expect(pushLinkOf(tapped({ path: `/job-digests/${ID}` }))).toBe("/compte/job-digests");
   });
 
   it("reads the path from iOS' payload when the data does not carry it", () => {

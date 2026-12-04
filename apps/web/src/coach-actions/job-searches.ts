@@ -234,7 +234,8 @@ export function searchCoachActions(sources: SearchActionSources): CoachAction[] 
       const profile = wanted ? await activeProfile(candidateId, wanted) : null;
       const now = profile ? await digestNow(candidateId, profile.id) : null;
       if (!profile || !now) return NOT_FOUND;
-      const href = routes.jobDigests;
+      // Mon compte's « Job Digests », where the frequency is changed by hand (ADR-0124).
+      const href = routes.accountJobDigests;
       if (now.current === frequency) return told("Le Job Digest de ce profil est déjà à cette fréquence : rien à proposer.", href);
       const { t } = createI18n(language);
       const allowed = frequency === "none" ? { ok: true as const } : await sources.jobDigests.allows(candidateId, profile.id, frequency);

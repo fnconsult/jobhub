@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { Briefcase, Calendar, Mail, Search, Users, type LucideIcon } from "lucide-react-native";
+import { Briefcase, Calendar, Search, Users, type LucideIcon } from "lucide-react-native";
 import { SHARE_PATH } from "@jobhub/shared";
 import type { ApplicationResponse, ProfileResponse } from "@jobhub/shared/reads";
 import type { ShellPage } from "../shell/Shell";
@@ -21,6 +21,7 @@ export const paths = {
   jobOffer: (jobSearchId: string, id: string) => `/recherches/${encodeURIComponent(jobSearchId)}/offres/${encodeURIComponent(id)}`,
   /** An Offer box entry's Job Offer (ADR-0090): the web's « Lire l'offre », in the Work Pane beside the Offer box. */
   offerBoxOffer: (jobOfferId: string) => `/recherches?offre=${encodeURIComponent(jobOfferId)}`,
+  /** The former Job Digests page: it leads to Mon compte's « Job Digests » (ADR-0124), as on the web. */
   jobDigests: "/job-digests",
   /** A Job Digest sent and its Job Offers (#692). */
   jobDigest: (id: string) => `/job-digests/${encodeURIComponent(id)}`,
@@ -39,6 +40,8 @@ export const paths = {
   accountData: "/compte/donnees",
   /** Rappels: the reminders and the Push notifications' switches, the web's; the device's own permission above it (#699). */
   accountReminders: "/compte/rappels",
+  /** « Job Digests » (ADR-0124, #1235): each active Profile's frequency and the Job Digests sent, the app's own page. */
+  accountJobDigests: "/compte/job-digests",
   accountDeletion: "/compte/supprimer",
   subscription: "/abonnement",
   /** « Renoncer au contrat ici »: the web's Withdrawal form of a contract (`plan`, `coaching-session:<id>`), in a WebView. */
@@ -63,14 +66,16 @@ export const webPaths = {
 /** A new Free conversation: created at its first message (ADR-0070), so it has no id until then. */
 export const NEW_CONVERSATION = "nouvelle";
 
-type MenuKey = "applications" | "agenda" | "jobSearches" | "jobDigests" | "humanCoaches";
+type MenuKey = "applications" | "agenda" | "jobSearches" | "humanCoaches";
 
-/** The Sidebar's menus, in the web's order (apps/web/src/components/sidebar-nav.ts), each a conversation (ADR-0070). */
-export const MENUS: readonly { key: MenuKey; path: string; label: "nav.applications" | "sidebar.agenda" | "sidebar.jobSearches" | "sidebar.jobDigests" | "account.humanCoaches"; icon: LucideIcon }[] = [
+/**
+ * The Sidebar's menus, in the web's order (apps/web/src/components/sidebar-nav.ts), each a conversation (ADR-0070). The
+ * Job Digests are not among them: they are a page of Mon compte (ADR-0124).
+ */
+export const MENUS: readonly { key: MenuKey; path: string; label: "nav.applications" | "sidebar.agenda" | "sidebar.jobSearches" | "account.humanCoaches"; icon: LucideIcon }[] = [
   { key: "applications", path: paths.applications, label: "nav.applications", icon: Briefcase },
   { key: "agenda", path: paths.agenda, label: "sidebar.agenda", icon: Calendar },
   { key: "jobSearches", path: paths.jobSearches, label: "sidebar.jobSearches", icon: Search },
-  { key: "jobDigests", path: paths.jobDigests, label: "sidebar.jobDigests", icon: Mail },
   { key: "humanCoaches", path: paths.humanCoaches, label: "account.humanCoaches", icon: Users },
 ];
 
@@ -121,6 +126,7 @@ export function pageFor(
   }
   const menu = MENUS.find((candidate) => under(pathname, candidate.path));
   if (menu) return page(t(menu.label), "activite");
+  if (pathname === paths.accountJobDigests) return page(t("account.sections.jobDigests"), null);
   if (under(pathname, paths.account)) return page(t("nav.account"), null);
   if (under(pathname, paths.subscription)) return page(t("account.plan"), null);
   if (under(pathname, paths.legal)) return page(t("legal.documentsNav"), null);

@@ -23,11 +23,11 @@ import type { MenuObject, UnfoldedMenu } from "@/sidebar-menus";
 /** A Free conversation as the Sidebar lists it (ADR-0070): a Coach Conversation with no Subject. */
 export type FreeConversation = { id: string; title: string };
 
-/** The Sidebar's menus with objects, by their Sidebar key, and what each unfolds into: Mes candidatures (#604), Recherches d'offres and Job Digests (#606). */
+/** The Sidebar's menus with objects, by their Sidebar key, and what each unfolds into: Mes candidatures (#604) and Recherches d'offres (#606); Job Digests left the menu (ADR-0124). */
 export type SidebarMenus = Partial<Record<SidebarMenuKey, UnfoldedMenu>>;
 
 /** The Sidebar menus that unfold into their objects (ADR-0070). */
-export const SIDEBAR_MENUS_WITH_OBJECTS = ["applications", "jobSearches", "jobDigests"] as const;
+export const SIDEBAR_MENUS_WITH_OBJECTS = ["applications", "jobSearches"] as const;
 export type SidebarMenuKey = (typeof SIDEBAR_MENUS_WITH_OBJECTS)[number];
 
 /** Whether the Sidebar's link `key` is a menu with objects. */

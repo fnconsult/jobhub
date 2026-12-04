@@ -33,6 +33,7 @@ import { showLatest } from "@/components/thread-scroll";
 import { askedAbout, opensCoachMemory, useWorkPane } from "@/components/work-pane";
 import { useAutoGrow } from "@/design/auto-grow";
 import { buttonClass } from "@/design/Button";
+import { Note } from "@/design/Note";
 import { readNdjson } from "@/ndjson";
 import { routes } from "@/routes";
 import { formatDuration, formatTokens, isFailureReason, type FailureReason, type Provenance, type ProvenanceStep, type StartedStep, type StepLabel } from "@jobhub/shared";
@@ -170,6 +171,8 @@ const tokensOf = (step: ProvenanceStep) => (step.kind === "ai" && step.tokens ? 
  * than scrolling to its latest message, until a message is sent. `continues`: the `lead` is a thread of its own that opened
  * with the welcome panel (« Créer un profil » once the Profile is saved, #1053): the conversation goes on under it, without a
  * welcome panel of its own; `label`, then, the region's name, the lead's. The badge still opens the welcome panel.
+ * `closed`: the conversation takes no message (a retired menu's, ADR-0124): it is read as it was left, and the page's
+ * foot says this instead of holding the box.
  */
 export type PagePlacement = {
   conversationId: string | null;
@@ -181,6 +184,7 @@ export type PagePlacement = {
   lead?: ReactNode;
   continues?: boolean;
   label?: string;
+  closed?: ReactNode;
 };
 
 /** « Réponse arrêtée » (#328), in light red, with the tokens and time the stopped reply had spent: no confirmation, no reply saved. */
@@ -772,7 +776,10 @@ export function CoachConversationPage(page: PagePlacement) {
               {page.suggestions}
             </div>
           ) : null}
+          {/* A conversation that takes no message (ADR-0124) says so where its box would be. */}
+          {page.closed ? <Note>{page.closed}</Note> : null}
           {/* The message box, Send (« Arrêter » while a reply is on its way) and the « Coach IA » badge in it, and what goes with the message. */}
+          {page.closed ? null : (
           <form className="coach-panel-form coach-panel-form-inline" onSubmit={send}>
             <HelpSuggestions articles={suggestions} onOpen={showArticle} onBack={() => input.current?.focus()} />
             {/* « 2 articles dans l'aide »: heard as they change, never moving the focus. */}
@@ -833,6 +840,7 @@ export function CoachConversationPage(page: PagePlacement) {
               }
             />
           </form>
+          )}
         </div>
       </section>
     </BoxControl.Provider>

@@ -1,5 +1,5 @@
 import { createI18n, DEFAULT_LOCALE } from "@jobhub/shared/i18n";
-import { applicationIdOf, pageFor, profileIdOf } from "./pages";
+import { applicationIdOf, MENUS, pageFor, paths, profileIdOf } from "./pages";
 
 const t = createI18n(DEFAULT_LOCALE).t;
 
@@ -45,5 +45,16 @@ describe("an Application's page (#691)", () => {
     expect(applicationIdOf("/candidatures/app%20rhone/entretiens")).toBe("app rhone");
     expect(applicationIdOf("/candidatures")).toBeNull();
     expect(applicationIdOf("/profils/prof_lyon")).toBeNull();
+  });
+});
+
+describe("the app's navigation without Job Digests (ADR-0124, #1235)", () => {
+  it("lists Mes candidatures, the Agenda, Recherches d'offres and Mes coachs humains, as the web's Sidebar", () => {
+    expect(MENUS.map((menu) => menu.path)).toEqual(["/candidatures", "/agenda", "/recherches", "/coachs"]);
+  });
+
+  it("shows the Job Digests as a page of Mon compte, with no conversation beside it", () => {
+    expect(paths.accountJobDigests).toBe("/compte/job-digests");
+    expect(pageFor(paths.accountJobDigests, t)).toMatchObject({ title: t("account.sections.jobDigests"), pane: null });
   });
 });

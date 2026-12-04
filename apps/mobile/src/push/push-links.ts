@@ -5,12 +5,13 @@ const ID = "[A-Za-z0-9_-]{1,128}";
 
 /**
  * The web app's pages a Push notification opens (apps/web/src/push-notifications/messages.ts), each with the app's
- * page for it: the object's own where the app has one, else its menu.
+ * page for it: the object's own where the app has one, else its menu, or Mon compte's « Job Digests » for a Job Digest.
  */
 const LINKS: readonly { web: RegExp; app: (id: string) => string }[] = [
   { web: new RegExp(`^/candidatures/(${ID})$`), app: (id) => paths.application(id) },
   { web: new RegExp(`^/recherches/(${ID})$`), app: () => paths.jobSearches },
-  { web: new RegExp(`^/job-digests/(${ID})$`), app: () => paths.jobDigests },
+  // Mon compte's « Job Digests », where the Job Digests are now (ADR-0124), as the web's former list does.
+  { web: new RegExp(`^/job-digests/(${ID})$`), app: () => paths.accountJobDigests },
   { web: /^\/agenda$/, app: () => paths.agenda },
   { web: new RegExp(`^/espace-coach/(${ID})$`), app: (id) => `${paths.coachSpace}/${encodeURIComponent(id)}` },
   { web: /^\/espace-coach$/, app: () => paths.coachSpace },

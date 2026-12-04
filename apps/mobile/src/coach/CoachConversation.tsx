@@ -1,4 +1,5 @@
-import { formatDuration, formatTokens } from "@jobhub/shared";
+import { formatDuration, formatTokens, takesMessages } from "@jobhub/shared";
+import { useRouter } from "expo-router";
 import { createContext, useContext, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AccessibilityInfo, TextInput, View } from "react-native";
@@ -7,6 +8,7 @@ import { useAttach } from "../attach/use-attach";
 import { Conversation } from "../conversation/Conversation";
 import { HelpArticleView, HelpForUnanswered, HelpIntro, HelpSuggestions, helpLocaleOf, ReplyFeedback, useHelpSuggestions } from "../help/Help";
 import { useCoachSpaceV2 } from "../navigation/human-coach";
+import { paths } from "../navigation/pages";
 import { useWorkPane } from "../shell/Shell";
 import { SignalementForm, type SignalementStart } from "../signalement/SignalementForm";
 import { radius, space, useTheme } from "../theme/theme";
@@ -94,6 +96,8 @@ export function CoachConversation(page: PagePlacement) {
     announce,
   });
   const sending = coach.status.kind === "sending";
+  // A retired menu's conversation (ADR-0124) is read as it was left: no box, where the Job Digests are now instead.
+  const closed = coach.conversation !== null && !takesMessages(coach.conversation.subject ?? null);
   useRegisterPageConversation({
     conversationId: coach.conversation?.id ?? null,
     live: coach.status.kind === "sending" ? coach.status.live : null,
@@ -154,6 +158,7 @@ export function CoachConversation(page: PagePlacement) {
         inputRef={input}
         lead={page.lead}
         opensAtTop={page.opensAtTop}
+        closed={closed ? <RetiredMenu /> : undefined}
         // The help's articles, while the Candidate types, take the page's suggestions' place (shown until something is sent).
         aboveBox={
           found.length > 0 ? (
@@ -306,6 +311,18 @@ function Notice({ children }: { children: string }) {
   return (
     <View role="alert" style={{ padding: space[3], borderRadius: radius.card, backgroundColor: colors.dangerSoft }}>
       <AppText>{children}</AppText>
+    </View>
+  );
+}
+
+/** What a retired menu's conversation says where its box was (ADR-0124): the Job Digests are in Mon compte now. */
+function RetiredMenu() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  return (
+    <View style={{ gap: space[1] }}>
+      <AppText tone="secondary">{t("conversationFirst.retiredMenu")}</AppText>
+      <Control label={t("conversationFirst.retiredMenuLink")} look="secondary" onPress={() => router.navigate(paths.accountJobDigests)} />
     </View>
   );
 }

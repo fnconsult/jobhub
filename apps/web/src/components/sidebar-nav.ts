@@ -1,6 +1,6 @@
 import { routes } from "../routes";
 
-export type SidebarNavKey = "applications" | "agenda" | "jobSearches" | "jobDigests" | "humanCoaches" | "associationSpace" | "coachSpace" | "admin";
+export type SidebarNavKey = "applications" | "agenda" | "jobSearches" | "humanCoaches" | "associationSpace" | "coachSpace" | "admin";
 
 export interface SidebarNavItem {
   key: SidebarNavKey;
@@ -15,10 +15,10 @@ const isUnder = (pathname: string, path: string) => pathname === path || pathnam
 
 /**
  * The links of the Candidate's sidebar, in order, for the page at `pathname`:
- * Mes candidatures, then the Agenda. Job Searches and Job Digests have pages of their own (ADR-0024): Job Searches
+ * Mes candidatures, then the Agenda. Job Searches has a page of its own (ADR-0024): it
  * opens on the Profile in view when it is active, otherwise the Candidate's
- * first active Profile. With no active Profile both are left out (an Archived
- * Profile has neither). Then the Human
+ * first active Profile. With no active Profile it is left out (an Archived
+ * Profile has none). Job Digests are not among them: they are a Section of Mon compte (ADR-0124). Then the Human
  * Coaches; the Coach space for a Human Coach and the Back Office for an
  * Administrator. Mon compte is not among them: it sits in the Sidebar's foot
  * (see accountLink).
@@ -45,10 +45,7 @@ export function sidebarNav({
     { key: "agenda", href: routes.agenda(), current: isUnder(pathname, routes.agenda()) },
   ];
   if (profile) {
-    items.push(
-      { key: "jobSearches", href: routes.jobSearches(profile.id), current: isUnder(pathname, routes.jobSearches()) },
-      { key: "jobDigests", href: routes.jobDigests, current: isUnder(pathname, routes.jobDigests) },
-    );
+    items.push({ key: "jobSearches", href: routes.jobSearches(profile.id), current: isUnder(pathname, routes.jobSearches()) });
   }
   items.push({ key: "humanCoaches", href: routes.coaching, current: isUnder(pathname, routes.coaching) });
   if (isHumanCoach) items.push({ key: "coachSpace", href: routes.coachSpace, current: isUnder(pathname, routes.coachSpace) });
@@ -57,9 +54,12 @@ export function sidebarNav({
   return items;
 }
 
-/** Mon compte, in the Sidebar's foot above signing out: current on its Sections, the Subscription among them. */
+/**
+ * Mon compte, in the Sidebar's foot above signing out: current on its Sections, the Subscription among them, and on a
+ * Job Digest's page, which its « Job Digests » Section leads to (ADR-0124).
+ */
 export function accountLink(pathname: string): { href: string; current: boolean } {
-  return { href: routes.account, current: isUnder(pathname, routes.account) || isUnder(pathname, routes.subscription) };
+  return { href: routes.account, current: [routes.account, routes.subscription, routes.jobDigests].some((path) => isUnder(pathname, path)) };
 }
 
 /** Mon abonnement, in Mon compte's menu (#923): current on the Subscription's pages. */

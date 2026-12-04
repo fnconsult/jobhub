@@ -1,6 +1,6 @@
 import type { ProfilesResponse } from "@jobhub/shared/reads";
 import { useRouter } from "expo-router";
-import { ChevronRight, CircleUser, CreditCard, Database, LogOut, ScrollText, ShieldCheck, Trash2, type LucideIcon } from "lucide-react-native";
+import { ChevronRight, CircleUser, CreditCard, Database, LogOut, Mail, ScrollText, ShieldCheck, Trash2, type LucideIcon } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, View } from "react-native";
 import { useProfiles } from "../../api/reads";
@@ -13,7 +13,8 @@ import { Control } from "../../ui/Control";
 
 /**
  * Mon compte: its first Section, the Profiles, native and to read (#695), each leading to its page. They are the
- * Candidate's own, read from `GET /api/profiles`, which leaves the Archived Profiles out. The account's other pages are
+ * Candidate's own, read from `GET /api/profiles`, which leaves the Archived Profiles out. The Job Digests are a page of
+ * it, the app's own too (ADR-0124). The account's other pages are
  * the web app's, opened inside the app with the session (#689, ADR-0076: its sections, Sécurité and the second step's
  * factors, Mes données with the Data export, the subscription, the Legal Texts), « Supprimer mon compte » one gesture
  * away (App Store guideline 5.1.1(v)); signing out is the app's own (#685).
@@ -34,6 +35,7 @@ export default function Account() {
       <AppText tone="secondary">{t("mobile.account.intro")}</AppText>
       <View>
         {row(t("mobile.account.allSections"), CircleUser, paths.accountSections)}
+        {row(t("account.sections.jobDigests"), Mail, paths.accountJobDigests)}
         {row(t("account.sections.security"), ShieldCheck, paths.accountSecurity)}
         {row(t("account.sections.data"), Database, paths.accountData)}
         {row(t("account.plan"), CreditCard, paths.subscription)}

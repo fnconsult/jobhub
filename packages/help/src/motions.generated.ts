@@ -949,21 +949,13 @@ export const MOTION_SCRIPTS: Record<HelpLocale, readonly MotionScript[]> = {
             },
             {
               "action": "goto",
-              "path": "/recherches"
-            },
-            {
-              "action": "click",
-              "target": {
-                "by": "role",
-                "role": "link",
-                "name": "Reçues par email"
-              }
+              "path": "/recherches?source=email"
             }
           ],
-          "narration": "Ouvrez la Boîte de réception : les offres de vos emails arrivent dans « Offres à traiter », avec la puce « Email ». Au pied de la boîte, « Reçues par email » les range sous le profil qui leur correspond le mieux, ou dans « Non classées » quand aucun profil n'atteint 60."
+          "narration": "Ouvrez la Boîte de réception et choisissez la puce « Email » : les offres de vos emails y attendent dans « Offres à traiter », chacune avec le profil qui lui correspond le mieux, ou « Non classée » quand aucun profil n'atteint 60."
         }
       ],
-      "hash": "bb802084e57d"
+      "hash": "0ce917853afc"
     }
   ],
   "en": [
@@ -1912,21 +1904,13 @@ export const MOTION_SCRIPTS: Record<HelpLocale, readonly MotionScript[]> = {
             },
             {
               "action": "goto",
-              "path": "/recherches"
-            },
-            {
-              "action": "click",
-              "target": {
-                "by": "role",
-                "role": "link",
-                "name": "Received by email"
-              }
+              "path": "/recherches?source=email"
             }
           ],
-          "narration": "Open the Inbox: the job offers from your emails arrive in « Offers to handle », with the « Email » chip. At the foot of the box, « Received by email » sorts them under the profile they match best, or in « Unclassified » when no profile reaches 60."
+          "narration": "Open the Inbox and choose the « Email » chip: the job offers from your emails wait there in « Offers to handle », each with the profile it matches best, or « Unsorted » when no profile reaches 60."
         }
       ],
-      "hash": "e4a842028e3b"
+      "hash": "5d1016cf5fd9"
     }
   ]
 };

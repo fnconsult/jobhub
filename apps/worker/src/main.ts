@@ -280,7 +280,7 @@ const jobs = createJobs({
     applications: digestApplications,
     billing,
     // The Job Offers Email intake gave each Profile join its Job Digest (#447).
-    receivedOffers: createReceivedOffers(database, { jobOffers, profiles, applications: digestApplications }),
+    receivedOffers: createReceivedOffers(database),
     mailer,
     push: pushNotifications,
     baseURL,

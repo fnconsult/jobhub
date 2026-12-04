@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import pg from "pg";
@@ -5,12 +6,14 @@ import { signInWithMagicLink } from "./support/candidate";
 import { newAddress } from "./support/mailbox";
 import { subscribe } from "./support/plan";
 
-// Issue #447: Recherches d'offres shows, per Profile, the Job Offers Email intake gave it (« Reçues par email »,
-// newest first, with how many arrived this week) and « Non classées »; Mon compte › Réception par email shows the emails
-// ignored this week with their reason, sender's domain and date, and « Filtre trop large » past the daily threshold, and
-// nothing of them shows beside the offers (ADR-0124, #1233). The worker's reading is #445's spec:
-// here the Received offer emails are seeded in the database as the worker leaves them once read (outcome, sender's
-// domain, dates and the offers they gave, never a text), then the built web app is driven in a browser, in French.
+// Issue #447, then #1234 (ADR-0124): the Job Offers Email intake gives a Candidate are Boîte de réception entries, with
+// the « Email » chip, those no Profile matches closely enough « Non classée »; the former « Reçues par email » address,
+// `/recherches?recues=1`, leads there. Mon compte › Réception par email shows the emails ignored this week with their
+// reason, sender's domain and date, and « Filtre trop large » past the daily threshold, and nothing of them shows beside
+// the offers (#1233). The worker's reading is #445's spec: here the Received offer emails are seeded in the database as
+// the worker leaves them once read (outcome, sender's domain, dates, the offers they gave and their Offer box entries,
+// never a text), then the built web app is driven in a browser, in French.
+const fr = JSON.parse(readFileSync("packages/shared/src/i18n/locales/fr.json", "utf8"));
 const origin = process.env.E2E_WEB_ORIGIN!;
 const tag = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -56,7 +59,11 @@ async function jobOffer(title: string, employer: string, privateTo: string | nul
   return row!.id;
 }
 
-/** A Received offer email as the worker leaves it once read: its outcome, sender's domain, dates and the offers it gave. */
+/**
+ * A Received offer email as the worker leaves it once read: its outcome, sender's domain, dates and the offers it gave,
+ * each one an Offer box entry under « Email » (`recordArrivals`, in the same transaction), unless it is private to
+ * another Candidate (ADR-0049), which makes none.
+ */
 async function receivedEmail(candidateId: string, outcome: string, senderDomain: string, offers: { jobOfferId: string; profileId: string | null; matchScore: number }[] = []) {
   const id = `${tag}-${Math.random().toString(36).slice(2)}`;
   await query(
@@ -70,16 +77,34 @@ async function receivedEmail(candidateId: string, outcome: string, senderDomain:
        VALUES ($1, $2, $3, 'new', $4, $5, $6)`,
       [id, position, candidateId, offer.jobOfferId, offer.profileId, offer.matchScore],
     );
+    await query(
+      `INSERT INTO offer_box_entry (candidate_id, job_offer_id, profile_id, first_arrival_at, arrival_sources)
+       SELECT $1, o.id, $3, now(), jsonb_build_object('email', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+         FROM job_offer o WHERE o.id = $2 AND (o.private_to_candidate_id IS NULL OR o.private_to_candidate_id = $1)
+       ON CONFLICT DO NOTHING`,
+      [candidateId, offer.jobOfferId, offer.profileId],
+    );
   }
   return id;
 }
+
+/** Another Arrival source's entry: a Job Search's result today. */
+async function foundBySearch(candidateId: string, jobOfferId: string, profileId: string) {
+  await query(
+    `INSERT INTO offer_box_entry (candidate_id, job_offer_id, profile_id, first_arrival_at, arrival_sources)
+     VALUES ($1, $2, $3, now(), jsonb_build_object('job_search', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')))`,
+    [candidateId, jobOfferId, profileId],
+  );
+}
+
+const tr = (text: string, values: Record<string, string | number>) => text.replace(/\{\{(\w+)\}\}/g, (_, key: string) => String(values[key]));
 
 async function expectNoAxeViolations(page: Page) {
   const results = await new AxeBuilder({ page }).include("main").include(".work-pane").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(results.violations.map(({ id, nodes }) => ({ id, nodes: nodes.map((node) => node.target.join(" ")) }))).toEqual([]);
 }
 
-test("a Candidate with Received offer emails sees each offer under its Profile and « Non classées », and on Mon compte the emails ignored this week and their reasons (#447, #1233)", async ({ page, browser }) => {
+test("a Candidate with Received offer emails finds each offer in the Boîte de réception under « Email », « Non classées » among them, the former « Reçues par email » address leading there, and on Mon compte the emails ignored this week and their reasons (#447, #1233, #1234)", async ({ page, browser }) => {
   const email = newAddress("received-by-email");
   await signInWithMagicLink(page, email);
   const candidateId = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string;
@@ -97,6 +122,7 @@ test("a Candidate with Received offer emails sees each offer under its Profile a
   const forConsultant = await jobOffer(`Consultante transformation ${tag}`, "Haddock Conseil");
   const unclassified = await jobOffer(`Assistante de direction ${tag}`, "Séraphin Lampion SA");
   const paulsPrivate = await jobOffer(`Offre privée de Paul ${tag}`, "Cabinet Rastapopoulos", paulId);
+  const fromSearch = await jobOffer(`Responsable du contrôle de gestion ${tag}`, "Castafiore Opéra");
 
   await receivedEmail(candidateId, "offers_found", "alertes.cadremploi.fr", [
     { jobOfferId: forDaf, profileId: daf, matchScore: 82 },
@@ -108,57 +134,42 @@ test("a Candidate with Received offer emails sees each offer under its Profile a
     // Never trusted to show another Candidate's private Job Offer.
     { jobOfferId: paulsPrivate, profileId: daf, matchScore: 90 },
   ]);
+  await foundBySearch(candidateId, fromSearch, daf);
   await receivedEmail(candidateId, "other", "jobijoba.com");
   await receivedEmail(candidateId, "unrecognised_sender", "inconnu.example");
   await receivedEmail(candidateId, "failed", "welcometothejungle.com");
   await receivedEmail(candidateId, "guardrail", "piege.example");
   await receivedEmail(paulId, "other", "paul-only.example");
-  const unread = await receivedEmail(candidateId, "offers_found", "careers.example");
-  const otherUnread = await receivedEmail(paulId, "offers_found", "other.example");
-  await query(`INSERT INTO received_offer_email_offer (received_offer_email_id, position, candidate_id, disposition, title, link) VALUES ($1, 0, $2, 'to_capture', $3, $4), ($5, 0, $6, 'to_capture', $7, $8)`, [unread, candidateId, `Annonce inaccessible ${tag}`, "https://careers.example.org/jobs/unread", otherUnread, paulId, `Annonce de Paul ${tag}`, "https://careers.example.org/jobs/paul"]);
 
-
-  // « Reçues par email » opens in the Work Pane beside Recherches d'offres' conversation, each active Profile's offers
-  // under its name (#606).
+  // The former « Reçues par email » address leads to the Boîte de réception, its « Email » chip chosen (#1234).
   await page.goto("/recherches?recues=1");
-  const pane = page.getByRole("complementary", { name: "Reçues par email" });
-  const receivedFor = (profileName: string) => pane.getByRole("region", { name: profileName, exact: true }).getByRole("region", { name: "Reçues par email" });
-  const received = receivedFor("Directrice administrative et financière");
-  await expect(received).toBeVisible();
-  await expect(received.getByText("2 nouvelles cette semaine")).toBeVisible();
-  const listed = received.getByRole("list", { name: /Offres reçues par email pour/ }).getByRole("listitem");
-  await expect(listed).toHaveCount(2);
-  // Newest first: the recruiter's private offer came in the later email.
-  await expect(listed.nth(0).getByRole("link", { name: `DAF filiale, client confidentiel ${tag}` })).toBeVisible();
-  await expect(listed.nth(1).getByRole("link", { name: `DAF groupe industriel ${tag}` })).toBeVisible();
+  await expect(page).toHaveURL(`${origin}/recherches?source=email`);
+  const box = page.getByRole("region", { name: new RegExp(`^${fr.offerBox.title}`) });
+  const chips = box.getByRole("group", { name: fr.offerBox.chips });
+  await expect(chips.getByRole("button", { name: tr(fr.offerBox.chipCount, { source: fr.offerBox.sources.email, count: 4 }) })).toHaveAttribute("aria-pressed", "true");
+  // Every offer the emails gave, under its Profile or « Non classée »; the Job Search's is behind its own chip.
+  const entries = box.getByRole("listitem");
+  await expect(entries).toHaveCount(4);
+  for (const title of [`DAF groupe industriel ${tag}`, `DAF filiale, client confidentiel ${tag}`, `Consultante transformation ${tag}`]) {
+    await expect(box.getByRole("listitem", { name: title })).toContainText(fr.offerBox.sources.email);
+  }
+  await expect(box.getByRole("listitem", { name: `Consultante transformation ${tag}` })).toContainText("Consultante en transformation financière");
+  const unsorted = box.getByRole("listitem", { name: `Assistante de direction ${tag}` });
+  await expect(unsorted).toContainText(fr.offerBox.unsorted);
+  await expect(unsorted).toContainText(fr.offerBox.sources.email);
   await expect(page.getByText(`Offre privée de Paul ${tag}`)).toHaveCount(0);
-  await expect(received.getByText(`Consultante transformation ${tag}`)).toHaveCount(0);
-
-  const unclassifiedSection = page.getByRole("region", { name: "Non classées" });
-  await expect(unclassifiedSection.getByRole("link", { name: `Assistante de direction ${tag}` })).toBeVisible();
-  await expect(unclassifiedSection.getByText("Meilleure correspondance : 31 sur 100")).toBeVisible();
-
-  const toCapture = pane.getByRole("region", { name: "À capturer", exact: true });
-  await expect(toCapture).toContainText("aucun Match Score n’a été calculé");
-  const unreadLink = toCapture.getByRole("link", { name: `Annonce inaccessible ${tag}` });
-  await expect(unreadLink).toBeVisible();
-  const destination = new URL((await unreadLink.getAttribute("href"))!, origin);
-  expect(destination.pathname).toBe("/sortie");
-  expect(destination.searchParams.get("url")).toBe("https://careers.example.org/jobs/unread");
-  await expect(toCapture.getByRole("link")).toHaveCount(1);
-  await expect(page.getByText(`Annonce de Paul ${tag}`)).toHaveCount(0);
+  await expect(page.getByText(`Responsable du contrôle de gestion ${tag}`)).toHaveCount(0);
+  // « Reçues par email » is gone, its link and its pane (#1234).
+  await expect(page.getByText(/Reçues par email/)).toHaveCount(0);
 
   // The emails ignored are on Mon compte › Réception par email, not beside the offers (ADR-0124).
   await expect(page.getByText(/mails? ignorés? cette semaine/)).toHaveCount(0);
   await expect(page.getByText("inconnu.example")).toHaveCount(0);
   await expectNoAxeViolations(page);
 
-  const theirs = receivedFor("Consultante en transformation financière");
-  await expect(theirs.getByRole("link", { name: `Consultante transformation ${tag}` })).toBeVisible();
-  await expect(theirs.getByText(`DAF groupe industriel ${tag}`)).toHaveCount(0);
-
-  // Every Profile at once: each one's offers in its own group.
-  await expect(pane.getByRole("region", { name: "Reçues par email" })).toHaveCount(2);
+  // « Toutes » shows the Job Search's beside them.
+  await chips.getByRole("button", { name: tr(fr.offerBox.chipCount, { source: fr.offerBox.sources.all, count: 5 }) }).click();
+  await expect(box.getByRole("listitem", { name: `Responsable du contrôle de gestion ${tag}` })).toBeVisible();
 
   await page.goto("/compte/reception-email");
   const ignored = page.getByRole("region", { name: "4 mails ignorés cette semaine" });
@@ -196,8 +207,9 @@ test("past the daily threshold of emails, Mon compte › Réception par email sa
   await expect(page.getByRole("region", { name: "20 mails ignorés cette semaine" })).toBeVisible();
   await expectNoAxeViolations(page);
 
-  // Nothing of it beside the offers (ADR-0124).
+  // Nothing of it beside the offers (ADR-0124), under « Email » either (#1234).
   await page.goto("/recherches?recues=1");
-  await expect(page.getByRole("complementary", { name: "Reçues par email" })).toBeVisible();
+  await expect(page).toHaveURL(`${origin}/recherches?source=email`);
+  await expect(page.getByRole("region", { name: new RegExp(`^${fr.offerBox.title}`) })).toBeVisible();
   await expect(page.getByText("Filtre trop large")).toHaveCount(0);
 });

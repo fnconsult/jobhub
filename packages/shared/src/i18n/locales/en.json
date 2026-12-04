@@ -5949,28 +5949,6 @@
     "neverTitle": "No job search for this Profile yet",
     "noActiveProfileTitle": "No active Profile"
   },
-  "receivedByEmail": {
-    "toCapture": {
-      "title": "To capture",
-      "intro": "These postings’ sources could not be read, so no Match Score was calculated. Open a link, then use the extension to capture the posting. Up to 50 distinct links are shown, newest first.",
-      "listLabel": "Postings to capture"
-    },
-    "title": "Received by email",
-    "fresh_one": "{{count}} new this week",
-    "fresh_other": "{{count}} new this week",
-    "intro_one": "{{count}} offer taken from your offer emails for this profile, newest first.",
-    "intro_other": "{{count}} offers taken from your offer emails for this profile, newest first.",
-    "none": "No offer received by email for this profile yet. In your mailbox, open a job offer's email, choose « Forward », then paste your forwarding address as the recipient and send.",
-    "listLabel": "Offers received by email for “{{profile}}”",
-    "receivedFrom": "Received on {{date}} from {{domain}}",
-    "unclassified": {
-      "title": "Unclassified",
-      "intro": "Offers received by email that none of your profiles matches closely enough (match under 60), newest first.",
-      "none": "No unclassified offer.",
-      "listLabel": "Unclassified offers received by email",
-      "bestScore": "Best match: {{score}} out of 100"
-    }
-  },
   "failureReasons": {
     "provider_unavailable": "Provider unavailable",
     "provider_rejected": "Call rejected by the provider",
@@ -6622,7 +6600,6 @@
     "stillSearching": "still searching",
     "unseen": "New results",
     "none": "No job search for this profile yet.",
-    "receivedByEmail": "See the job offers received by email",
     "start": "Start a search",
     "startFor": "Start a search · {{profile}}"
   },
@@ -6692,7 +6669,6 @@
     "followed": "Followed",
     "seeApplication": "See the application",
     "byProfile": "Searches by profile",
-    "receivedByEmail": "Received by email",
     "dismiss": "Set aside",
     "dismissLabel": "Set aside: {{title}}",
     "dismissWhy": "Why? (optional)",

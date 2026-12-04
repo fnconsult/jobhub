@@ -167,7 +167,7 @@ describe.skipIf(!connectionString)("The Candidate's reads over HTTP, the Jobbbox
       jobOffers,
       applications,
       billing,
-      receivedOffers: createReceivedOffers(database, { jobOffers, profiles, applications }),
+      receivedOffers: createReceivedOffers(database),
       mailer: { send: async () => {} },
       baseURL: BASE_URL,
       now: () => NOW,

@@ -78,6 +78,8 @@ import { createEmailSourceReader } from "./email-intake/source-reading";
 import { createJobs, LEGAL_TEXT_NOTICES, NOUVEAUTES_EMAILS, PROVIDER_SECRETS_REENCRYPT, SIGNALEMENTS_READY_TO_CLOSE } from "./jobs";
 import { workerClients } from "./provider-secrets";
 import { createTargetCompanySearch } from "./target-company-search";
+import { createEntityLogoFetch } from "./entity-logo-fetch";
+import { createEntityLogos } from "@jobhub/web/entity-logos";
 import { workerPostgresUsageLog } from "./ai-usage-log";
 
 const connectionString = process.env.DATABASE_URL;
@@ -242,8 +244,12 @@ const targetCompanySearch = createTargetCompanySearch({
   domainJobs: (domains) => referenceData.domainJobs(domains),
   industries: () => referenceData.read(),
 });
+// Entity Logos (ADR-0126): each domain's icon, read from its own site under robots.txt, kept in the logo store. Only
+// `record` is used here: the web app queues the fetches.
+const entityLogoFetch = createEntityLogoFetch({ store: createEntityLogos(database, { queue: { send: async () => {} } }), externalApis });
 const jobs = createJobs({
   targetCompanySearch,
+  entityLogoFetch,
   coachSpaceV2,
   coachingTaxes:coachingTaxes(database,{cipher:secretCipherFromEnv(secrets.current().env),permitted:async()=>taxLegalReady(),sendCopy:async notice=>{await mailer.send({to:notice.to,...fiscalCopyEmail(notice,baseURL)})}}),
   coachingContentReports:coachingContentReports(database,{platformEmail:()=>{const from=settingsEnv().MAIL_FROM??'';return /<([^<>]+)>$/.exec(from)?.[1]??(from.includes('@')?from:undefined)},send:async notice=>{await mailer.send({to:notice.to,...contentReportEmail(notice,baseURL)})}}),

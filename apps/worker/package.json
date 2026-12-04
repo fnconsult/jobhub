@@ -7,7 +7,8 @@
     "dev": "tsx watch src/main.ts",
     "start": "tsx src/main.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "rome:check": "tsx scripts/check-rome-table.ts"
+    "rome:check": "tsx scripts/check-rome-table.ts",
+    "logos:fetch": "tsx --env-file-if-exists=../../.env scripts/fetch-logo.ts"
   },
   "dependencies": {
     "@jobhub/ai": "*",

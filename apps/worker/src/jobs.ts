@@ -51,6 +51,8 @@ import { createSourceRecheck } from "./source-recheck";
 import type { JobDefinition } from "./job-runner";
 import type { ReferenceData } from "@jobhub/web/reference-data";
 import { TARGET_COMPANY_SEARCH_QUEUE } from "@jobhub/web/target-companies";
+import { ENTITY_LOGO_FETCH_QUEUE, logoDomain } from "@jobhub/web/entity-logos";
+import type { EntityLogoFetch } from "./entity-logo-fetch";
 import type { TargetCompanySearch } from "./target-company-search";
 
 /**
@@ -73,6 +75,12 @@ export const STOP_CHECK_MS = 1000;
  * which the web app says failed when the worker never answers, and the Candidate may search again an hour later.
  */
 export const TARGET_COMPANY_SEARCH = TARGET_COMPANY_SEARCH_QUEUE;
+
+/**
+ * Queue name: fetch a domain's Entity Logo from its own site into the logo store (ADR-0126). Data: { domain }, in its
+ * kept form; queued by the web app when an entity gets a domain, at most one at a time per domain.
+ */
+export const ENTITY_LOGO_FETCH = ENTITY_LOGO_FETCH_QUEUE;
 
 /** Queue name: fail the Job Searches the worker never answered, giving their Plan Quota use back. */
 export const JOB_SEARCH_TIMEOUTS = "job-searches.expire";
@@ -342,6 +350,8 @@ export interface JobsDeps {
   exchangeCheck?: (exchangeId: string) => Promise<"kept" | "offered" | "dropped" | null>;
   /** The Candidate's search for Target Companies (#1214). Without it, none is run: the web app says it failed. */
   targetCompanySearch?: Pick<TargetCompanySearch, "run">;
+  /** The fetch of an Entity Logo (ADR-0126). Without it, none is fetched: the domain stays pending, queued again an hour later. */
+  entityLogoFetch?: Pick<EntityLogoFetch, "run">;
   /** Queues another job of this worker. */
   enqueue: (name: string, data: object) => Promise<void>;
   log?: (line: string) => void;
@@ -1139,6 +1149,16 @@ export function createJobs(deps: JobsDeps): Record<string, JobDefinition> {
         if (!target) return log(`[target-company-search] ignored a malformed job`);
         if (!deps.targetCompanySearch) return log(`[target-company-search] profile ${target.profileId} not searched: no search in this worker`);
         await deps.targetCompanySearch.run({ candidateId: target.candidateId, profileId: target.profileId });
+      },
+    },
+
+    [ENTITY_LOGO_FETCH]: {
+      handler: async (data) => {
+        const domain = typeof data === "object" && data !== null ? (data as { domain?: unknown }).domain : undefined;
+        if (typeof domain !== "string" || logoDomain(domain) !== domain) return log(`[entity-logos] ignored a malformed job`);
+        if (!deps.entityLogoFetch) return log(`[entity-logos] ${domain} not fetched: no fetch in this worker`);
+        const report = await deps.entityLogoFetch.run(domain);
+        log(`[entity-logos] ${domain}: ${report.outcome === "ok" ? `ok (${report.sourceUrl})` : `none (${report.reasons.join(", ")})`}`);
       },
     },
 

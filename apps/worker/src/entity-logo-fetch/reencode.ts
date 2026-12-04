@@ -4,7 +4,7 @@
  * are kept: none of its bytes is served as it came. An SVG is rasterised; an animated image, one with more pixels than
  * MAX_INPUT_PIXELS, or one under MIN_SIDE px is refused.
  */
-import sharp, { type SharpOptions } from "sharp";
+import sharp, { type Metadata, type SharpOptions } from "sharp";
 import { isIco, largestIcoImage } from "./ico";
 
 /** The most pixels an icon may have; more, and it is refused before it is decoded. */
@@ -33,7 +33,7 @@ export async function reencodeLogo(bytes: Uint8Array): Promise<Reencoded> {
   const source = inputOf(bytes);
   if (!source || source.input.length === 0) return { ok: false, reason: "unreadable" };
   let options: SharpOptions = { ...source.options, limitInputPixels: MAX_INPUT_PIXELS, failOn: "error" };
-  let metadata: sharp.Metadata;
+  let metadata: Metadata;
   try {
     metadata = await sharp(source.input, options).metadata();
   } catch (error) {

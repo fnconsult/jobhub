@@ -23,11 +23,11 @@ describe("maintenance, as Paramètres sets it", () => {
 });
 
 describe("what stays open during maintenance", () => {
-  it.each(["/admin", "/admin/parametres", "/api/admin/settings", "/api/auth/sign-in", "/api/health", "/api/billing/webhook", "/api/email-intake/inbound", "/_next/data/x.json"])("%s stays open", (path) => {
+  it.each(["/admin", "/admin/parametres", "/api/admin/settings", "/api/auth/sign-in", "/api/health", "/api/billing/webhook", "/api/email-intake/inbound", "/_next/data/x.json", "/logos/d/acme.fr.png"])("%s stays open", (path) => {
     expect(staysOpen(path)).toBe(true);
   });
 
-  it.each(["/", "/compte", "/connexion", "/api/profiles", "/administrateur", "/api/billing/checkout"])("%s answers 503", (path) => {
+  it.each(["/", "/compte", "/connexion", "/api/profiles", "/administrateur", "/api/billing/checkout", "/logosx"])("%s answers 503", (path) => {
     expect(staysOpen(path)).toBe(false);
   });
 });

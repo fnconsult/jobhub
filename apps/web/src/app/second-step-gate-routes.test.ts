@@ -34,6 +34,7 @@ function methodsOf(file: string): string[] {
 const PAGES = named(app, "page.tsx").map(routeOf);
 const ROUTES = named(app, "route.ts").map((file) => ({ route: routeOf(file), methods: methodsOf(file) }));
 const AUTH = "/api/auth/x/y";
+const ENTITY_LOGO = "/logos/d/x";
 
 describe("a session pending its second step reaches nothing else (ADR-0075)", () => {
   it("finds the app's pages and routes, the second step's among them", () => {
@@ -54,7 +55,8 @@ describe("a session pending its second step reaches nothing else (ADR-0075)", ()
     expect(pendingSessionGate(SECOND_STEP_PAGE, "GET")).toBe("open");
   });
 
-  const OPEN = [SECOND_STEP_ENDPOINT, SECOND_STEP_PASSKEY_ENDPOINT, SETUP_ENDPOINT, AUTH, APP_SIGN_IN_PATH, ...DOMAIN_ASSOCIATION_FILES];
+  // An Entity Logo (ADR-0126): a file from the logo store, open as the logo's own files are.
+  const OPEN = [SECOND_STEP_ENDPOINT, SECOND_STEP_PASSKEY_ENDPOINT, SETUP_ENDPOINT, AUTH, APP_SIGN_IN_PATH, ENTITY_LOGO, ...DOMAIN_ASSOCIATION_FILES];
   it.each(ROUTES.filter(({ route }) => !OPEN.includes(route)))("route $route answers 401", ({ route, methods }) => {
     for (const method of methods) expect(pendingSessionGate(route, method), method).toBe("refuse");
   });
@@ -81,6 +83,11 @@ describe("a session pending its second step reaches nothing else (ADR-0075)", ()
   it("opens the domain association files the native app's links are verified with, which hold no one's data (#685)", () => {
     expect(ROUTES.map(({ route }) => route)).toEqual(expect.arrayContaining([APP_SIGN_IN_PATH, ...DOMAIN_ASSOCIATION_FILES]));
     for (const file of DOMAIN_ASSOCIATION_FILES) expect(pendingSessionGate(file, "GET"), file).toBe("open");
+  });
+
+  it("opens the Entity Logos' route, which answers from the logo store only and holds no one's data (ADR-0126)", () => {
+    expect(ROUTES).toContainEqual({ route: ENTITY_LOGO, methods: ["GET"] });
+    expect(pendingSessionGate("/logos/d/acme.fr.png?s=128", "GET")).toBe("open");
   });
 
   it("applies to every page and route: the proxy's matcher leaves none of them out", () => {

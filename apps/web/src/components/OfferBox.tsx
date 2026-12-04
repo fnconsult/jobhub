@@ -497,14 +497,15 @@ function StatePill({ entry }: { entry: OfferBoxItem }) {
 }
 
 /**
- * An « À capturer » entry (ADR-0124): « À capturer », its link's title, the sender's domain and the day its email was
- * read, no Match Score (« n.c. »), « Email » and « Non classée »; « Ouvrir pour capturer » (the Exit Page, a new tab: the
+ * An « À capturer » entry (ADR-0124): « À capturer », its link's title, the company its email named (#1257, at the head of
+ * the facts as a Job Offer's employer is), the sender's domain and the day its email was read, no Match Score (« n.c. »), « Email » and « Non classée »; « Ouvrir pour capturer » (the Exit Page, a new tab: the
  * extension's Capture is used there), « Écarter » and « Plus tard » while undecided, « Revenir sur ce choix » once écartée.
  */
 function ToCaptureLine({ entry, showDay }: { entry: OfferBoxToCaptureRead; showDay: boolean }) {
   const { t, i18n } = useTranslation();
   const titleId = useId();
   const receivedOn = parisDate(`${entry.arrivalDay}T12:00:00Z`, i18n.language);
+  const facts = [entry.employer, t("offerBox.toCaptureFrom", { domain: entry.senderDomain, date: receivedOn })].filter(Boolean).join(" · ");
   return (
     <li className="offer-box-entry offer-box-entry--to-capture" data-tier="less_suited" data-state={entry.state} aria-label={entry.title}>
       <span className="offer-box-score" aria-label={t("offerBox.noScore")} role="img">
@@ -515,7 +516,7 @@ function ToCaptureLine({ entry, showDay }: { entry: OfferBoxToCaptureRead; showD
         <Pill tone="warn">{t("offerBox.toCapture")}</Pill>
         <StatePill entry={entry} />
       </p>
-      <p className="offer-box-facts">{t("offerBox.toCaptureFrom", { domain: entry.senderDomain, date: receivedOn })}</p>
+      <p className="offer-box-facts">{facts}</p>
       <p className="offer-box-tags">
         {showDay ? <span className="offer-box-arrived">{t("offerBox.arrivedOn", { date: receivedOn })}</span> : null}
         {entry.sources.map(({ source }) => (

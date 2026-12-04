@@ -19,6 +19,11 @@ describe("sidebarNav", () => {
     ]);
   });
 
+  it("keeps the Boîte de réception's technical key `jobSearches` and its address `/recherches`, whatever its label (#1231, ADR-0124)", () => {
+    const inbox = sidebarNav({ pathname: "/recherches", profiles: [daf] }).find((item) => item.key === "jobSearches");
+    expect(inbox).toEqual({ key: "jobSearches", href: "/recherches?profil=p-daf", current: true });
+  });
+
   it("has no « Job Digests »: they are a Section of Mon compte (ADR-0124, #1235)", () => {
     const items = sidebarNav({ pathname: "/job-digests/d-1", profiles: [daf, consultant] });
     expect(items.map((item) => item.href)).not.toContain("/job-digests");

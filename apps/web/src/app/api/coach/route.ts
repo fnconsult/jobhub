@@ -17,7 +17,8 @@ const STATUS = { invalid: 400, not_found: 404, unavailable: 503, stopped: 499 } 
  * Body: { conversationId?, subject?: { kind, id }, message, focus?: { kind: "profile" | "application" | "job_offer" | "job_search" | "job_digest" | "agenda", id, profileId? }, helpArticle?: { id, title }, route? };
  * `subject` (ADR-0070, #600), never with `conversationId`: the message goes to that Subject's conversation (an object of the Candidate's,
  * `{ kind: "application" | "profile" | "job_search" | "job_digest", id }`, or a Sidebar menu, `{ kind: "menu", id: "applications" | "jobSearches" |
- * "jobDigests" | "agenda" | "humanCoaches" }`), which this first message starts if it has none; 404 when the object is not the Candidate's.
+ * "agenda" | "humanCoaches" }`), which this first message starts if it has none; 404 when the object is not the Candidate's. A retired menu
+ * (`RETIRED_MENUS`: « jobDigests », ADR-0124) starts none and takes no message: 400.
  * `route`: the address of the page in view (#344); a question the help missed is kept with its route pattern alone, never linked to the Candidate.
  * `helpArticle`: the Help Article the Candidate read just before asking (#342); the AI Coach is told its title alone, and it is never saved.
  * With neither, a new Free conversation starts, attached to the Profile in view (or `profileId`, the one the page shows).

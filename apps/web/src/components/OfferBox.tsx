@@ -1,6 +1,6 @@
 "use client";
 
-import { entryTitle, importanceTier, isToCapture, offerBoxView, postingAge, type OfferBoxDay, type OfferBoxFilter, type OfferBoxItem } from "@jobhub/shared";
+import { entryTitle, importanceTier, isToCapture, offerBoxFilterOf, offerBoxSourceOf, offerBoxView, postingAge, type OfferBoxDay, type OfferBoxFilter, type OfferBoxItem } from "@jobhub/shared";
 import { DISMISSAL_REASONS, type DismissalReason, type OfferBoxEntryRead, type OfferBoxResponse, type OfferBoxToCaptureRead } from "@jobhub/shared/reads";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -62,7 +62,7 @@ const OfferHref = createContext<(jobOfferId: string) => string>(routes.offerBoxO
  */
 type OfferBoxFilterState = {
   filter: OfferBoxFilter;
-  setFilter: Dispatch<SetStateAction<OfferBoxFilter>>;
+  setFilter: (filter: OfferBoxFilter) => void;
   open: boolean;
   setOpen: Dispatch<SetStateAction<boolean>>;
   /** The header's id, the panel the icon controls. */
@@ -72,11 +72,19 @@ type OfferBoxFilterState = {
 
 const OfferBoxFilterContext = createContext<OfferBoxFilterState | null>(null);
 
-function useFilterState(toHandle: number): OfferBoxFilterState {
-  const [filter, setFilter] = useState<OfferBoxFilter>("all");
+function useFilterState(toHandle: number, chosen: OfferBoxFilter | null = null): OfferBoxFilterState {
+  const [filter, setFilter] = useState<OfferBoxFilter>(chosen ?? "all");
   const [open, setOpen] = useState(false);
   const panelId = useId();
   return { filter, setFilter, open, setOpen, panelId, toHandle };
+}
+
+/** `filter`'s key written in the address's `source=` (none for « Toutes »), in place: no navigation, no new history entry. */
+function writeSource(filter: OfferBoxFilter) {
+  const url = new URL(window.location.href);
+  if (filter === "all") url.searchParams.delete("source");
+  else url.searchParams.set("source", offerBoxSourceOf(filter));
+  window.history.replaceState(window.history.state, "", url);
 }
 
 /** The box's filter: the page's, shared with the Top Bar, under OfferBoxFilterProvider; its own otherwise. */
@@ -87,11 +95,26 @@ function useOfferBoxFilter(toHandle: number): OfferBoxFilterState {
 }
 
 /**
- * Holds Recherches d'offres' filter for both its Top Bar and its page (#898), around the layout: the filter icon is in the
- * Top Bar, the box in the page. `toHandle`: the box's « N à traiter », from the server's read.
+ * Holds the Boîte de réception's filter for both its Top Bar and its page (#898), around the layout: the filter icon is in
+ * the Top Bar, the box in the page. `toHandle`: the box's « N à traiter », from the server's read. `source`: the address's
+ * `source=` (#1231, ADR-0124), which chooses a chip when the page opens, or when a link brings it to the page already
+ * open; an unknown value is ignored. A chip chosen then writes its key there, without loading the page again.
  */
-export function OfferBoxFilterProvider({ toHandle, children }: { toHandle: number; children: ReactNode }) {
-  return <OfferBoxFilterContext.Provider value={useFilterState(toHandle)}>{children}</OfferBoxFilterContext.Provider>;
+export function OfferBoxFilterProvider({ toHandle, source, children }: { toHandle: number; source?: string | readonly string[]; children: ReactNode }) {
+  const chosen = offerBoxFilterOf(source);
+  const state = useFilterState(toHandle, chosen);
+  const { setFilter } = state;
+  // A link to the page already open, with another `source=`: its chip, chosen as the address changes.
+  const [read, setRead] = useState(chosen);
+  if (chosen !== read) {
+    setRead(chosen);
+    if (chosen) setFilter(chosen);
+  }
+  const choose = (filter: OfferBoxFilter) => {
+    setFilter(filter);
+    writeSource(filter);
+  };
+  return <OfferBoxFilterContext.Provider value={{ ...state, setFilter: choose }}>{children}</OfferBoxFilterContext.Provider>;
 }
 
 /**

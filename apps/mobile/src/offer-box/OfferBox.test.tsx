@@ -59,9 +59,9 @@ function opened(one: OfferBoxEntryRead): OfferBoxOfferResponse {
   };
 }
 
-/** Recherches d'offres' page in the shell, whose Work Pane an entry opens in. */
+/** The Boîte de réception's page in the shell, whose Work Pane an entry opens in. */
 const inShell = () => (
-  <Shell page={{ key: "/recherches", title: "Recherches d'offres", pane: null }} paneContent={null} sidebar={() => null} onNewConversation={() => {}}>
+  <Shell page={{ key: "/recherches", title: "Boîte de réception", pane: null }} paneContent={null} sidebar={() => null} onNewConversation={() => {}}>
     <OfferBox />
   </Shell>
 );
@@ -408,10 +408,10 @@ describe("Recherches d'offres in the app: the Offer box (ADR-0090), on the web's
       entry(id, { matchScore, arrivalDay: "2026-11-03", firstArrivalAt: "2026-11-03T08:00:00.000Z", ...overrides });
     const email = [{ source: "email" as const, at: "2026-11-05T08:00:00.000Z" }];
     const entries = () => [entry("a", { sources: email }), entry("b", { matchScore: 88 }), earlier("m1", 65), earlier("m2", 62)];
-    /** Recherches d'offres' page: its Top Bar, the box in its filter's area, as JobSearchesMenu has it. */
-    const page = () => (
-      <Shell page={{ key: "/recherches", title: "Recherches d'offres", pane: null }} paneContent={null} sidebar={() => null} onNewConversation={() => {}}>
-        <OfferBoxFilterArea>
+    /** The Boîte de réception's page: its Top Bar, the box in its filter's area, as JobSearchesMenu has it; `source`, its address's `source=`. */
+    const page = (source?: string) => (
+      <Shell page={{ key: "/recherches", title: "Boîte de réception", pane: null }} paneContent={null} sidebar={() => null} onNewConversation={() => {}}>
+        <OfferBoxFilterArea source={source}>
           <OfferBox />
         </OfferBoxFilterArea>
       </Shell>
@@ -528,6 +528,27 @@ describe("Recherches d'offres in the app: the Offer box (ADR-0090), on the web's
       expect(screen.queryByRole("button", { name: /^Filtrer les offres à traiter/ })).toBeNull();
       expect(screen.queryByText(/arrivées aujourd'hui/)).toBeNull();
       expect(screen.queryByTestId("offer-box-tier-row")).toBeNull();
+    });
+
+    it("opens on the chip its address's `source=` chooses (#1231, ADR-0124): the icon says so, the box shows its entries alone", async () => {
+      serve(entries());
+      await renderInApp(page("email"));
+
+      expect(await screen.findByRole("button", { name: "Filtrer les offres à traiter : 4 à traiter, source Email" })).toBeOnTheScreen();
+      expect(screen.getByRole("link", { name: "Offre a · Acme Industrie" })).toBeOnTheScreen();
+      expect(screen.queryByRole("link", { name: "Offre b · Acme Industrie" })).toBeNull();
+    });
+
+    it("with columns, the chip `source=` chooses is selected in the box; an unknown value is ignored", async () => {
+      setWindow(TABLET);
+      serve(entries());
+      const view = await renderInApp(page("email"));
+
+      expect((await screen.findByRole("button", { name: "Email, 1 à traiter" })).props.accessibilityState).toMatchObject({ selected: true });
+      view.unmount();
+
+      await renderInApp(page("inconnue"));
+      expect((await screen.findByRole("button", { name: "Toutes, 4 à traiter" })).props.accessibilityState).toMatchObject({ selected: true });
     });
 
     it("pins a tier's row while its entries scroll under it, from its top to its last entry", () => {

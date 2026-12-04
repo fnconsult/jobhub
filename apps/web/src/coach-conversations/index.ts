@@ -378,7 +378,7 @@ export const SUBJECT_JOINS = `LEFT JOIN profile sp ON sp.id = c.profile_id
 /** The French names of the Sidebar menus, as the Sidebar shows them. */
 const MENU_NAMES: Record<SubjectMenu, string> = {
   applications: "Mes candidatures",
-  jobSearches: "Recherches d'offres",
+  jobSearches: "Boîte de réception",
   jobDigests: "Job Digests",
   agenda: "Agenda",
   humanCoaches: "Mes coachs humains",

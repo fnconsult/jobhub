@@ -42,4 +42,4 @@ Wait for your next alert, or forward one by hand: « First email received on …
 - goto /recherches
 - click link « Received by email »
 
-Open the Job searches page: the job offers from your emails arrive in « Offers to handle », with the « Email » chip. At the foot of the box, « Received by email » sorts them under the profile they match best, or in « Unclassified » when no profile reaches 60.
+Open the Inbox: the job offers from your emails arrive in « Offers to handle », with the « Email » chip. At the foot of the box, « Received by email » sorts them under the profile they match best, or in « Unclassified » when no profile reaches 60.

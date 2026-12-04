@@ -4,7 +4,7 @@
 // and « Relancer une recherche » (`POST /api/job-searches`, 402 once the Plan Quota is spent, ADR-0032). Only the WebView
 // (a native view) is faked besides.
 import type { JobDigestResponse, JobDigestsResponse, JobSearchResponse, JobSearchesResponse, ProfileResponse } from "@jobhub/shared/reads";
-import { act, screen, userEvent, waitFor } from "@testing-library/react-native";
+import { act, screen, userEvent, waitFor, within } from "@testing-library/react-native";
 import { renderRouter } from "expo-router/testing-library";
 import { fakeCoachWeb, withCoach } from "../src/coach/testing";
 import { found } from "../src/job-searches/testing";
@@ -198,6 +198,36 @@ describe("Recherches d'offres (#692)", () => {
     await userEvent.setup().press(await screen.findByRole("button", { name: "Relancer une recherche" }));
     await waitFor(() => expect(screen).toHavePathname("/recherches/s2"));
     expect(calls.starts).toEqual([{ profileId: "p1" }]);
+  });
+});
+
+describe("the Boîte de réception by a deep link (#1231, ADR-0124)", () => {
+  const entry = (id: string, source: "email" | "job_search") => ({
+    id,
+    jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: "Acme Industrie", location: "Lyon", url: null, postedAt: null, expiredAt: null, contractType: "cdi" as const },
+    profile: { id: "p1", name: "DAF" },
+    scoredWith: { id: "p1", name: "DAF" },
+    matchScore: 70,
+    firstArrivalAt: "2026-11-05T08:00:00.000Z",
+    arrivalDay: "2026-11-05",
+    sources: [{ source, at: "2026-11-05T08:00:00.000Z" }],
+    state: "to_handle" as const,
+    applicationId: null,
+    followedAt: null,
+    dismissalReason: null,
+    dismissedAt: null,
+    laterUntil: null,
+  });
+
+  it("`/recherches?source=email` opens the Boîte on the « Email » chip, titled « Boîte de réception »", async () => {
+    mockWeb.app.has(EMAIL, { profiles: [PROFILE], offerBox: { today: "2026-11-05", toHandle: 2, entries: [entry("e", "email"), entry("s", "job_search")], toCapture: [] } });
+    await signedIn();
+    await openApp("/recherches?source=email");
+
+    expect(await screen.findByRole("button", { name: "Filtrer les offres à traiter : 2 à traiter, source Email" })).toBeOnTheScreen();
+    expect(within(screen.getByTestId("top-bar")).getByText("Boîte de réception")).toBeOnTheScreen();
+    expect(screen.getByRole("link", { name: "Offre e · Acme Industrie" })).toBeOnTheScreen();
+    expect(screen.queryByRole("link", { name: "Offre s · Acme Industrie" })).toBeNull();
   });
 });
 

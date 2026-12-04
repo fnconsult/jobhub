@@ -268,11 +268,12 @@ test.describe("the AI Coach and a company outside the Applications: the Target C
     expect(build.cards![0]).toMatchObject({ status: "pending", change: { what: tr(texts.fields.targetCompanyDossier, { company: "ACME INDUSTRIE" }), target: { kind: "profile", id: profileId } } });
     // The company's dossier, shared by every Candidate (ADR-0122, #1218): no Spontaneous Application prepared for it.
     expect(build.cards![0]!.change.also).toBeUndefined();
+    // A build counts in no Plan Quota: the card names none.
+    expect(build.cards![0]!.change.quota).toBeUndefined();
 
     await page.goto(`/conversations/${build.conversation.id}`);
     const dossierCard = cardOf(page, tr(texts.fields.targetCompanyDossier, { company: "ACME INDUSTRIE" }));
     await expect(dossierCard).toBeVisible({ timeout: 30_000 });
-    await expect(dossierCard).not.toContainText(texts.quota.companyDossier);
     await expect(dossierCard).not.toContainText(texts.fields.spontaneousApplication);
     // Launched as « Mettre à jour » is, from the card (`runs`), through the Target Company's route.
     await dossierCard.getByRole("button", { name: texts.update, exact: true }).click();

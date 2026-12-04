@@ -275,7 +275,6 @@ test.describe("the AI Coach in an Application's Entretiens, Dossier, Contacts an
     await candidate.page.goto(`/conversations/${proposed.conversationId}`);
     const card = cardOf(candidate.page, texts.fields.companyDossier);
     await expect(card).toBeVisible({ timeout: 30_000 });
-    await expect(card).not.toContainText(texts.quota.companyDossier);
     await card.getByRole("button", { name: texts.update, exact: true }).click();
     await expect(card.getByText(texts.runResult.company_dossier)).toBeVisible({ timeout: 60_000 });
 

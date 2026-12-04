@@ -299,8 +299,10 @@
 }
 
 /* An « À capturer » entry's hint (#1255): in the text's column, under the tags, never beside the score's three rows, and
-   across that column, as wide as the title (the page's 70ch measure, app.css, would stop it short on a wide screen). */
-.offer-box .offer-box-entry > .offer-box-hint {
+   across that column, as wide as the title (the page's 70ch measure, app.css, would stop it short on a wide screen).
+   The `p` makes this rule (0,3,1) outrank app.css's `.workspace > .page :is(p, li, dd, .lead)` (0,3,0) whatever order
+   the stylesheets load in: with equal specificity, `max-width: none` would win only by coming later. */
+.offer-box .offer-box-entry > p.offer-box-hint {
   grid-column: 2;
   min-width: 0;
   max-width: none;

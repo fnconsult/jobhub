@@ -526,7 +526,7 @@ function ToCaptureLine({ entry, showDay }: { entry: OfferBoxToCaptureRead; showD
         ))}
         <span className="offer-box-profile">{t("offerBox.unsorted")}</span>
       </p>
-      {entry.state !== "dismissed" ? <p className="offer-box-nothing">{t("offerBox.toCaptureHint")}</p> : null}
+      {entry.state !== "dismissed" ? <p className="offer-box-hint">{t("offerBox.toCaptureHint")}</p> : null}
       <div className="offer-box-actions">
         {entry.state === "dismissed" ? (
           <ReconsiderButton entry={entry} />

@@ -66,18 +66,43 @@ async function candidateWithToCapture(page: Page) {
   }
 }
 
-const boxOf = async (locator: Locator) => (await locator.boundingBox())!;
+type Rect = { x: number; y: number; width: number; height: number };
+type Parts = Record<"entry" | "score" | "title" | "facts" | "tags" | "actions", Rect> & { hint: Rect | null; hintLines: number };
 
-/** Where an entry's parts lie: its score, title, facts, tags and actions. */
-async function partsOf(entry: Locator) {
-  return {
-    entry: await boxOf(entry),
-    score: await boxOf(entry.locator(".offer-box-score")),
-    title: await boxOf(entry.locator(".offer-box-title")),
-    facts: await boxOf(entry.locator(".offer-box-facts")),
-    tags: await boxOf(entry.locator(".offer-box-tags")),
-    actions: await boxOf(entry.locator(".offer-box-actions")),
-  };
+/**
+ * Where an entry's parts lie (its score, title, facts, tags, actions and the paragraph saying `hintText`), read in one
+ * go once the page's layout holds still: the shell's columns settle in the first frames after a load.
+ */
+function partsOf(entry: Locator, hintText = ""): Promise<Parts> {
+  return entry.evaluate(async (element, hintText) => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    const rectOf = (node: Element | null) => {
+      if (!node) return null;
+      const { x, y, width, height } = node.getBoundingClientRect();
+      return { x, y, width, height };
+    };
+    const read = () => {
+      const hint = [...element.querySelectorAll("p")].find((paragraph) => hintText && paragraph.textContent === hintText) ?? null;
+      return {
+        entry: rectOf(element)!,
+        score: rectOf(element.querySelector(".offer-box-score"))!,
+        title: rectOf(element.querySelector(".offer-box-title"))!,
+        facts: rectOf(element.querySelector(".offer-box-facts"))!,
+        tags: rectOf(element.querySelector(".offer-box-tags"))!,
+        actions: rectOf(element.querySelector(".offer-box-actions"))!,
+        hint: rectOf(hint),
+        hintLines: hint ? hint.getBoundingClientRect().height / parseFloat(getComputedStyle(hint).lineHeight) : 0,
+      };
+    };
+    let last = JSON.stringify(read());
+    for (let still = 0; still < 10; ) {
+      await frame();
+      const now = JSON.stringify(read());
+      still = now === last ? still + 1 : 0;
+      last = now;
+    }
+    return JSON.parse(last);
+  }, hintText);
 }
 
 test.describe("« À capturer » entry's hint in the text's column (#1255)", () => {
@@ -94,18 +119,16 @@ test.describe("« À capturer » entry's hint in the text's column (#1255)", () 
         await expect(page.locator("html")).toHaveAttribute("data-text-size", textSize);
 
         const toCapture = page.getByRole("listitem", { name: TO_CAPTURE });
-        const hint = toCapture.getByText(fr.offerBox.toCaptureHint, { exact: true });
-        await expect(hint).toBeVisible();
-        const capture = await partsOf(toCapture);
-        const text = await boxOf(hint);
+        await expect(toCapture.getByText(fr.offerBox.toCaptureHint, { exact: true })).toBeVisible();
+        const capture = await partsOf(toCapture, fr.offerBox.toCaptureHint);
+        const text = capture.hint!;
 
         expect(text.x, `${at}: the hint starts in the text's column, past the score`).toBeGreaterThanOrEqual(capture.score.x + capture.score.width);
         expect(Math.abs(text.x - capture.title.x), `${at}: the hint starts where the title does`).toBeLessThanOrEqual(0.5);
         expect(text.width, `${at}: the hint is at least as wide as the title`).toBeGreaterThanOrEqual(capture.title.width - 0.5);
         expect(text.y, `${at}: the hint is under the tags`).toBeGreaterThanOrEqual(capture.tags.y + capture.tags.height);
         expect(capture.actions.y, `${at}: the actions are under the hint`).toBeGreaterThanOrEqual(text.y + text.height);
-        const lineHeight = await hint.evaluate((element) => parseFloat(getComputedStyle(element).lineHeight));
-        expect(text.height / lineHeight, `${at}: the hint is a few lines, not a word a line`).toBeLessThanOrEqual(width < 640 ? 6 : 3);
+        expect(capture.hintLines, `${at}: the hint is a few lines, not a word a line`).toBeLessThanOrEqual(width < 640 ? 6 : 3);
 
         // A Job Offer's entry: its parts where the « À capturer » entry has them, its actions across the whole entry.
         const offer = await partsOf(page.getByRole("listitem", { name: JOB_OFFER }));

@@ -133,7 +133,7 @@ test.describe("« Conversation au centre »: Recherches d'offres, Agenda, Mes co
     await server?.stop();
   });
 
-  test("Recherches d'offres opens on the Offer box (ADR-0090): « Offres à traiter » by day and Importance tier, « Suivre », « Lire l'offre », « Recherches par Profil » and « Reçues par email » in the Work Pane, the conversation after it", async ({ browser }) => {
+  test("Recherches d'offres opens on the Offer box (ADR-0090): « Offres à traiter » by day and Importance tier, « Suivre », « Lire l'offre », « Recherches par Profil » in the Work Pane, the conversation after it", async ({ browser }) => {
     const email = newAddress("conversation-job-searches");
     const page = await signedIn(browser, email);
     const profileId = await createProfile(page);
@@ -218,12 +218,8 @@ test.describe("« Conversation au centre »: Recherches d'offres, Agenda, Mes co
     const sublist = sidebar(page).getByRole("list", { name: fr.sidebar.jobSearches });
     await expect(sublist.getByRole("link")).toHaveText([new RegExp(`^DAF · .*, ${texts.toHandle}$`), tr(texts.seeAll, { count: 1 })]);
 
-    // « Reçues par email » opens in the Work Pane at its own address, and closes back to the menu's.
-    await box.getByRole("link", { name: fr.offerBox.receivedByEmail }).click();
-    await expect(page).toHaveURL(`${server.origin}/recherches?recues=1`);
-    await expect(workPane(page).getByRole("heading", { level: 2, name: fr.receivedByEmail.title })).toBeVisible();
-    await workPane(page).getByRole("button", { name: texts.close, exact: true }).click();
-    await expect(page).toHaveURL(`${server.origin}/recherches`);
+    // No « Reçues par email » at its foot: the offers received by email are its own, under « Email » (#1234).
+    await expect(box.locator(".offer-box-foot").getByRole("link")).toHaveText([fr.offerBox.byProfile]);
 
     // « Recherches par Profil », the former card, in the Work Pane: each line opens its Job Search.
     await box.getByRole("link", { name: fr.offerBox.byProfile }).click();

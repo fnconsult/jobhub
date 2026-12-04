@@ -49,6 +49,8 @@ import { JobDiscoveryError, type DiscoveryReport, type JobDiscovery } from "./jo
 import { createSourceRecheck } from "./source-recheck";
 import type { JobDefinition } from "./job-runner";
 import type { ReferenceData } from "@jobhub/web/reference-data";
+import { TARGET_COMPANY_SEARCH_QUEUE } from "@jobhub/web/target-companies";
+import type { TargetCompanySearch } from "./target-company-search";
 
 /**
  * Queue name: search the web for Job Offers matching one Profile.
@@ -63,6 +65,13 @@ export const JOB_DISCOVERY = JOB_DISCOVERY_QUEUE;
 
 /** How often a running Job Search is asked whether its Candidate stopped it. */
 export const STOP_CHECK_MS = 1000;
+
+/**
+ * Queue name: the Candidate's « Rechercher des entreprises » on a Profile (#1214, ./target-company-search). Data:
+ * { candidateId, profileId }, queued by the web app. Not tried again: its outcome is written to the Profile's search,
+ * which the web app says failed when the worker never answers, and the Candidate may search again an hour later.
+ */
+export const TARGET_COMPANY_SEARCH = TARGET_COMPANY_SEARCH_QUEUE;
 
 /** Queue name: fail the Job Searches the worker never answered, giving their Plan Quota use back. */
 export const JOB_SEARCH_TIMEOUTS = "job-searches.expire";
@@ -324,6 +333,8 @@ export interface JobsDeps {
   emailReading?: Pick<EmailReading, "read">;
   /** An Exchange's check by the email Guardrail (#1099). Without it, none is checked: the Exchanges wait, then are forgotten. */
   exchangeCheck?: (exchangeId: string) => Promise<"kept" | "offered" | "dropped" | null>;
+  /** The Candidate's search for Target Companies (#1214). Without it, none is run: the web app says it failed. */
+  targetCompanySearch?: Pick<TargetCompanySearch, "run">;
   /** Queues another job of this worker. */
   enqueue: (name: string, data: object) => Promise<void>;
   log?: (line: string) => void;
@@ -1102,6 +1113,15 @@ export function createJobs(deps: JobsDeps): Record<string, JobDefinition> {
         if (!deps.emailReading) return log(`[email-intake] Received offer email ${id} not read: no reading in this worker`);
         const { outcome } = await deps.emailReading.read(id);
         log(`[email-intake] Received offer email ${id} read: ${outcome}`);
+      },
+    },
+
+    [TARGET_COMPANY_SEARCH]: {
+      handler: async (data) => {
+        const target = discoveryTarget(data);
+        if (!target) return log(`[target-company-search] ignored a malformed job`);
+        if (!deps.targetCompanySearch) return log(`[target-company-search] profile ${target.profileId} not searched: no search in this worker`);
+        await deps.targetCompanySearch.run({ candidateId: target.candidateId, profileId: target.profileId });
       },
     },
 

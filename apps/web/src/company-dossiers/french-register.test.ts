@@ -159,3 +159,64 @@ describe("French company register (API Recherche d'Entreprises)", () => {
     await expect(createFrenchRegister({ fetch }).search("Acme")).rejects.toBeInstanceOf(CompanyRegisterUnavailable);
   });
 });
+
+describe("French company register, searched by activity and place (#1214)", () => {
+  const small = { ...acme, siren: "412345678", nom_raison_sociale: "BETA CONSEIL", nom_complet: "BETA CONSEIL", tranche_effectif_salarie: "11", activite_principale: "29.10Z", siege: { libelle_commune: "LYON", adresse: "1 RUE X 69001 LYON" } };
+  const closed = { ...acme, siren: "498765432", nom_raison_sociale: "GAMMA", etat_administratif: "C", activite_principale: "29.20Z" };
+  const tiny = { ...acme, siren: "323456789", nom_raison_sociale: "DELTA", tranche_effectif_salarie: "03", activite_principale: "29.31Z" };
+  const elsewhere = { ...acme, siren: "334567890", nom_raison_sociale: "EPSILON", activite_principale: "62.01Z" };
+
+  it("asks for the active companies of 10 employees or more of the Sectors in a département, sending no name", async () => {
+    const { fetch, urls } = fakeFetch(() => Response.json({ results: [acme] }));
+
+    await createFrenchRegister({ fetch }).find({ sections: ["C", "K"], departement: "69" });
+
+    expect(urls).toHaveLength(1);
+    expect(urls[0]!.pathname).toBe("/search");
+    expect(Object.fromEntries(urls[0]!.searchParams)).toEqual({
+      section_activite_principale: "C,K",
+      departement: "69",
+      etat_administratif: "A",
+      tranche_effectif_salarie: "11,12,21,22,31,32,41,42,51,52,53",
+      per_page: "25",
+    });
+  });
+
+  it("asks by Subsector on the main activity, and keeps only the companies of those Subsectors", async () => {
+    const { fetch, urls } = fakeFetch(() => Response.json({ results: [small, elsewhere] }));
+
+    const companies = await createFrenchRegister({ fetch }).find({ divisions: ["29"], departement: "69" });
+
+    expect(urls[0]!.searchParams.get("activite_principale")).toBe("29");
+    expect(urls[0]!.searchParams.has("section_activite_principale")).toBe(false);
+    expect(companies.map((company) => company.name)).toEqual(["BETA CONSEIL"]);
+    expect(companies[0]).toMatchObject({ siren: "412345678", city: "LYON", activity: "29.10Z", headcount: { min: 10, max: 19 } });
+  });
+
+  it("asks by the Subsectors' Sectors when the register refuses them on the main activity, keeping the Subsectors' companies", async () => {
+    const { fetch, urls } = fakeFetch((url) => (url.searchParams.has("activite_principale") ? Response.json({ erreur: "invalid" }, { status: 400 }) : Response.json({ results: [small, elsewhere] })));
+
+    const companies = await createFrenchRegister({ fetch }).find({ divisions: ["29", "64"], departement: "69" });
+
+    expect(urls.map((url) => url.searchParams.get("section_activite_principale"))).toEqual([null, "C,K"]);
+    expect(companies.map((company) => company.name)).toEqual(["BETA CONSEIL"]);
+  });
+
+  it("leaves out sole traders, closed companies, those under 10 employees and those of other Sectors, the largest first", async () => {
+    const { fetch } = fakeFetch(() => Response.json({ results: [small, soleTrader, closed, tiny, elsewhere, acme] }));
+
+    const companies = await createFrenchRegister({ fetch }).find({ sections: ["C"], departement: "69" });
+
+    expect(companies.map((company) => company.siren)).toEqual(["552100554", "412345678"]);
+    expect(JSON.stringify(companies)).not.toMatch(/PAULINE|MARTIN|DURAND/);
+  });
+
+  it("asks nothing without a Sector or a Subsector, and is unavailable when the register is", async () => {
+    const { fetch, urls } = fakeFetch(() => new Response("busy", { status: 503 }));
+    const register = createFrenchRegister({ fetch });
+
+    expect(await register.find({ departement: "69" })).toEqual([]);
+    expect(urls).toHaveLength(0);
+    await expect(register.find({ sections: ["C"], departement: "69" })).rejects.toBeInstanceOf(CompanyRegisterUnavailable);
+  });
+});

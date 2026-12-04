@@ -1319,11 +1319,16 @@
   },
   "targetCompanies": {
     "title": "Target companies",
-    "intro": "The companies the job search aims at for this profile: those La Bonne Boite gives as likely to hire for your job and area, and those you add. They may hire without publishing a job offer: a spontaneous application fits there.",
+    "intro": "The companies the job search aims at for this profile: those La Bonne Boite gives as likely to hire for your job and area, those you add and those you find by your criteria. They may hire without publishing a job offer: a spontaneous application fits there.",
     "source": "Companies likely to hire: La Bonne Boite, a service by",
     "listLabel": "The profile's target companies",
-    "empty": "No target company yet. The next job search will ask La Bonne Boite for the companies hiring for your job and area; you can also add one.",
+    "empty": "No target company yet. The next job search will ask La Bonne Boite for the companies hiring for your job and area; you can also search for companies by your criteria, or add one.",
     "yours": "Added by you",
+    "found": "Found by your search",
+    "foundSource": {
+      "la_bonne_boite": "La Bonne Boite",
+      "register": "Company register"
+    },
     "hiringScore": "Hiring potential {{score}}/100",
     "offersFound_one": "{{count}} job offer found there",
     "offersFound_other": "{{count}} job offers found there",
@@ -1355,6 +1360,22 @@
       "invalid": "Enter a company's name.",
       "exists": "This company is already one of this profile's target companies, or you set it aside.",
       "not_a_company": "The company register gives this name as a sole trader's, a person's: enter a company's name."
+    },
+    "search": {
+      "title": "Search for companies",
+      "hint": "By the sectors, subsectors, domains and places of your search criteria: up to 20 new companies, from La Bonne Boite and the company register. One search an hour.",
+      "button": "Search for companies",
+      "running": "Searching…",
+      "added_one": "{{count}} company added",
+      "added_other": "{{count}} companies added",
+      "none": "No new company",
+      "tooSoon": "A search took place less than an hour ago",
+      "failed": "The search did not complete. Try again later.",
+      "criteriaTitle": "Your sectors and domains",
+      "criteriaIntro": "To search for companies, enter at least one sector, subsector or domain. They are saved in this profile's search criteria, then the search starts.",
+      "criteriaSubmit": "Save and search",
+      "criteriaRequired": "Choose at least one sector, subsector or domain.",
+      "conflict": "This profile's search criteria changed meanwhile: reload the page."
     }
   },
   "searchCriteriaEditor": {

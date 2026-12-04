@@ -22,6 +22,7 @@ const FOUND_AT = new Date("2026-10-31T10:00:00Z");
 const company = (more: Partial<TargetCompanyOnProfile> & Pick<TargetCompanyOnProfile, "id" | "name">): TargetCompanyOnProfile => ({
   companyKey: `name:${more.name.toLowerCase()}`,
   origin: "candidate",
+  searchSource: null,
   hiringScore: null,
   city: null,
   activity: null,
@@ -207,6 +208,19 @@ describe("the Target Companies' Coach Actions (ADR-0119 D1, #1157)", () => {
       );
       // Names and roles only, never an Enriched Contact's details.
       expect(text).not.toMatch(/@beta|98 76|Sophie/);
+    });
+
+    it("tells those the Candidate's search found as such, with their source (#1214)", async () => {
+      const { actions, state } = world();
+      state.companies = [
+        company({ id: "t-delta", name: "DELTA INDUSTRIE", origin: "search", searchSource: "la_bonne_boite", hiringScore: 77 }),
+        company({ id: "t-eps", name: "EPSILON SA", origin: "search", searchSource: "register" }),
+      ];
+
+      const text = ((await run(actions, TARGET_COMPANY_ACTIONS.read, { profileId: "p-daf" })) as { data: string }).data;
+
+      expect(text).toMatch(/entreprise cible \(id t-delta\) DELTA INDUSTRIE · trouvée par sa recherche \(La Bonne Boite, potentiel d'embauche 77\/100\)/);
+      expect(text).toMatch(/entreprise cible \(id t-eps\) EPSILON SA · trouvée par sa recherche \(registre des entreprises\)/);
     });
 
     it("names the people of a Target Company the extension read on LinkedIn: name and role only, as data read on LinkedIn (#1164)", async () => {

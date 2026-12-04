@@ -13,6 +13,7 @@ export {
   realClock,
   recordingSiteFetch,
   type Clock,
+  type FileResult,
   type JsonResult,
   type PageResult,
   type PoliteFetchOptions,

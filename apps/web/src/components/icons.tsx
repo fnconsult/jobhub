@@ -52,6 +52,7 @@ import {
   Plus,
   Puzzle,
   RefreshCw,
+  RotateCcw,
   Scale,
   Sparkles,
   Search,
@@ -109,6 +110,8 @@ const LUCIDE = {
   add: Plus,
   conversations: MessageSquare,
   searchAgain: RefreshCw,
+  // A turn back: « Reprendre » a Free conversation, on the home page's « Votre point du jour » (#983).
+  resume: RotateCcw,
   // The Back Office's sections (#204). A flag on its pole: the Signalements (#376).
   signalements: Flag,
   // An arrow turning back: the Withdrawals (#511).

@@ -76,7 +76,7 @@ export function HomePage({ onSaved }: { onSaved: (id: string) => void }) {
       onSaved={(saved) => onSaved(saved.id)}
       introduction={
         <>
-          {hasProfile === false ? <AppText>{t("mobile.home.start.intro")}</AppText> : <AppText>{t("mobile.home.ask")}</AppText>}
+          {hasProfile === false ? <AppText>{t("home.start.intro")}</AppText> : <AppText>{t("home.ask")}</AppText>}
           <HomeCard hasProfile={hasProfile} />
         </>
       }

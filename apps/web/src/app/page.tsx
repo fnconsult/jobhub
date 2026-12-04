@@ -23,8 +23,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * The home page: for a signed-in Candidate, in the sidebar layout like every page of theirs (ADR-0024), a new Free
- * conversation, the page itself (#601, ADR-0070), the quick actions its suggestions (#467); without any Profile, the
- * « Entretien d'accueil » instead, until « Plus tard » (#1050). For a Visitor, the landing page in the public shell
+ * conversation, the page itself (#601, ADR-0070), « Votre point du jour » in its Introduction as in the app (#983), the
+ * quick actions its suggestions (#467); without any Profile, the « Entretien d'accueil » instead, until « Plus tard »
+ * (#1050), then « Pour commencer ». For a Visitor, the landing page in the public shell
  * (ADR-0105), its Plans and store links as the Back Office sets them.
  */
 export default async function HomePage() {
@@ -34,7 +35,7 @@ export default async function HomePage() {
     await leadIntoOnboarding();
     return (
       <CandidateLayout candidateId={candidate.id} title={t("conversationFirst.newConversation")}>
-        <FreeConversationPage conversationId={null} />
+        <FreeConversationPage candidateId={candidate.id} conversationId={null} />
       </CandidateLayout>
     );
   }

@@ -17,7 +17,7 @@ describe("the Tools", () => {
       ["push", ["apns", "fcm"]],
       ["sign_in", ["google", "apple", "microsoft", "oidc", "two-step-verification"]],
       ["geolocation", ["geo-api-gouv"]],
-      ["reference_data", ["insee-naf", "rome-open-data"]],
+      ["reference_data", ["insee-naf", "rome-open-data", "entity-logos"]],
       ["delivery", ["github"]],
     ]);
   });
@@ -153,6 +153,7 @@ describe("the Tools", () => {
     expect(toolById("geo-api-gouv")?.keys).toEqual([]);
     expect(toolById("insee-naf")?.keys).toEqual([]);
     expect(toolById("rome-open-data")?.keys).toEqual([]);
+    expect(toolById("entity-logos")?.keys).toEqual([]);
     // Email intake's door takes an email only with the secret its MTA sends (#442, #580).
     expect(toolById("email-intake")?.keys).toEqual(["EMAIL_INTAKE_INBOUND_SECRET"]);
   });
@@ -204,6 +205,18 @@ describe("the Tools", () => {
     ]);
     // MAIL_TRANSPORT=console writes emails to the server's log: Brevo is not called.
     expect(toolById("brevo-api")?.settings).toEqual([{ name: "MAIL_FROM" }, { name: "MAIL_TRANSPORT", disabledWhen: ["console"] }, { name: "COACH_SEND_ENABLED" }, { name: "COACH_SENDS_PER_DAY" }]);
+  });
+
+  it("fetch the external entities' logos from the worker, in the EU, receiving no personal data, each call under its domain (ADR-0126)", () => {
+    expect(toolById("entity-logos")).toMatchObject({
+      name: "Logos des sites",
+      category: "reference_data",
+      runsIn: "worker",
+      residency: "eu",
+      receivesPersonalData: false,
+      usage: { table: "external_api_usage", provider: "entity-logos" },
+    });
+    expect(toolById("entity-logos")?.recipient).toBeUndefined();
   });
 
   it("are unknown by any other id", () => {

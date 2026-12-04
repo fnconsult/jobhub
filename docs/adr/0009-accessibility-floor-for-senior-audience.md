@@ -122,4 +122,6 @@ Decided by the product owner, 2026-12-04:
 - It sits on the logo's row, at its right, never on a row of its own. Its target is at least 44 px and its glyph at least 3:1, in both themes.
 - Closing by it or by Escape puts the focus back on « Menu ».
 
-The exception covers this icon only. Every other function still needs a visible label.
+- **« Masquer le menu »**, the Sidebar's collapse button, was already an icon alone named by its words (`aria-label` and `title`); this amendment records it too.
+
+The exception covers these two icons only. Every other function still needs a visible label.

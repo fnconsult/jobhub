@@ -7439,7 +7439,6 @@
       "jobSearchNone": "Your {{limit}} searches this week are used",
       "jobSearchUnlimited": "Unlimited searches with your plan",
       "profile": "Uses one active profile of your plan",
-      "companyDossier": "Counts against no quota of your plan",
       "contactSearch": "The search does not count; each contact revealed counts 1 enriched contact of {{limit}} this week ({{left}} left)",
       "contactSearchUnlimited": "The search does not count; unlimited enriched contacts with your plan",
       "contactReveal": "1 enriched contact of {{limit}} this week: {{left}} will be left",

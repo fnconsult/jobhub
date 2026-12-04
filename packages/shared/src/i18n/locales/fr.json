@@ -7439,7 +7439,6 @@
       "jobSearchNone": "Vos {{limit}} recherches de la semaine sont utilisées",
       "jobSearchUnlimited": "Recherches illimitées avec votre offre",
       "profile": "Utilise un profil actif de votre forfait",
-      "companyDossier": "Ne compte dans aucun quota de votre offre",
       "contactSearch": "La recherche ne compte pas ; chaque contact révélé compte 1 contact enrichi sur {{limit}} cette semaine (il vous en reste {{left}})",
       "contactSearchUnlimited": "La recherche ne compte pas ; contacts enrichis illimités avec votre offre",
       "contactReveal": "1 contact enrichi sur {{limit}} cette semaine : il vous en restera {{left}}",

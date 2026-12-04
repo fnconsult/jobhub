@@ -545,7 +545,8 @@ describe.skipIf(!connectionString)("Enriched Contacts (needs Postgres: DATABASE_
       const contacts = contactsWith(provider);
       await includeEnrichedContacts(20);
       const first = contacts.find(marie, applicationId);
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      // The first search holds the company once it has asked the provider.
+      await expect.poll(() => searches.length).toBe(1);
 
       const second = await contacts.find(paul, AT_ACME);
       const meanwhile = await contacts.get(paul, paulsApplicationId);
@@ -702,7 +703,7 @@ describe.skipIf(!connectionString)("Enriched Contacts (needs Postgres: DATABASE_
     await migrateEnrichedContacts(t.database);
     const contacts = contactsWith(fakeProvider().provider);
 
-    const rows =(await t.database.query(`SELECT company_key, provider_person_id, emails, retrieved_at, last_reached_at FROM company_contact ORDER BY provider_person_id`)).rows;
+    const rows = (await t.database.query(`SELECT company_key, provider_person_id, emails, retrieved_at, last_reached_at FROM company_contact ORDER BY provider_person_id`)).rows;
     expect(rows).toEqual([
       { company_key: "name:acme industrie", provider_person_id: "p-claire", emails: ["claire.martin@acme-industrie.fr"], retrieved_at: new Date("2026-09-20T11:00:00Z"), last_reached_at: new Date("2026-09-20T11:00:00Z") },
       { company_key: "name:acme industrie", provider_person_id: "p-hugo", emails: [], retrieved_at: null, last_reached_at: null },

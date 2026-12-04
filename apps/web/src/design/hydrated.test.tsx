@@ -86,7 +86,7 @@ describe("controls that only act once the page is hydrated", () => {
       dismissedAt: state === "dismissed" ? "2026-11-05T09:00:00.000Z" : null,
       laterUntil: null,
     });
-    const box = <OfferBox box={{ today: "2026-11-05", toHandle: 1, entries: [line("a", "to_handle"), line("b", "dismissed")] }} />;
+    const box = <OfferBox box={{ today: "2026-11-05", toHandle: 1, entries: [line("a", "to_handle"), line("b", "dismissed")], toCapture: [] }} />;
     const decisions = ["Suivre", "Écarter", "Plus tard", "Revenir sur ce choix"];
     const decisionButtons = (root: ParentNode) => [...root.querySelectorAll("button")].filter((button) => decisions.includes(button.textContent ?? ""));
 

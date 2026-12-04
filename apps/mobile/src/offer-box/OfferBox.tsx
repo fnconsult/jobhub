@@ -1,8 +1,8 @@
-import { importanceTier, offerBoxView, postingAge, type OfferBoxDay } from "@jobhub/shared";
-import type { OfferBoxEntryRead, OfferBoxResponse } from "@jobhub/shared/reads";
+import { importanceTier, isToCapture, offerBoxView, postingAge, type OfferBoxDay, type OfferBoxItem } from "@jobhub/shared";
+import type { OfferBoxEntryRead, OfferBoxResponse, OfferBoxToCaptureRead } from "@jobhub/shared/reads";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Animated, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
+import { Animated, Linking, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import { useOfferBox, useOfferBoxOffer } from "../api/reads";
 import { FoundJobOfferPane } from "../job-searches/FoundJobOffer";
 import { openPostingAction, shareLinkAction } from "../navigation/links";
@@ -28,7 +28,9 @@ import { OfferBoxHeader, useOfferBoxFilter } from "./filter";
  * tier of « Précédemment » with two entries or more offers « Tout écarter (n) » (`POST /api/offer-box/dismissals`, those
  * the source chip shows, without a reason; a notice with « Annuler », its `DELETE`). Folded at the foot: « Plus tard »
  * (each « revient lundi n »), « Expirées sans décision » (out of the count, « Écarter » only) and « Écartées », each with
- * « Revenir sur ce choix » (`DELETE`). An entry opens in the Work Pane; its context menu opens its posting or shares its web address. It leads
+ * « Revenir sur ce choix » (`DELETE`). An entry opens in the Work Pane; its context menu opens its posting or shares its web address. An « À
+ * capturer » entry (ADR-0124) says so, with no Match Score, in « Peu adaptées »: « Ouvrir pour capturer » opens its link in
+ * the browser and its line reminds « Partager vers Jobbbox » (Share capture), with « Écarter » and « Plus tard ». It leads
  * the page: the menu's Coach Conversation follows it, its box at the foot (JobSearchesMenu, variant B of ADR-0090).
  */
 export function OfferBox() {
@@ -73,7 +75,7 @@ export function OfferBoxList({ box, decisions }: { box: OfferBoxResponse; decisi
           <OfferBoxHeader view={view} filter={filter} onChoose={setFilter} />
         )}
         {notice}
-        {box.entries.length === 0 ? (
+        {box.entries.length === 0 && box.toCapture.length === 0 ? (
           <View style={{ gap: space[1] }}>
             <AppText weight="semiBold">{t("offerBox.empty")}</AppText>
             <AppText tone="secondary">{t("offerBox.emptyText")}</AppText>
@@ -129,7 +131,7 @@ function useLaidOutAt(parent: number | null): [number | null, (event: LayoutChan
 }
 
 /** « Plus tard », « Expirées sans décision » or « Écartées »: folded at the foot of the box, absent when empty. */
-function Folded({ summary, hint, entries, today, decisions }: { summary: string; hint: string; entries: OfferBoxEntryRead[]; today: string; decisions: OfferBoxDecisions }) {
+function Folded({ summary, hint, entries, today, decisions }: { summary: string; hint: string; entries: OfferBoxItem[]; today: string; decisions: OfferBoxDecisions }) {
   const [open, setOpen] = useState(false);
   if (entries.length === 0) return null;
   return (
@@ -151,7 +153,7 @@ function Folded({ summary, hint, entries, today, decisions }: { summary: string;
 const DISMISS_ALL_FROM = 2;
 
 /** « Tout écarter (n) » on a tier of « Précédemment » (#817), its failure said under it. */
-function DismissAll({ entries, tierName, decisions }: { entries: OfferBoxEntryRead[]; tierName: string; decisions: OfferBoxDecisions }) {
+function DismissAll({ entries, tierName, decisions }: { entries: OfferBoxItem[]; tierName: string; decisions: OfferBoxDecisions }) {
   const { t } = useTranslation();
   const [working, setWorking] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -329,11 +331,58 @@ export function pinRange(top: number, height: number, rowHeight: number): [numbe
   return rowHeight > 0 && travel > 0 ? [top, top + travel] : null;
 }
 
+/** One Offer box entry: a Job Offer's (JobOfferLine), or an « À capturer » link's (ToCaptureLine). */
+function Line({ entry, today, showDay, decisions }: { entry: OfferBoxItem; today: string; showDay: boolean; decisions: OfferBoxDecisions }) {
+  return isToCapture(entry) ? <ToCaptureLine entry={entry} showDay={showDay} decisions={decisions} /> : <JobOfferLine entry={entry} today={today} showDay={showDay} decisions={decisions} />;
+}
+
 /**
- * One Offer box entry: its row (opened in the Work Pane, its context menu), its facts, where it stands and what can be
+ * An « À capturer » entry (ADR-0124): « À capturer », its link's title, the sender's domain and the day its email was read,
+ * no Match Score, « Email » and « Non classée », and how to capture it from the app (Share capture, « Partager vers
+ * Jobbbox »); « Ouvrir pour capturer » opens its link in the browser, then « Écarter » and « Plus tard » (OfferDecision,
+ * never « Suivre »).
+ */
+function ToCaptureLine({ entry, showDay, decisions }: { entry: OfferBoxToCaptureRead; showDay: boolean; decisions: OfferBoxDecisions }) {
+  const { t, i18n } = useTranslation();
+  const { colors } = useTheme();
+  const [openFailed, setOpenFailed] = useState(false);
+  const receivedOn = parisDate(`${entry.arrivalDay}T12:00:00Z`, i18n.language);
+  const tags = [showDay ? t("offerBox.arrivedOn", { date: receivedOn }) : null, ...entry.sources.map(({ source }) => t(`offerBox.sources.${source}`)), t("offerBox.unsorted")].filter(Boolean);
+  const open = () => {
+    setOpenFailed(false);
+    void Linking.openURL(entry.link).catch(() => setOpenFailed(true));
+  };
+  const undecided = entry.state !== "dismissed";
+  return (
+    <View aria-label={entry.title} style={{ gap: space[1], padding: space[2], borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background }}>
+      <CappedTextScale scale={ROW_MAX_SCALE}>
+        <AppText weight="semiBold">{entry.title}</AppText>
+        <AppText weight="semiBold" tone="warn">
+          {t("offerBox.toCapture")}
+        </AppText>
+        <AppText tone="secondary">{t("offerBox.noScore")}</AppText>
+        <AppText tone="secondary">{t("offerBox.toCaptureFrom", { domain: entry.senderDomain, date: receivedOn })}</AppText>
+        <AppText variant="meta" tone="secondary">
+          {tags.join(" · ")}
+        </AppText>
+        {undecided ? <AppText tone="secondary">{t("offerBox.toCaptureShareHint")}</AppText> : null}
+      </CappedTextScale>
+      {undecided ? (
+        <View style={{ alignSelf: "flex-start" }}>
+          <Control label={t("offerBox.openToCapture")} accessibleName={t("offerBox.openToCaptureLabel", { title: entry.title })} look="primary" onPress={open} />
+        </View>
+      ) : null}
+      {openFailed ? <AppText tone="danger">{t("offerBox.openToCaptureError")}</AppText> : null}
+      <OfferDecision entry={entry} decisions={decisions} canFollow={false} offerLater />
+    </View>
+  );
+}
+
+/**
+ * One Job Offer's entry: its row (opened in the Work Pane, its context menu), its facts, where it stands and what can be
  * decided (OfferDecision).
  */
-function Line({ entry, today, showDay, decisions }: { entry: OfferBoxEntryRead; today: string; showDay: boolean; decisions: OfferBoxDecisions }) {
+function JobOfferLine({ entry, today, showDay, decisions }: { entry: OfferBoxEntryRead; today: string; showDay: boolean; decisions: OfferBoxDecisions }) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const workPane = useWorkPane();

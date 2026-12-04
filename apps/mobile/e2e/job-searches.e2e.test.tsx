@@ -220,7 +220,7 @@ describe("the Boîte de réception by a deep link (#1231, ADR-0124)", () => {
   });
 
   it("`/recherches?source=email` opens the Boîte on the « Email » chip, titled « Boîte de réception »", async () => {
-    mockWeb.app.has(EMAIL, { profiles: [PROFILE], offerBox: { today: "2026-11-05", toHandle: 2, entries: [entry("e", "email"), entry("s", "job_search")] } });
+    mockWeb.app.has(EMAIL, { profiles: [PROFILE], offerBox: { today: "2026-11-05", toHandle: 2, entries: [entry("e", "email"), entry("s", "job_search")], toCapture: [] } });
     await signedIn();
     await openApp("/recherches?source=email");
 

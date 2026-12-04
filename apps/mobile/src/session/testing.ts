@@ -22,7 +22,7 @@ import { fakeWebView, type WebViewCookie } from "../testing-device";
 import type { AuthBrowser, DevicePasskeys, SessionStorage, WebViewCookies } from "./app-session";
 
 const NO_AGENDA: AgendaResponse = { toSchedule: [], days: [] };
-const NO_OFFER_BOX: OfferBoxResponse = { today: "2026-11-05", toHandle: 0, entries: [] };
+const NO_OFFER_BOX: OfferBoxResponse = { today: "2026-11-05", toHandle: 0, entries: [], toCapture: [] };
 
 export const TEST_BASE_URL = "https://staging.jobbbox.ai";
 /** The reads of the account's own the fake answers with its writes (#689), not with the Candidate's data (#695). */

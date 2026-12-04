@@ -780,6 +780,7 @@ describe("Jobbbox app, on an iPad with a pointer", () => {
             laterUntil: null,
           },
         ],
+        toCapture: [],
       },
       offerBoxOffers: {
         e1: {
@@ -961,7 +962,7 @@ describe("Jobbbox app, the home page and the menus as their conversations (#690)
       dismissedAt: null,
       laterUntil: null,
     };
-    mockWeb.app.has(EMAIL, { offerBox: { today: "2026-11-05", toHandle: 1, entries: [entry] } });
+    mockWeb.app.has(EMAIL, { offerBox: { today: "2026-11-05", toHandle: 1, entries: [entry], toCapture: [] } });
     try {
       await launch("/recherches");
       const user = userEvent.setup();

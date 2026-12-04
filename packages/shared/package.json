@@ -19,7 +19,8 @@
     "./coaching-meeting": "./src/coaching-meeting.ts",
     "./coaching-offers": "./src/coaching-offers.ts",
     "./coaching-profiles": "./src/coaching-profiles.ts",
-    "./profile-summary": "./src/profile-summary.ts"
+    "./profile-summary": "./src/profile-summary.ts",
+    "./today": "./src/today.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

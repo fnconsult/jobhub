@@ -14,7 +14,7 @@ import { radius, space, useTheme } from "../theme/theme";
 import { AppText, CappedTextScale, ROW_MAX_SCALE } from "../ui/AppText";
 import { ObjectRow } from "../ui/ObjectRow";
 import { SessionWebPage } from "../web-pages/WebPageScreen";
-import { todayLines, type TodayLine } from "./today";
+import { todayLines, type TodayLine } from "@jobhub/shared/today";
 
 /** The web's page creating a Profile: its Onboarding Questionnaire for a Candidate with no CV to send (#979). */
 const NEW_PROFILE_ON_WEB = "/profils/nouveau";

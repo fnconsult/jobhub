@@ -248,7 +248,7 @@ for (const [name, size] of [["computer", COMPUTER], ["phone", PHONE]] as const) 
     const send = page.getByRole("button", { name: fr.coachPanel.send, exact: true });
     expect(oneLine).toBe(await heightOf(send));
     // Never a line under the text, empty or not (#1249); the targets at least 44px.
-    const actions = await expectActionsOnTheRow(page, box, [page.getByRole("button", { name: fr.conversationFirst.welcomeOpen }), send]);
+    const actions = await expectActionsOnTheRow(page, box, [box.locator("xpath=..").getByRole("button", { name: fr.conversationFirst.welcomeOpen }), send]);
     for (const target of actions) expect(Math.round(Math.min(target.width, target.height))).toBeGreaterThanOrEqual(TARGET);
     await checkOtherComposerGrowth(box, oneLine);
     await box.fill("Marie Dupont");

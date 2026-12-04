@@ -3075,8 +3075,14 @@ html[data-sidebar="closed"] .sidebar-docked {
   flex-wrap: nowrap;
 }
 
+/* The brand keeps its own width, as before; it only gives way when the row is too narrow. */
+.sidebar-drawer .sidebar-head .brand {
+  flex: 0 1 auto;
+}
+
 .sidebar-head .sidebar-close {
   flex: none;
+  margin-left: auto;
   width: max(44px, 2.75rem);
   min-height: max(44px, 2.75rem);
   padding: 0;

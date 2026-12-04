@@ -99,9 +99,11 @@ describe("« Fermer le menu » in the web Sidebar's drawer, on the logo's row (#
 
   it("never gets a row of its own: the drawer's head does not wrap, the logo giving way", () => {
     expect(value(declarations(".sidebar-drawer .sidebar-head"), "flex-wrap")).toBe("nowrap");
-    // The logo's own rule (flex: 1, min-width: 0) holds in the drawer: nothing there sets it back to its full width.
-    expect(value(declarations(".sidebar-drawer .sidebar-head .brand"), "flex")).toBeNull();
+    // The logo keeps its own width, as before, and shrinks (min-width: 0, its own rule) rather than push the ✕ under it.
+    expect(value(declarations(".sidebar-drawer .sidebar-head .brand"), "flex")).toBe("0 1 auto");
+    expect(value(declarations(".sidebar .brand"), "min-width")).toBe("0");
     expect(value(declarations(".sidebar-head .sidebar-close"), "flex")).toBe("none");
+    expect(value(declarations(".sidebar-head .sidebar-close"), "margin-left")).toBe("auto");
   });
 
   it("is a target of 44px at least, both ways", () => {

@@ -280,8 +280,11 @@ function jobOfferFrom(row: JobOfferRow): JobOffer {
 /** Query parameters that track where the visitor came from, not which posting it is. */
 const TRACKING = /^(utm_.*|fbclid|gclid|msclkid|mc_[a-z]+|ref|refid|trk|trackingid|origin|from|src|source)$/i;
 
-/** The posting's URL without scheme, "www.", fragment, trailing slash or tracking parameters. */
-function urlKey(url: string): string {
+/**
+ * The posting's URL without scheme, "www.", fragment, trailing slash or tracking parameters: what tells postings apart
+ * (`job_offer.url_key`), and what ties an « À capturer » link to the Job Offer later captured from it (ADR-0124).
+ */
+export function urlKey(url: string): string {
   const parsed = new URL(url);
   const params = [...parsed.searchParams].filter(([name]) => !TRACKING.test(name)).sort(([a], [b]) => a.localeCompare(b));
   const query = new URLSearchParams(params).toString();

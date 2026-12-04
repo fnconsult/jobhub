@@ -13,9 +13,24 @@
  * Rules only, no AI: the Match Score is the one the read gives.
  */
 import { MAX_POSTING_AGE_DAYS } from "./posting-date";
-import { ARRIVAL_SOURCES, type ArrivalSource, type OfferBoxEntryRead, type OfferBoxResponse } from "./reads";
+import { ARRIVAL_SOURCES, type ArrivalSource, type OfferBoxEntryRead, type OfferBoxResponse, type OfferBoxToCaptureRead } from "./reads";
 
 export { ARRIVAL_SOURCES, type ArrivalSource } from "./reads";
+
+/**
+ * One entry as the view lays it out: a Job Offer's, or an « À capturer » link's (ADR-0124), which has no Job Offer, no
+ * Profile and no Match Score.
+ */
+export type OfferBoxItem = OfferBoxEntryRead | OfferBoxToCaptureRead;
+
+/** Whether an entry is an « À capturer » link's (ADR-0124). */
+export const isToCapture = (entry: OfferBoxItem): entry is OfferBoxToCaptureRead => "kind" in entry && entry.kind === "to_capture";
+
+/** What an entry is called: its Job Offer's title, or its link's. */
+export const entryTitle = (entry: OfferBoxItem): string => (isToCapture(entry) ? entry.title : entry.jobOffer.title);
+
+/** An entry's Match Score: none for an « À capturer » link. */
+const scoreOf = (entry: OfferBoxItem): number | null => (isToCapture(entry) ? null : entry.matchScore);
 
 /** « À ne pas manquer » (80 and more), « À regarder » (60 to 79), « Peu adaptées » (under 60, or not computable). */
 export const IMPORTANCE_TIERS = ["not_to_miss", "to_look_at", "less_suited"] as const;
@@ -115,13 +130,13 @@ export function postingAge({ postedAt, firstArrivalAt }: { postedAt: string | nu
 /** The entries of one Importance tier, the most recent first Arrival first. */
 export interface OfferBoxTier {
   tier: ImportanceTier;
-  entries: OfferBoxEntryRead[];
+  entries: OfferBoxItem[];
 }
 
 /** « Aujourd'hui » or « Précédemment »: its entries à traiter by tier (empty tiers left out), and those already suivies. */
 export interface OfferBoxDay {
   tiers: OfferBoxTier[];
-  followed: OfferBoxEntryRead[];
+  followed: OfferBoxItem[];
 }
 
 export interface OfferBoxView {
@@ -138,34 +153,38 @@ export interface OfferBoxView {
   /** « Précédemment »: each tier's entries are what its « Tout écarter (n) » écarte. */
   earlier: OfferBoxDay;
   /** « Plus tard », folded (#817): out of the days until their Monday, still à traiter; the soonest back first. */
-  later: OfferBoxEntryRead[];
+  later: OfferBoxItem[];
   /** « Expirées sans décision », folded (#817): out of the count, the most recent first Arrival first. */
-  expired: OfferBoxEntryRead[];
+  expired: OfferBoxItem[];
   /** « Écartées », folded at the foot (#816): those the read gives (the last 30 days'), the latest écartée first. */
-  dismissed: OfferBoxEntryRead[];
+  dismissed: OfferBoxItem[];
 }
 
-const newestFirst = (a: OfferBoxEntryRead, b: OfferBoxEntryRead) => Date.parse(b.firstArrivalAt) - Date.parse(a.firstArrivalAt);
+const newestFirst = (a: OfferBoxItem, b: OfferBoxItem) => Date.parse(b.firstArrivalAt) - Date.parse(a.firstArrivalAt);
 
-function dayOf(entries: OfferBoxEntryRead[]): OfferBoxDay {
+function dayOf(entries: OfferBoxItem[]): OfferBoxDay {
   const toHandle = entries.filter((entry) => entry.state === "to_handle").sort(newestFirst);
   return {
-    tiers: IMPORTANCE_TIERS.map((tier) => ({ tier, entries: toHandle.filter((entry) => importanceTier(entry.matchScore) === tier) })).filter((tier) => tier.entries.length > 0),
+    tiers: IMPORTANCE_TIERS.map((tier) => ({ tier, entries: toHandle.filter((entry) => importanceTier(scoreOf(entry)) === tier) })).filter((tier) => tier.entries.length > 0),
     followed: entries.filter((entry) => entry.state === "followed").sort(newestFirst),
   };
 }
 
-/** The Offer box as the page and the app show it, filtered by a source chip (« Toutes » by default). */
+/**
+ * The Offer box as the page and the app show it, filtered by a source chip (« Toutes » by default): its Job Offers' entries
+ * and its « À capturer » ones together.
+ */
 export function offerBoxView(box: OfferBoxResponse, filter: OfferBoxFilter = "all"): OfferBoxView {
-  const toHandle = box.entries.filter((entry) => entry.state === "to_handle" || entry.state === "later");
-  const cameBy = (source: ArrivalSource) => (entry: OfferBoxEntryRead) => entry.sources.some((arrival) => arrival.source === source);
-  const shown = filter === "all" ? box.entries : box.entries.filter(cameBy(filter));
+  const all: OfferBoxItem[] = [...box.entries, ...(box.toCapture ?? [])];
+  const toHandle = all.filter((entry) => entry.state === "to_handle" || entry.state === "later");
+  const cameBy = (source: ArrivalSource) => (entry: OfferBoxItem) => entry.sources.some((arrival) => arrival.source === source);
+  const shown = filter === "all" ? all : all.filter(cameBy(filter));
   // Back from « Plus tard » on its Monday, an entry is under « Aujourd'hui » that day.
-  const isToday = (entry: OfferBoxEntryRead) => entry.arrivalDay === box.today || (entry.state === "to_handle" && entry.laterUntil !== null && parisDay(entry.laterUntil) === box.today);
+  const isToday = (entry: OfferBoxItem) => entry.arrivalDay === box.today || (entry.state === "to_handle" && entry.laterUntil !== null && parisDay(entry.laterUntil) === box.today);
   return {
     toHandle: toHandle.length,
-    treated: box.entries.filter((entry) => entry.state === "followed" || entry.state === "dismissed").length,
-    arrivedToday: box.entries.filter((entry) => entry.arrivalDay === box.today).length,
+    treated: all.filter((entry) => entry.state === "followed" || entry.state === "dismissed").length,
+    arrivedToday: all.filter((entry) => entry.arrivalDay === box.today).length,
     chips: [{ source: "all", toHandle: toHandle.length }, ...ARRIVAL_SOURCES.map((source) => ({ source, toHandle: toHandle.filter(cameBy(source)).length }))],
     today: dayOf(shown.filter(isToday)),
     earlier: dayOf(shown.filter((entry) => !isToday(entry))),

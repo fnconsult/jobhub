@@ -17,7 +17,8 @@ export async function FoundOffersPanel({ candidateId, of, results }: { candidate
   });
   if (!box) return null;
   const found = new Map(results.map((result) => [result.href.slice(result.href.lastIndexOf("/") + 1), result]));
-  const contents = { ...box, entries: box.entries.filter((entry) => found.has(entry.jobOffer.id)) };
+  // Only its Job Offers' entries: an « À capturer » link (ADR-0124) is no Job Search's or Job Digest's.
+  const contents = { ...box, entries: box.entries.filter((entry) => found.has(entry.jobOffer.id)), toCapture: [] };
   const shown = new Set(contents.entries.map((entry) => entry.jobOffer.id));
   const rest = [...found].filter(([jobOfferId]) => !shown.has(jobOfferId)).map(([, result]) => result);
   return (

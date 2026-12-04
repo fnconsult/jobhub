@@ -64,7 +64,15 @@ _Avoid_: Home page (for the Visitor's), marketing site, splash page
 
 **Logo**:
 « La boîte qui répond » (ADR-0105): a letterbox in the shape of a speech bubble, the offer in its slot and three dots for the coach answering, beside the name « Jobbbox » in text. On every surface where Jobbbox presents itself (ADR-0105, ADR-0108): the Sidebar, the sign-in and error pages, the emails, the extension, the app and its store listings. Drawn in two forms from `@jobhub/shared/logo`: the `symbol` and, below 40 px, the flat `small` form. The beta extension's mark carries an orange β. Its files live in the public path `/brand`, untracked and open during the second sign-in step and during maintenance. The theme colour of the web manifest is the accent.
-_Avoid_: Icon (that is a Lucide icon), the « J » (AI Activity's provenance mark)
+_Avoid_: Icon (that is a Lucide icon), the « J » (AI Activity's provenance mark), Entity Logo (an external entity's)
+
+**Entity Logo**:
+The logo of an external entity (a company, a job board or source site, a Tool's provider) shown beside its name, never alone (ADR-0126): `EntityLogo` in the Design System, on a light tile in both themes, decorative for screen readers since the name is beside it. Jobbbox serves it from its own address (`/logos/e/…`), from the logo store its worker filled by reading the entity's Official domain (its `apple-touch-icon`, web manifest or favicon, re-encoded to PNG); the Candidate's browser, the app and the extension never reach a third party for one, and a page view never makes Jobbbox fetch one. With no logo stored, it shows a **Monogram**: the name's initials on a Design System colour. A vendor's logo shows on the Candidate's surfaces only where its brand guidelines or a written permission allow it (`logoOnCandidateSurfaces` in the Tool catalogue); the Back Office shows every Tool's. Never in emails, never for the employers of a Master CV (their Monogram only), never on the Recipient list.
+_Avoid_: Favicon (for what is shown), brand icon, avatar
+
+**Official domain**:
+The domain an Entity Logo is read from: for a company, from its shared Company Dossier's website, its own Careers site or a job board feed's company URL, in that order, or set by an Administrator, never guessed from its name; for a site, the domain it is named by (`www.` removed; a shared sending platform has none); for a Tool, `officialDomain` in the catalogue.
+_Avoid_: Website (alone), company URL
 
 **Visitor**:
 A person reading Jobbbox's public site without being signed in: the Help Centre, the legal texts, Nouveautés. Leaves no CV and no Job Offer. The role follows the surface and the sign-in, not the person: the same person is a Guest in the extension and a Visitor on the site, and a signed-out Candidate is a Visitor.

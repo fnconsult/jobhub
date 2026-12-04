@@ -1,6 +1,6 @@
 # An external entity shows its logo, served by Jobbbox from its own site, or a monogram
 
-Status: proposed (draft, 2026-12-04). The product owner's decisions Q1 to Q5 below are pending; the defaults recorded here are the agent's recommendations. Amends the research of #318 (§7 « Logos », §9 « Favicons from third parties ») and the rule on `Tool.logo` in `packages/shared/src/tools.ts`. ADR-0064 is unchanged: the Recipient list stays text.
+Status: proposed (draft, 2026-12-04; tracking issue #1273, tickets #1261–#1271, « Légal : » #1272). The product owner's decisions Q1 to Q5 below are pending; the defaults recorded here are the agent's recommendations. Amends the research of #318 (§7 « Logos », §9 « Favicons from third parties ») and the rule on `Tool.logo` in `packages/shared/src/tools.ts`. ADR-0064 is unchanged: the Recipient list stays text.
 
 The product owner asked (2026-12-04): « Rajoute le logo de toute entité externe à Jobbbox (entreprises, LLM, prestataire API, les job boards, etc.) ». Wherever the web app, the Jobbbox app, the extension or the Back Office names an external entity, its logo should sit beside the name.
 

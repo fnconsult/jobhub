@@ -914,18 +914,31 @@ textarea.input {
   justify-content: space-between;
 }
 
-/* The conversation's message box (#933): one line to start with, the height of « Envoyer au coach », its text centred in
-   it; it grows with the text (`field-sizing: content`, useAutoGrow where a browser lacks it) up to 8 lines, then scrolls
-   inside. Where its column has room, the « Coach IA » badge and Send stand on its row, at its right: the box is one line
-   on a computer, and the text wraps beside them. A narrower column (a phone) keeps them on the row under the text, so the
-   text keeps a writable width. */
+/* The conversation's message box (#933): one line to start with, the height of Send, its text centred in it; it grows
+   with the text (`field-sizing: content`, useAutoGrow where a browser lacks it) up to 8 lines, then scrolls inside. The
+   « Coach IA » badge and Send stand on its row, at its right, at every width: never a line under the text (#1249, the
+   product owner's decision of 2026-12-04), so the box is one line, and the text wraps beside them. `--composer-target`
+   is their size as icons: the Candidate's 44px target; the Back Office keeps its denser design-system controls. */
 .coach-panel-form-inline {
   container: message-box / inline-size;
 }
 
+.coach-panel-composer-inline {
+  --composer-target: var(--control-height);
+  flex-direction: row;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+
+.coach-panel .coach-panel-composer-inline {
+  --composer-target: var(--size-control);
+}
+
 .coach-panel-composer-inline textarea {
-  --message-box-padding: max(var(--space-1), (var(--control-height) - 1lh) / 2);
+  --message-box-padding: max(var(--space-1), (var(--composer-target) - 1lh) / 2);
+  flex: 1;
   box-sizing: border-box;
+  min-width: 0;
   min-height: calc(1lh + 2 * var(--message-box-padding));
   max-height: calc(8lh + 2 * var(--message-box-padding));
   padding-block: var(--message-box-padding);
@@ -933,96 +946,104 @@ textarea.input {
   scrollbar-width: thin;
 }
 
-/* The Back Office keeps its denser design-system controls. */
-.coach-panel .coach-panel-composer-inline textarea {
-  --message-box-padding: max(var(--space-1), (var(--size-control) - 1lh) / 2);
+.coach-panel-composer-inline .coach-panel-composer-actions {
+  flex: none;
 }
 
-@container message-box (width >= 32rem) {
-  .coach-panel-composer-inline {
-    flex-direction: row;
-    gap: var(--space-2);
-    align-items: flex-end;
-  }
-
-  .coach-panel-composer-inline textarea {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .coach-panel-composer-inline .coach-panel-composer-actions {
-    flex: none;
-  }
-}
-
-/* Once the Candidate writes (`data-writing`), the badge and Send shrink to their icons, side by side at the right: the
-   badge to « IA », Send to the Enter key (an exception to ADR-0009, in its amendment of #933). Their words stay in
-   the page for screen readers, and show on the keyboard's focus at once, or once the pointer has rested on one for 2
-   seconds (useDwellReveal, `data-revealed`): the action then floats over the text, anchored at its right, without
-   moving it. Emptied (sent), the box shows them in words again. */
+/* The badge and Send shrink to their icons, side by side at the right: on a narrow column (under 32rem: a phone, a
+   tablet, a narrow window) always (#1249), on a wider one once the Candidate writes (`data-writing`). The badge to « IA »,
+   Send to the Enter key (an exception to ADR-0009, in its amendments of #933 and #1249). Their words stay in the page
+   for screen readers, and show on the keyboard's focus at once, or once the pointer has rested on one for 2 seconds
+   (useDwellReveal, `data-revealed`): the action then floats over the text, anchored at its right, without moving it. On
+   a wide column, emptied (sent), the box shows them in words again. While « Arrêter » shows, both keep their words.
+   Shrunk, the actions are two icons wide and a query container, `composer-icons`, which the badge and Send read: one
+   set of rules for both reasons to shrink. */
 .coach-panel-composer-inline :is(.composer-send .icon, .composer-short) {
   display: none;
 }
 
-/* Writing, the badge says « IA » (« AI »): the AI disclosure stays in words (AI Act art. 50(1)). */
-.coach-panel-composer-inline[data-writing] .coach-panel-badge:not([data-revealed]) .composer-short {
-  display: inline;
-  font-weight: 600;
-}
-
 .coach-panel-composer-inline[data-writing] .coach-panel-composer-actions {
+  container: composer-icons / inline-size;
   position: relative;
-  flex: none;
-  align-self: flex-end;
-  width: calc(2 * var(--control-height) + var(--space-2));
-  height: var(--control-height);
+  width: calc(2 * var(--composer-target) + var(--space-2));
+  height: var(--composer-target);
 }
 
-.coach-panel-composer-inline[data-writing] :is(.coach-panel-badge, .composer-send) {
-  position: absolute;
-  bottom: 0;
-  justify-content: center;
-  width: var(--control-height);
-  min-width: 0;
-  height: var(--control-height);
-  min-height: var(--control-height);
-  padding: 0;
+@container message-box (width < 32rem) {
+  .coach-panel-composer-inline .coach-panel-composer-actions:has(> .composer-send) {
+    container: composer-icons / inline-size;
+    position: relative;
+    width: calc(2 * var(--composer-target) + var(--space-2));
+    height: var(--composer-target);
+  }
 }
 
-.coach-panel-composer-inline[data-writing] .composer-send {
-  right: 0;
+@container composer-icons (width > 0) {
+  /* Shrunk, the badge says « IA » (« AI »): the AI disclosure stays in words (AI Act art. 50(1)). */
+  .coach-panel-composer-inline .coach-panel-badge:not([data-revealed]) .composer-short {
+    display: inline;
+    font-weight: 600;
+  }
+
+  .coach-panel-composer-inline .coach-panel-composer-actions :is(.coach-panel-badge, .composer-send) {
+    position: absolute;
+    bottom: 0;
+    justify-content: center;
+    width: var(--composer-target);
+    min-width: 0;
+    height: var(--composer-target);
+    min-height: var(--composer-target);
+    padding: 0;
+  }
+
+  .coach-panel-composer-inline .coach-panel-composer-actions .composer-send {
+    right: 0;
+  }
+
+  .coach-panel-composer-inline .coach-panel-composer-actions .coach-panel-badge {
+    right: calc(var(--composer-target) + var(--space-2));
+  }
+
+  .coach-panel-composer-inline .coach-panel-composer-actions .composer-send .icon {
+    display: block;
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .coach-panel-composer-inline .coach-panel-composer-actions :is(.coach-panel-badge, .composer-send):not([data-revealed]) .composer-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .coach-panel-composer-inline .coach-panel-composer-actions :is(.coach-panel-badge, .composer-send)[data-revealed] {
+    z-index: 3;
+    gap: var(--space-2);
+    width: max-content;
+    padding: 0 var(--space-4);
+    box-shadow: var(--shadow-pop);
+  }
 }
 
-.coach-panel-composer-inline[data-writing] .coach-panel-badge {
-  right: calc(var(--control-height) + var(--space-2));
-}
-
-.coach-panel-composer-inline[data-writing] .composer-send .icon {
-  display: block;
-  width: 1.25rem;
-  height: 1.25rem;
-}
-
-.coach-panel-composer-inline[data-writing] :is(.coach-panel-badge, .composer-send):not([data-revealed]) .composer-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.coach-panel-composer-inline[data-writing] :is(.coach-panel-badge, .composer-send)[data-revealed] {
-  z-index: 3;
+/* The Back Office Assistant's context line, and « En savoir plus » beside it (#338, #1249): « IA dans Jobbbox ». */
+.coach-panel-context-row {
+  display: flex;
   gap: var(--space-2);
-  width: max-content;
-  padding: 0 var(--space-4);
-  box-shadow: var(--shadow-pop);
+  align-items: flex-start;
 }
 
-/* « En savoir plus » beside the AI badge (#338): « IA dans Jobbbox ». */
+.coach-panel-context-row .coach-panel-context {
+  flex: 1;
+}
+
 .coach-panel-learn-more {
-  margin-right: auto;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--control-height);
   color: var(--color-accent);
 }
 

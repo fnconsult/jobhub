@@ -18,6 +18,7 @@
     "./follow-ups/env": "./src/follow-ups/env.ts",
     "./job-digests": "./src/job-digests/index.ts",
     "./offer-box": "./src/offer-box/index.ts",
+    "./enriched-contacts": "./src/enriched-contacts/index.ts",
     "./applications": "./src/applications/index.ts",
     "./appointment-reminders": "./src/appointment-reminders/index.ts",
     "./push-notifications": "./src/push-notifications/index.ts",
@@ -99,6 +100,7 @@
     "db:backfill-consumption": "tsx --env-file-if-exists=../../.env scripts/backfill-consumption.ts",
     "db:retitle-job-offers": "tsx --env-file-if-exists=../../.env scripts/retitle-job-offers.ts",
     "db:purge-linkedin-job-offers": "tsx --env-file-if-exists=../../.env scripts/purge-linkedin-job-offers.ts",
+    "db:contact-person-request": "tsx --env-file-if-exists=../../.env scripts/contact-person-request.ts",
     "wf:record": "tsx --env-file-if-exists=../../.env scripts/record-agent-run.ts",
     "edge-pages": "tsx scripts/edge-pages.ts"
   },

@@ -419,9 +419,20 @@ test.describe("An Application's Exchanges: tied by rules, shown in « Échanges 
       sender: expect.stringContaining("jane.recruiter.perso@gmail.com"),
     });
 
+    // An Enriched Contact the Candidate revealed at the Application's employer, kept by company (ADR-0122, #1219).
+    const companyKey = `name:exchanges-contact-${Date.now()}`;
+    await query(`INSERT INTO company (company_key, name) VALUES ($1, 'Exchanges Contact')`, [companyKey]);
     await query(
-      `INSERT INTO enriched_contact (application_id, provider, provider_person_id, name, emails, found_at) VALUES ($1, 'apollo', 'p-1', 'Paul Contact', ARRAY['paul.contact@gmail.com'], now()) RETURNING id`,
-      [applicationId],
+      `INSERT INTO company_dossier (application_id, company_key) VALUES ($1, $2) ON CONFLICT (application_id) DO UPDATE SET company_key = EXCLUDED.company_key`,
+      [applicationId, companyKey],
+    );
+    await query(
+      `WITH contact AS (
+         INSERT INTO company_contact (company_key, provider, provider_person_id, name, found_name, emails, found_at, retrieved_at, last_reached_at)
+           VALUES ($2, 'apollo', 'p-1', 'Paul Contact', 'Paul C.', ARRAY['paul.contact@gmail.com'], now(), now(), now()) RETURNING id)
+       INSERT INTO candidate_contact (candidate_id, company_contact_id, found_at, revealed_at, name, emails, retrieved_at)
+         SELECT a.candidate_id, contact.id, now(), now(), 'Paul Contact', ARRAY['paul.contact@gmail.com'], now() FROM application a, contact WHERE a.id = $1`,
+      [applicationId, companyKey],
     );
     const fromContact = recruiterEmail(address, {
       from: "paul.contact@gmail.com",

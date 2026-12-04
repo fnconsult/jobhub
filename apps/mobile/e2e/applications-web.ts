@@ -71,7 +71,7 @@ export interface HeldApplication {
 }
 
 const NOT_BUILT: CompanyDossierResponse = { status: "not_built" };
-const NO_CONTACTS: EnrichedContactsResponse = { enabled: false, searchable: false, found: [], contacts: [] };
+const NO_CONTACTS: EnrichedContactsResponse = { enabled: false, searchable: false, shared: false, searching: false, found: [], contacts: [] };
 
 /** An Archived Application: at an end state, or on an archived Profile (apps/web/src/applications/list-view.ts). */
 const isArchived = ({ application, profileArchived }: HeldApplication) => (FINAL_APPLICATION_STATUSES as readonly ApplicationStatus[]).includes(application.status) || profileArchived === true;

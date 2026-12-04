@@ -78,7 +78,7 @@ test.describe("Enriched Contacts", () => {
 
     await found.getByRole("button", { name: t.revealFor.replace("{{name}}", "Claire Ma***n") }).click();
     const contacts = section.getByRole("group", { name: t.contactsTitle });
-    await expect(contacts.getByText("Claire Martin")).toBeVisible();
+    await expect(contacts.getByText("Claire Martin", { exact: true })).toBeVisible();
     await expect(contacts.getByRole("link", { name: "claire.martin@acme-industrie.example" })).toBeVisible();
     await expect(contacts.getByText(/Source : Apollo, coordonnées obtenues le \d+/)).toBeVisible();
 
@@ -113,7 +113,7 @@ test.describe("Enriched Contacts", () => {
     await expect(section.getByRole("alert").getByRole("link", { name: /Premium/ })).toBeVisible();
     await expect(section.getByRole("group", { name: t.foundTitle })).toHaveCount(0);
     const state = await (await page.request.get(`/api/applications/${id}/enriched-contacts`)).json();
-    expect(state).toEqual({ enabled: true, searchable: true, found: [], contacts: [] });
+    expect(state).toEqual({ enabled: true, searchable: true, shared: false, searching: false, found: [], contacts: [] });
   });
 
   test("without a Company Dossier there is nothing to look for yet", async ({ page }) => {

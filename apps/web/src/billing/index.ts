@@ -1339,6 +1339,17 @@ export function createBilling(config: BillingConfig) {
     },
 
     /**
+     * Whether the Candidate's Plan includes a weekly quota at all (a limit above zero, or unlimited), whatever is left
+     * of it this week: for what the Plan gives without counting (an Enriched Contact shown, ADR-0122). Records nothing.
+     */
+    async includes(candidateId: string, quota: WeeklyQuota): Promise<QuotaDecision> {
+      const plan = await planOf(candidateId);
+      const limit = (await quotasOf(plan))[quota];
+      if (limit !== null && limit <= 0) return refusal(plan, quota, limit);
+      return { allowed: true, remaining: null };
+    },
+
+    /**
      * Gives back one use recorded this week by `use` whose work could not be done, and takes it back from Consumption
      * in the same transaction (#799). Never below zero.
      */

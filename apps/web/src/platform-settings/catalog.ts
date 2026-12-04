@@ -120,6 +120,9 @@ export const PLATFORM_SETTINGS: readonly PlatformSetting[] = [
   { name: "CONTACT_ENRICHMENT_PROVIDER", group: "enriched_contacts", type: { kind: "choice", values: [NO_PROVIDER, ...CONTACT_PROVIDERS], lowerCase: true }, default: "" },
   // The code cannot tell whether the agreement exists: marking it signed is a deliberate, confirmed step.
   { name: "CONTACT_ENRICHMENT_DPA_SIGNED", group: "enriched_contacts", type: { kind: "boolean" }, default: "false", confirm: "true" },
+  // Contacts revealed by one Candidate shown to another with « Afficher » (ADR-0122, #1219): off until the providers'
+  // terms allow it and the Legal Review of #1217 is done; switching it on is a deliberate, confirmed step.
+  { name: "SHARED_ENRICHED_CONTACTS", group: "enriched_contacts", type: { kind: "boolean" }, default: "false", confirm: "true" },
   // The browser extension's Chrome Web Store page; empty: "coming soon".
   { name: "EXTENSION_STORE_URL", group: "extension", type: { kind: "url" }, default: "" },
   // The app's pages on the App Store and on Google Play, which the landing page links to (ADR-0105): empty, it shows no

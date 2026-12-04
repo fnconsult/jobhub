@@ -34,9 +34,6 @@ export interface TargetCompanyItem {
 
 type AddError = "invalid" | "exists" | "not_a_company";
 
-/** The Spontaneous Application's Section its Enriched Contacts are in. */
-const CONTACTS: ApplicationSection = "contacts";
-
 /** What the Section's « Rechercher des entreprises » needs (#1214): the Profile's Sectors, Subsectors and Domains, their version, its latest search. */
 export interface TargetCompanySearchProps {
   industries: IndustryValue;
@@ -248,7 +245,10 @@ export function TargetCompanies({ profileId, companies, search }: { profileId: s
                   <Link className="button" href={routes.targetCompanyDossier(profileId, company.id)} aria-describedby={titleId}>
                     {t("targetCompanies.openDossier")}
                   </Link>
-                  {toApplication(t("targetCompanies.findContacts"), CONTACTS)}
+                  {/* The company's « Contacts enrichis », in the Profile's Work Pane: no Application (ADR-0122, #1219). */}
+                  <Link className="button" href={routes.targetCompanyContacts(profileId, company.id)} aria-describedby={titleId}>
+                    {t("targetCompanies.findContacts")}
+                  </Link>
                   {toApplication(t(application ? "targetCompanies.seeApplication" : "targetCompanies.prepareApplication"), undefined, true)}
                   {confirming === company.id ? (
                     <span className="target-company-confirm" role="group" aria-label={t("targetCompanies.setAside")}>

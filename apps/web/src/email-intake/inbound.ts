@@ -70,7 +70,7 @@ const DAY_TIME_ZONE = "Europe/Paris";
  * What became of a Received offer email (CONTEXT.md): set aside on arrival, or awaiting reading until the worker's
  * reading (#445, reading.ts) finds offers (new or already there), « autre » (no precise offer), fails after its
  * last try (« échec »), or is set aside by a Guardrail (« écarté par un garde-fou », #446): the email Guardrail
- * blocked it, or its reading broke a fixed output rule; the Recherches d'offres page names it among the ignored emails (#447).
+ * blocked it, or its reading broke a fixed output rule; Mon compte › Réception par email names it among the ignored emails (#447, #1233).
  */
 export type ReceivedOfferEmailOutcome =
   | "awaiting_reading"

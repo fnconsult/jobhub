@@ -237,9 +237,10 @@ test.describe("exporting my data and deleting my account", () => {
     expect(profile.jobDigest).toMatchObject({ frequency: "weekly", subscribedAt: expect.any(String), unsubscribedAt: null });
     expect(exported.actionCards.length).toBeGreaterThan(0);
     expect(exported.actionCards[0]).toMatchObject({ id: expect.any(String), title: expect.any(String) });
-    const contacts = exported.applications[0].enrichedContacts as { id: string; emails: string[]; provider: string; foundAt: string; retrievedAt: string | null }[];
+    // Kept by company (ADR-0122, #1219): the people the Candidate found or reached, with the dates of their gestures.
+    const contacts = exported.enrichedContacts as { id: string; emails: string[]; provider: string; foundAt: string; retrievedAt: string | null; revealedAt: string | null }[];
     expect(contacts.map((c) => c.id)).toContain(found[0].id);
-    expect(contacts.find((c) => c.id === found[0].id)).toMatchObject({ provider: "apollo", foundAt: expect.any(String), retrievedAt: expect.any(String) });
+    expect(contacts.find((c) => c.id === found[0].id)).toMatchObject({ provider: "apollo", foundAt: expect.any(String), retrievedAt: expect.any(String), revealedAt: expect.any(String) });
     expect(contacts.some((c) => c.emails.length > 0)).toBe(true);
     expect(exported.coachAccess).toEqual([expect.objectContaining({ coach: { id: coach.id, name: coach.name }, grantedAt: expect.any(String) })]);
     // The one revealed contact counts against this week's Plan Quota, by the Monday the week starts on (ADR-0032).

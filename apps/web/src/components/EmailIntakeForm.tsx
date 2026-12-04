@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ForwardingAddress } from "@/email-intake";
 import type { CandidateSender, PlatformSender } from "@/email-intake/candidate-senders";
@@ -20,18 +20,21 @@ type Pending = "replace" | "switchOff" | null;
  * Mon compte's « Réception par email » (#441, ADR-0051): switches Email intake on (dated) or off, shows the
  * Forwarding address to copy, replaces it, and lists the Candidate's own sending addresses for manual forwards and
  * their Recognised senders (#450).
- * The step-by-step setup wizard per mailbox provider (#451) opens from here.
+ * The step-by-step setup wizard per mailbox provider (#451) opens from here. `standing`, under the switch, is how the
+ * forwarding fared this week (ADR-0124: the emails ignored, « Filtre trop large »).
  */
 export function EmailIntakeForm({
   forwardingAddress: initial,
   sendingAddresses: initialSending,
   recognisedSenders,
   locale,
+  standing,
 }: {
   forwardingAddress: ForwardingAddress | null;
   sendingAddresses: string[];
   recognisedSenders: { own: CandidateSender[]; platform: PlatformSender[] };
   locale: string;
+  standing?: ReactNode;
 }) {
   const { t } = useTranslation();
   const id = useId();
@@ -141,6 +144,7 @@ export function EmailIntakeForm({
         )}
         </div>
       </Card>
+      {standing}
       <SendingAddresses initial={initialSending} />
       <RecognisedSenders initial={recognisedSenders} />
       {error ? (

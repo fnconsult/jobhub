@@ -15,3 +15,7 @@ Les contacts enrichis restent désactivés tant que le DPA (l'accord de traiteme
 6. À la question « Marquer le DPA signé ? », cliquez sur « Oui, le DPA est signé » si c'est vrai, sinon sur « Annuler ».
 
 Les contacts enrichis s'activent alors. Pour les arrêter, remettez false dans le même réglage, ou cliquez sur « Rétablir ».
+
+Le même onglet tient les « Contacts enrichis partagés entre candidats (« Afficher » ; seulement après la Legal Review et l'accord des fournisseurs) » (SHARED_ENRICHED_CONTACTS), à false par défaut. Éteint, chaque candidat ne voit que les contacts que ses propres recherches ont trouvés et ses propres demandes ont obtenus, rattachés à l'entreprise sans candidature. Allumé, un contact obtenu par un autre candidat il y a moins de 180 jours s'affiche avec « Afficher », gratuit, et une seule recherche à la fois tourne par entreprise. Ne l'allumez qu'une fois la revue légale faite et les conditions des fournisseurs vérifiées ; l'allumer demande la même confirmation.
+
+Les demandes d'effacement ou d'opposition d'une personne trouvée se traitent avec `npm run db:contact-person-request -- --email <adresse> [--object]` : la personne est effacée pour tous les candidats et, avec --object, inscrite sur la liste d'opposition.

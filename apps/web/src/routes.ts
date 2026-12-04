@@ -99,6 +99,8 @@ export const routes = {
   profileSection: (id: string, section: ProfileSection) => `/profils/${id}/${section}`,
   /** A Target Company's Company Dossier, in the Profile's Work Pane: the company's own, no Application's (ADR-0122, #1218). */
   targetCompanyDossier: (profileId: string, companyId: string) => `/profils/${profileId}/entreprises-cibles/${encodeURIComponent(companyId)}`,
+  /** « Contacts enrichis » of one of a Profile's Target Companies, in the Profile's Work Pane: no Application (ADR-0122, #1219). */
+  targetCompanyContacts: (profileId: string, companyId: string) => `/profils/${profileId}/entreprises-cibles/${encodeURIComponent(companyId)}/contacts`,
   editMasterCv: (id: string) => `/profils/${id}/cv`,
   masterCvVersions: (id: string) => `/profils/${id}/versions`,
   applications: "/candidatures",

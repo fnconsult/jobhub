@@ -125,7 +125,9 @@ const AEROLINE_DOSSIER: CompanyDossierResponse = {
 const AEROLINE_CONTACTS: EnrichedContactsResponse = {
   enabled: true,
   searchable: true,
-  found: [{ id: "contact-found", name: "Paul Martin", jobTitle: "Responsable recrutement" }],
+  shared: false,
+  searching: false,
+  found: [{ id: "contact-found", name: "Paul Martin", jobTitle: "Responsable recrutement", showable: false }],
   contacts: [
     {
       id: "contact-claire",
@@ -133,6 +135,9 @@ const AEROLINE_CONTACTS: EnrichedContactsResponse = {
       jobTitle: "DRH",
       emails: ["claire.durand@aeroline.fr"],
       phones: ["+33 5 61 00 00 00"],
+      reachedAt: "2026-11-03T08:00:00.000Z",
+      outdated: false,
+      note: null,
       source: { provider: "lusha", retrievedAt: "2026-11-03T08:00:00.000Z" },
     },
   ],
@@ -574,6 +579,12 @@ describe("An Application's Company Dossier and Enriched Contacts, to read in the
     await openFiche(RHONE.id);
     await userEvent.setup().press(button("Dossier entreprise"));
     expect(await screen.findByText("Le dossier entreprise se constitue sur jobbbox.ai : il apparaîtra ici une fois constitué.")).toBeOnTheScreen();
+  });
+
+  it("says « Recherche en cours » while the company's dossier is being built, never that it is still to build (#1221 review)", async () => {
+    await launch(`/candidatures/${RHONE.id}/dossier`, [{ application: RHONE, companyDossier: { status: "building" } }]);
+    expect(await screen.findByText("Recherche en cours : ce dossier est en train d'être constitué. Revenez dans un instant.")).toBeOnTheScreen();
+    expect(screen.queryByText("Le dossier entreprise se constitue sur jobbbox.ai : il apparaîtra ici une fois constitué.")).toBeNull();
   });
 
   it("opens the Contacts: the people found, and the Enriched Contacts with their details and where they come from", async () => {

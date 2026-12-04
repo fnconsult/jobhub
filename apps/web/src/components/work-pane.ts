@@ -17,7 +17,7 @@ export type WorkPaneItem =
 
 /**
  * What opens in the Work Pane at its own address: an object's Section or Result (#603), a menu's view (the Agenda's week
- * or month, « Reçues par email ») or a form (adding an Interview), #606.
+ * or month, « Recherches par Profil ») or a form (adding an Interview), #606.
  */
 export type AddressedKind = "section" | "result" | "form";
 

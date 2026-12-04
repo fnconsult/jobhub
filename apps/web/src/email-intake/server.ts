@@ -1,10 +1,7 @@
-import { getApplications } from "@/applications/server";
 import { exchangesOn, getExchanges } from "@/exchanges/server";
 import { sharedPool } from "@/database/pool";
-import { getJobOffers } from "@/job-offers/server";
 import { getJobQueue } from "@/job-queue/server";
 import { getPlatformSettingsResolver } from "@/platform-settings/server";
-import { getProfiles } from "@/profiles/server";
 import { secretCipherFromEnv, type SecretCipher } from "@/provider-secrets/cipher";
 import { getSecretResolver } from "@/provider-secrets/server";
 import { getSearchSites } from "@/search-sites/server";
@@ -23,9 +20,9 @@ let cipher: SecretCipher | null | undefined;
 let senders: RecognisedSenderList | undefined;
 let received: ReceivedOffers | undefined;
 
-/** What Email intake gave each Candidate (#447): the « Reçues par email » section and the Job Digest's Job Offers. */
+/** What Email intake tells each Candidate of their forwarding (Mon compte, ADR-0124) and the Job Digest's Job Offers (#447). */
 export function getReceivedOffers(): ReceivedOffers {
-  received ??= createReceivedOffers(sharedPool(), { jobOffers: getJobOffers(), profiles: getProfiles(), applications: getApplications() });
+  received ??= createReceivedOffers(sharedPool());
   return received;
 }
 

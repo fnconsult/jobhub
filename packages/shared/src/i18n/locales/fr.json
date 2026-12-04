@@ -5932,28 +5932,6 @@
     "neverTitle": "Pas encore de recherche pour ce profil",
     "noActiveProfileTitle": "Aucun profil actif"
   },
-  "receivedByEmail": {
-    "toCapture": {
-      "title": "À capturer",
-      "intro": "La source de ces annonces n’a pas pu être lue : aucun Match Score n’a été calculé. Ouvrez le lien, puis utilisez l’extension pour capturer l’annonce. Au plus 50 liens distincts sont affichés, les plus récents en premier.",
-      "listLabel": "Annonces à capturer"
-    },
-    "title": "Reçues par email",
-    "fresh_one": "{{count}} nouvelle cette semaine",
-    "fresh_other": "{{count}} nouvelles cette semaine",
-    "intro_one": "{{count}} offre tirée de vos emails d'offres pour ce profil, la plus récente en premier.",
-    "intro_other": "{{count}} offres tirées de vos emails d'offres pour ce profil, les plus récentes en premier.",
-    "none": "Aucune offre reçue par email pour ce profil pour l'instant. Dans votre messagerie, ouvrez un email d'offre, choisissez « Transférer », puis collez votre adresse de transfert comme destinataire et envoyez.",
-    "listLabel": "Offres reçues par email pour « {{profile}} »",
-    "receivedFrom": "Reçue le {{date}} de {{domain}}",
-    "unclassified": {
-      "title": "Non classées",
-      "intro": "Offres reçues par email qu'aucun de vos profils ne rejoint assez (correspondance sous 60), la plus récente en premier.",
-      "none": "Aucune offre non classée.",
-      "listLabel": "Offres reçues par email non classées",
-      "bestScore": "Meilleure correspondance : {{score}} sur 100"
-    }
-  },
   "failureReasons": {
     "provider_unavailable": "Fournisseur indisponible",
     "provider_rejected": "Appel refusé par le fournisseur",
@@ -6605,7 +6583,6 @@
     "stillSearching": "recherche en cours",
     "unseen": "Nouveaux résultats",
     "none": "Aucune recherche pour ce profil pour l'instant.",
-    "receivedByEmail": "Voir les offres reçues par email",
     "start": "Lancer une recherche",
     "startFor": "Lancer une recherche · {{profile}}"
   },
@@ -6675,7 +6652,6 @@
     "followed": "Suivie",
     "seeApplication": "Voir la candidature",
     "byProfile": "Recherches par Profil",
-    "receivedByEmail": "Reçues par email",
     "dismiss": "Écarter",
     "dismissLabel": "Écarter : {{title}}",
     "dismissWhy": "Pourquoi ? (facultatif)",

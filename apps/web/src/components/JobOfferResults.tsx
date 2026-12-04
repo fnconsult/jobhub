@@ -30,9 +30,8 @@ export interface JobOfferResult {
  * the pill « Écartée », #816), and "Pourquoi 86 ?" opening the score's reasons.
  * The results view of Job Searches and Job Digests. Each title is a level-2
  * heading, or `headingLevel` under a heading of the page's own (results grouped by Profile);
- * `label` names the list (default "Offres trouvées"); `idScope` keeps its titles' ids apart from another list of the
- * same Profile's Job Offers on the page (« Reçues par email », #447). `offerHref`: where a Job Offer's title and « Lire
- * l'offre » lead, its page by default; under « Conversation au centre », the Work Pane beside the conversation (#605).
+ * `label` names the list (default "Offres trouvées"). `offerHref`: where a Job Offer's title and « Lire l'offre »
+ * lead, its page by default; under « Conversation au centre », the Work Pane beside the conversation (#605).
  */
 export function JobOfferResults({
   results,
@@ -41,7 +40,6 @@ export function JobOfferResults({
   locale,
   headingLevel = 2,
   label,
-  idScope = "search-result",
   offerHref,
 }: {
   results: JobOfferResult[];
@@ -50,7 +48,6 @@ export function JobOfferResults({
   locale: string;
   headingLevel?: 2 | 3 | 4 | 5;
   label?: string;
-  idScope?: string;
   offerHref?: (jobOfferId: string) => string;
 }) {
   return (
@@ -63,7 +60,6 @@ export function JobOfferResults({
           t={t}
           locale={locale}
           headingLevel={headingLevel}
-          idScope={idScope}
           href={offerHref ? offerHref(result.jobOffer.id) : routes.jobOffer(result.jobOffer.id, profileId)}
         />
       ))}
@@ -77,7 +73,6 @@ function JobOfferCard({
   t,
   locale,
   headingLevel,
-  idScope,
   href,
 }: {
   result: JobOfferResult;
@@ -85,13 +80,12 @@ function JobOfferCard({
   t: TFunction;
   locale: string;
   headingLevel: 2 | 3 | 4 | 5;
-  idScope: string;
   href: string;
 }) {
   const Heading = (["h2", "h3", "h4", "h5"] as const)[headingLevel - 2]!;
   const { jobOffer, matchScore, applicationId, dismissed } = result;
   // The same Job Offer can be found for two Profiles shown on one page: one id each.
-  const titleId = `${idScope}-${profileId}-${jobOffer.id}`;
+  const titleId = `search-result-${profileId}-${jobOffer.id}`;
   const site = jobOfferSite(jobOffer);
   const postedOn = jobOffer.postedAt
     ? t("jobSearch.postedOn", { date: new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "Europe/Paris" }).format(new Date(jobOffer.postedAt)) })

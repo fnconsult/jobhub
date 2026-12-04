@@ -41,6 +41,8 @@ describe("the web home page's card in its Introduction (#983), as the app's (#97
     expect(link("Reprendre « Préparer mon pitch »")).toBe("/conversations/c-1");
     expect(within(card).getByText("Responsable qualité · Aéroline")).toBeTruthy();
     expect(within(card).getByText("Chef de projet · Norelec, Acheteur · Vialis…")).toBeTruthy();
+    // Its lines are no list items: the thread's messages are, and a page counts them.
+    expect(within(card).queryAllByRole("listitem")).toHaveLength(0);
   });
 
   it("opens the Coaching Session, the Agenda for those to schedule, and the Application itself when one alone is to follow up", () => {

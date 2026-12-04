@@ -156,8 +156,7 @@ test.describe("« Conversation au centre »: the home page is a conversation (#6
     await expect(start.getByRole("link", { name: fr.home.start.noCv })).toHaveAttribute("href", "/profils/nouveau");
     await expect(introduction.getByRole("region", { name: fr.home.today })).toHaveCount(0);
     const suggestions = conversation(page).getByRole("group", { name: texts.suggestions });
-    await expect(suggestions).toBeVisible();
-    await expect(suggestions.getByRole("navigation", { name: fr.quickActions.label })).toHaveCount(0);
+    await expect(suggestions).toHaveCount(0);
     await expect(conversation(page).getByText(fr.coachPanel.badge, { exact: true })).toBeVisible();
     // The Sidebar: « Nouvelle conversation » and « Coach », and its links still there.
     await expect(sidebar(page).getByRole("link", { name: texts.newConversation })).toBeVisible();

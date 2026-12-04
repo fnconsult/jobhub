@@ -42,7 +42,7 @@ export async function FreeConversationPage({ candidateId, conversationId }: { ca
           {card ? <HomeCard card={card} t={t} locale={locale} /> : null}
         </>
       }
-      suggestions={start ? null : <QuickActions />}
+      suggestions={start ? undefined : <QuickActions />}
     />
   );
 }

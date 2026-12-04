@@ -74,7 +74,8 @@ export function HomeCard({ card, t, locale }: { card: HomeCardData; t: TFunction
 function HomeCardFrame({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Card title={title} headingId={TITLE_ID} flat>
-      <ul className="home-card-lines">{children}</ul>
+      {/* Lines, not a list: the thread's messages are its list's items, and a card's lines are not messages. */}
+      <div className="home-card-lines">{children}</div>
     </Card>
   );
 }
@@ -82,12 +83,12 @@ function HomeCardFrame({ title, children }: { title: string; children: ReactNode
 /** One line: the link that opens its page, and what it is about under it. */
 function HomeCardLine({ icon: Icon, label, detail, href }: Line) {
   return (
-    <li>
+    <div>
       <Link href={href}>
         <Icon />
         {label}
       </Link>
       {detail ? <span className="home-card-detail">{detail}</span> : null}
-    </li>
+    </div>
   );
 }

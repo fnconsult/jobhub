@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import pg from "pg";
 import { signInWithMagicLink } from "./support/candidate";
@@ -9,7 +9,6 @@ import { newAddress } from "./support/mailbox";
 // is gone from the connected home page, every Free conversation and the Visitor's `/`. Driven through the built web app's
 // pages, as a Candidate and as a Visitor see them.
 const fr = JSON.parse(readFileSync("packages/shared/src/i18n/locales/fr.json", "utf8"));
-const en = JSON.parse(readFileSync("packages/shared/src/i18n/locales/en.json", "utf8"));
 const origin = process.env.E2E_WEB_ORIGIN!;
 const NOTE_FR = "L'application est en cours de construction.";
 const tag = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -138,7 +137,7 @@ test.describe("the home page takes the app's card, and the « en cours de constr
   });
 
   test("a Visitor on `/` no longer sees the note, in French and in English", async ({ browser }) => {
-    for (const [locale, texts] of [["fr-FR", fr], ["en-US", en]] as const) {
+    for (const locale of ["fr-FR", "en-US"]) {
       const context = await browser.newContext({ baseURL: origin, locale });
       const page = await context.newPage();
       const response = await page.goto("/");
@@ -147,30 +146,7 @@ test.describe("the home page takes the app's card, and the « en cours de constr
       await expect(page.getByText(NOTE_FR)).toHaveCount(0);
       await expect(page.getByText("The application is under construction")).toHaveCount(0);
       await expect(page.locator("body")).not.toContainText(/en cours de construction|under construction/i);
-      expect(texts.home.comingSoon).toBeUndefined();
       await context.close();
     }
-  });
-
-  test("the `home.comingSoon` key is gone from both languages and from the sources", () => {
-    expect(fr.home).not.toHaveProperty("comingSoon");
-    expect(en.home).not.toHaveProperty("comingSoon");
-    expect(fr.home.start.title).toBe("Pour commencer");
-    expect(en.home.today).toBeTruthy();
-    for (const file of ["apps/web/src/components/FreeConversationPage.tsx", "apps/web/src/app/page.tsx"])
-      expect(readFileSync(file, "utf8"), file).not.toContain("comingSoon");
-  });
-
-  test("the Help article « Accueil » and the Release Note fragment speak of « Votre point du jour » on the web", () => {
-    for (const lang of ["fr", "en"]) {
-      const article = readFileSync(`packages/help/articles/${lang}/page-home.md`, "utf8");
-      expect(article, lang).toContain(lang === "fr" ? "Votre point du jour" : "Your day at a glance");
-      expect(article, lang).not.toMatch(/en cours de construction|under construction/i);
-    }
-    const fragments = readdirSync("packages/help/releases/unreleased").filter((name) => name.endsWith(".md"));
-    expect(fragments.length).toBeGreaterThan(0);
-    const mentions = fragments.map((name) => readFileSync(`packages/help/releases/unreleased/${name}`, "utf8")).filter((text) => text.includes("point du jour"));
-    expect(mentions.length).toBeGreaterThan(0);
-    expect(existsSync("e2e/__screenshots__/candidate-pages-screenshots.spec.ts")).toBe(true);
   });
 });

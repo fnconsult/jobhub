@@ -748,8 +748,8 @@ export const TOOLS = [
     id: "recherche-entreprises",
     name: "recherche-entreprises.api.gouv.fr",
     purpose: {
-      fr: "Registre public des entreprises françaises : identité légale d'un employeur pour son dossier entreprise.",
-      en: "Public register of French companies: an employer's legal identity for its Company Dossier.",
+      fr: "Registre public des entreprises françaises : identité légale d'un employeur pour son dossier entreprise, et entreprises d'un secteur dans un département pour « Rechercher des entreprises ».",
+      en: "Public register of French companies: an employer's legal identity for its Company Dossier, and the companies of a sector in a département for « Search for companies ».",
     },
     category: "company_data",
     module: "apps/web/src/company-dossiers/french-register.ts",
@@ -758,7 +758,10 @@ export const TOOLS = [
     usage: { table: "external_api_usage", provider: "recherche_entreprises" },
     residency: "eu",
     receivesPersonalData: false,
-    residencyNote: { fr: "Service public français ; ne reçoit que le nom d'un employeur.", en: "French public service; receives only an employer's name." },
+    residencyNote: {
+      fr: "Service public français ; ne reçoit que le nom d'un employeur, ou des codes d'activité et un département.",
+      en: "French public service; receives only an employer's name, or activity codes and a département.",
+    },
   },
   {
     id: "lusha",
@@ -1010,8 +1013,8 @@ export const TOOLS = [
     id: "geo-api-gouv",
     name: "geo.api.gouv.fr",
     purpose: {
-      fr: "Découpage administratif de l'État (communes, départements, régions) : suggère les lieux des critères de recherche pendant la saisie, et donne la commune autour de laquelle La Bonne Boite cherche les entreprises cibles.",
-      en: "The French state's administrative divisions (communes, départements, régions): suggests the places of the Search Criteria while typing, and gives the commune La Bonne Boite looks for Target Companies around.",
+      fr: "Découpage administratif de l'État (communes, départements, régions) : suggère les lieux des critères de recherche pendant la saisie, et donne la commune autour de laquelle La Bonne Boite cherche les entreprises cibles, et son département pour le registre des entreprises.",
+      en: "The French state's administrative divisions (communes, départements, régions): suggests the places of the Search Criteria while typing, and gives the commune La Bonne Boite looks for Target Companies around, and its département for the company register.",
     },
     category: "geolocation",
     module: "apps/web/src/places/geo-api.ts",

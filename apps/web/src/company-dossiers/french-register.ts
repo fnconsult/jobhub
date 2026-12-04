@@ -6,9 +6,15 @@
  * persons are dropped: executives come back as their roles only (no name, no
  * birth date), and sole traders, whose company name is their own, are left out.
  * Nothing about a person is ever stored or shown from here.
+ *
+ *   await register.search("Acme Industrie");                 // by name or SIREN: a Company Dossier, a Target Company added
+ *   await register.find({ sections: ["C"], departement: "69" }); // by activity and place, no name (#1214): Target Companies found
+ *
+ * UNVERIFIED (#1214): whether the register reads a NAF division ("29") on `activite_principale`. When it refuses
+ * one (400), the division's Sector is asked instead, and its companies are kept by the division of their activity.
  */
 
-import { recordingFetch, type ExternalApiLog } from "@jobhub/shared";
+import { recordingFetch, sectorOf, type ExternalApiLog } from "@jobhub/shared";
 import { nameKey, sirenIn } from "./company-names";
 
 export interface FinancialYear {
@@ -38,6 +44,8 @@ export interface RegisteredCompany {
   activity?: string;
   /** Head office address. */
   address?: string;
+  /** Head office's commune, e.g. "LYON". */
+  city?: string;
   /** Employee headcount range; `max` is absent for the top range. */
   headcount?: { min: number; max?: number };
   /** PME, ETI or GE (grande entreprise). */
@@ -62,6 +70,29 @@ export interface CompanyRegister {
   /** What the register lists under `query` (a name or a SIREN). */
   search(query: string): Promise<RegisterSearch>;
 }
+
+/** What the register is searched by for companies of an activity in a place (#1214): codes and a place, never a name. */
+export interface RegisterCriteria {
+  /** NAF rév. 2 sections, the Sectors ("C"), any of which will do. */
+  sections?: readonly string[];
+  /** NAF rév. 2 divisions, the Subsectors ("29"), any of which will do. */
+  divisions?: readonly string[];
+  /** The département of the head office ("69", "2A", "974"). */
+  departement: string;
+}
+
+/** The register searched by activity and place (#1214). */
+export interface CompanyFinder {
+  /**
+   * The active companies of 10 employees or more whose main activity is one of `criteria`'s, head office in its
+   * département, largest first; sole traders never. None without a Sector or a Subsector. Throws
+   * CompanyRegisterUnavailable when the register cannot answer.
+   */
+  find(criteria: RegisterCriteria): Promise<RegisteredCompany[]>;
+}
+
+/** The French register: searched by name or SIREN, and by activity and place. */
+export type FrenchRegister = CompanyRegister & CompanyFinder;
 
 /** The register could not answer (rate limit, outage, timeout). Try again later. */
 export class CompanyRegisterUnavailable extends Error {
@@ -112,7 +143,7 @@ interface ApiCompany {
   nom_complet?: string | null;
   nom_raison_sociale?: string | null;
   sigle?: string | null;
-  siege?: { adresse?: string | null; liste_enseignes?: string[] | null } | null;
+  siege?: { adresse?: string | null; libelle_commune?: string | null; liste_enseignes?: string[] | null } | null;
   activite_principale?: string | null;
   categorie_entreprise?: string | null;
   dirigeants?: ApiExecutive[] | null;
@@ -160,6 +191,8 @@ function companyFrom(company: ApiCompany): RegisteredCompany {
   if (shopSigns.length > 0) result.shopSigns = shopSigns;
   if (company.activite_principale) result.activity = company.activite_principale;
   if (company.siege?.adresse) result.address = company.siege.adresse;
+  const city = company.siege?.libelle_commune?.trim();
+  if (city) result.city = city;
   const headcount = HEADCOUNTS[company.tranche_effectif_salarie ?? ""];
   if (headcount) result.headcount = { ...headcount };
   if (company.categorie_entreprise === "PME" || company.categorie_entreprise === "ETI" || company.categorie_entreprise === "GE") {
@@ -181,28 +214,72 @@ export interface FrenchRegisterOptions {
 /** The register accepts queries of 3 characters or more. */
 const MIN_QUERY_LENGTH = 3;
 
-export function createFrenchRegister(options: FrenchRegisterOptions = {}): CompanyRegister {
+/** The INSEE headcount bands of 10 employees or more: a company found by activity is at least that big (#1214). */
+const TEN_OR_MORE = Object.keys(HEADCOUNTS).filter((code) => HEADCOUNTS[code]!.min >= 10);
+/** The most results the register gives on a page. */
+const MAX_PER_PAGE = 25;
+
+/** The register refused the query itself (400): a parameter it does not read. */
+class QueryRefused extends Error {}
+
+export function createFrenchRegister(options: FrenchRegisterOptions = {}): FrenchRegister {
   const plainFetch = options.fetch ?? globalThis.fetch;
   // The register is a free public API.
   const fetch = options.externalApis ? recordingFetch(plainFetch, options.externalApis, { provider: "recherche_entreprises", costEur: () => 0 }) : plainFetch;
   const baseUrl = options.baseUrl ?? "https://recherche-entreprises.api.gouv.fr";
+
+  /** The register's results for `params` that name a company: it answers an unknown SIREN with a record with no name. */
+  async function results(params: Record<string, string>): Promise<ApiCompany[]> {
+    const url = new URL("/search", baseUrl);
+    for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
+    let response: Response;
+    try {
+      response = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(options.timeoutMs ?? 8000) });
+    } catch (error) {
+      throw new CompanyRegisterUnavailable("The French company register could not be reached", { cause: error });
+    }
+    if (response.status === 400) throw new QueryRefused("The French company register refused the query (400)");
+    if (!response.ok) throw new CompanyRegisterUnavailable(`The French company register answered ${response.status}`);
+    const body = (await response.json().catch(() => null)) as { results?: ApiCompany[] } | null;
+    return (body?.results ?? []).filter((company) => company?.siren && nameOf(company));
+  }
+
+  /** `results`, a refused query being the register unavailable. */
+  const answered = (params: Record<string, string>) =>
+    results(params).catch((error: unknown) => {
+      throw error instanceof QueryRefused ? new CompanyRegisterUnavailable(error.message) : error;
+    });
+
   return {
+    async find({ sections = [], divisions = [], departement }) {
+      if (sections.length === 0 && divisions.length === 0) return [];
+      const common = { departement, etat_administratif: "A", tranche_effectif_salarie: TEN_OR_MORE.join(","), per_page: String(MAX_PER_PAGE) };
+      let found: ApiCompany[];
+      if (divisions.length === 0) found = await answered({ section_activite_principale: sections.join(","), ...common });
+      else {
+        try {
+          found = await results({ activite_principale: divisions.join(","), ...common });
+        } catch (error) {
+          if (!(error instanceof QueryRefused)) throw error;
+          const parents = [...new Set(divisions.map((division) => sectorOf(division)).filter((sector): sector is string => !!sector))];
+          found = await answered({ section_activite_principale: parents.join(","), ...common });
+        }
+      }
+      // Each filter checked again here: a company of another activity, closed, smaller or a sole trader's never comes out.
+      const division = (company: ApiCompany) => /^(\d{2})\./.exec(company.activite_principale ?? "")?.[1] ?? "";
+      const ofActivity = (company: ApiCompany) =>
+        divisions.length > 0 ? divisions.includes(division(company)) : sections.includes(sectorOf(division(company)) ?? "");
+      const bigEnough = (company: ApiCompany) => TEN_OR_MORE.includes(company.tranche_effectif_salarie ?? "");
+      return found
+        .filter((company) => !isSoleTrader(company) && company.etat_administratif !== "C" && bigEnough(company) && ofActivity(company))
+        .map(companyFrom)
+        .sort((a, b) => (b.headcount?.min ?? 0) - (a.headcount?.min ?? 0));
+    },
+
     async search(query) {
       const q = query.trim();
       if (q.length < MIN_QUERY_LENGTH) return { companies: [], soleTraderNamed: false };
-      const url = new URL("/search", baseUrl);
-      url.searchParams.set("q", q);
-      url.searchParams.set("per_page", "10");
-      let response: Response;
-      try {
-        response = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(options.timeoutMs ?? 8000) });
-      } catch (error) {
-        throw new CompanyRegisterUnavailable("The French company register could not be reached", { cause: error });
-      }
-      if (!response.ok) throw new CompanyRegisterUnavailable(`The French company register answered ${response.status}`);
-      const body = (await response.json().catch(() => null)) as { results?: ApiCompany[] } | null;
-      // A record with no name is no company: the register answers an unknown SIREN with one.
-      const results = (body?.results ?? []).filter((company) => company?.siren && nameOf(company));
+      const results = await answered({ q, per_page: "10" });
       const siren = sirenIn(q);
       const key = nameKey(q);
       const named = (company: ApiCompany) =>

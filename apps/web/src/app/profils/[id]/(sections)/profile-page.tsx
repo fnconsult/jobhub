@@ -16,9 +16,10 @@ import { ProfileActions } from "@/components/ProfileActions";
 import { TargetCompanies } from "@/components/TargetCompanies";
 import { getRequestLocale, getServerT } from "@/i18n/server";
 import { getLinkedInReadings } from "@/linkedin-readings/server";
+import { searchCriteriaVersion } from "@/profiles";
 import { getProfiles, requireOwnProfile } from "@/profiles/server";
 import { PROFILE_SECTIONS, type ProfileSection, routes } from "@/routes";
-import { getTargetCompanies } from "@/target-companies/server";
+import { getTargetCompanies, getTargetCompanySearches } from "@/target-companies/server";
 
 /** What it is in the Work Pane. */
 const SECTION: AddressedKind = "section";
@@ -178,17 +179,26 @@ async function AtsScore({ page, t }: { page: Page; t: T }) {
 /** « Entreprises cibles » (#409): the Profile's Target Companies and what the Candidate can do there. */
 async function TargetCompaniesSection({ page }: { page: Page }) {
   const { candidateId, profile } = page;
-  const companies = (await getTargetCompanies().onProfile(candidateId, profile.id)) ?? [];
+  const [found, latest] = await Promise.all([getTargetCompanies().onProfile(candidateId, profile.id), getTargetCompanySearches().latest(candidateId, profile.id)]);
+  const companies = found ?? [];
+  const { sectors, subsectors, domains } = profile.searchCriteria;
   // The people of each the extension read on LinkedIn, on the Candidate's click (ADR-0119, #1164), on its card.
   const linkedIn = await getLinkedInReadings().contactsOfTargetCompanies(candidateId, companies.map((company) => company.id));
   return (
     <TargetCompanies
       key={`target-companies-${profile.id}`}
       profileId={profile.id}
+      // « Rechercher des entreprises » (#1214): the criteria it searches by, as the page saw them, and where it stands.
+      search={{
+        industries: { sectors, subsectors, domains },
+        criteriaVersion: searchCriteriaVersion(profile.searchCriteria),
+        latest: latest && { ...latest, requestedAt: latest.requestedAt.toISOString(), finishedAt: latest.finishedAt?.toISOString() ?? null },
+      }}
       companies={companies.map((company) => ({
         id: company.id,
         name: company.name,
         own: company.origin === "candidate",
+        foundBy: company.origin === "search" ? company.searchSource : null,
         city: company.city,
         activity: company.activity,
         headcount: company.headcount,

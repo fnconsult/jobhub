@@ -9,6 +9,9 @@
  *   worker.ai;              // the AI layer (Follow-ups), routed by the AI routing Platform Settings (#301)
  *   worker.franceTravail(); // France Travail, or null without its credentials
  *   worker.fantasticJobs(); // Fantastic.jobs, or null without FANTASTIC_JOBS_API_KEY
+ *   worker.laBonneBoite();  // La Bonne Boite, or null without France Travail's credentials (#1214)
+ *   worker.register;        // the French company register, free
+ *   worker.places;          // geo.api.gouv.fr: a place's commune and département, free
  *   worker.mailer;          // BREVO_API_KEY or SMTP_URL (Brevo), and MAIL_FROM from the Platform Settings (#300)
  *
  * The AI layer is also rebuilt when an AI routing Platform Setting or a price changes (`platformSettings`), so a provider, model,
@@ -17,7 +20,7 @@
  */
 import { AiConfigError, createAiLayerFromEnv, type AiLayer, type CandidateIdentity, type UsageLog } from "@jobhub/ai";
 import { recordingFetch, type ExternalApiLog } from "@jobhub/shared";
-import { createFrenchRegister } from "@jobhub/web/company-register";
+import { createFrenchRegister, type FrenchRegister } from "@jobhub/web/company-register";
 import { liveMailer } from "@jobhub/web/mailers";
 import { AI_LAYER_SETTING_NAMES, createPlatformSettingsResolver, withPlatformSettings, type PlatformSettingsResolver } from "@jobhub/web/platform-settings";
 import { AI_SECRET_NAMES, FANTASTIC_JOBS_SECRET_NAMES, FRANCE_TRAVAIL_SECRET_NAMES, liveObject, rebuilding, type SecretResolver } from "@jobhub/web/provider-secrets";
@@ -34,8 +37,10 @@ import {
   type FantasticJobs,
   type FranceTravail,
   type JobDiscovery,
+  type CityCodes,
   type JobDiscoveryOptions,
 } from "./job-discovery";
+import type { LaBonneBoite } from "./job-discovery/france-travail/la-bonne-boite";
 import type { DiscoveryUnavailable } from "./jobs";
 
 type Env = Record<string, string | undefined>;
@@ -78,6 +83,10 @@ export interface WorkerClients {
   ai: AiLayer;
   franceTravail(): FranceTravail | null;
   fantasticJobs(): FantasticJobs | null;
+  /** La Bonne Boite under France Travail's credentials as they stand, or null without them (#1214). */
+  laBonneBoite(): LaBonneBoite | null;
+  register: FrenchRegister;
+  places: CityCodes;
   mailer: ReturnType<typeof liveMailer>;
 }
 
@@ -136,8 +145,9 @@ export function workerClients(options: WorkerClientsOptions): WorkerClients {
     : options.fetch;
   // The French company register, free: a Target Company's name is web-searched only once it lists it as a company (ADR-0007).
   const register = createFrenchRegister({ ...(options.fetch ? { fetch: options.fetch } : {}), ...(options.externalApis ? { externalApis: options.externalApis } : {}) });
+  const places = createCityCodes({ fetch: geoFetch });
   const targetCompanies = options.targetCompanies
-    ? createTargetCompanies({ store: options.targetCompanies, franceTravail: () => franceTravailApis(), cityCodes: createCityCodes({ fetch: geoFetch }), register, settings: options.targetCompanySettings, log })
+    ? createTargetCompanies({ store: options.targetCompanies, franceTravail: () => franceTravailApis(), cityCodes: places, register, settings: options.targetCompanySettings, log })
     : null;
 
   // Built again whenever an AI key or routing setting changes: a key entered later turns Job discovery on.
@@ -159,5 +169,14 @@ export function workerClients(options: WorkerClientsOptions): WorkerClients {
   // Rebuilt when Brevo's key or MAIL_FROM changes in the Back Office. Each email sent is recorded with the other
   // external API calls, never who it was for.
   const settings = options.platformSettings ?? createPlatformSettingsResolver({ load: async () => ({}), env: {} });
-  return { discovery, ai, franceTravail, fantasticJobs, mailer: liveMailer({ secrets: resolver, settings }, { externalApis: options.externalApis }) };
+  return {
+    discovery,
+    ai,
+    franceTravail,
+    fantasticJobs,
+    laBonneBoite: () => franceTravailApis()?.laBonneBoite ?? null,
+    register,
+    places,
+    mailer: liveMailer({ secrets: resolver, settings }, { externalApis: options.externalApis }),
+  };
 }

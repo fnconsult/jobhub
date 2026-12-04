@@ -20,7 +20,7 @@ Every Tool of the catalog that receives personal data, or queries drawn from it,
 | `perplexity` | Job Searches, Job discovery and Job Digests; Applications and their documents |
 | `brave` | Job Searches, Job discovery and Job Digests; Applications and their documents |
 | `tavily` | Job Searches, Job discovery and Job Digests; Applications and their documents |
-| `france-travail` | Job Searches, Job discovery and Job Digests |
+| `france-travail` | Job Searches, Job discovery and Job Digests; Target Companies by criteria |
 | `fantastic-jobs` | Job Searches, Job discovery and Job Digests |
 | `lusha` | Enriched Contacts |
 | `kaspr` | Enriched Contacts |
@@ -623,9 +623,26 @@ _Added by #338, from `docs/research/issue-498.md` § 4, item 6 (the runs' own re
 | Source | The Candidate's Search Criteria; job boards, ATS and sites read for offers. |
 | Processors | Queries drawn from the Search Criteria (a job, a place, an employer's name), never the Candidate's identity, go to web search (Perplexity, Brave or Tavily: outside the EU; Brave keeps queries 90 days and its DPA excludes them; Tavily may reuse queries and has no public DPA, `docs/research/issue-522.md`), to France Travail (France) and to Fantastic.jobs (Amsterdam; place of processing not published, counted as outside the EU). Claude's direct API scores the offers after Redaction. Brevo sends the Job Digests. |
 | Who can read it | The Candidate. |
-| Storage | The `job_search`, `job_digest`, `job_digest_subscription`, `target_company`, `target_company_refresh` and `job_offer` tables in the app's Postgres database (EU). |
+| Storage | The `job_search`, `job_digest`, `job_digest_subscription`, `target_company`, `target_company_refresh` and `job_offer` tables in the app's Postgres database (EU). The Target Companies the Candidate's own search finds: « Target Companies by criteria ». |
 | Retention | While the account lives; deleted with it. Job Offers no Candidate keeps are shared and name no Candidate. |
 | Rights | In the Data export; erased with the account; a Job Digest's email has an unsubscribe link. |
+
+## Target Companies by criteria (#1214)
+
+_Added by #1214: « Rechercher des entreprises » on a Profile's « Entreprises cibles »._
+
+| | |
+| --- | --- |
+| Purpose | On the Candidate's click, find companies likely to hire for their Profile by its Search Criteria (Sectors, Subsectors, Domains and places), and add up to 20 new ones to its Target Companies, for their own job search. At most one search an hour per Profile. |
+| Legal basis | Performance of the contract (GDPR art. 6(1)(b)). |
+| People concerned | Candidates. No one else: the company register's executives (natural persons) are neither read nor kept, and sole traders (their company name is a person's) are never added (ADR-0007). |
+| Data | The Target Companies found (origin « search » and their source, La Bonne Boite or the company register: a company's name, SIREN, city, activity, headcount band and hiring potential); the Profile's latest search: when it was asked, whether it is running, done or failed, and how many companies it added (`target_company_search`). Sectors, Subsectors and Domains the Candidate gives in its window are saved in their Search Criteria, as any change of them. |
+| Source | The Candidate's Search Criteria; La Bonne Boite (France Travail) and the public company register. |
+| Processors | Nothing of the Candidate leaves Jobbbox: only NAF codes and a département go to the company register (`recherche-entreprises.api.gouv.fr`, French public service, EU), ROME job codes and a commune's INSEE code (or the place's name) to La Bonne Boite (France Travail, France), a place's name to `geo.api.gouv.fr` (French public service, EU) for its commune and département. None of the three receives personal data (`receivesPersonalData` false in the Tool catalog), so `recherche-entreprises` and `geo-api-gouv` have no line in « Recipients and their entries ». No AI, no new processor. |
+| Who can read it | The Candidate; the AI Coach reads the Target Companies with their origin (`read_target_companies`). |
+| Storage | The `target_company` and `target_company_search` tables in the app's Postgres database (EU). |
+| Retention | While the Profile and the account live; deleted with them. Only the Profile's latest search is kept. |
+| Rights | In the Data export (`profiles[].targetCompanies`, origin `search`, and `profiles[].targetCompanySearch`); a company is set aside for good with « Écarter »; erased with the Profile or the account. |
 
 ## Offer box (ADR-0090)
 

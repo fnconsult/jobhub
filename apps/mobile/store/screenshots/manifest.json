@@ -13,7 +13,7 @@
   },
   "app-store-iphone-6.9/4-recherches.png": {
     "source": "maestro/captures/iphone-se/light/recherches.png",
-    "sha256": "e782175526d5a1d46b35ccdb628f381d15be47bf1d680524c390c8423cbe71ff"
+    "sha256": "304175e582c04a16a1f999e1996d641bcebfe5d21e096dce033ca2a0842d0fea"
   },
   "app-store-iphone-6.9/5-agenda.png": {
     "source": "maestro/captures/iphone-se/light/agenda.png",
@@ -21,23 +21,23 @@
   },
   "app-store-ipad-13/1-accueil.png": {
     "source": "maestro/captures/ipad-landscape/light/accueil.png",
-    "sha256": "6b7d7beaed3077689422b5eff11a0a5b385c70e7ecea63902a7fd6642a2b8888"
+    "sha256": "d5e19052bfb8489f770f21a45de59ce61f06de27201fd49154c937fd37d8d1db"
   },
   "app-store-ipad-13/2-candidatures.png": {
     "source": "maestro/captures/ipad-landscape/light/candidatures.png",
-    "sha256": "c5727d3ff58171fedb654fe0ad802249a24b9b4f1210df435eef35523fa641b1"
+    "sha256": "d21d816b863890341eda71633d0baf9f8e0bb061987384d2547cd440069ec2ab"
   },
   "app-store-ipad-13/3-fiche.png": {
     "source": "maestro/captures/ipad-landscape/light/fiche.png",
-    "sha256": "4702e0f1d4451776489f6b6bafbff3894f6fc2cef7143f904d6f1642600089a4"
+    "sha256": "cec594837569f6b557df5452374d0c23c103312dae58d929f9468152759ada05"
   },
   "app-store-ipad-13/4-recherches.png": {
     "source": "maestro/captures/ipad-landscape/light/recherches.png",
-    "sha256": "7083958dcea665b3c82b93e988ae463676936ded29ca8749c313333db6009761"
+    "sha256": "d50ee8e2c1276a61e3ff61f8955df6beed0dde941e4a78cd1d6c7f0f65250935"
   },
   "app-store-ipad-13/5-agenda.png": {
     "source": "maestro/captures/ipad-landscape/light/agenda.png",
-    "sha256": "8ffd31be8ef12d3e7dd34481372f7d188bc5bd952f6a7ecf79ea1988969ce2f7"
+    "sha256": "efc5328c2aa070af0697b62199a50efea58b410352ed532d793cb318064d6d5a"
   },
   "google-play-phone/1-accueil.png": {
     "source": "maestro/captures/foldable-folded/light/accueil.png",
@@ -45,7 +45,7 @@
   },
   "google-play-phone/2-candidatures.png": {
     "source": "maestro/captures/foldable-folded/light/candidatures.png",
-    "sha256": "b2d906d9c9698421867fd9b42c66223793cf16458e02840b957de303ed3b4992"
+    "sha256": "f1e4cc55efdfc14327289dfa3adba315dda02ecbab64fd40e404629c7a81b316"
   },
   "google-play-phone/3-fiche.png": {
     "source": "maestro/captures/foldable-folded/light/fiche.png",
@@ -53,30 +53,30 @@
   },
   "google-play-phone/4-recherches.png": {
     "source": "maestro/captures/foldable-folded/light/recherches.png",
-    "sha256": "b1a60d1f47f48363d09b2cf1dd38a06f3e908d35265ee529ec8681dc7ff6759b"
+    "sha256": "ea38eb242f22503725e279ff8cc52b14910cf7eb9e72f963694188640c3869b9"
   },
   "google-play-phone/5-agenda.png": {
     "source": "maestro/captures/foldable-folded/light/agenda.png",
-    "sha256": "4d66d149e1b9784318e3cdd6411ad6a61fbd3d00ca6d6e5ce28035d80b693dd8"
+    "sha256": "3727e5aafb5ef202eb8006c880ed113689aa43ee75c4139543ae09e70be48fed"
   },
   "google-play-tablet/1-accueil.png": {
     "source": "maestro/captures/android-tablet/light/accueil.png",
-    "sha256": "38202070dd9bb775881520d06fdead80ea32434bbc3d7e2a75247a614e318d79"
+    "sha256": "4232188df58daadf7b5cb84c259c777aa26b6dfc05a39b718e0a5e598ab7a707"
   },
   "google-play-tablet/2-candidatures.png": {
     "source": "maestro/captures/android-tablet/light/candidatures.png",
-    "sha256": "7c2b19add24ef704361484e50621aeb4944f49aef5b104194b1dfbce7acdf420"
+    "sha256": "c50e2fff8f51778f6b0155593fd7573420349255a0ff71dccd355e65c9c88d50"
   },
   "google-play-tablet/3-fiche.png": {
     "source": "maestro/captures/android-tablet/light/fiche.png",
-    "sha256": "ad09fbb5458a747853efeb1ea10a1207f9a0fa0b2b0464b49db2392bd2069e12"
+    "sha256": "0528480518ee2ae292af1dfc12ce1318317ccb8b5c1d7e2cb8a7fe72b629df16"
   },
   "google-play-tablet/4-recherches.png": {
     "source": "maestro/captures/android-tablet/light/recherches.png",
-    "sha256": "611b6c676f81bdfb78039d705a3ffeb7d904bef5dc7641e6116972059765749b"
+    "sha256": "20d2d823938f631271ef3a5323822957f1337f74522d3eb8095cbee250b48a03"
   },
   "google-play-tablet/5-agenda.png": {
     "source": "maestro/captures/android-tablet/light/agenda.png",
-    "sha256": "e2342976633cacae71f5ccb407b2d4707c9eb019d99086a867c82d0e16d6ccbc"
+    "sha256": "8d255466209c00715f6223439879e10e46fcd87c3ae9cc087809bff6aee0ae51"
   }
 }

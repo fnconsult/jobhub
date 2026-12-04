@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { importanceTier, isExpiredWithoutDecision, nextMondayInParis, offerBoxView, postingAge } from "./offer-box";
+import { importanceTier, isExpiredWithoutDecision, nextMondayInParis, offerBoxFilterOf, offerBoxSourceOf, offerBoxView, postingAge } from "./offer-box";
 import { offerBoxResponseSchema, type OfferBoxEntryRead, type OfferBoxResponse } from "./reads";
 
 const TODAY = "2026-11-05";
@@ -261,5 +261,29 @@ describe("GET /api/offer-box's schema", () => {
   it("parses an Offer box, and refuses a source it does not know", () => {
     expect(offerBoxResponseSchema.parse(box([entry("a")]))).toEqual(box([entry("a")]));
     expect(() => offerBoxResponseSchema.parse(box([entry("a", { sources: [{ source: "pigeon" as never, at: "2026-11-05T08:00:00.000Z" }] })]))).toThrow();
+  });
+});
+
+describe("The Boîte de réception's address chooses a source chip: `source=` (#1231, ADR-0124)", () => {
+  it("reads each chip's key, « toutes » for every source", () => {
+    expect(["toutes", "recherche", "job-digest", "email", "lien-du-coach", "extension", "partage"].map(offerBoxFilterOf)).toEqual([
+      "all",
+      "job_search",
+      "job_digest",
+      "email",
+      "job_offer_link",
+      "extension",
+      "share",
+    ]);
+  });
+
+  it("ignores an unknown value, an absent one, or one given twice", () => {
+    expect(["Email", "job_search", "", "inconnue", "__proto__", "toString"].map(offerBoxFilterOf)).toEqual([null, null, null, null, null, null]);
+    expect(offerBoxFilterOf(undefined)).toBeNull();
+    expect(offerBoxFilterOf(["email", "recherche"])).toBeNull();
+  });
+
+  it("writes back the key each chip is read from", () => {
+    for (const source of ["toutes", "recherche", "job-digest", "email", "lien-du-coach", "extension", "partage"]) expect(offerBoxSourceOf(offerBoxFilterOf(source)!)).toBe(source);
   });
 });

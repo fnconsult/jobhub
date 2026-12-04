@@ -34,6 +34,30 @@ export function importanceTier(matchScore: number | null): ImportanceTier {
 /** A source chip: every source (« Toutes ») or one. */
 export type OfferBoxFilter = ArrivalSource | "all";
 
+/** Each source chip's key in the Boîte de réception's address, `/recherches?source=email` (#1231, ADR-0124). */
+const SOURCE_KEYS: Record<OfferBoxFilter, string> = {
+  all: "toutes",
+  job_search: "recherche",
+  job_digest: "job-digest",
+  email: "email",
+  job_offer_link: "lien-du-coach",
+  extension: "extension",
+  share: "partage",
+};
+
+const FILTER_BY_KEY = new Map(Object.entries(SOURCE_KEYS).map(([filter, key]) => [key, filter as OfferBoxFilter]));
+
+/**
+ * The source chip `source=` chooses (« email »: « Email », « toutes »: « Toutes »), as the address gives it, web or app;
+ * null for an unknown value, an absent one or one given twice: the address then chooses none.
+ */
+export function offerBoxFilterOf(source: string | readonly string[] | null | undefined): OfferBoxFilter | null {
+  return typeof source === "string" ? (FILTER_BY_KEY.get(source) ?? null) : null;
+}
+
+/** The key `source=` reads `filter` from: offerBoxFilterOf's inverse. */
+export const offerBoxSourceOf = (filter: OfferBoxFilter): string => SOURCE_KEYS[filter];
+
 /** « sort dans n j » is shown in a posting's last days. */
 const LEAVING_SOON_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;

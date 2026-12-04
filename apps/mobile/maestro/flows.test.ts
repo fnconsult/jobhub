@@ -6,6 +6,7 @@ import { dirname, join, relative } from "node:path";
 import { loadAll } from "js-yaml";
 import fr from "../../../packages/shared/src/i18n/locales/fr.json";
 import appJson from "../app.json";
+import { MENUS } from "../src/navigation/pages";
 import { disposition } from "../src/shell/disposition";
 import { CI_HARDWARE, DEVICES, runsOn } from "./devices";
 import { KEY_SCREENS, MAESTRO_SEED, STACK_ENV } from "./seed";
@@ -56,6 +57,24 @@ function shown(selector: string): boolean {
   return [...FRENCH, ...SEEDED].some((text) => pattern.test(text) || asPattern(text).test(selector.replace(/\\(.)/g, "$1")));
 }
 
+/** A key of fr.json, dotted (« sidebar.jobSearches »), as the app's `t` reads it. */
+const french = (key: string): string => key.split(".").reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], fr) as string;
+/** The seeded offers à traiter, which the Sidebar's « Boîte de réception » carries (#818). */
+const SEEDED_TO_HANDLE: number = MAESTRO_SEED.jobOfferRows.length;
+/**
+ * The names a Sidebar menu is read by (src/navigation/Sidebar.tsx, ObjectRow): its label, and « Boîte de réception »'s
+ * with the seeded offers à traiter, « label, N offres à traiter ».
+ */
+const sidebarNames = (menu: (typeof MENUS)[number]): string[] => {
+  const label = french(menu.label);
+  if (menu.key !== "jobSearches") return [label];
+  const toHandle = french(`conversationFirst.offersToHandle_${SEEDED_TO_HANDLE === 1 ? "one" : "other"}`).replace("{{count}}", String(SEEDED_TO_HANDLE));
+  return [label, `${label}, ${toHandle}`];
+};
+/** What subflows/menu.yaml may be sent to: « Nouvelle conversation », a menu, Mon compte, Réglages de l'app, the seeded Free conversation. */
+const SIDEBAR_NAMES = [french("conversationFirst.newConversation"), ...MENUS.flatMap(sidebarNames), french("nav.account"), french("mobile.appSettings"), MAESTRO_SEED.conversation.title];
+const finds = (selector: string, text: string) => new RegExp(`^(?:${selector})$`, "s").test(text);
+
 const TEST_IDS = new Set(
   filesIn(join(ROOT, "..", "src"), ".tsx").flatMap((file) => [...readFileSync(file, "utf8").matchAll(/testID="([^"]+)"/g)].map((match) => match[1]!)),
 );
@@ -90,7 +109,7 @@ describe("the Maestro flows (#705)", () => {
   });
 
   // On an iPad in portrait (64.5rem) the run's layout is columns, but an Application's Fiche, open beside the
-  // conversation, leaves the Sidebar no room: it goes to the drawer, and the flows found no « Recherches d'offres » (#705).
+  // conversation, leaves the Sidebar no room: it goes to the drawer, and the flows found no « Boîte de réception » (#705).
   it("goes to a Sidebar link through « Menu » whenever the shell shows it, whatever the run's layout", () => {
     const columnsYetDrawer = DEVICES.filter((device) => {
       const window = { width: device.size.width, fontScale: 1 };
@@ -270,6 +289,30 @@ describe("the Maestro flows (#705)", () => {
       expect(labelsIn(parse(file).commands).filter((label) => !shown(label))).toEqual([]);
     },
   );
+
+  // Any French string is not enough for the Sidebar: the menu « Recherches d'offres » became « Boîte de réception »
+  // (#1231), yet « Recherches d'offres » was still a quota's name, and « Recherches d'offres, .+ à traiter » matched a
+  // source chip's « {{source}}, {{count}} à traiter »; the flows kept looking for the old name, on the simulators only.
+  // A flow finds a Sidebar link by the name the Sidebar gives it.
+  it.each(FLOW_FILES.map((file) => [relative(ROOT, file), file]))("%s goes to a Sidebar link by the name the Sidebar gives it", (_name, file) => {
+    const menus = valuesOf(parse(file).commands, ["runFlow"])
+      .filter((flow): flow is { file: string; env: { MENU: string } } => typeof flow === "object" && flow !== null && String((flow as { file?: string }).file).endsWith("menu.yaml"))
+      .map((flow) => flow.env.MENU);
+    expect(menus.filter((selector) => !SIDEBAR_NAMES.some((name) => finds(selector, name)))).toEqual([]);
+  });
+
+  it("sees the Sidebar's menus on the home page by their names, « Boîte de réception » among them", () => {
+    const asserted = valuesOf(parse(join(ROOT, "flows", "3-accueil.yaml")).commands, ["assertVisible"]).filter((each): each is string => typeof each === "string");
+    const seen = MENUS.filter((menu) => asserted.some((selector) => sidebarNames(menu).some((name) => finds(selector, name))));
+    expect(seen.map((menu) => menu.key)).toEqual(["applications", "agenda", "jobSearches"]);
+  });
+
+  // Where the Sidebar is a column, the key screens are captured once it reads the seeded offers à traiter (#818).
+  it("captures the key screens once the Sidebar's « Boîte de réception » reads the seeded offers à traiter", () => {
+    const waits = (valuesOf(parse(join(ROOT, "flows", "2-ecrans-cles.yaml")).commands, ["extendedWaitUntil"]) as { visible?: string }[]).flatMap((wait) => (wait.visible ? [wait.visible] : []));
+    const counted = sidebarNames(MENUS.find((menu) => menu.key === "jobSearches")!)[1]!;
+    expect(waits.filter((selector) => finds(selector, counted))).toHaveLength(1);
+  });
 
   it.each(FLOW_FILES.map((file) => [relative(ROOT, file), file]))("%s finds by id only a testID the app sets", (_name, file) => {
     const { commands } = parse(file);

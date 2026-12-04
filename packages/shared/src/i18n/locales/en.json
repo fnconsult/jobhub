@@ -277,7 +277,7 @@
       "matchScore": "Match Score",
       "nav": {
         "conversation": "New conversation",
-        "searches": "Job searches",
+        "searches": "Inbox",
         "applications": "Applications",
         "agenda": "Agenda",
         "humanCoaches": "My human coaches"
@@ -572,7 +572,7 @@
     "menu": "Menu",
     "close": "Close the menu",
     "collapse": "Hide the menu",
-    "jobSearches": "Job searches",
+    "jobSearches": "Inbox",
     "subscription": "Subscription",
     "mainMenu": "Main menu",
     "agenda": "Agenda",
@@ -964,7 +964,7 @@
       "notAForward": "It comes from your own address without forwarding a message: it was not read. Forward one of your alerts to check."
     },
     "done": {
-      "explanation": "The offers of the emails you forward will show in \"Received by email\", on the Job searches page.",
+      "explanation": "The offers of the emails you forward will show in the Inbox, with the \"Email\" chip.",
       "back": "Back to Email intake"
     },
     "error": "Something went wrong. Try again."

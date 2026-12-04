@@ -960,10 +960,10 @@ export const MOTION_SCRIPTS: Record<HelpLocale, readonly MotionScript[]> = {
               }
             }
           ],
-          "narration": "Ouvrez la page Recherches d'offres : les offres de vos emails arrivent dans « Offres à traiter », avec la puce « Email ». Au pied de la boîte, « Reçues par email » les range sous le profil qui leur correspond le mieux, ou dans « Non classées » quand aucun profil n'atteint 60."
+          "narration": "Ouvrez la Boîte de réception : les offres de vos emails arrivent dans « Offres à traiter », avec la puce « Email ». Au pied de la boîte, « Reçues par email » les range sous le profil qui leur correspond le mieux, ou dans « Non classées » quand aucun profil n'atteint 60."
         }
       ],
-      "hash": "86bf42d108dc"
+      "hash": "bb802084e57d"
     }
   ],
   "en": [
@@ -1923,10 +1923,10 @@ export const MOTION_SCRIPTS: Record<HelpLocale, readonly MotionScript[]> = {
               }
             }
           ],
-          "narration": "Open the Job searches page: the job offers from your emails arrive in « Offers to handle », with the « Email » chip. At the foot of the box, « Received by email » sorts them under the profile they match best, or in « Unclassified » when no profile reaches 60."
+          "narration": "Open the Inbox: the job offers from your emails arrive in « Offers to handle », with the « Email » chip. At the foot of the box, « Received by email » sorts them under the profile they match best, or in « Unclassified » when no profile reaches 60."
         }
       ],
-      "hash": "fd23fb5d7896"
+      "hash": "e4a842028e3b"
     }
   ]
 };

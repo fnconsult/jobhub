@@ -14,4 +14,4 @@ Signed in, the Jobbbox extension works out a job offer's Match Score with one of
 5. At the foot of the panel, choose the profile for this application in « Profile used for this application ». If you uploaded a CV in the panel, « A new profile, from this CV » makes it a new profile.
 6. Click « Save as an application ». The offer joins your applications, as “To apply”; « See my application » opens it in Jobbbox.
 
-A job offer saved as an application from the extension also joins « Offers to handle », in Job searches, already « Followed », with the chip « Extension », which finds it again. A job offer only analysed, without « Save as an application », does not enter it.
+A job offer saved as an application from the extension also joins « Offers to handle », in the Inbox, already « Followed », with the chip « Extension », which finds it again. A job offer only analysed, without « Save as an application », does not enter it.

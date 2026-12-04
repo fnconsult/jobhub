@@ -380,6 +380,36 @@ test.describe("on a phone, 390px wide", () => {
     expect(closeBox!.width).toBeGreaterThanOrEqual(44);
     expect(closeBox!.height).toBeGreaterThanOrEqual(44);
 
+    // The glyph reads against the drawer: 3:1 at least (WCAG 1.4.11).
+    const ratio = await close.evaluate((button) => {
+      const channels = (css: string) => {
+        const m = css.match(/(?:rgba?|color)\(\s*(?:srgb\s+)?([^)]+)\)/)!;
+        const parts = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+        const scale = css.startsWith("color(") ? 255 : 1;
+        return { rgb: parts.slice(0, 3).map((v) => v * scale), a: parts.length > 3 ? parts[3] : 1 };
+      };
+      let bg = [255, 255, 255];
+      const layers: { rgb: number[]; a: number }[] = [];
+      for (let el: Element | null = button; el; el = el.parentElement) {
+        const c = channels(getComputedStyle(el).backgroundColor);
+        if (c.a > 0) layers.push(c);
+        if (c.a >= 1) break;
+      }
+      for (const l of layers.reverse()) bg = bg.map((v, i) => l.rgb[i] * l.a + v * (1 - l.a));
+      const fg = channels(getComputedStyle(button).color).rgb;
+      const lum = (c: number[]) => {
+        const [r, g, b] = c.map((v) => {
+          const x = v / 255;
+          return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const [hi, lo] = [lum(fg), lum(bg)].sort((a, b) => b - a);
+      return (hi + 0.05) / (lo + 0.05);
+    });
+    expect(ratio).toBeGreaterThanOrEqual(3);
+    await expect(close.locator("svg")).toHaveAttribute("aria-hidden", "true");
+
     await close.click();
     await expect(drawer(page)).toHaveCount(0);
     await expect(menuButton(page)).toBeFocused();

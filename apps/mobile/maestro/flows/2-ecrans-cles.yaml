@@ -1,5 +1,5 @@
 # The key screens, each compared with its reference capture (subflows/capture.yaml): the home page, Mes candidatures, an
-# Application's Fiche, Recherches d'offres (its Offer box), the Agenda and a conversation. Run in every theme and at the largest text
+# Application's Fiche, the Boîte de réception (its Offer box), the Agenda and a conversation. Run in every theme and at the largest text
 # size, where a tablet's columns go full page (subflows/layout.yaml, subflows/fiche.yaml) and no text is cut.
 appId: ai.jobbbox.app
 name: Écrans clés et leurs captures de référence
@@ -8,14 +8,14 @@ tags:
 ---
 - runFlow: ../subflows/launch.yaml
 - runFlow: ../subflows/layout.yaml
-# Where the Sidebar is a column, « Recherches d'offres » carries the seeded offers à traiter (#818): each screen is
+# Where the Sidebar is a column, « Boîte de réception » carries the seeded offers à traiter (#818): each screen is
 # captured once that number is read, the same from one run to the next (it came some runs before the capture, some after).
 - runFlow:
     when:
       true: ${LAYOUT == 'columns'}
     commands:
       - extendedWaitUntil:
-          visible: "Recherches d'offres, .+ à traiter"
+          visible: "Boîte de réception, .+ à traiter"
           timeout: 20000
 # The home page opens on the top of its thread (#979), the same each run: captured there, as a person sees it, not
 # scrolled to its end. First its AI disclosure, at its top; then, but at the largest text size, where the card starts
@@ -74,8 +74,8 @@ tags:
 - runFlow:
     file: ../subflows/menu.yaml
     env:
-      MENU: "Recherches d'offres(, .+)?"
-# Recherches d'offres opens on its Offer box (ADR-0090), its conversation below it: captured once the seeded Job Offers
+      MENU: "Boîte de réception(, .+)?"
+# The Boîte de réception opens on its Offer box (ADR-0090), its conversation below it: captured once the seeded Job Offers
 # are read, both à traiter (« Toutes », the first chip, with columns; on a phone, #899, the Top Bar's filter icon, the
 # chips behind it, its panel closed). The thread opens at its top, on the box, and stays there (Conversation's `lead`):
 # captured once the box's « Aujourd'hui » is drawn, read with its entries. Not its first tier row: at the largest text

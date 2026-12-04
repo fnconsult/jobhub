@@ -6,6 +6,7 @@ import { offerBoxResponseSchema } from "@jobhub/shared/reads";
 import pg from "pg";
 import { signInWithMagicLink } from "./support/candidate";
 import { toConversation } from "./support/conversation";
+import AxeBuilder from "./support/axe";
 import { newAddress } from "./support/mailbox";
 
 // Issue #815 (ADR-0090, « Offres à traiter 1 »): the Offer box, one entry per Candidate and Job Offer, filled by each
@@ -375,16 +376,117 @@ test.describe("The Offer box (#815, ADR-0090)", () => {
   });
 });
 
+test.describe("The Boîte de réception (#1231, ADR-0124)", () => {
+  test("titled « Boîte de réception » in the menu, the tab and the Top Bar; `?source=email` opens it on the « Email » chip, an unknown source is ignored, a chip chosen writes its key without loading the page again; axe finds nothing", async ({ browser }) => {
+    const ines = await candidate(browser, "offer-box-source");
+    await withDatabase(databaseUrl, async (db) => {
+      for (const [key, source] of [["email", "email"], ["search", "job_search"]] as const) {
+        const offer = await db.query(
+          `INSERT INTO job_offer (url_key, content_fingerprint, source_url, title, content, posted_at) VALUES ($1, $1, $2, $3, 'Un poste.', now()) RETURNING id`,
+          [`src-${tag}-${key}`, `https://emploi-e2e.example/${tag}/src-${key}`, `Offre ${key} ${tag}`],
+        );
+        await db.query(
+          `INSERT INTO offer_box_entry (candidate_id, job_offer_id, profile_id, first_arrival_at, arrival_sources, state)
+           VALUES ($1, $2, $3, now(), jsonb_build_object($4::text, to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')), 'to_handle')`,
+          [ines.candidateId, offer.rows[0].id, ines.profileId, source],
+        );
+      }
+    });
+    const { page } = ines;
+    const region = page.getByRole("region", { name: /^Offres à traiter/ });
+    const chip = (source: string, count: number) => region.getByRole("button", { name: fr.offerBox.chipCount.replace("{{source}}", source).replace("{{count}}", String(count)) });
+    const shown = region.getByRole("listitem", { name: /^Offre (email|search) / });
+
+    await page.goto("/recherches?source=email");
+    await expect(page).toHaveTitle("Boîte de réception · Jobbbox");
+    await expect(page.getByRole("banner").getByRole("heading", { level: 1 })).toHaveText("Boîte de réception");
+    await expect(page.getByRole("navigation", { name: fr.sidebar.label }).getByRole("link", { name: /^Boîte de réception\s*, 2 offres à traiter$/ })).toHaveAttribute("href", "/recherches");
+    await expect(chip(fr.offerBox.sources.email, 1)).toHaveAttribute("aria-pressed", "true");
+    await expect(shown).toHaveCount(1);
+    await expect(shown).toHaveAccessibleName(`Offre email ${tag}`);
+    const axe = await new AxeBuilder({ page }).include(".topbar").include(".offer-box").analyze();
+    expect(axe.violations).toEqual([]);
+
+    // A chip chosen: the address follows, the page is not loaded again (a mark left on it survives).
+    await page.evaluate(() => Object.assign(window, { sameDocument: true }));
+    await chip(fr.offerBox.sources.job_search, 1).click();
+    await expect(page).toHaveURL(`${origin}/recherches?source=recherche`);
+    await expect(shown).toHaveAccessibleName(`Offre search ${tag}`);
+    await chip(fr.offerBox.sources.all, 2).click();
+    await expect(page).toHaveURL(`${origin}/recherches`);
+    expect(await page.evaluate(() => (window as unknown as { sameDocument?: boolean }).sameDocument)).toBe(true);
+
+    await page.goto("/recherches?source=inconnue");
+    await expect(chip(fr.offerBox.sources.all, 2)).toHaveAttribute("aria-pressed", "true");
+    await expect(shown).toHaveCount(2);
+
+    // The addresses that already lead here keep working.
+    for (const address of ["/recherches", `/recherches?profil=${ines.profileId}`]) {
+      await page.goto(address);
+      await expect(page.getByRole("banner").getByRole("heading", { level: 1 })).toHaveText("Boîte de réception");
+    }
+
+    // In English, « Inbox ».
+    expect((await page.request.post("/api/auth/update-user", { data: { interfaceLanguage: "en" }, headers: { origin } })).ok()).toBe(true);
+    await page.goto("/recherches");
+    await expect(page).toHaveTitle("Inbox · Jobbbox");
+  });
+});
+
+test.describe("The Boîte de réception's counter and addresses (#1231)", () => {
+  test("over 99 offers à traiter the Sidebar and the phone's drawer show « 99+ » and say the exact number; /recherches/[id] still opens", async ({ browser }) => {
+    const ines = await candidate(browser, "offer-box-99");
+    const search = await withDatabase(databaseUrl, async (db) => {
+      for (let i = 0; i < 105; i++) {
+        const offer = await db.query(
+          `INSERT INTO job_offer (url_key, content_fingerprint, source_url, title, content, posted_at) VALUES ($1, $1, $2, $3, 'Un poste.', now()) RETURNING id`,
+          [`b99-${tag}-${i}`, `https://emploi-e2e.example/${tag}/b99-${i}`, `Beaucoup ${i} ${tag}`],
+        );
+        await db.query(
+          `INSERT INTO offer_box_entry (candidate_id, job_offer_id, profile_id, first_arrival_at, arrival_sources)
+           VALUES ($1, $2, $3, now(), jsonb_build_object('job_search', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')))`,
+          [ines.candidateId, offer.rows[0].id, ines.profileId],
+        );
+      }
+      const done = await db.query(
+        "INSERT INTO job_search (candidate_id, profile_id, status, started_at, finished_at) VALUES ($1, $2, 'done', now(), now()) RETURNING id",
+        [ines.candidateId, ines.profileId],
+      );
+      return done.rows[0].id as string;
+    });
+    const { page } = ines;
+    const exact = /^Boîte de réception\s*, 105 offres à traiter$/;
+    await page.goto("/recherches");
+    const sidebar = page.getByRole("navigation", { name: fr.sidebar.label });
+    const link = sidebar.getByRole("link", { name: exact });
+    await expect(link).toBeVisible();
+    await expect(link).toContainText("99+");
+
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.getByRole("button", { name: fr.sidebar.menu }).click();
+    const drawerLink = page.getByRole("dialog", { name: fr.sidebar.menu }).getByRole("navigation", { name: fr.sidebar.label }).getByRole("link", { name: exact });
+    await expect(drawerLink).toBeVisible();
+    await expect(drawerLink).toContainText("99+");
+
+    await page.keyboard.press("Escape");
+    for (const address of [`/recherches/${search}`, `/recherches?profil=${ines.profileId}`]) {
+      const response = await page.goto(address);
+      expect(response?.status()).toBe(200);
+      await expect(page.getByRole("banner").getByRole("heading", { level: 1 })).toBeVisible();
+    }
+  });
+});
+
 // The deployment's backfill and the nightly purge, on a database of their own: `npm run db:migrate` fills the Offer box
 // from the last 30 days, and runs again without changing it (ADR-0090).
 test.describe("The counter of offers à traiter (#818, ADR-0090)", () => {
-  test("« Plus tard » counts; « Expirée sans décision », « Suivie » and « Écartée » do not; the Sidebar's « Recherches d'offres » and GET /api/offer-box/count carry the number, nothing at zero", async ({ browser }) => {
+  test("« Plus tard » counts; « Expirée sans décision », « Suivie » and « Écartée » do not; the Sidebar's « Boîte de réception » and GET /api/offer-box/count carry the number, nothing at zero", async ({ browser }) => {
     const ines = await candidate(browser, "offer-box-counter");
     const sidebar = ines.page.getByRole("navigation", { name: fr.sidebar.label });
     const count = async () => ((await (await ines.page.request.get("/api/offer-box/count")).json()) as { toHandle: number }).toHandle;
     expect(await count()).toBe(0);
     await ines.page.goto("/recherches");
-    await expect(sidebar.getByRole("link", { name: "Recherches d'offres", exact: true })).toBeVisible();
+    await expect(sidebar.getByRole("link", { name: "Boîte de réception", exact: true })).toBeVisible();
 
     const seeded = await withDatabase(databaseUrl, async (db) => {
       const made: Record<string, { entry: string; offer: string }> = {};
@@ -414,7 +516,7 @@ test.describe("The counter of offers à traiter (#818, ADR-0090)", () => {
     expect(await count()).toBe(2);
 
     await ines.page.goto("/recherches");
-    await expect(sidebar.getByRole("link", { name: /^Recherches d'offres\s*, 2 offres à traiter$/ })).toBeVisible();
+    await expect(sidebar.getByRole("link", { name: /^Boîte de réception\s*, 2 offres à traiter$/ })).toBeVisible();
     expect(await ines.page.request.get("/api/offer-box/count").then((r) => r.status())).toBe(200);
 
     // Everything decided: nothing beside the entry, not even « 0 ».
@@ -422,7 +524,7 @@ test.describe("The counter of offers à traiter (#818, ADR-0090)", () => {
     expect((await post(seeded.later!.entry, "dismissal")).ok()).toBe(true);
     expect(await count()).toBe(0);
     await ines.page.reload();
-    await expect(sidebar.getByRole("link", { name: "Recherches d'offres", exact: true })).toBeVisible();
+    await expect(sidebar.getByRole("link", { name: "Boîte de réception", exact: true })).toBeVisible();
   });
 
   test("the count is the signed-in Candidate's only", async ({ request }) => {

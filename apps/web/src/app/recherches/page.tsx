@@ -21,17 +21,17 @@ function paneOf(params: { profils?: string; recues?: string; offre?: string }): 
 }
 
 /**
- * Recherches d'offres (ADR-0090, amending ADR-0070): the Offer box (« Offres à traiter ») is the page, the menu's
- * conversation following it (see JobSearchesMenuPage); « Recherches par Profil », « Reçues par email » and an entry's Job
- * Offer open in the Work Pane at their own addresses. On a phone, the Offer box's header is behind the filter icon of the
+ * The Boîte de réception (ADR-0124, amending ADR-0090 and ADR-0070): the Offer box (« Offres à traiter ») is the page, the
+ * menu's conversation following it (see JobSearchesMenuPage); « Recherches par Profil », « Reçues par email » and an
+ * entry's Job Offer open in the Work Pane at their own addresses; `source=` chooses a source chip (`?source=email`). On a phone, the Offer box's header is behind the filter icon of the
  * Top Bar, beside the title (#898): its filter is held around the layout, for the Top Bar and the page.
  */
-export default async function JobSearchesPage({ searchParams }: { searchParams: Promise<{ profils?: string; recues?: string; offre?: string }> }) {
+export default async function JobSearchesPage({ searchParams }: { searchParams: Promise<{ profils?: string; recues?: string; offre?: string; source?: string | string[] }> }) {
   const candidate = await getCurrentCandidate();
   if (!candidate) return signInRedirect();
   const [t, params, box] = await Promise.all([getServerT(), searchParams, readOfferBox(candidate.id)]);
   return (
-    <OfferBoxFilterProvider toHandle={box.toHandle}>
+    <OfferBoxFilterProvider toHandle={box.toHandle} source={params.source}>
       <CandidateLayout candidateId={candidate.id} title={<OfferBoxTopBarTitle title={t("sidebar.jobSearches")} />}>
         <JobSearchesMenuPage candidateId={candidate.id} pane={paneOf(params)} />
       </CandidateLayout>

@@ -540,7 +540,7 @@ test.describe("On-demand AI Coach job search", () => {
       return { first, second, archived };
     }
 
-    const sidebarLink = (page: Page) => page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Recherches d'offres" });
+    const sidebarLink = (page: Page) => page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Boîte de réception" });
     /** An active Profile's Job Searches in « Recherches par Profil », the Work Pane the Offer box opens (ADR-0090), under its name. */
     const searchesOf = (page: Page, profileName: string) => page.getByRole("complementary", { name: "Recherches par Profil" }).getByRole("region", { name: profileName, exact: true });
 
@@ -549,7 +549,7 @@ test.describe("On-demand AI Coach job search", () => {
       await page.goto("/compte");
       await sidebarLink(page).click();
       await expect(page).toHaveURL(`${origin}/recherches`);
-      await expect(page.getByRole("banner").getByRole("heading", { level: 1 })).toHaveText("Recherches d'offres");
+      await expect(page.getByRole("banner").getByRole("heading", { level: 1 })).toHaveText("Boîte de réception");
       await expect(sidebarLink(page)).toHaveAttribute("aria-current", "page");
       await conversationOf(page).getByRole("link", { name: "Recherches par Profil" }).click();
       await expect(page).toHaveURL(`${origin}/recherches?profils=1`);

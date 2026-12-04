@@ -224,6 +224,36 @@ for (const [name, size] of [
   });
 }
 
+test("on a phone, while a reply is on its way, the badge stays « IA » and « Arrêter » keeps its words, on the text's row (#1249)", async ({ page }) => {
+  await openConversation(page, PHONE);
+  expect(await isNarrow(page), "a phone's column is narrow").toBe(true);
+  const box = boxOf(page);
+  const line = await lineHeightOf(box);
+  await box.click();
+  await page.keyboard.type("Comment préparer mon entretien ? E2E_COACH_SLOW=8000");
+  await page.keyboard.press("Enter");
+  const stop = conversationOf(page).getByRole("button", { name: fr.coachPanel.stop, exact: true });
+  await expect(stop).toBeVisible();
+
+  // One line, never a line under the text: the badge as « IA », « Arrêter » in words beside it, nothing overflowing.
+  expect(await heightOf(box)).toBeLessThan(2 * line);
+  const [badge, stopAt] = await expectActionsOnTheRow(page, box, [badgeOf(page), stop]);
+  for (const target of [badge!, stopAt!]) {
+    expect(Math.round(target.width)).toBeGreaterThanOrEqual(TARGET);
+    expect(Math.round(target.height)).toBeGreaterThanOrEqual(TARGET);
+  }
+  expect(Math.round(badge!.width)).toBe(Math.round(badge!.height));
+  expect(badge!.x + badge!.width, "the badge beside « Arrêter », not over it").toBeLessThanOrEqual(stopAt!.x + 1);
+  await expect(badgeOf(page).locator(".composer-short")).toBeVisible();
+  await expect(badgeOf(page).locator(".composer-short")).toHaveText(fr.coachPanel.badgeShort);
+  await expect(stop).toHaveText(fr.coachPanel.stop);
+
+  // Stopped, Send is back, its icon on the row.
+  await stop.click();
+  await expect(sendOf(page)).toBeVisible();
+  await expectActionsOnTheRow(page, box, [badgeOf(page), sendOf(page)]);
+});
+
 /** The same real keyboard and overflow contract for the other two web composers. */
 async function checkOtherComposerGrowth(box: Locator, oneLine: number) {
   const line = await lineHeightOf(box);

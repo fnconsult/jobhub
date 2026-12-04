@@ -955,7 +955,8 @@ textarea.input {
    Send to the Enter key (an exception to ADR-0009, in its amendments of #933 and #1249). Their words stay in the page
    for screen readers, and show on the keyboard's focus at once, or once the pointer has rested on one for 2 seconds
    (useDwellReveal, `data-revealed`): the action then floats over the text, anchored at its right, without moving it. On
-   a wide column, emptied (sent), the box shows them in words again. While « Arrêter » shows, both keep their words.
+   a wide column, emptied (sent), the box shows them in words again. While « Arrêter » shows, it keeps its words; the badge
+   keeps its words on a wide column, and stays « IA » on a narrow one.
    Shrunk, the actions are two icons wide and a query container, `composer-icons`, which the badge and Send read: one
    set of rules for both reasons to shrink. */
 .coach-panel-composer-inline :is(.composer-send .icon, .composer-short) {
@@ -1028,6 +1029,50 @@ textarea.input {
   }
 }
 
+/* While « Arrêter » shows on a narrow column (#1249): the badge stays « IA », as while the Candidate writes, and
+   « Arrêter » keeps its words (ADR-0009), on the text's row. The badge holds its icon's place at the start of the actions;
+   revealed (focus, a 2 s rest), it floats over the text, anchored at its right, without moving « Arrêter ». */
+@container message-box (width < 32rem) {
+  .coach-panel-composer-inline .coach-panel-composer-actions:has(> .composer-stop) {
+    position: relative;
+    padding-inline-start: calc(var(--composer-target) + var(--space-2));
+  }
+
+  .coach-panel-composer-inline .coach-panel-composer-actions:has(> .composer-stop) .coach-panel-badge {
+    position: absolute;
+    right: calc(100% - var(--composer-target));
+    bottom: 0;
+    justify-content: center;
+    width: var(--composer-target);
+    min-width: 0;
+    height: var(--composer-target);
+    min-height: var(--composer-target);
+    padding: 0;
+  }
+
+  .coach-panel-composer-inline .coach-panel-composer-actions:has(> .composer-stop) .coach-panel-badge:not([data-revealed]) .composer-short {
+    display: inline;
+    font-weight: 600;
+  }
+
+  .coach-panel-composer-inline .coach-panel-composer-actions:has(> .composer-stop) .coach-panel-badge:not([data-revealed]) .composer-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .coach-panel-composer-inline .coach-panel-composer-actions:has(> .composer-stop) .coach-panel-badge[data-revealed] {
+    z-index: 3;
+    gap: var(--space-2);
+    width: max-content;
+    padding: 0 var(--space-4);
+    box-shadow: var(--shadow-pop);
+  }
+}
+
 /* The Back Office Assistant's context line, and « En savoir plus » beside it (#338, #1249): « IA dans Jobbbox ». */
 .coach-panel-context-row {
   display: flex;
@@ -1043,7 +1088,7 @@ textarea.input {
   display: inline-flex;
   flex: none;
   align-items: center;
-  min-height: var(--control-height);
+  min-height: var(--size-control);
   color: var(--color-accent);
 }
 

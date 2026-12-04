@@ -6,14 +6,18 @@ import { conversationOf, toConversation } from "./support/conversation";
 import { newAddress } from "./support/mailbox";
 
 // Issue #933: the conversation's message box starts on one line and grows with the text, up to about 8 lines, then
-// scrolls inside; sent, it is one line again. On a computer the « Coach IA » badge and « Envoyer au coach » stand on its
-// row, so the box is one line; on a phone they keep the row under it. In words while the box is empty, they shrink to
-// « IA » and the Enter key once the Candidate writes; the keyboard's focus, or the pointer resting 2
-// seconds on one, shows its words, floating over the text. Enter sends, Shift+Enter starts a line, as before.
+// scrolls inside; sent, it is one line again. The « Coach IA » badge and « Envoyer au coach » stand on its row, at its
+// right. On a wide column they are in words while the box is empty and shrink to « IA » and the Enter key once the
+// Candidate writes; on a narrow one (under 32rem: a phone, a tablet, a narrow window) they are those icons always, and
+// never take a line under the text (#1249). The keyboard's focus, or the pointer resting 2 seconds on one, shows its
+// words, floating over the text. Enter sends, Shift+Enter starts a line, as before.
 // The AI Coach is faked by e2e/support/fake-mistral.mjs.
 const fr = JSON.parse(readFileSync("packages/shared/src/i18n/locales/fr.json", "utf8"));
 const COMPUTER = { width: 1280, height: 800 };
 const PHONE = { width: 390, height: 844 };
+const TABLET = { width: 700, height: 900 };
+/** The least a Candidate's target measures (WCAG 2.5.5, ADR-0009). */
+const TARGET = 44;
 
 const boxOf = (page: Page) => conversationOf(page).getByRole("textbox", { name: fr.coachPanel.messageLabel });
 const sendOf = (page: Page) => conversationOf(page).getByRole("button", { name: fr.coachPanel.send });
@@ -141,28 +145,84 @@ test("on a computer the badge and Send stand on the box's row in words; writing,
   await expect.poll(async () => Math.round((await sendOf(page).boundingBox())!.width)).toBe(Math.round(sendEmpty.width));
 });
 
-test("on a phone the badge and Send keep the row under the box, their icons at its right while the Candidate writes (#933)", async ({ page }) => {
-  await openConversation(page, PHONE);
-  const box = (await boxOf(page).boundingBox())!;
-  const send = (await sendOf(page).boundingBox())!;
-  expect(send.y).toBeGreaterThanOrEqual(box.y + box.height - 1);
-  // The badge still opens what says the coach is an AI (AI Act art. 50(1)).
-  await badgeOf(page).click();
-  await expect(page.getByRole("dialog")).toContainText(fr.coachPanel.aiDisclosure);
-  await page.keyboard.press("Escape");
+/**
+ * The box's actions stand on its row, at its right, inside the box: none on a line under the text, none past the box's
+ * edge or the page's (#1249). Returns their boxes.
+ */
+async function expectActionsOnTheRow(page: Page, box: Locator, actions: Locator[]) {
+  const text = (await box.boundingBox())!;
+  const composer = (await box.locator("xpath=..").boundingBox())!;
+  const boxes = [];
+  for (const action of actions) {
+    const at = (await action.boundingBox())!;
+    expect(at.x, "right of the text").toBeGreaterThanOrEqual(text.x + text.width - 1);
+    expect(at.y, "not under the text").toBeLessThan(text.y + text.height);
+    expect(Math.round(at.y + at.height), "on the text's row").toBeLessThanOrEqual(Math.round(text.y + text.height));
+    expect(at.x + at.width, "inside the box").toBeLessThanOrEqual(composer.x + composer.width + 1);
+    boxes.push(at);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "no sideways scroll").toBe(true);
+  return boxes;
+}
 
-  await boxOf(page).click();
-  await page.keyboard.type("Bonjour");
-  const control = Math.round(send.height);
-  await expect.poll(async () => Math.round((await sendOf(page).boundingBox())!.width)).toBe(control);
-  const writing = (await boxOf(page).boundingBox())!;
-  const sendWriting = (await sendOf(page).boundingBox())!;
-  const badgeWriting = (await badgeOf(page).boundingBox())!;
-  expect(sendWriting.y).toBeGreaterThanOrEqual(writing.y + writing.height - 1);
-  expect(badgeWriting.x).toBeGreaterThan(writing.x + writing.width / 2);
-  const axe = await new AxeBuilder({ page }).include(".page-conversation-foot").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-  expect(axe.violations.map(({ id }) => id)).toEqual([]);
-});
+/** Whether the conversation's column is narrow (under 32rem), where the badge and Send are their icons even empty. */
+const isNarrow = (page: Page) =>
+  conversationOf(page).locator("form.coach-panel-form-inline").evaluate((form) => form.clientWidth < 32 * parseFloat(getComputedStyle(document.documentElement).fontSize));
+
+for (const [name, size] of [
+  ["phone", PHONE],
+  ["tablet", TABLET],
+] as const) {
+  test(`on a ${name} the empty box is one line, the badge and Send on its row, never a line under the text (#1249)`, async ({ page }) => {
+    await openConversation(page, size);
+    const box = boxOf(page);
+    const line = await lineHeightOf(box);
+    expect(await heightOf(box)).toBeLessThan(2 * line);
+    const narrow = await isNarrow(page);
+    if (size === PHONE) expect(narrow, "a phone's column is narrow").toBe(true);
+
+    const [badge, send] = await expectActionsOnTheRow(page, box, [badgeOf(page), sendOf(page)]);
+    for (const target of [badge!, send!]) {
+      expect(Math.round(target.width)).toBeGreaterThanOrEqual(TARGET);
+      expect(Math.round(target.height)).toBeGreaterThanOrEqual(TARGET);
+    }
+    if (narrow) {
+      // Their icons, empty or not: « IA », still in words (AI Act art. 50(1)), and the Enter key; their words in their names.
+      expect(Math.round(send!.width)).toBe(Math.round(send!.height));
+      expect(Math.round(badge!.width)).toBe(Math.round(badge!.height));
+      await expect(badgeOf(page).locator(".composer-short")).toBeVisible();
+      await expect(badgeOf(page).locator(".composer-short")).toHaveText(fr.coachPanel.badgeShort);
+      await expect(sendOf(page).locator(".composer-label")).not.toBeInViewport();
+      // The keyboard's focus shows Send's words at once, floating over the text, the box unmoved.
+      const empty = (await box.boundingBox())!;
+      await box.focus();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      await expect(sendOf(page)).toBeFocused();
+      await expect.poll(async () => Math.round((await sendOf(page).boundingBox())!.width)).toBeGreaterThan(2 * TARGET);
+      await expect(sendOf(page).locator(".composer-label")).toBeVisible();
+      expect(await box.boundingBox()).toEqual(empty);
+      await page.keyboard.press("Escape");
+      await expect.poll(async () => Math.round((await sendOf(page).boundingBox())!.width)).toBe(Math.round(send!.width));
+    } else {
+      await expect(sendOf(page)).toHaveText(fr.coachPanel.send);
+    }
+
+    // The badge still opens what says the coach is an AI (AI Act art. 50(1)).
+    await badgeOf(page).click();
+    await expect(page.getByRole("dialog")).toContainText(fr.coachPanel.aiDisclosure);
+    await page.keyboard.press("Escape");
+
+    // Writing, still on the row, the text wrapping beside them.
+    await box.click();
+    await page.keyboard.type("Je prépare un entretien pour un poste de Head of Business Unit Professional Services chez Canal+.");
+    await expect.poll(async () => Math.round((await sendOf(page).boundingBox())!.width)).toBe(Math.round(send!.height));
+    await expectActionsOnTheRow(page, box, [badgeOf(page), sendOf(page)]);
+
+    const axe = await new AxeBuilder({ page }).include(".page-conversation-foot").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    expect(axe.violations.map(({ id }) => id)).toEqual([]);
+  });
+}
 
 /** The same real keyboard and overflow contract for the other two web composers. */
 async function checkOtherComposerGrowth(box: Locator, oneLine: number) {
@@ -187,6 +247,9 @@ for (const [name, size] of [["computer", COMPUTER], ["phone", PHONE]] as const) 
     const oneLine = await heightOf(box);
     const send = page.getByRole("button", { name: fr.coachPanel.send, exact: true });
     expect(oneLine).toBe(await heightOf(send));
+    // Never a line under the text, empty or not (#1249); the targets at least 44px.
+    const actions = await expectActionsOnTheRow(page, box, [page.getByRole("button", { name: fr.conversationFirst.welcomeOpen }), send]);
+    for (const target of actions) expect(Math.round(Math.min(target.width, target.height))).toBeGreaterThanOrEqual(TARGET);
     await checkOtherComposerGrowth(box, oneLine);
     await box.fill("Marie Dupont");
     await box.press("Enter");
@@ -205,7 +268,16 @@ for (const [name, size] of [["computer", COMPUTER], ["phone", PHONE]] as const) 
     const assistant = page.getByRole("complementary", { name: fr.backOfficeAssistant.title });
     const box = assistant.getByRole("textbox", { name: fr.coachPanel.messageLabel });
     const oneLine = await heightOf(box);
-    expect(oneLine).toBe(await heightOf(assistant.getByRole("button", { name: fr.backOfficeAssistant.send, exact: true })));
+    const send = assistant.getByRole("button", { name: fr.backOfficeAssistant.send, exact: true });
+    expect(oneLine).toBe(await heightOf(send));
+    // Never a line under the text, empty or not (#1249). On a phone the panel's column is narrow: « IA » and the Enter
+    // key, as tall as the Back Office's controls.
+    const [badge, sent] = await expectActionsOnTheRow(page, box, [assistant.locator(".coach-panel-badge"), send]);
+    if (name === "phone") {
+      expect(Math.round(sent!.width)).toBe(oneLine);
+      expect(Math.round(badge!.width)).toBe(oneLine);
+      await expect(assistant.locator(".coach-panel-badge .composer-short")).toHaveText(fr.coachPanel.badgeShort);
+    }
     await checkOtherComposerGrowth(box, oneLine);
     await box.fill("Comment fonctionne Jobbbox ?");
     await box.press("Enter");

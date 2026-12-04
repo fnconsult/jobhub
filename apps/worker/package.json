@@ -15,6 +15,7 @@
     "@jobhub/web": "*",
     "pg": "^8.23.1",
     "pg-boss": "^12.37.0",
+    "sharp": "^0.35.5",
     "tsx": "^4.23.15"
   },
   "devDependencies": {

@@ -136,3 +136,11 @@ Decided by the product owner, 2026-12-04:
 - **« Masquer le menu »**, the Sidebar's collapse button, was already an icon alone named by its words (`aria-label` and `title`); this amendment records it too.
 
 The exception covers these two icons only. Every other function still needs a visible label.
+
+## Amendment: the message box's corners follow its buttons (issue #1258, 2026-12-04)
+
+The message box's corner radius is half its buttons' height plus its padding: `calc(var(--composer-target) / 2 + var(--composer-padding))`, so 30 px around the Candidate's 44 px buttons and 24 px in the Back Office Assistant (Compact, 32 px). The corner is concentric with the badge « IA » and Send (↵): on one line the box is a pill, and at 8 lines the corner stays the same, never an oval. `--composer-padding` (`--space-2`) sits beside `--composer-target` in `.coach-panel-composer-inline`.
+- **There is deliberately no Design System token for it**: `--radius-control` (999) would turn a tall box into an oval, and `--radius-card` (10 px) leaves the buttons sticking out of the corners.
+- The formula leaves out the 1 px border, so a one-line box is 1 px short of a perfect half-circle, which cannot be seen.
+
+`e2e/message-box.spec.ts` checks the four corners, the pill on one line, the same corner at 8 lines, the text inside the rounded edge and the focus ring, at 390 and 1280 px.

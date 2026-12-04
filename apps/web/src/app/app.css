@@ -918,16 +918,24 @@ textarea.input {
    with the text (`field-sizing: content`, useAutoGrow where a browser lacks it) up to 8 lines, then scrolls inside. The
    « Coach IA » badge and Send stand on its row, at its right, at every width: never a line under the text (#1249, the
    product owner's decision of 2026-12-04), so the box is one line, and the text wraps beside them. `--composer-target`
-   is their size as icons: the Candidate's 44px target; the Back Office keeps its denser design-system controls. */
+   is their size as icons: the Candidate's 44px target; the Back Office keeps its denser design-system controls.
+   Its corners are rounded as its buttons (#1258, the product owner's request of 2026-12-04): concentric with « IA » and
+   ↵, their radius is half their target plus the box's padding, `--composer-padding`. On one line the box is a pill; as it
+   grows to 8 lines the radius holds, so it never turns into an oval, and the text's own padding keeps every line inside
+   the corners. The focus ring is the box's outline, which follows the same corners. No Design System token fits: the
+   controls' `--radius-control` is a pill at any height, which would round a box of 8 lines into an oval. */
 .coach-panel-form-inline {
   container: message-box / inline-size;
 }
 
 .coach-panel-composer-inline {
   --composer-target: var(--control-height);
+  --composer-padding: var(--space-2);
   flex-direction: row;
   gap: var(--space-2);
   align-items: flex-end;
+  padding: var(--composer-padding);
+  border-radius: calc(var(--composer-target) / 2 + var(--composer-padding));
 }
 
 .coach-panel .coach-panel-composer-inline {

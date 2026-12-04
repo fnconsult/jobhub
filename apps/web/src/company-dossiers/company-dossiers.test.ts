@@ -1262,7 +1262,8 @@ describe.skipIf(!connectionString)("Company Dossiers (needs Postgres: DATABASE_U
       release();
       await first;
 
-      expect(byName).toEqual({ ok: true, state: { status: "building" } });
+      // Its facts kept before its news search (#1242): read as built, still building.
+      expect(byName).toMatchObject({ ok: true, state: { status: "built", building: true } });
       expect(newsQueries).toHaveLength(1);
       expect(await sharedRows()).toEqual(["siren:552100554"]);
       // And the other way round: a build by name holds the SIREN it resolves to.

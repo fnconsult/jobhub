@@ -213,6 +213,13 @@ export interface CompanyDossiers {
    * by its name. `not_a_company` when the register does not list that SIREN, or lists the name as a sole trader's.
    */
   buildForCompany(candidateId: string, company: CompanyRef, options?: BuildOptions): Promise<CompanyDossierResult>;
+  /**
+   * The company an Application's dossier is of (its key as kept, merges followed, and its employer's name), where its
+   * Enriched Contacts are kept (ADR-0122, #1219); null when it names none yet, or the Application is not the Candidate's.
+   */
+  companyOf(candidateId: string, applicationId: string): Promise<CompanyRef | null>;
+  /** A company's key as kept: a `name:` key merged into its SIREN gives the SIREN's. */
+  canonical(company: CompanyRef): Promise<CompanyRef>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -491,7 +498,11 @@ class BuildStopped extends Error {
  * A dossier, and whether the Candidate stopped its build during the news search (its facts are then kept, without news);
  * or the key of the SIREN the register matched, whose fresh dossier is read as it is (`known`).
  */
-type Built = { dossier: CompanyDossier; newsStopped: boolean } | { known: string };
+/**
+ * What a build found: a dossier; or the SIREN its name resolves to, whose dossier is fresh (`known`) or being built by
+ * another build that holds it (`busy`): nothing more is searched for either.
+ */
+type Built = { dossier: CompanyDossier; newsStopped: boolean } | { known: string } | { busy: string };
 
 export function createCompanyDossiers(
   database: Pool,
@@ -623,14 +634,20 @@ export function createCompanyDossiers(
     candidateId: string,
     employer: string,
     recorder: ProvenanceRecorder,
-    signal?: AbortSignal,
-    siren?: string | null,
+    signal: AbortSignal | undefined,
+    siren: string | null | undefined,
+    hold: (key: string) => Promise<boolean>,
     keepFacts?: (dossier: CompanyDossier) => Promise<void>,
   ): Promise<Built | null> {
     const dossier = await companyDossierFor(candidateId, employer, recorder, signal, siren);
     if (!dossier) return null;
-    // The register gave a SIREN whose dossier is fresh (built for another name of it): read as it is, its news not searched again.
-    if (dossier.source === "french_register" && !siren && (await freshAt(`siren:${dossier.siren}`))) return { known: `siren:${dossier.siren}` };
+    if (dossier.source === "french_register" && !siren) {
+      const resolved = `siren:${dossier.siren}`;
+      // The register gave a SIREN whose dossier is fresh (built for another name of it): read as it is, its news not searched again.
+      if (await freshAt(resolved)) return { known: resolved };
+      // Built meanwhile under its SIREN (or another name of it): one build per company, the resolved key held too (#1221 review).
+      if (!(await hold(resolved))) return { busy: resolved };
+    }
     for (const page of pagesOf(dossier)) recorder.site(page);
     // Its facts kept now, its news not yet searched: a Stop during the news search finds them kept whenever the page reads
     // the dossier again, not only once this build has finished (#1221: the page refreshes as soon as the Candidate stops).
@@ -715,6 +732,14 @@ export function createCompanyDossiers(
     if (await freshAt(key)) return { key, building: false };
     const startedAt = now();
     if (!(await companies.startBuild(key, startedAt))) return { key, building: true };
+    // The keys this build holds: its own, and the SIREN its name resolves to.
+    const held = [key];
+    const hold = async (resolved: string) => {
+      if (held.includes(resolved)) return true;
+      if (!(await companies.startBuild(resolved, startedAt))) return false;
+      held.push(resolved);
+      return true;
+    };
     try {
       const recorder = record();
       const keptUnder = (dossier: CompanyDossier) => (dossier.source === "french_register" ? `siren:${dossier.siren}` : key);
@@ -729,8 +754,13 @@ export function createCompanyDossiers(
         });
         await link?.(kept);
       };
-      const built = await dossierFor(candidateId, employer, recorder, signal, sirenOfKey(key), keepFacts);
+      const built = await dossierFor(candidateId, employer, recorder, signal, sirenOfKey(key), hold, keepFacts);
       if (!built) return null;
+      if ("busy" in built) {
+        // The name is known as that SIREN, being built: whoever asked reads it once built.
+        await companies.merge(key, built.busy);
+        return { key: built.busy, building: true };
+      }
       if ("known" in built) {
         // The name is now known as that SIREN: the next look at it reads its dossier with no lookup.
         await companies.merge(key, built.known);
@@ -749,7 +779,7 @@ export function createCompanyDossiers(
       });
       return { key: kept, building: false };
     } finally {
-      await companies.endBuild(key, startedAt);
+      for (const each of held) await companies.endBuild(each, startedAt);
     }
   }
 
@@ -881,6 +911,18 @@ export function createCompanyDossiers(
     },
 
     ofCompany,
+
+    async companyOf(candidateId, applicationId) {
+      const application = await ownApplication(candidateId, applicationId);
+      if (!application) return null;
+      const row = await rowOf(applicationId);
+      const key = row?.company_key ?? (!row ? ((await spontaneousCompanyOf(applicationId))?.companyKey ?? null) : null);
+      return key ? { companyKey: await companies.canonical(key), name: employerOf(row, application) } : null;
+    },
+
+    async canonical(company) {
+      return { ...company, companyKey: await companies.canonical(company.companyKey) };
+    },
 
     async buildForCompany(candidateId, company, options = {}) {
       return attempt(() => ofCompany(company), options, async (record) => {

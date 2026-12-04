@@ -59,7 +59,7 @@ const STORED_USES = `
   UNION ALL
   SELECT p.candidate_id, 'atsScore', s.computed_at FROM ats_score s JOIN profile p ON p.id = s.profile_id
   UNION ALL
-  SELECT a.candidate_id, 'enrichedContact', e.retrieved_at FROM enriched_contact e JOIN application a ON a.id = e.application_id WHERE e.retrieved_at IS NOT NULL`;
+  SELECT l.candidate_id, 'enrichedContact', l.revealed_at FROM candidate_contact l WHERE l.revealed_at IS NOT NULL`;
 
 /**
  * Rebuilds Consumption from RETENTION_MONTHS before `now` (French time) to the day before `liveFrom` ("2026-11-06",

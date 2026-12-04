@@ -108,10 +108,15 @@ describe.skipIf(!connectionString)("Consumption backfill: the last 12 months reb
       marie,
     ]);
     await database.query(`INSERT INTO ats_score (profile_id, version, score, computed_at) VALUES ($1, 1, '{}', '2026-11-03T09:00:00Z')`, [marie]);
+    // Enriched Contacts kept by company (ADR-0122): Marie's reveal counts, a person she only found does not.
+    await database.query(`INSERT INTO company (company_key, name) VALUES ('name:acme', 'Acme')`);
     await database.query(
-      `INSERT INTO enriched_contact (application_id, provider, provider_person_id, name, found_at, retrieved_at)
-       VALUES ($1, 'p', '1', 'Anne', '2026-11-03T09:00:00Z', '2026-11-04T09:00:00Z'), ($1, 'p', '2', 'Paul', '2026-11-03T09:00:00Z', NULL)`,
-      [applicationId],
+      `WITH contact AS (
+         INSERT INTO company_contact (company_key, provider, provider_person_id, name, found_name, found_at, retrieved_at)
+         VALUES ('name:acme', 'p', '1', 'Anne', 'Anne', '2026-11-03T09:00:00Z', '2026-11-04T09:00:00Z'), ('name:acme', 'p', '2', 'Paul', 'Paul', '2026-11-03T09:00:00Z', NULL)
+         RETURNING id, provider_person_id)
+       INSERT INTO candidate_contact (candidate_id, company_contact_id, found_at, revealed_at)
+         SELECT 'marie', id, '2026-11-03T09:00:00Z', CASE WHEN provider_person_id = '1' THEN '2026-11-04T09:00:00Z'::timestamptz END FROM contact`,
     );
     await coachReplies("john", "2026-11-05T09:00:00Z");
 

@@ -1117,6 +1117,17 @@ describe.skipIf(!connectionString)("Company Dossiers (needs Postgres: DATABASE_U
       expect(await sharedRows()).toEqual(["siren:552100554"]);
     });
 
+    it("tells the company an Application's dossier is of, where its Enriched Contacts are kept (#1219), merges followed", async () => {
+      const mine = await applicationFor({ employer: "Acme Industrie" });
+      expect(await dossiers.companyOf(candidateId, mine)).toBeNull();
+
+      await dossiers.build(candidateId, mine);
+
+      expect(await dossiers.companyOf(candidateId, mine)).toEqual({ companyKey: "siren:552100554", name: "Acme Industrie" });
+      expect(await dossiers.companyOf(otherCandidateId, mine)).toBeNull();
+      expect(await dossiers.canonical({ companyKey: "name:acme industrie", name: "Acme" })).toEqual({ companyKey: "siren:552100554", name: "Acme" });
+    });
+
     it("never names the Candidate who built it, nor carries their offer's reading, to another", async () => {
       const mine = await applicationFor({ employer: "Acme Industrie SAS" });
       await dossiers.build(candidateId, mine);
@@ -1233,6 +1244,42 @@ describe.skipIf(!connectionString)("Company Dossiers (needs Postgres: DATABASE_U
       expect(register.queries).toEqual(["552100554"]);
       // Once built, the second Candidate's Application reads it.
       expect(await dossiers.get(otherCandidateId, theirs)).toMatchObject({ status: "built", dossier: { siren: "552100554" } });
+    });
+
+    it("holds the SIREN a name resolves to: a build by name meanwhile a build by SIREN runs searches nothing more (#1221 review)", async () => {
+      // The SIREN's build is held at its news search, after the register.
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const search = perplexity.search;
+      perplexity.search = async (...asked) => {
+        if ([asked[0]].flat().join("\n").startsWith("Articles de presse")) await held;
+        return search!(...asked);
+      };
+      const first = dossiers.buildForCompany(candidateId, ACME);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      const byName = await dossiers.build(otherCandidateId, await applicationFor({ employer: "Acme Industrie" }, otherCandidateId, otherProfileId));
+      release();
+      await first;
+
+      // Its facts kept before its news search (#1242): read as built, still building.
+      expect(byName).toMatchObject({ ok: true, state: { status: "built", building: true } });
+      expect(newsQueries).toHaveLength(1);
+      expect(await sharedRows()).toEqual(["siren:552100554"]);
+      // And the other way round: a build by name holds the SIREN it resolves to.
+      await age(91);
+      let releaseName!: () => void;
+      const heldName = new Promise<void>((resolve) => (releaseName = resolve));
+      perplexity.search = async (...asked) => {
+        if ([asked[0]].flat().join("\n").startsWith("Articles de presse")) await heldName;
+        return search!(...asked);
+      };
+      const byNameFirst = dossiers.build(candidateId, await applicationFor({ employer: "Acme Industrie" }));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(await dossiers.buildForCompany(otherCandidateId, ACME)).toMatchObject({ ok: true, state: { status: "built", building: true } });
+      releaseName();
+      await byNameFirst;
+      expect(newsQueries).toHaveLength(2);
     });
 
     it("still shows an outdated dossier while it is built again, saying so", async () => {

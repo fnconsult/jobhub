@@ -87,6 +87,8 @@ describe("a Company Dossier, as its GET answers the app (ADR-0076, #691)", () =>
   it("answers the states before a dossier is built, a Presumed Employer's absent parts as null", () => {
     expect(overHttp({ status: "not_built" })).toEqual({ status: "not_built" });
     expect(overHttp({ status: "employer_unknown" })).toEqual({ status: "employer_unknown" });
+    // Being built (for another Candidate, say): the app says « Recherche en cours », never offers to build it (#1221 review).
+    expect(overHttp({ status: "building" })).toEqual({ status: "building" });
     expect(overHttp({ status: "awaiting_confirmation", presumedEmployer: "Acme", agency: "Hays" })).toEqual({
       status: "awaiting_confirmation",
       presumedEmployer: "Acme",

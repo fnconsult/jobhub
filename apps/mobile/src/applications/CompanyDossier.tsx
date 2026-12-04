@@ -14,7 +14,8 @@ import { Property } from "./Property";
  * The Application's « Dossier entreprise » Section (#691), as the web's (CompanyDossierView), to read: how reliable it
  * is, the employer's identity, address and figures, the roles of its executives, the roles to contact, its Company News
  * and the pages its facts come from. No person is named. Building it, naming or confirming the employer and updating it
- * are done on jobbbox.ai (ADR-0076): before it is built, the Section says so.
+ * are done on jobbbox.ai (ADR-0076): before it is built, the Section says so; while it is being built (for another
+ * Candidate, say), « Recherche en cours » (ADR-0122).
  */
 export function CompanyDossier({ applicationId }: { applicationId: string }) {
   const { t } = useTranslation();
@@ -41,6 +42,10 @@ export function CompanyDossier({ applicationId }: { applicationId: string }) {
               </AppText>
               <AppText tone="secondary">{t("mobile.applications.dossierConfirmOnWeb")}</AppText>
             </>
+          ) : state.status === "building" ? (
+            <AppText>
+              {t("companyDossier.building")}
+            </AppText>
           ) : state.status === "employer_unknown" ? (
             <AppText tone="secondary">{t("mobile.applications.dossierEmployerOnWeb")}</AppText>
           ) : (

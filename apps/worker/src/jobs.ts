@@ -37,6 +37,7 @@ import { DIGEST_HOUR, DIGEST_TIME_ZONE, type JobDigests } from "@jobhub/web/job-
 import { createSourceChecks, forgetExpiredGuestCaptures } from "@jobhub/web/job-offers";
 import { JOB_DISCOVERY_QUEUE, type JobSearchReports } from "@jobhub/web/job-searches";
 import { OFFER_BOX_RETENTION_MONTHS, purgeExpiredOfferBoxEntries } from "@jobhub/web/offer-box";
+import { CONTACT_RETENTION_DAYS, purgeExpiredEnrichedContacts } from "@jobhub/web/enriched-contacts";
 import {
   purgeExpiredDiscoveryRuns,
   QUERY_RETENTION_DAYS as DISCOVERY_QUERY_RETENTION_DAYS,
@@ -174,6 +175,12 @@ export const DISCOVERY_RUNS_PURGE = "discovery-runs.purge";
 
 /** Queue name: delete the Offer box entries OFFER_BOX_RETENTION_MONTHS after their first Arrival (ADR-0090). Runs nightly. */
 export const OFFER_BOX_PURGE = "offer-box.purge";
+
+/**
+ * Queue name: delete the Enriched Contacts CONTACT_RETENTION_DAYS after their last Reveal or « Afficher » (a person only
+ * found: after the search), with every Candidate's link and note to them (ADR-0122, #1219). Runs nightly.
+ */
+export const ENRICHED_CONTACTS_PURGE = "enriched-contacts.purge";
 
 /**
  * Queue name: delete the Received offer emails' texts TEXT_RETENTION_HOURS after they arrived, read or not, and the
@@ -1101,6 +1108,16 @@ export function createJobs(deps: JobsDeps): Record<string, JobDefinition> {
         onceTablesExist(async () => {
           const purged = await purgeExpiredOfferBoxEntries(deps.database, now());
           if (purged) log(`[offer-box] ${purged} Offer box entry(ies) purged, ${OFFER_BOX_RETENTION_MONTHS} months after their first Arrival`);
+        }),
+    },
+
+    // An Enriched Contact is kept 180 days after it was last reached (ADR-0122). Safe to run again.
+    [ENRICHED_CONTACTS_PURGE]: {
+      cron: "35 4 * * *",
+      handler: () =>
+        onceTablesExist(async () => {
+          const purged = await purgeExpiredEnrichedContacts(deps.database, now());
+          if (purged) log(`[enriched-contacts] ${purged} Enriched Contact(s) purged, ${CONTACT_RETENTION_DAYS} days after they were last reached`);
         }),
     },
 

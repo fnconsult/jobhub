@@ -198,6 +198,31 @@ describe.skipIf(!connectionString)("an Application's Exchanges (needs Postgres: 
     expect((await exchanges.onApplication(marie, benchling))?.kept.map((each) => each.from)).toEqual(["jane@benchling.com", "jane.doe@gmail.com"]);
   });
 
+  it("ties an email from a person the Candidate revealed at the employer, by the address their own Reveal gave: never another Candidate's (ADR-0122, #1219)", async () => {
+    const companyKey = "name:benchling";
+    await t.database.query(`INSERT INTO company (company_key, name) VALUES ($1, 'Benchling')`, [companyKey]);
+    await t.database.query(
+      `INSERT INTO company_dossier (application_id, company_key) VALUES ($1, $2) ON CONFLICT (application_id) DO UPDATE SET company_key = EXCLUDED.company_key`,
+      [benchling, companyKey],
+    );
+    // Another Candidate's Reveal left an address on the shared row; Marie's own link holds what her Reveal gave: none.
+    const { rows } = await t.database.query<{ id: string }>(
+      `INSERT INTO company_contact (company_key, provider, provider_person_id, name, found_name, emails, found_at, retrieved_at, last_reached_at)
+       VALUES ($1, 'apollo', 'p-1', 'Jane Recruiter', 'Jane R.', ARRAY['jane.recruiter@gmail.com'], now(), now(), now()) RETURNING id`,
+      [companyKey],
+    );
+    await t.database.query(
+      `INSERT INTO candidate_contact (candidate_id, company_contact_id, found_at, revealed_at, emails, retrieved_at) VALUES ($1, $2, now(), now(), '{}', now())`,
+      [marie, rows[0]!.id],
+    );
+    const fromJane = email({ messageId: "<jane@gmail.com>", from: "Jane.Recruiter@gmail.com" });
+    expect(await received(marie, fromJane)).toBe("none");
+
+    await t.database.query(`UPDATE candidate_contact SET emails = ARRAY['Jane.Recruiter@gmail.com'] WHERE candidate_id = $1`, [marie]);
+    expect(await received(marie, fromJane)).toBe("kept");
+    expect((await exchanges.onApplication(marie, benchling))?.kept.map((each) => each.from)).toEqual(["jane.recruiter@gmail.com"]);
+  });
+
   it("offers an email that matches several Applications (« Rattacher à … ? »), tied only on the Candidate's gesture", async () => {
     const second = await saveOffer(marie, profileId, "Benchling", 3);
     expect(await received(marie, email())).toBe("offered");

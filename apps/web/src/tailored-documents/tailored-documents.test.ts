@@ -358,6 +358,9 @@ describe.skipIf(!connectionString)("Cover Letter and Outreach Message drafts (ne
       jobTitle: "DRH",
       emails: ["claire.martin@acme-industrie.fr"],
       phones: [],
+      reachedAt: new Date(),
+      outdated: false,
+      note: null,
       source: { provider: "apollo", providerPersonId: "p-claire", foundAt: new Date(), retrievedAt: new Date() },
     };
     enriched.set(claire.id, claire);

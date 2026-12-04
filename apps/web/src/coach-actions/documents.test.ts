@@ -25,7 +25,7 @@ function world({ documentLanguage = "fr" as DocumentLanguage } = {}) {
   const drafts: ApplicationDrafts = { documentLanguage, coverLetter: null, outreachMessage: null };
   const mine = (candidateId: string, applicationId: string) => applications[candidateId]?.find((each) => each.id === applicationId) ?? null;
   const sources: DocumentActionSources = {
-    applications: { get: async (candidateId, id) => mine(candidateId, id) },
+    applications: { get: async (candidateId, id) => mine(candidateId, id as string) },
     profiles: {
       list: async (candidateId) =>
         candidateId === "marie"
@@ -35,13 +35,13 @@ function world({ documentLanguage = "fr" as DocumentLanguage } = {}) {
             ]
           : [],
     },
-    tailoredCvs: { get: async (candidateId, id) => (mine(candidateId, id) ? tailoredCv : null) },
-    tailoredDocuments: { get: async (candidateId, id) => (mine(candidateId, id) ? drafts : null) },
+    tailoredCvs: { get: async (candidateId, id) => (mine(candidateId, id as string) ? tailoredCv : null) },
+    tailoredDocuments: { get: async (candidateId, id) => (mine(candidateId, id as string) ? drafts : null) },
     // One revealed Enriched Contact on a1 (ADR-0114): her details never go on a card.
     enrichedContacts: {
       contact: async (candidateId, applicationId, contactId) =>
-        mine(candidateId, applicationId) && applicationId === "a1" && contactId === "c-revealed"
-          ? { id: "c-revealed", name: "Sophie Bernard", jobTitle: "DRH", emails: ["sophie.bernard@acme.example"], phones: ["+33 6 98 76 54 32"], source: { provider: "lusha", providerPersonId: "p1", foundAt: DRAFTED, retrievedAt: DRAFTED } }
+        mine(candidateId, applicationId as string) && applicationId === "a1" && contactId === "c-revealed"
+          ? { id: "c-revealed", name: "Sophie Bernard", jobTitle: "DRH", emails: ["sophie.bernard@acme.example"], phones: ["+33 6 98 76 54 32"], reachedAt: DRAFTED, outdated: false, note: null, source: { provider: "lusha", providerPersonId: "p1", foundAt: DRAFTED, retrievedAt: DRAFTED } }
           : null,
     },
   };

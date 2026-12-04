@@ -142,7 +142,9 @@ const airbusDossier: CompanyDossierState = {
 const airbusContacts: EnrichedContactsState = {
   enabled: true,
   searchable: true,
-  found: [{ id: "c-found", name: "Paul Martin", jobTitle: "Talent Acquisition", source: { provider: "lusha", providerPersonId: "p2", foundAt: new Date("2026-10-31T10:00:00Z") } }],
+  shared: false,
+  searching: false,
+  found: [{ id: "c-found", name: "Paul Martin", jobTitle: "Talent Acquisition", showable: false, source: { provider: "lusha", providerPersonId: "p2", foundAt: new Date("2026-10-31T10:00:00Z") } }],
   contacts: [
     {
       id: "c-revealed",
@@ -150,6 +152,10 @@ const airbusContacts: EnrichedContactsState = {
       jobTitle: "DRH",
       emails: ["sophie.bernard@airbus.example"],
       phones: ["+33 6 98 76 54 32"],
+      reachedAt: new Date("2026-10-31T10:05:00Z"),
+      outdated: false,
+      // The Candidate's private note (#1219): never read by the AI Coach.
+      note: "Rencontrée au salon, rappeler en janvier",
       source: { provider: "lusha", providerPersonId: "p1", foundAt: new Date("2026-10-31T10:00:00Z"), retrievedAt: new Date("2026-10-31T10:05:00Z") },
     },
   ],
@@ -229,7 +235,7 @@ function sourcesOf(data: Workspace): CandidateObjectSources {
       get: async (candidateId, applicationId) => (candidateId === "marie" ? (data.dossiers[applicationId] ?? null) : null),
       ofCompany: async () => ({ status: "not_built" }),
     },
-    enrichedContacts: { get: async (candidateId, applicationId) => (candidateId === "marie" ? (data.contacts[applicationId] ?? null) : null) },
+    enrichedContacts: { get: async (candidateId, applicationId) => (candidateId === "marie" ? (data.contacts[applicationId as string] ?? null) : null) },
     coachReviews: { reviews: async (candidateId, applicationId) => (candidateId === "marie" ? (data.reviews[applicationId] ?? []) : []) },
     now: () => new Date("2026-11-04T10:00:00Z"),
   };
@@ -527,7 +533,7 @@ describe("read_company_dossier (ADR-0114)", () => {
 });
 
 describe("read_enriched_contacts (ADR-0114)", () => {
-  it("gives each person's id, name, role and whether they are revealed; never their email nor their phone", async () => {
+  it("gives each person's id, name, role and whether they are revealed; never their email, their phone nor a private note", async () => {
     const { read, reply, recorder } = await setUp();
 
     const { content, error } = await read("read_enriched_contacts", { id: airbus.id });
@@ -535,7 +541,7 @@ describe("read_enriched_contacts (ADR-0114)", () => {
     expect(error).toBeUndefined();
     expect(content).toContain("- contact (id c-revealed) Sophie Bernard, DRH : révélé");
     expect(content).toContain("- contact (id c-found) Paul Martin, Talent Acquisition : trouvé, pas encore révélé");
-    for (const detail of ["sophie.bernard@airbus.example", "+33 6 98 76 54 32", "98 76", "@"]) expect(content).not.toContain(detail);
+    for (const detail of ["sophie.bernard@airbus.example", "+33 6 98 76 54 32", "98 76", "@", "salon", "janvier"]) expect(content).not.toContain(detail);
     expect(reply.narrowed).toBe(true);
     expect(recorder.provenance().sites).toEqual([{ kind: "candidate", links: ["/candidatures/a-airbus/contacts"] }]);
   });
@@ -544,7 +550,7 @@ describe("read_enriched_contacts (ADR-0114)", () => {
     const none = await setUp(workspace({ contacts: { [airbus.id]: { ...airbusContacts, found: [], contacts: [] } } }));
     expect((await none.read("read_enriched_contacts", { id: airbus.id })).content).toContain("propose_contact_search");
 
-    const off = await setUp(workspace({ contacts: { [airbus.id]: { enabled: false, searchable: false, found: [], contacts: [] } } }));
+    const off = await setUp(workspace({ contacts: { [airbus.id]: { enabled: false, searchable: false, shared: false, searching: false, found: [], contacts: [] } } }));
     expect((await off.read("read_enriched_contacts", { id: airbus.id })).content).toContain("ne sont pas disponibles");
   });
 

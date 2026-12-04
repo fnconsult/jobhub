@@ -268,11 +268,12 @@ test.describe("the AI Coach and a company outside the Applications: the Target C
     expect(build.cards![0]).toMatchObject({ status: "pending", change: { what: tr(texts.fields.targetCompanyDossier, { company: "ACME INDUSTRIE" }), target: { kind: "profile", id: profileId } } });
     // The company's dossier, shared by every Candidate (ADR-0122, #1218): no Spontaneous Application prepared for it.
     expect(build.cards![0]!.change.also).toBeUndefined();
+    // A build counts in no Plan Quota: the card names none.
+    expect(build.cards![0]!.change.quota).toBeUndefined();
 
     await page.goto(`/conversations/${build.conversation.id}`);
     const dossierCard = cardOf(page, tr(texts.fields.targetCompanyDossier, { company: "ACME INDUSTRIE" }));
     await expect(dossierCard).toBeVisible({ timeout: 30_000 });
-    await expect(dossierCard).toContainText(texts.quota.companyDossier);
     await expect(dossierCard).not.toContainText(texts.fields.spontaneousApplication);
     // Launched as « Mettre à jour » is, from the card (`runs`), through the Target Company's route.
     await dossierCard.getByRole("button", { name: texts.update, exact: true }).click();
@@ -284,31 +285,27 @@ test.describe("the AI Coach and a company outside the Applications: the Target C
       .toBe(1);
     expect((await targetCompaniesOf(on, profileId))[0]!.spontaneous_application_id).toBeNull();
 
-    // Its contacts are kept in its Spontaneous Application (#1219 will keep them by company): the AI Coach says to prepare it first.
-    const noApplication = await ask(candidate, "Trouve-moi des contacts chez Acme Industrie.", [["propose_target_contact_search", { profileId, targetCompanyId }]]);
-    expect(noApplication.cards ?? []).toEqual([]);
-    expect(noApplication.reply).toContain("propose_spontaneous_application");
-    const prepared = await page.request.post(`/api/profiles/${profileId}/target-companies/${targetCompanyId}/spontaneous-application`, { headers: { origin: on.origin } });
-    expect(prepared.ok(), await prepared.text()).toBe(true);
-    const application: string = (await prepared.json()).applicationId;
-    // It reads the company's dossier, built for it once.
-    expect((await (await page.request.get(`/api/applications/${application}/company-dossier`)).json()).status).toBe("built");
-
-    // Built: the contact search is now proposed, as for any Application's (Premium, a provider, a built dossier).
+    // Built: the contact search is proposed, at the company, with no Spontaneous Application (#1219, ADR-0122).
     const search = await ask(candidate, "Trouve-moi des contacts chez Acme Industrie.", [["propose_target_contact_search", { profileId, targetCompanyId }]]);
     expect(search.cards).toHaveLength(1);
-    expect(search.cards![0]).toMatchObject({ status: "pending", change: { what: texts.fields.contactSearch, target: { kind: "application", id: application } } });
+    expect(search.cards![0]).toMatchObject({
+      status: "pending",
+      change: { what: texts.fields.contactSearch, target: { kind: "profile", id: profileId, href: `/profils/${profileId}/entreprises-cibles/${targetCompanyId}/contacts` } },
+    });
     expect(search.cards![0]!.change.quota?.label).toMatch(/contacts? enrichis? (sur 5 )?cette semaine|illimités/);
     await page.goto(`/conversations/${search.conversation.id}`);
     const searchCard = cardOf(page, texts.fields.contactSearch);
     await expect(searchCard).toBeVisible({ timeout: 30_000 });
     await expect(searchCard).toContainText(texts.values.noPeople);
-    expect((await (await page.request.get(`/api/applications/${application}/enriched-contacts`)).json()).found).toEqual([]);
+    const contactsUrl = `/api/profiles/${profileId}/target-companies/${targetCompanyId}/enriched-contacts`;
+    expect((await (await page.request.get(contactsUrl)).json()).found).toEqual([]);
     await searchCard.getByRole("button", { name: texts.apply, exact: true }).click();
     await expect(searchCard.getByRole("status")).toBeVisible({ timeout: 30_000 });
-    const found = (await (await page.request.get(`/api/applications/${application}/enriched-contacts`)).json()) as { found: { name?: string }[]; contacts: unknown[] };
+    const found = (await (await page.request.get(contactsUrl)).json()) as { found: { name?: string }[]; contacts: unknown[] };
     expect(found.found).toHaveLength(2);
     expect(found.contacts).toEqual([]);
+    // Still no Application: the contacts are the company's.
+    expect((await targetCompaniesOf(on, profileId))[0]!.spontaneous_application_id).toBeNull();
   });
 
   // -------------------------------------------------------------------------------- Plan or provider (criterion 2)

@@ -1361,6 +1361,7 @@
       "exists": "This company is already one of this profile's target companies, or you set it aside.",
       "not_a_company": "The company register gives this name as a sole trader's, a person's: enter a company's name."
     },
+    "contactsTitle": "Enriched Contacts: {{name}}",
     "search": {
       "title": "Search for companies",
       "hint": "By the sectors, subsectors, domains and places of your search criteria: up to 20 new companies, from La Bonne Boite and the company register. One search an hour.",
@@ -3118,6 +3119,7 @@
         "EXTENSION_ORIGINS": "Recognised extensions (chrome-extension:// origins)",
         "CONTACT_ENRICHMENT_PROVIDER": "Enriched Contacts provider",
         "CONTACT_ENRICHMENT_DPA_SIGNED": "Data processing agreement (DPA) signed",
+        "SHARED_ENRICHED_CONTACTS": "Enriched contacts shared between Candidates (« Show »; only after the Legal Review and the providers' agreement)",
         "ANTHROPIC_BILLING_URL": "Billing page of Claude (Anthropic API) (« Quota atteint » links)",
         "ANTHROPIC_BEDROCK_BILLING_URL": "Billing page of Claude (AWS Bedrock) (« Quota atteint » links)",
         "ANTHROPIC_VERTEX_BILLING_URL": "Billing page of Claude (Google Vertex AI) (« Quota atteint » links)",
@@ -5343,7 +5345,7 @@
   },
   "enrichedContacts": {
     "title": "Enriched Contacts",
-    "intro": "Find the people holding the roles to contact at the employer, then get their contact details from a licensed data provider. Each contact whose details you get counts toward your weekly quota.",
+    "intro": "Find the people holding the roles to contact at the company, then get their contact details from a licensed data provider. Each contact whose details you get counts toward your weekly quota. Your contacts belong to the company: you find them in each of your applications there and from your target companies.",
     "needsDossier": "Build the company dossier first: it tells which roles to look for.",
     "searchUnsupported": "The current data provider cannot search for people by role.",
     "find": "Find contacts",
@@ -5359,7 +5361,7 @@
     "email": "Email",
     "phone": "Phone",
     "source": "Source: {{provider}}, details retrieved on {{date}}.",
-    "personalData": "This personal data comes from a licensed provider. Use it only for this application.",
+    "personalData": "This personal data comes from a licensed provider. Use it only for your job search with this company.",
     "useInOutreach": "You can address your outreach message to one of these contacts.",
     "noDetails": "The provider has no contact details for this person. Nothing was counted.",
     "unavailable": "The data provider is not answering right now. Nothing was counted. Try again in a few minutes.",
@@ -5368,7 +5370,22 @@
       "lusha": "Lusha",
       "kaspr": "Kaspr",
       "apollo": "Apollo"
-    }
+    },
+    "searching": "Search in progress: the people at this company are being looked for. They will show here in a moment.",
+    "show": "Show",
+    "showFor": "Show {{name}}'s contact details",
+    "showHint": "Recently obtained by another candidate: « Show » is free and does not count toward your quota.",
+    "showing": "Showing…",
+    "outdated": "Contact details obtained more than 180 days ago: they may have changed.",
+    "refresh": "Update",
+    "refreshFor": "Update {{name}}'s contact details",
+    "refreshHint": "Updating asks the provider for the details again: it counts as one Enriched Contact in this week's quota.",
+    "noteLabel": "Private note on {{name}}",
+    "noteHint": "Only you read it: it is never shown to another candidate nor read by the AI coach.",
+    "saveNote": "Save the note",
+    "noteSaved": "Note saved.",
+    "reachedOn": "Added to your contacts on {{date}}.",
+    "off": "Enriched contacts are not available on Jobbbox right now: no data provider is active."
   },
   "atsScore": {
     "title": "ATS Score",
@@ -7445,7 +7462,6 @@
       "jobSearchNone": "Your {{limit}} searches this week are used",
       "jobSearchUnlimited": "Unlimited searches with your plan",
       "profile": "Uses one active profile of your plan",
-      "companyDossier": "Counts against no quota of your plan",
       "contactSearch": "The search does not count; each contact revealed counts 1 enriched contact of {{limit}} this week ({{left}} left)",
       "contactSearchUnlimited": "The search does not count; unlimited enriched contacts with your plan",
       "contactReveal": "1 enriched contact of {{limit}} this week: {{left}} will be left",

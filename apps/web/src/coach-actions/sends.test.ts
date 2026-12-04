@@ -58,23 +58,23 @@ function world({ on = true, cap = 20, sentToday = 0, exchanges = [INVITATION], d
   const state = { followUp: { cardId: "f1", subject: "Relance de ma candidature", text: "Bonjour, je reviens vers vous au sujet de ma candidature. Nathalie", version: "v1" } as { cardId: string; subject: string; text: string; version: string } | null, sentToday, exchanges };
   const sources: SendActionSources = {
     on: () => on,
-    applications: { get: async (candidateId, id) => mine(candidateId, id) },
+    applications: { get: async (candidateId, id) => mine(candidateId, id as string) },
     profiles: { list: async (candidateId) => (candidateId === "nathalie" ? [{ id: "p1", name: "Achats", archived: false }, { id: "p-old", name: "Ancien", archived: true }] : []) } as SendActionSources["profiles"],
     followUps: {
-      draftOf: async (candidateId, id) => (mine(candidateId, id) ? state.followUp : null),
-      sentOf: async (candidateId, id) => (mine(candidateId, id) ? { count: 0, status: "applied", version: "s1" } : null),
+      draftOf: async (candidateId, id) => (mine(candidateId, id as string) ? state.followUp : null),
+      sentOf: async (candidateId, id) => (mine(candidateId, id as string) ? { count: 0, status: "applied", version: "s1" } : null),
       markSent: async (_candidateId, id) => {
         marked.push(id);
         return { ok: true, undo: null };
       },
     },
-    tailoredDocuments: { get: async (candidateId, id) => (mine(candidateId, id) ? drafts : null) },
+    tailoredDocuments: { get: async (candidateId, id) => (mine(candidateId, id as string) ? drafts : null) },
     enrichedContacts: {
       contact: async (candidateId, id, contactId) =>
-        mine(candidateId, id) && contactId === "c2" ? ({ id: "c2", name: "Paul Lefèvre", emails: ["paul.lefevre@exemple-conseil.test"], phones: [] } as never) : null,
+        mine(candidateId, id as string) && contactId === "c2" ? ({ id: "c2", name: "Paul Lefèvre", emails: ["paul.lefevre@exemple-conseil.test"], phones: [] } as never) : null,
     },
     exchanges: {
-      onApplication: async (candidateId, id) => (mine(candidateId, id) ? { kept: state.exchanges.filter((each) => each.applicationId === id), offered: [] } : null),
+      onApplication: async (candidateId, id) => (mine(candidateId, id as string) ? { kept: state.exchanges.filter((each) => each.applicationId === id), offered: [] } : null),
       get: async (candidateId, id) => state.exchanges.find((each) => each.id === id && mine(candidateId, each.applicationId)) ?? null,
     },
     sends: {

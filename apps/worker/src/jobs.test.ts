@@ -30,7 +30,8 @@ import { alertEmail, inboundRequest } from "../../web/src/email-intake/fixtures/
 import { createEmailIntakeInbound, receivedTextOf } from "@jobhub/web/email-intake";
 import { createAesGcmCipher } from "../../web/src/provider-secrets/cipher";
 import type { ReadyToCloseOutcome } from "@jobhub/web/signalements/ready-to-close";
-import { ACCEPTANCES_PURGE, AI_USAGE_PURGE, APPOINTMENT_REMINDERS, CONSUMPTION_PURGE, EXTENSION_EVENTS_PURGE, DELIVERY_STATUS_EMAIL, SIGNALEMENTS_READY_TO_CLOSE, LEGAL_TEXT_NOTICES, NOUVEAUTES_EMAILS, DISCOVERY_RUNS_PURGE, OFFER_BOX_PURGE, EMAIL_INTAKE_PURGE, EMAIL_INTAKE_READ, EXCHANGE_CHECK, EXCHANGES_PURGE, BACK_OFFICE_ASSISTANT_PURGE, GUARDRAIL_TRIGGERS_PURGE, BACK_OFFICE_AUDIT_PURGE, COACH_CONVERSATIONS_PURGE, UNANSWERED_QUESTIONS_PURGE, SIGNALEMENTS_PURGE, PUSH_NOTIFICATIONS_SEND, PUSH_FAILURES_PURGE, createJobs, PROVIDER_SECRETS_REENCRYPT, REFERENCE_DATA_REFRESH, TOOL_QUOTA_ALERT, WEB_SEARCH_ALERT, FOLLOW_UPS, JOB_DIGEST_RUN, JOB_DIGEST_SCHEDULE, JOB_DISCOVERY, JOB_SEARCH_TIMEOUTS, SOURCE_RECHECK, TARGET_COMPANY_SEARCH, type JobsDeps } from "./jobs";
+import { migrateEnrichedContacts } from "@jobhub/web/enriched-contacts";
+import { ACCEPTANCES_PURGE, AI_USAGE_PURGE, APPOINTMENT_REMINDERS, CONSUMPTION_PURGE, EXTENSION_EVENTS_PURGE, DELIVERY_STATUS_EMAIL, SIGNALEMENTS_READY_TO_CLOSE, LEGAL_TEXT_NOTICES, NOUVEAUTES_EMAILS, DISCOVERY_RUNS_PURGE, OFFER_BOX_PURGE, ENRICHED_CONTACTS_PURGE, TARGET_COMPANY_SEARCH, EMAIL_INTAKE_PURGE, EMAIL_INTAKE_READ, EXCHANGE_CHECK, EXCHANGES_PURGE, BACK_OFFICE_ASSISTANT_PURGE, GUARDRAIL_TRIGGERS_PURGE, BACK_OFFICE_AUDIT_PURGE, COACH_CONVERSATIONS_PURGE, UNANSWERED_QUESTIONS_PURGE, SIGNALEMENTS_PURGE, PUSH_NOTIFICATIONS_SEND, PUSH_FAILURES_PURGE, createJobs, PROVIDER_SECRETS_REENCRYPT, REFERENCE_DATA_REFRESH, TOOL_QUOTA_ALERT, WEB_SEARCH_ALERT, FOLLOW_UPS, JOB_DIGEST_RUN, JOB_DIGEST_SCHEDULE, JOB_DISCOVERY, JOB_SEARCH_TIMEOUTS, SOURCE_RECHECK, type JobsDeps } from "./jobs";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -1593,6 +1594,33 @@ describe.skipIf(!connectionString)("worker jobs (needs Postgres: DATABASE_URL)",
       expect(await offerBoxOf(database, candidateId)).toEqual([]);
       expect(logs).toEqual(["[offer-box] 1 Offer box entry(ies) purged, 12 months after their first Arrival"]);
       await expect(createJobs({ ...otherDeps, database: empty.pool })[OFFER_BOX_PURGE]!.handler({})).resolves.toBeUndefined();
+    } finally {
+      await empty.drop();
+      await testAuth.stop();
+    }
+  });
+
+  it("purges, every night, the Enriched Contacts 180 days after they were last reached (ADR-0122, #1219), none before the web app has created its tables", async () => {
+    const testAuth = await startTestAuth();
+    const empty = await createThrowawayDatabase("test_worker_jobs_enriched_contacts_empty");
+    try {
+      const database = testAuth.database;
+      await database.query(`CREATE TABLE company (company_key text PRIMARY KEY, siren text, name text, merged_into text, updated_at timestamptz NOT NULL DEFAULT now())`);
+      await migrateEnrichedContacts(database);
+      await database.query(`INSERT INTO company (company_key, name) VALUES ('name:acme', 'Acme')`);
+      await database.query(
+        `INSERT INTO company_contact (company_key, provider, provider_person_id, name, found_name, found_at, retrieved_at, last_reached_at) VALUES ('name:acme', 'apollo', 'p-1', 'Claire', 'Claire', now(), now(), now())`,
+      );
+      const logs: string[] = [];
+      const jobAt = (days: number) => createJobs({ ...otherDeps, database, now: () => new Date(Date.now() + days * 86_400_000), log: (line) => logs.push(line) })[ENRICHED_CONTACTS_PURGE]!;
+
+      expect(jobAt(0).cron).toBe("35 4 * * *");
+      await jobAt(179).handler({});
+      expect((await database.query(`SELECT count(*)::int AS n FROM company_contact`)).rows).toEqual([{ n: 1 }]);
+      await jobAt(181).handler({});
+      expect((await database.query(`SELECT count(*)::int AS n FROM company_contact`)).rows).toEqual([{ n: 0 }]);
+      expect(logs).toEqual(["[enriched-contacts] 1 Enriched Contact(s) purged, 180 days after they were last reached"]);
+      await expect(createJobs({ ...otherDeps, database: empty.pool })[ENRICHED_CONTACTS_PURGE]!.handler({})).resolves.toBeUndefined();
     } finally {
       await empty.drop();
       await testAuth.stop();

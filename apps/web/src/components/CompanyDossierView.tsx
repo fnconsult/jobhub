@@ -2,13 +2,14 @@ import type { CompanyDossierState } from "@/company-dossiers";
 import { ExternalLink } from "@/components/ExternalLink";
 import type { getServerT } from "@/i18n/server";
 import { BuildCompanyDossierButton, ConfirmEmployerForm } from "./CompanyDossierControls";
+import { DossierBuildingNotice } from "./DossierBuildingNotice";
 
 type T = Awaited<ReturnType<typeof getServerT>>;
 
 /** Whose Company Dossier is shown: an Application's (its employer's), or a Profile's Target Company's, without any Application (ADR-0122). */
 export type DossierOf = { kind: "application"; id: string } | { kind: "target_company"; profileId: string; id: string };
 
-/** Where the dossier is built (again). */
+/** Where the dossier is built (again), and read (its GET) while being built. */
 const buildUrlOf = (of: DossierOf) =>
   of.kind === "application"
     ? `/api/applications/${encodeURIComponent(of.id)}/company-dossier`
@@ -43,9 +44,8 @@ export function CompanyDossierView(props: { of: DossierOf; state: CompanyDossier
           <BuildCompanyDossierButton url={buildUrl} label={t("companyDossier.build")} />
         </>
       ) : state.status === "building" ? (
-        <p className="notice" role="status">
-          {t("companyDossier.building")}
-        </p>
+        // Shown once built, with no reload (#1221 review).
+        <DossierBuildingNotice url={buildUrl} since={null} text={t("companyDossier.building")} />
       ) : state.status === "employer_unknown" && applicationId ? (
         <>
           <p>{t("companyDossier.employerUnknown")}</p>
@@ -211,10 +211,8 @@ function Dossier(props: { applicationId: string | null; buildUrl: string; state:
       <p className="hint">{t("companyDossier.builtOn", { date: date.format(dossier.builtAt), employer: dossier.employer })}</p>
       <p className="hint">{t("companyDossier.shared")}</p>
       {state.building ? (
-        // Being built again (for another Candidate, say): nothing to launch meanwhile.
-        <p className="notice" role="status">
-          {t("companyDossier.building")}
-        </p>
+        // Being built again (for another Candidate, say): nothing to launch meanwhile; the newer one shown once built.
+        <DossierBuildingNotice url={buildUrl} since={dossier.builtAt.toISOString()} text={t("companyDossier.building")} />
       ) : state.outdated ? (
         <>
           <p className="notice">{t("companyDossier.outdated", { date: date.format(dossier.builtAt) })}</p>

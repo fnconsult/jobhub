@@ -144,6 +144,7 @@ export function createCompanyStore(database: Pool) {
         );
         await client.query(`DELETE FROM company_dossier_shared WHERE company_key = $1`, [from]);
         await client.query(`UPDATE company_dossier SET company_key = $2 WHERE company_key = $1`, [from, to]);
+        await mergeContacts(client, from, to);
       };
       if (within) await run(within);
       else await inTransaction(database, run);
@@ -152,6 +153,57 @@ export function createCompanyStore(database: Pool) {
 }
 
 export type CompanyStore = ReturnType<typeof createCompanyStore>;
+
+/**
+ * The Enriched Contacts kept by the company `from` follow it into `to` (ADR-0122, #1219), when their tables exist (they
+ * are migrated after the companies'): a person found under both keys keeps the row of `to`, with the newer details of
+ * the two, the Candidates' links of `from` joining it with their notes and their own copies (each keeps the newer of theirs).
+ */
+async function mergeContacts(client: Queryable, from: string, to: string): Promise<void> {
+  const { rows } = await client.query<{ present: boolean }>(`SELECT to_regclass('company_contact') IS NOT NULL AS present`);
+  if (!rows[0]?.present) return;
+  // The newer details win; the person was last reached at the later of the two.
+  await client.query(
+    `UPDATE company_contact t SET
+       name = CASE WHEN f.retrieved_at > COALESCE(t.retrieved_at, '-infinity') THEN f.name ELSE t.name END,
+       job_title = CASE WHEN f.retrieved_at > COALESCE(t.retrieved_at, '-infinity') THEN f.job_title ELSE t.job_title END,
+       emails = CASE WHEN f.retrieved_at > COALESCE(t.retrieved_at, '-infinity') THEN f.emails ELSE t.emails END,
+       phones = CASE WHEN f.retrieved_at > COALESCE(t.retrieved_at, '-infinity') THEN f.phones ELSE t.phones END,
+       retrieved_at = GREATEST(f.retrieved_at, t.retrieved_at),
+       last_reached_at = GREATEST(f.last_reached_at, t.last_reached_at)
+     FROM company_contact f
+     WHERE f.company_key = $1 AND t.company_key = $2 AND t.provider = f.provider AND t.provider_person_id = f.provider_person_id`,
+    [from, to],
+  );
+  await client.query(
+    `INSERT INTO candidate_contact (candidate_id, company_contact_id, found_at, revealed_at, shown_at, note,
+                                   found_name, found_job_title, name, job_title, emails, phones, retrieved_at)
+       SELECT l.candidate_id, t.id, l.found_at, l.revealed_at, l.shown_at, l.note,
+              l.found_name, l.found_job_title, l.name, l.job_title, l.emails, l.phones, l.retrieved_at
+         FROM candidate_contact l
+         JOIN company_contact f ON f.id = l.company_contact_id AND f.company_key = $1
+         JOIN company_contact t ON t.company_key = $2 AND t.provider = f.provider AND t.provider_person_id = f.provider_person_id
+     ON CONFLICT (candidate_id, company_contact_id) DO UPDATE SET
+       found_name = CASE WHEN EXCLUDED.found_at > candidate_contact.found_at THEN EXCLUDED.found_name ELSE candidate_contact.found_name END,
+       found_job_title = CASE WHEN EXCLUDED.found_at > candidate_contact.found_at THEN EXCLUDED.found_job_title ELSE candidate_contact.found_job_title END,
+       found_at = LEAST(candidate_contact.found_at, EXCLUDED.found_at),
+       revealed_at = GREATEST(candidate_contact.revealed_at, EXCLUDED.revealed_at),
+       shown_at = GREATEST(candidate_contact.shown_at, EXCLUDED.shown_at),
+       note = COALESCE(candidate_contact.note, EXCLUDED.note),
+       name = CASE WHEN EXCLUDED.retrieved_at > COALESCE(candidate_contact.retrieved_at, '-infinity') THEN EXCLUDED.name ELSE candidate_contact.name END,
+       job_title = CASE WHEN EXCLUDED.retrieved_at > COALESCE(candidate_contact.retrieved_at, '-infinity') THEN EXCLUDED.job_title ELSE candidate_contact.job_title END,
+       emails = CASE WHEN EXCLUDED.retrieved_at > COALESCE(candidate_contact.retrieved_at, '-infinity') THEN EXCLUDED.emails ELSE candidate_contact.emails END,
+       phones = CASE WHEN EXCLUDED.retrieved_at > COALESCE(candidate_contact.retrieved_at, '-infinity') THEN EXCLUDED.phones ELSE candidate_contact.phones END,
+       retrieved_at = GREATEST(candidate_contact.retrieved_at, EXCLUDED.retrieved_at)`,
+    [from, to],
+  );
+  await client.query(
+    `DELETE FROM company_contact f USING company_contact t
+      WHERE f.company_key = $1 AND t.company_key = $2 AND t.provider = f.provider AND t.provider_person_id = f.provider_person_id`,
+    [from, to],
+  );
+  await client.query(`UPDATE company_contact SET company_key = $2 WHERE company_key = $1`, [from, to]);
+}
 
 /**
  * An Application's Provenance kept before ADR-0122, split in two: what is its own (the reading of its offer, the offer's

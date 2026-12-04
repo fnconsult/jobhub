@@ -796,7 +796,11 @@ test.describe("Candidate pages in the Design System (#468)", () => {
     const { id } = await created.json();
     // The welcome panel closed for good (« Ne plus afficher »): the thread opens on the summary, not on the panel.
     await page.goto(`/profils/nouveau?profil=${id}`);
-    await page.getByRole("button", { name: fr.conversationFirst.closeWelcome }).click();
+    // The ✕ sends its DELETE without waiting for it: wait for the answer, or the next goto can abort it.
+    await Promise.all([
+      page.waitForResponse((response) => response.request().method() === "DELETE" && response.url().endsWith("/api/coach/welcome")),
+      page.getByRole("button", { name: fr.conversationFirst.closeWelcome }).click(),
+    ]);
     for (const { name, width } of SCREENSHOT_WIDTHS) {
       // A screen tall enough for the whole card in the thread, which scrolls within the page.
       await page.setViewportSize({ width, height: 1400 });

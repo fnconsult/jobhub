@@ -3135,13 +3135,29 @@ html[data-sidebar="closed"] .sidebar-docked {
   min-height: var(--size-control);
 }
 
-/* In the phone's drawer, « Fermer le menu » beside the brand, or under it, at the right, when they do not fit. */
-.sidebar-drawer .sidebar-head .brand {
-  flex: none;
+/* In the phone's drawer, « Fermer le menu », its ✕ alone, on the brand's row at its right: never a row of its own, the
+   brand giving way (#1251, ADR-0009). A target of 44px, a touch screen's. */
+.sidebar-drawer .sidebar-head {
+  flex-wrap: nowrap;
 }
 
-.sidebar-drawer .sidebar-head .button {
+/* The brand keeps its own width, as before; it only gives way when the row is too narrow. */
+.sidebar-drawer .sidebar-head .brand {
+  flex: 0 1 auto;
+}
+
+.sidebar-head .sidebar-close {
+  flex: none;
   margin-left: auto;
+  width: max(44px, 2.75rem);
+  min-height: max(44px, 2.75rem);
+  padding: 0;
+  color: var(--color-secondary);
+}
+
+.sidebar-head .sidebar-close:hover {
+  color: var(--color-text);
+  background: var(--color-hover);
 }
 
 .sidebar .brand {

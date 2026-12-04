@@ -126,3 +126,13 @@ Decided by the product owner (François), 2026-12-04, on the narrow column's emp
 - **It holds for every box built on `CoachComposer` (`coach-panel-composer-inline`)**: the Coach conversation, the home page, « Créer un profil » (`ProfileOnboarding`) and the Back Office Assistant. The Assistant's badge « Assistant IA » shrinks to « IA » and its « Envoyer » to the Enter key in the same way; its controls keep the Compact Density's height (`--size-control`), as every Back Office control does (ADR-0053), and « En savoir plus » (« IA dans Jobbbox ») moves under the box, beside « Lecture seule ».
 
 `e2e/message-box.spec.ts` checks it at 390 and 700 px: the empty box is one line, nothing runs off the side, and the targets are at least 44 px. The exception covers the badge's and Send's icons in these message boxes only. Every other function still needs a visible label.
+
+## Amendment: the web drawer's close icon (issue #1251, 2026-12-04)
+
+Decided by the product owner, 2026-12-04:
+- **In the web menu drawer, « Fermer le menu » is an icon alone** (✕), named by its words (`aria-label` and `title`: « Fermer le menu » / « Close menu »), like « Masquer le menu ».
+- It sits on the logo's row, at its right, never on a row of its own. Its target is at least 44 px and its glyph at least 3:1, in both themes.
+- Closing by it or by Escape puts the focus back on « Menu ».
+- **« Masquer le menu »**, the Sidebar's collapse button, was already an icon alone named by its words (`aria-label` and `title`); this amendment records it too.
+
+The exception covers these two icons only. Every other function still needs a visible label.

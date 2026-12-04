@@ -20,6 +20,7 @@ import { ProvenanceLine } from "@/components/ProvenanceLine";
 import { buttonClass } from "@/design/Button";
 import "@/design/Pill.css";
 import { ActivityGlyph } from "@/components/ActivityGlyph";
+import { AiBadge, CoachComposer, SendButton } from "@/components/CoachBox";
 import { replyActivity, type Provenance } from "@jobhub/shared";
 
 const SEND = "/api/admin/assistant";
@@ -544,52 +545,52 @@ export function BackOfficeAssistantPanel({ children }: { children: ReactNode }) 
                 <label className="visually-hidden" htmlFor={`${id}-message`}>
                   {t("coachPanel.messageLabel")}
                 </label>
-                {/* The Send button sits inside the message box; a click anywhere in the box writes in it. */}
-                <div className="coach-panel-composer coach-panel-composer-inline" onClick={(event) => event.target === event.currentTarget && input.current?.focus()}>
-                  <textarea
-                    id={`${id}-message`}
-                    ref={input}
-                    rows={1}
-                    placeholder={t("coachPanel.messageLabel")}
-                    value={draft}
-                    onChange={(event) => setDraft(event.target.value)}
-                    onKeyDown={(event) => {
-                      // ↓ at the end of the draft goes to the help's suggestions.
-                      const box = event.currentTarget;
-                      if (event.key === "ArrowDown" && suggestions.length > 0 && box.selectionStart === box.value.length && focusFirstSuggestion(box)) {
-                        event.preventDefault();
-                        return;
-                      }
-                      if (event.key === "Enter" && !event.shiftKey) {
-                        event.preventDefault();
-                        event.currentTarget.form?.requestSubmit();
-                      }
-                    }}
-                  />
-                  <div className="coach-panel-composer-actions">
-                    {/* Says, by the message box, that the one answering is an AI (#324). */}
-                    <span className="ds-pill coach-panel-badge" data-tone="accent">
-                      {t("backOfficeAssistant.badge")}
-                    </span>
-                    {/* Where its AI runs and on what (#338, #320 § 12): « IA dans Jobbbox », in the privacy policy. */}
-                    <Link className="coach-panel-learn-more" href={routes.aiInJobbbox} aria-label={t("backOfficeAssistant.learnMoreLabel")}>
-                      {t("backOfficeAssistant.learnMore")}
-                    </Link>
-                    <button className={buttonClass({ variant: "primary" })} type="submit" disabled={status === "sending" || restoring}>
-                      {t("backOfficeAssistant.send")}
-                    </button>
-                  </div>
+                {/* The Send button sits inside the message box; a click anywhere in the box writes in it. The « Assistant IA »
+                    badge (#324) and Send stand on its row, their icons on the panel's narrow column (#933, #1249). */}
+                <CoachComposer
+                  inputRef={input}
+                  writing={draft !== ""}
+                  textarea={
+                    <textarea
+                      id={`${id}-message`}
+                      ref={input}
+                      rows={1}
+                      placeholder={t("coachPanel.messageLabel")}
+                      value={draft}
+                      onChange={(event) => setDraft(event.target.value)}
+                      onKeyDown={(event) => {
+                        // ↓ at the end of the draft goes to the help's suggestions.
+                        const box = event.currentTarget;
+                        if (event.key === "ArrowDown" && suggestions.length > 0 && box.selectionStart === box.value.length && focusFirstSuggestion(box)) {
+                          event.preventDefault();
+                          return;
+                        }
+                        if (event.key === "Enter" && !event.shiftKey) {
+                          event.preventDefault();
+                          event.currentTarget.form?.requestSubmit();
+                        }
+                      }}
+                    />
+                  }
+                  badge={<AiBadge label={t("backOfficeAssistant.badge")} />}
+                  action={<SendButton label={t("backOfficeAssistant.send")} disabled={status === "sending" || restoring} />}
+                />
+                {/* What goes with the message: nothing in view, the Assistant reads the Back Office, never changes it. Beside
+                    it, « En savoir plus » leads to where its AI runs and on what (#338, #320 § 12): « IA dans Jobbbox ». */}
+                <div className="coach-panel-context-row">
+                  <details className="coach-panel-context">
+                    <summary>
+                      <Icons.coach />
+                      <span className="coach-panel-context-line">{t("backOfficeAssistant.readOnly")}</span>
+                    </summary>
+                    <div className="coach-panel-context-more">
+                      <p className="coach-panel-in-view">{t("backOfficeAssistant.readOnly")}</p>
+                    </div>
+                  </details>
+                  <Link className="coach-panel-learn-more" href={routes.aiInJobbbox} aria-label={t("backOfficeAssistant.learnMoreLabel")}>
+                    {t("backOfficeAssistant.learnMore")}
+                  </Link>
                 </div>
-                {/* What goes with the message: nothing in view, the Assistant reads the Back Office, never changes it. */}
-                <details className="coach-panel-context">
-                  <summary>
-                    <Icons.coach />
-                    <span className="coach-panel-context-line">{t("backOfficeAssistant.readOnly")}</span>
-                  </summary>
-                  <div className="coach-panel-context-more">
-                    <p className="coach-panel-in-view">{t("backOfficeAssistant.readOnly")}</p>
-                  </div>
-                </details>
               </form>
             </>
           )}

@@ -1479,10 +1479,15 @@ describe.skipIf(!connectionString)("Candidate data export and account deletion (
       { jobOfferId: application.jobOffer.id, profileId, toCapture: null, firstArrivalAt: at, arrivalSources: [{ source: "job_digest", at }], state: "followed", decidedAt: null, dismissalReason: null, laterUntil: null },
     ]);
 
-    // An « À capturer » link's entry too (ADR-0124, #1232): its link, title and sender's domain.
-    await recordToCapture(database, { candidateId, senderDomain: "linkedin.com", at, links: [{ title: "DAF H/F", link: "https://www.linkedin.com/jobs/view/4242/" }] });
+    // An « À capturer » link's entry too (ADR-0124, #1232): its link, title, sender's domain and the company its email named (#1257).
+    await recordToCapture(database, { candidateId, senderDomain: "linkedin.com", at, links: [{ title: "DAF H/F", link: "https://www.linkedin.com/jobs/view/4242/", employer: "Exemple Conseil" }] });
     expect((await candidateData.export(candidateId)).offerBox).toContainEqual(
-      expect.objectContaining({ jobOfferId: null, profileId: null, toCapture: { title: "DAF H/F", link: "https://www.linkedin.com/jobs/view/4242/", senderDomain: "linkedin.com" }, state: "to_handle" }),
+      expect.objectContaining({
+        jobOfferId: null,
+        profileId: null,
+        toCapture: { title: "DAF H/F", link: "https://www.linkedin.com/jobs/view/4242/", senderDomain: "linkedin.com", employer: "Exemple Conseil" },
+        state: "to_handle",
+      }),
     );
 
     await candidateData.delete(candidateId);

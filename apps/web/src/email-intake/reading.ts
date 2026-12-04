@@ -13,7 +13,7 @@
  * deleted and its live steps cleared; what is kept is the kind, the outcome, the sender's domain and the offers it
  * gave (`received_offer_email_offer`): the Job Offers new for the Candidate with the Profile each went to (none:
  * « Non classées ») and its Match Score, those already there for them, and those « À capturer » (a Forbidden site's,
- * kept with their title and link, no Job Offer). The new ones reach the Candidate's Offer box (ADR-0090) with their Profile;
+ * kept with their title, link and the company the email names, no Job Offer). The new ones reach the Candidate's Offer box (ADR-0090) with their Profile;
  * each « À capturer » link is an entry of it too, once per link (ADR-0124, `recordToCapture`).
  */
 import type { ProvenanceEvent } from "@jobhub/shared";
@@ -36,8 +36,11 @@ export type ReadEmailOffer =
   | { disposition: "new"; jobOfferId: string; profileId: string | null; matchScore: number }
   /** A Job Offer already there for the Candidate (« déjà vue »): shown nowhere again. */
   | { disposition: "seen"; jobOfferId: string }
-  /** An offer linking to a Forbidden site: no Job Offer, kept for « À capturer ». */
-  | { disposition: "to_capture"; title: string; link: string }
+  /**
+   * An offer linking to a Forbidden site: no Job Offer, kept for « À capturer », with the company the email names for it
+   * (its employer, else who publishes it; null for none, #1257).
+   */
+  | { disposition: "to_capture"; title: string; link: string; employer: string | null }
   /** An offer published more than 30 days ago: no Job Offer shown. */
   | { disposition: "too_old" };
 
@@ -147,8 +150,8 @@ export function createEmailReadings(database: Pool, options: { cipher: () => Sec
         for (const [position, offer] of offers.entries()) {
           await client.query(
             `INSERT INTO received_offer_email_offer
-               (received_offer_email_id, position, candidate_id, disposition, job_offer_id, profile_id, match_score, title, link)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+               (received_offer_email_id, position, candidate_id, disposition, job_offer_id, profile_id, match_score, title, link, employer)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
             [
               id,
               position,
@@ -159,6 +162,7 @@ export function createEmailReadings(database: Pool, options: { cipher: () => Sec
               offer.disposition === "new" ? offer.matchScore : null,
               offer.disposition === "to_capture" ? offer.title : null,
               offer.disposition === "to_capture" ? offer.link : null,
+              offer.disposition === "to_capture" ? offer.employer : null,
             ],
           );
         }
@@ -169,7 +173,7 @@ export function createEmailReadings(database: Pool, options: { cipher: () => Sec
           await recordArrivals(client, { candidateId, profileId, source: "email", at: readAt, jobOfferIds });
         }
         // Each « À capturer » link is an entry of it too, once per link (ADR-0124).
-        const links = offers.flatMap((offer) => (offer.disposition === "to_capture" ? [{ title: offer.title, link: offer.link }] : []));
+        const links = offers.flatMap((offer) => (offer.disposition === "to_capture" ? [{ title: offer.title, link: offer.link, employer: offer.employer }] : []));
         await recordToCapture(client, { candidateId, senderDomain: rows[0]!.senderDomain, at: readAt, links });
       });
     },
@@ -211,5 +215,8 @@ export async function migrateEmailReadings(database: Pool): Promise<void> {
       PRIMARY KEY (received_offer_email_id, position)
     );
     CREATE INDEX IF NOT EXISTS received_offer_email_offer_candidate ON received_offer_email_offer (candidate_id, job_offer_id);
+    -- An « À capturer » offer's company as the email names it (#1257): its employer, else who publishes it; null when it
+    -- names none, and for the offers read before (emails are not read again).
+    ALTER TABLE received_offer_email_offer ADD COLUMN IF NOT EXISTS employer text;
   `);
 }

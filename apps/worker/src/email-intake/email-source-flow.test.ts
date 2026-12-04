@@ -13,7 +13,7 @@ const details: JobOfferDetails = { title: "Finance director", content: "Lead fin
 const masterCv = { fullName: "Fixture", headline: "Finance director", email: "", phone: "", location: "Lyon", summary: "", experience: [{ title: "Finance director", employer: "Example", period: "2010 – present", location: "Lyon", description: "Finance" }], education: [], skills: ["IFRS"], languages: [] };
 const searchCriteria = { targetRole: "Finance director", locations: ["Lyon"], contractTypes: ["cdi" as const], remoteWorkOptions: [], sectors: [], subsectors: [], domains: [] };
 
-function fixture({ kind = "alerte", link = url as string | null, text = `Finance director <${url}>`, readSource = vi.fn(async () => ({ url, details })), seen = false, attempt = 1, privateStored = false, offers = [{ title: "Finance director", link }] as { title: string; link: string | null }[], refused = false } = {}) {
+function fixture({ kind = "alerte", link = url as string | null, text = `Finance director <${url}>`, readSource = vi.fn(async () => ({ url, details })), seen = false, attempt = 1, privateStored = false, offers = [{ title: "Finance director", link }] as { title: string; link: string | null; employer?: string }[], refused = false } = {}) {
   const ai = createAiLayer({ providers: [createFakeProvider({ id: "mistral", reply: JSON.stringify({ kind, offers }) })], routes: { offer_email_reading: "mistral", offer_analysis: "mistral" }, usage: createMemoryUsageLog(), warn: () => {} });
   const capture = vi.fn(async (input, _by, trusted) => refused ? ({ ok: false as const, error: "invalid" }) as never : ({ ok: true as const, created: true, jobOffer: { id: "offer-fixture", ...input, ...trusted } }));
   const recorded = vi.fn();
@@ -53,7 +53,7 @@ describe("email alert source reading before classification (#973)", () => {
     await f.worker.read("email-fixture");
     expect(f.capture).not.toHaveBeenCalled();
     expect(f.tryFailed).not.toHaveBeenCalled();
-    expect(f.recorded).toHaveBeenCalledWith("email-fixture", { kind: "alert", offers: [{ disposition: "to_capture", title: "Finance director", link: url }] });
+    expect(f.recorded).toHaveBeenCalledWith("email-fixture", { kind: "alert", offers: [{ disposition: "to_capture", title: "Finance director", link: url, employer: null }] });
   });
   it("tries again a source that did not answer, and records it À capturer on the last try", async () => {
     const unreachable = () => vi.fn(async () => { throw new EmailSourceUnread("unreachable", true); });
@@ -64,12 +64,12 @@ describe("email alert source reading before classification (#973)", () => {
     const last = fixture({ readSource: unreachable(), attempt: 3 });
     expect(await last.worker.read("email-fixture")).toEqual({ outcome: "offers_found" });
     expect(last.capture).not.toHaveBeenCalled();
-    expect(last.recorded).toHaveBeenCalledWith("email-fixture", { kind: "alert", offers: [{ disposition: "to_capture", title: "Finance director", link: url }] });
+    expect(last.recorded).toHaveBeenCalledWith("email-fixture", { kind: "alert", offers: [{ disposition: "to_capture", title: "Finance director", link: url, employer: null }] });
   });
-  it("records À capturer a source whose posting the Job Offers refuse, rather than dropping it", async () => {
-    const f = fixture({ refused: true });
+  it("records À capturer a source whose posting the Job Offers refuse, rather than dropping it, with the company the email names (#1257)", async () => {
+    const f = fixture({ refused: true, offers: [{ title: "Finance director", link: url, employer: "Exemple Conseil" }] });
     await f.worker.read("email-fixture");
-    expect(f.recorded).toHaveBeenCalledWith("email-fixture", { kind: "alert", offers: [{ disposition: "to_capture", title: "Finance director", link: url }] });
+    expect(f.recorded).toHaveBeenCalledWith("email-fixture", { kind: "alert", offers: [{ disposition: "to_capture", title: "Finance director", link: url, employer: "Exemple Conseil" }] });
   });
   it("does not fetch a Forbidden site", async () => {
     const f = fixture({ link: "https://www.linkedin.com/jobs/view/1234567890/" });

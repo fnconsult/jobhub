@@ -225,9 +225,15 @@ export function SidebarShell({
           {brand.label}
         </Link>
         {inDrawer ? (
-          <button className="button button-quiet" type="button" onClick={closeDrawer}>
+          // As « Masquer le menu »: the ✕ alone, on the brand's row at its right, named by its words (#1251, ADR-0009).
+          <button
+            className="button button-quiet sidebar-close"
+            type="button"
+            aria-label={t("sidebar.close")}
+            title={t("sidebar.close")}
+            onClick={closeDrawer}
+          >
             <Icons.close />
-            {t("sidebar.close")}
           </button>
         ) : (
           // Its icon alone, at the right of the brand, named by its words (and their tooltip).

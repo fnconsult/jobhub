@@ -1,6 +1,5 @@
 import {
   applicationsResponseSchema,
-  jobDigestsResponseSchema,
   jobSearchesResponseSchema,
   type ApplicationRow,
 } from "@jobhub/shared/reads";
@@ -37,7 +36,6 @@ import { ObjectRow } from "../ui/ObjectRow";
 type MenuId =
   | "applications"
   | "jobSearches"
-  | "jobDigests"
   | "agenda"
   | "humanCoaches";
 const menu = (id: MenuId): SubjectRef => ({ kind: "menu", id });
@@ -45,7 +43,6 @@ const menu = (id: MenuId): SubjectRef => ({ kind: "menu", id });
 const SUBJECTS = {
   applications: menu("applications"),
   jobSearches: menu("jobSearches"),
-  jobDigests: menu("jobDigests"),
   agenda: menu("agenda"),
   humanCoaches: menu("humanCoaches"),
 } as const;
@@ -402,64 +399,6 @@ export function JobSearchesMenu({ source }: { source?: string | readonly string[
         }
       />
     </OfferBoxFilterArea>
-  );
-}
-
-/**
- * Job Digests: each active Profile's frequency, then its Job Digests sent, newest first, with how many Job Offers each
- * lists; each opens on its Job Offers (#692).
- */
-export function JobDigestsMenu() {
-  const { t, i18n } = useTranslation();
-  const read = useRead(
-    "jobDigests",
-    "/api/job-digests",
-    jobDigestsResponseSchema,
-  );
-  const date = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: "full",
-    timeZone: "Europe/Paris",
-  });
-  return (
-    <CoachConversation
-      conversationId={null}
-      subject={SUBJECTS.jobDigests}
-      route={paths.jobDigests}
-      introduction={<AppText>{t("jobDigestsMenu.introduction")}</AppText>}
-      card={
-        <MenuCard title={t("jobDigestsMenu.title")}>
-          <Loaded read={read}>
-            {(data) =>
-              data.profiles.map(({ profile, frequency, digests }) => (
-                <View key={profile.id} style={{ gap: space[1] }}>
-                  <AppText weight="semiBold">{profile.name}</AppText>
-                  <AppText tone="secondary">
-                    {frequency === "none"
-                      ? t("mobile.jobDigests.off")
-                      : t("mobile.jobDigests.frequency", {
-                          frequency: t(`jobDigest.frequencyOptions.${frequency}`),
-                        })}
-                  </AppText>
-                  {digests.length === 0 ? (
-                    <AppText tone="secondary">
-                      {t("jobDigestsMenu.none")}
-                    </AppText>
-                  ) : null}
-                  {digests.map((digest) => (
-                    <Line
-                      key={digest.id}
-                      label={`${t("jobDigestsMenu.sentOn")} ${date.format(new Date(digest.sentAt))}`}
-                      to={paths.jobDigest(digest.id)}
-                      meta={`${t("jobDigestsMenu.count")} : ${digest.count}`}
-                    />
-                  ))}
-                </View>
-              ))
-            }
-          </Loaded>
-        </MenuCard>
-      }
-    />
   );
 }
 

@@ -416,10 +416,12 @@ test.describe("the Profile page as a document", () => {
     await page.goto(`/recherches?profil=${id}`);
     await expect(page.getByRole("navigation", { name: fr.quickActions.label }).getByRole("button", { name: fr.jobSearchesMenu.start, exact: true })).toBeVisible();
 
-    // The Job Digest is reached from the sidebar.
+    // The Job Digest is reached from Mon compte (ADR-0124, #1235), no longer from the sidebar.
     await page.goto(`/profils/${id}`);
-    await page.locator('a[href="/job-digests"]').first().click();
-    await expect(page).toHaveURL(/\/job-digests$/);
+    await expect(page.locator('a[href="/job-digests"]')).toHaveCount(0);
+    await page.goto("/compte");
+    await page.locator('a[href="/compte/job-digests"]').first().click();
+    await expect(page).toHaveURL(/\/compte\/job-digests$/);
   });
 });
 

@@ -17,7 +17,8 @@ import type * as z from "zod";
 import type { ApiFetch } from "../api/api";
 
 /** A saved Coach Conversation, as the stream and the drawer name it. */
-export type ConversationSummary = { id: string; title: string; lastMessageAt?: string };
+/** A saved conversation: `subject`, what it is about, as its read gives it (null for a Free conversation). */
+export type ConversationSummary = { id: string; title: string; lastMessageAt?: string; subject?: { kind: string; id: string } | null };
 /** Its Context bar's figures once a message is saved (#607): its messages and the jetons of the context sent. */
 export type ConversationContext = { messages: number; tokens: number };
 export type CoachProposalCard = z.infer<typeof coachProposalCardSchema>;

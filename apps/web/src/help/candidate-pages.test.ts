@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { articleFor, articlesFor } from "@jobhub/help";
@@ -25,6 +25,15 @@ const NOT_CANDIDATE_PAGES = [
   /^\/coachs-humains$/,
 ];
 
+/**
+ * Former addresses kept so the links already given keep working: their `page.tsx` only redirects, so no Candidate ever
+ * reads them, and the page they lead to carries the Help Article instead. `/job-digests` leads to Mon compte's « Job
+ * Digests » Section (ADR-0124, #1235).
+ */
+const REDIRECTS: Record<string, string> = {
+  "/job-digests": "/compte/job-digests",
+};
+
 /** Every page's route pattern (`/candidatures/[id]/documents`), route groups such as `(sections)` left out. */
 function pageRoutes(dir: string, route = ""): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -36,11 +45,20 @@ function pageRoutes(dir: string, route = ""): string[] {
 }
 
 describe("Help Articles of the Candidate's pages (ADR-0035)", () => {
-  const candidatePages = pageRoutes(appDir).filter((route) => !NOT_CANDIDATE_PAGES.some((pattern) => pattern.test(route)));
+  const candidatePages = pageRoutes(appDir).filter((route) => !NOT_CANDIDATE_PAGES.some((pattern) => pattern.test(route)) && !(route in REDIRECTS));
 
   it("finds the Candidate's pages", () => {
     expect(candidatePages).toEqual(expect.arrayContaining(["/", "/candidatures", "/candidatures/[id]", "/profils/[id]", "/recherches", "/agenda", "/compte"]));
     expect(candidatePages).not.toContain("/admin");
+  });
+
+  // A former address is left out only while its page does nothing but redirect, to a Candidate page with its own article.
+  it.each(Object.entries(REDIRECTS))("leaves out %s, which only leads to %s, a Candidate page with its page article", (from, to) => {
+    const source = readFileSync(path.join(appDir, from, "page.tsx"), "utf8");
+    expect(source).toMatch(/\bredirect\(/);
+    expect(source).not.toMatch(/<[A-Za-z]/);
+    expect(candidatePages).toContain(to);
+    for (const locale of ["fr", "en"] as const) expect(articleFor(to, locale)?.kind).toBe("page");
   });
 
   // « Espace coach v2 » on (#867): every page, the Human Coach epic's too.

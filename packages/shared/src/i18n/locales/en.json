@@ -573,7 +573,6 @@
     "close": "Close the menu",
     "collapse": "Hide the menu",
     "jobSearches": "Inbox",
-    "jobDigests": "Job Digests",
     "subscription": "Subscription",
     "mainMenu": "Main menu",
     "agenda": "Agenda",
@@ -709,6 +708,7 @@
       "signalements": "My feedback",
       "data": "My data",
       "reminders": "Reminders",
+      "jobDigests": "Job Digests",
       "security": "Security"
     },
     "tools": {
@@ -6671,8 +6671,8 @@
     "dismissAllError": "The job offers could not be set aside. Try again.",
     "undoAllError": "« Undo » did not go through: the job offers are still set aside. Try again with « Go back on this choice », under « Set aside »."
   },
-  "jobDigestsMenu": {
-    "introduction": "Here are your Job Digests, by profile: the new job offers that match your criteria, sent by email. Ask me which ones to look at first; set how often they come here.",
+  "jobDigestsSection": {
+    "intro": "Each profile's new job offers, sent by email. Choose how often they come here; the coach can also change it from any conversation.",
     "title": "Your Job Digests by profile",
     "tableLabel": "Job Digests of “{{profile}}”",
     "sentOn": "Sent on",
@@ -6713,7 +6713,9 @@
     "howThisPageWorks": "How does this page work?",
     "askCoach": "Ask the coach",
     "close": "Close",
-    "resize": "Resize the pane"
+    "resize": "Resize the pane",
+    "retiredMenu": "This conversation no longer takes messages: the Job Digests are in My account now. To change how often they come, open the section or ask the coach from any conversation.",
+    "retiredMenuLink": "Open the Job Digests section"
   },
   "publicSite": {
     "nav": "Public pages",

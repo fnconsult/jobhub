@@ -29,7 +29,6 @@ const LABELS = {
   applications: "nav.applications",
   agenda: "sidebar.agenda",
   jobSearches: "sidebar.jobSearches",
-  jobDigests: "sidebar.jobDigests",
   humanCoaches: "account.humanCoaches",
   coachSpace: "account.coachSpace",
   associationSpace:"association.title",

@@ -9,13 +9,12 @@ const links = (items: ReturnType<typeof sidebarNav>) => items.map(({ key, href }
 const current = (items: ReturnType<typeof sidebarNav>) => items.filter((item) => item.current).map((item) => item.key);
 
 describe("sidebarNav", () => {
-  it("lists Applications, the Agenda, Job Searches, Job Digests and Human Coaches, the Profile ones leading to the Profile in view", () => {
+  it("lists Applications, the Agenda, Job Searches and Human Coaches, Job Searches leading to the Profile in view", () => {
     const items = sidebarNav({ pathname: "/profils/p-consultant", profiles: [daf, consultant], currentProfileId: "p-consultant" });
     expect(links(items)).toEqual([
       ["applications", "/candidatures"],
       ["agenda", "/agenda"],
       ["jobSearches", "/recherches?profil=p-consultant"],
-      ["jobDigests", "/job-digests"],
       ["humanCoaches", "/coachs"],
     ]);
   });
@@ -25,18 +24,21 @@ describe("sidebarNav", () => {
     expect(inbox).toEqual({ key: "jobSearches", href: "/recherches?profil=p-daf", current: true });
   });
 
+  it("has no « Job Digests »: they are a Section of Mon compte (ADR-0124, #1235)", () => {
+    const items = sidebarNav({ pathname: "/job-digests/d-1", profiles: [daf, consultant] });
+    expect(items.map((item) => item.href)).not.toContain("/job-digests");
+    expect(items.filter((item) => item.current)).toEqual([]);
+  });
+
   it("adds the Coach space for a Human Coach and the Back Office for an Administrator", () => {
     const keys = (flags: { isHumanCoach?: boolean; isAdministrator?: boolean }) => sidebarNav({ pathname: "/compte", profiles: [], ...flags }).map((item) => item.key);
     expect(keys({})).toEqual(["applications", "agenda", "humanCoaches"]);
     expect(keys({ isHumanCoach: true, isAdministrator: true })).toEqual(["applications", "agenda", "humanCoaches", "coachSpace", "admin"]);
   });
 
-  it("leads Job Searches and Job Digests to the first active Profile when none is in view", () => {
+  it("leads Job Searches to the first active Profile when none is in view", () => {
     const items = sidebarNav({ pathname: "/compte", profiles: [archived, daf, consultant] });
-    expect(links(items).slice(2, 4)).toEqual([
-      ["jobSearches", "/recherches?profil=p-daf"],
-      ["jobDigests", "/job-digests"],
-    ]);
+    expect(links(items)[2]).toEqual(["jobSearches", "/recherches?profil=p-daf"]);
   });
 
   it("leads them to the first active Profile when the Profile in view is archived (it has neither section)", () => {
@@ -44,7 +46,7 @@ describe("sidebarNav", () => {
     expect(links(items)[2]).toEqual(["jobSearches", "/recherches?profil=p-consultant"]);
   });
 
-  it("leaves Job Searches and Job Digests out while the Candidate has no active Profile", () => {
+  it("leaves Job Searches out while the Candidate has no active Profile", () => {
     expect(sidebarNav({ pathname: "/compte", profiles: [] }).map((item) => item.key)).toEqual(["applications", "agenda", "humanCoaches"]);
     expect(sidebarNav({ pathname: "/compte", profiles: [archived] }).map((item) => item.key)).toEqual(["applications", "agenda", "humanCoaches"]);
   });
@@ -55,9 +57,9 @@ describe("sidebarNav", () => {
     ["/agenda", ["agenda"]],
     ["/agendas", []],
     ["/recherches/s-1", ["jobSearches"]],
-    ["/job-digests/d-1", ["jobDigests"]],
+    ["/job-digests/d-1", []],
     ["/recherches", ["jobSearches"]],
-    ["/job-digests", ["jobDigests"]],
+    ["/job-digests", []],
     ["/compte", []],
     ["/abonnement", []],
     ["/profils/p-daf", []],
@@ -72,6 +74,8 @@ describe("sidebarNav", () => {
     ["/compte", true],
     ["/compte/relances", true],
     ["/abonnement", true],
+    ["/compte/job-digests", true],
+    ["/job-digests/d-1", true],
     ["/compteur", false],
     ["/candidatures", false],
   ])("Mon compte, in the sidebar's foot, is current on %s: %s", (pathname, expected) => {

@@ -732,6 +732,21 @@ describe.skipIf(!connectionString)("The Candidate's reads over HTTP, the Jobbbox
       expect(drawer.conversations).toEqual([{ id: free, title: expect.stringContaining("Comment négocier"), subject: null, profile: null, lastMessageAt: NOW.toISOString() }]);
     });
 
+    it("lists, in the drawer, the Job Digests menu's conversation saved before it was retired: it stays readable (ADR-0124, #1235)", async () => {
+      const retired = "5d2f8b1e-6c3a-4e7d-9f10-2a3b4c5d6e7f";
+      await database.query(
+        `INSERT INTO coach_conversation (id, candidate_id, title, created_at, last_message_at, ai_disclosure, subject_kind, subject_menu)
+         VALUES ($1, $2, 'Mes Job Digests ?', $3, $3, true, 'menu', 'jobDigests')`,
+        [retired, marie, NOW],
+      );
+      await send(marie, { subject: { kind: "menu", id: "agenda" }, message: "Mon agenda ?" });
+
+      const drawer = overHttp(coachConversationsResponseSchema, await reads.coachConversations(marie, { free: true }));
+
+      expect(drawer.conversations).toEqual([expect.objectContaining({ id: retired, subject: { kind: "menu", id: "jobDigests", name: "Job Digests" } })]);
+      expect(overHttp(coachConversationResponseSchema, await reads.coachConversation(marie, retired)).conversation?.id).toBe(retired);
+    });
+
     it("gives a Subject's conversation with its messages, null until its first message", async () => {
       const subject = { kind: "menu", id: "applications" };
       expect(overHttp(coachConversationResponseSchema, await reads.coachConversationOfSubject(marie, subject))).toEqual({ conversation: null });

@@ -4,7 +4,7 @@ import { getCurrentCandidate } from "@/auth/server";
 import { getCandidateReads } from "@/candidate-reads/server";
 
 /**
- * The Candidate's Coach Conversations, most recently active first; `?free=1`, the Free conversations alone (the app's
+ * The Candidate's Coach Conversations, most recently active first; `?free=1`, the Free conversations and a retired menu's (ADR-0124: the app's
  * drawer, #684). 200 CoachConversationsResponse · 401
  *
  * With a Subject, `?kind=application|profile|job_search|job_digest&id=<its id>` or `?kind=menu&id=applications|jobSearches|jobDigests|agenda|humanCoaches`

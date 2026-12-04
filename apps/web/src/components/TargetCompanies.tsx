@@ -8,13 +8,17 @@ import { markOfTool, toolById } from "@jobhub/shared";
 import { routes, type ApplicationSection } from "@/routes";
 import { HelpText } from "@/components/HelpTerm";
 import { Pill } from "@/design/Pill";
+import type { IndustryValue } from "./IndustryInputs";
+import { TargetCompanySearch, type TargetCompanySearchView } from "./TargetCompanySearch";
 
 /** One of the Profile's Target Companies, as its Section shows it (#409). */
 export interface TargetCompanyItem {
   id: string;
   name: string;
-  /** The Candidate added it (else La Bonne Boite gave it). */
+  /** The Candidate added it (else La Bonne Boite gave it, or their search found it). */
   own: boolean;
+  /** Their search found it (#1214), from La Bonne Boite or the company register; null otherwise. */
+  foundBy: "la_bonne_boite" | "register" | null;
   city: string | null;
   activity: string | null;
   headcount: { min: number; max: number | null } | null;
@@ -30,16 +34,23 @@ export interface TargetCompanyItem {
 
 type AddError = "invalid" | "exists" | "not_a_company";
 
+/** What the Section's « Rechercher des entreprises » needs (#1214): the Profile's Sectors, Subsectors and Domains, their version, its latest search. */
+export interface TargetCompanySearchProps {
+  industries: IndustryValue;
+  criteriaVersion: string;
+  latest: TargetCompanySearchView | null;
+}
+
 /**
  * « Entreprises cibles » (#409): the Profile's Target Companies, La Bonne Boite's credited to France Travail (its
  * terms ask for its logo), each with what the Candidate can do there: open its Company Dossier (the company's, shared
  * by every Candidate, in the Profile's Work Pane: no Application is created, #1218), look for Enriched Contacts or
  * prepare a Spontaneous Application (both in that Application), or set it aside for good; and, first, above the list, a
- * company added by name, resolved in the company register, which then shows on top of the list. The people of it the
- * extension read on LinkedIn are on its
- * card, marked « LinkedIn » (#1164).
+ * search for companies by the Profile's Search Criteria (#1214), those it found marked « Trouvée par votre recherche »
+ * with their source, then a company added by name, resolved in the company register, which then shows on top of the
+ * list. The people of it the extension read on LinkedIn are on its card, marked « LinkedIn » (#1164).
  */
-export function TargetCompanies({ profileId, companies }: { profileId: string; companies: TargetCompanyItem[] }) {
+export function TargetCompanies({ profileId, companies, search }: { profileId: string; companies: TargetCompanyItem[]; search: TargetCompanySearchProps }) {
   const { t, i18n } = useTranslation();
   const readOn = new Intl.DateTimeFormat(i18n.language, { dateStyle: "long", timeZone: "Europe/Paris" });
   const router = useRouter();
@@ -120,7 +131,10 @@ export function TargetCompanies({ profileId, companies }: { profileId: string; c
         {t("targetCompanies.source")} <FranceTravailMark />
       </p>
 
-      {/* First, above the list: the company added shows on top of it (the Candidate's own first, the latest on top). */}
+      {/* First, above the list: the search by the Profile's Search Criteria, then the form; the company added shows on top
+          of the list (the Candidate's own first, the latest on top). */}
+      <TargetCompanySearch profileId={profileId} industries={search.industries} criteriaVersion={search.criteriaVersion} latest={search.latest} />
+
       <form className="stack" onSubmit={add} noValidate aria-labelledby="target-companies-add">
         <h3 id="target-companies-add">{t("targetCompanies.addTitle")}</h3>
         <div className="field">
@@ -167,6 +181,8 @@ export function TargetCompanies({ profileId, companies }: { profileId: string; c
             const titleId = `target-company-${company.id}`;
             const facts = [
               company.own ? t("targetCompanies.yours") : null,
+              company.foundBy ? t("targetCompanies.found") : null,
+              company.foundBy ? t(`targetCompanies.foundSource.${company.foundBy}`) : null,
               company.city,
               company.activity,
               company.headcount ? headcountOf(company.headcount) : null,
@@ -256,8 +272,6 @@ export function TargetCompanies({ profileId, companies }: { profileId: string; c
         </ul>
       )}
       {companies.length > 0 ? <p className="hint">{t("targetCompanies.spontaneousHint")}</p> : null}
-
-
     </section>
   );
 }

@@ -9,7 +9,8 @@ import { routes } from "@/routes";
  * Mon compte's frame: the sidebar layout titled Mon compte, around its Sections
  * (ADR-0024). The Subscription is one of them, though it keeps its own address
  * (/abonnement), which Stripe and shared promotion links lead to. Under each Section, « Version de Jobbbox » (#559).
- * Identité comes first (#918); /compte itself, where a Candidate lands once signed in, still shows the Profiles.
+ * Identité comes first (#918); /compte itself, where a Candidate lands once signed in, still shows the Profiles. The Job
+ * Digests are one of them (ADR-0124), where `/job-digests` leads.
  */
 export async function AccountSections({ candidateId, children }: { candidateId: string; children: ReactNode }) {
   const t = await getServerT();
@@ -19,6 +20,7 @@ export async function AccountSections({ candidateId, children }: { candidateId: 
     { href: routes.subscription, label: t("sidebar.subscription") },
     { href: routes.accountFollowUps, label: t("account.sections.followUps") },
     { href: routes.accountReminders, label: t("account.sections.reminders") },
+    { href: routes.accountJobDigests, label: t("account.sections.jobDigests") },
     { href: routes.accountEmailIntake, label: t("account.sections.emailIntake") },
     { href: routes.accountEuAi, label: t("account.sections.euAi") },
     { href: routes.accountSignIn, label: t("account.sections.signIn") },

@@ -52,7 +52,9 @@ const SCROLL_OFFSET = (scrollY: Animated.Value) => [{ nativeEvent: { contentOffs
  * suggestions, the help's articles) and `belowBox` (the Signalement links) sit around it. `lead`, the page's own view
  * before the thread (Recherches d'offres' Offer box, ADR-0090): the page then opens on it, and only what is sent brings
  * the thread down to its latest message. What it shows and sends is its caller's (CoachConversation). Without network
- * the box, « + » and « Envoyer » are disabled, nothing dropped is taken, and it says why (#701).
+ * the box, « + » and « Envoyer » are disabled, nothing dropped is taken, and it says why (#701). `closed`: the
+ * conversation takes no message (a retired menu's, ADR-0124): its thread is read as it was left, and this takes the box's
+ * place.
  */
 export function Conversation({
   draft,
@@ -66,6 +68,7 @@ export function Conversation({
   inputRef,
   lead,
   opensAtTop = false,
+  closed,
   children,
 }: {
   draft: string;
@@ -86,6 +89,7 @@ export function Conversation({
    * Introduction holds « Votre point du jour » (#979), cut at its top on an iPhone SE when the thread opened at its end.
    */
   opensAtTop?: boolean;
+  closed?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -125,7 +129,7 @@ export function Conversation({
     following.current = true;
   };
   // ⌘↩ (Ctrl on Android) sends, as « Envoyer » does; while the reply streams, the box offers « Arrêter » instead.
-  useKeyCommand("send", streaming ? null : send);
+  useKeyCommand("send", streaming || closed ? null : send);
   const readingWidth = READING_REM * 16 * fontScale;
 
   return (
@@ -167,12 +171,13 @@ export function Conversation({
             {aboveBox}
           </ScrollView>
         ) : null}
-        {online ? null : (
+        {closed ?? null}
+        {online || closed ? null : (
           <AppText variant="meta" tone="secondary">
             {t("mobile.offline.conversationDisabled")}
           </AppText>
         )}
-        {attaching && online ? (
+        {closed ? null : attaching && online ? (
           <View
             role="menu"
             aria-label={t("mobile.attachments.menu")}
@@ -182,6 +187,7 @@ export function Conversation({
             <MenuItem label={t("mobile.attachments.joinCv")} icon={FileText} onPress={() => choose(attach.pickCv)} />
           </View>
         ) : null}
+        {closed ? null : (
         <DropTarget
           onDrop={(items) => (online ? attach.drop(items) : undefined)}
           style={{
@@ -225,6 +231,7 @@ export function Conversation({
             <Control label={t("mobile.send")} icon={Send} iconOnly={buttonIconOnly} look="primary" disabled={!online} onPress={send} />
           )}
         </DropTarget>
+        )}
         {belowBoxInThread ? null : belowBox}
         </View>
       </CappedTextScale>

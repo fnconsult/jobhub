@@ -1,4 +1,4 @@
-import { APP_DEVICE_HEADER } from "@jobhub/shared";
+import { APP_DEVICE_HEADER, takesMessages } from "@jobhub/shared";
 
 /**
  * The web app's `POST /api/coach` as a test drives it (apps/web/src/app/api/coach/route.ts): a reply streamed one JSON
@@ -151,7 +151,8 @@ export function fakeCoachWeb({
         const found = [...saved.values()].find((each) => each.subject?.kind === kind && each.subject.id === searchParams.get("id"));
         return Response.json({ conversation: found ?? null });
       }
-      const list = [...saved.values()].filter((each) => searchParams.get("free") !== "1" || each.subject === null);
+      // The drawer's list: the Free conversations, and a retired menu's (ADR-0124), as the server lists them.
+      const list = [...saved.values()].filter((each) => searchParams.get("free") !== "1" || each.subject === null || !takesMessages(each.subject));
       return Response.json({ conversations: list.map(summary) });
     }
     const one = /^\/api\/coach\/conversations\/([^/]+)$/.exec(pathname);

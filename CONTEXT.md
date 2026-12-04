@@ -173,7 +173,10 @@ What a Coach Conversation is about, fixed when it starts: one object (an Applica
 _Avoid_: Focus (that is per reply), owner, topic
 
 **Introduction**:
-The first message of a conversation page, shown until the Candidate sends one: the AI disclosure, the page's own text and, while it applies, the note that the page is under construction.
+The first message of a conversation page, shown until the Candidate sends one: the AI disclosure and the page's own text; on the home page, in the app and on the web, « Votre point du jour », or « Pour commencer » for a Candidate without a Profile (#979, #983: the web follows the app's home model, ADR-0070, ADR-0076).
+
+**Votre point du jour / Pour commencer**:
+The home page's card in its Introduction, shared by the app and the web (`@jobhub/shared/today`): offers to handle, next appointment, applications to follow up and latest Free conversation, each a link. « Pour commencer » replaces it for a Candidate without a Profile, with no Quick actions; both its lines lead to `/profils/nouveau`.
 
 **Retired menu conversation**:
 A Sidebar menu's Coach Conversation that is still read but takes no message (ADR-0124; `RETIRED_MENUS` and `takesMessages` in `packages/shared`). The Job Digests menu's is the only one: no new one starts, a new message in an existing one is refused, and it stays in the conversation history (the web Sidebar, and the app's drawer beside the Free conversations), opening without a message box and with a note linking to Mon compte › Job Digests (`/compte/job-digests`).

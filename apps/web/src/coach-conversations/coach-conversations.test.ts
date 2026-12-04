@@ -1098,7 +1098,6 @@ describe.skipIf(!connectionString)("Coach Conversations (needs Postgres: DATABAS
         [{ kind: "job_digest", id: jobDigestId }, "Job Digest du 14 octobre 2026 · Directrice financière"],
         [{ kind: "menu", id: "applications" }, "Mes candidatures"],
         [{ kind: "menu", id: "jobSearches" }, "Recherches d'offres"],
-        [{ kind: "menu", id: "jobDigests" }, "Job Digests"],
         [{ kind: "menu", id: "agenda" }, "Agenda"],
         [{ kind: "menu", id: "humanCoaches" }, "Mes coachs humains"],
       ] as const;
@@ -1116,6 +1115,30 @@ describe.skipIf(!connectionString)("Coach Conversations (needs Postgres: DATABAS
       expect(jeans).toMatchObject({ ok: true, conversation: { subject: { kind: "menu", id: "agenda" }, profile: null } });
       expect(await conversations.ofSubject(marie, { kind: "menu", id: "agenda" })).toMatchObject({ ok: true, conversation: { messages: { length: 4 } } });
       expect(await conversations.ofSubject(marie, { kind: "job_search", id: jobSearchId })).toMatchObject({ conversation: { profile: { id: profileId, name: "Directrice financière" } } });
+    });
+
+    it("retires the Job Digests menu's conversation (ADR-0124, #1235): none starts, an existing one opens to read and takes no message", async () => {
+      const subject = { kind: "menu", id: "jobDigests" } as const;
+      expect(await conversations.send(marie, { subject, message: "Mes Job Digests ?" })).toEqual({ ok: false, error: "invalid" });
+      expect(await conversations.list(marie)).toEqual([]);
+      expect(asked).toEqual([]);
+
+      // One saved before it was retired.
+      const id = "5d2f8b1e-6c3a-4e7d-9f10-2a3b4c5d6e7f";
+      await database.query(
+        `INSERT INTO coach_conversation (id, candidate_id, title, created_at, last_message_at, ai_disclosure, subject_kind, subject_menu)
+         VALUES ($1, $2, 'Mes Job Digests ?', now(), now(), true, 'menu', 'jobDigests')`,
+        [id, marie],
+      );
+      await database.query(`INSERT INTO coach_message (conversation_id, author, text, created_at) VALUES ($1, 'candidate', 'Mes Job Digests ?', now()), ($1, 'coach', 'Un par semaine.', now())`, [id]);
+
+      expect(await conversations.list(marie)).toMatchObject([{ id, subject: { kind: "menu", id: "jobDigests", name: "Job Digests" } }]);
+      expect(await conversations.open(marie, id)).toMatchObject({ id, messages: [{ text: "Mes Job Digests ?" }, { text: "Un par semaine." }] });
+      expect(await conversations.ofSubject(marie, subject)).toMatchObject({ ok: true, conversation: { id } });
+      expect(await conversations.send(marie, { conversationId: id, message: "Et maintenant ?" })).toEqual({ ok: false, error: "invalid" });
+      expect(await conversations.send(marie, { subject, message: "Et maintenant ?" })).toEqual({ ok: false, error: "invalid" });
+      expect(await conversations.open(marie, id)).toMatchObject({ messages: { length: 2 } });
+      expect(asked).toEqual([]);
     });
 
     it("still starts a new Free conversation for each message sent without a conversation or a Subject", async () => {

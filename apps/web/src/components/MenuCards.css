@@ -1,5 +1,5 @@
-/* The cards of the Sidebar menus' conversations (#604, #606): Mes candidatures, Recherches d'offres, Job Digests, the
-   Agenda and Mes coachs humains. Beside their components (ADR-0053). */
+/* The cards of the Sidebar menus' conversations (#604, #606): Mes candidatures, Recherches d'offres, the Agenda and Mes
+   coachs humains; and Mon compte's « Job Digests » Section (ADR-0124), which keeps their look. Beside their components (ADR-0053). */
 
 /* Each line of a card's table opens its object: its link covers the whole line, for the pointer. */
 table[data-row-links] tbody tr {

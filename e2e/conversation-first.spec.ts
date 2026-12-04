@@ -305,7 +305,11 @@ test.describe("« Conversation au centre »: the home page is a conversation (#6
     await page.goto("/");
     await expect(conversation(page)).toContainText(fr.coachPanel.aiDisclosure);
 
-    await conversation(page).getByRole("button", { name: texts.closeWelcome }).click();
+    // The ✕ sends its DELETE without waiting for it: wait for the answer before another browser reads the account.
+    await Promise.all([
+      page.waitForResponse((response) => response.request().method() === "DELETE" && response.url().endsWith("/api/coach/welcome")),
+      conversation(page).getByRole("button", { name: texts.closeWelcome }).click(),
+    ]);
     await expect(conversation(page)).not.toContainText(fr.coachPanel.aiDisclosure);
     await expect(conversation(page).getByRole("textbox", { name: fr.coachPanel.messageLabel })).toBeFocused();
 

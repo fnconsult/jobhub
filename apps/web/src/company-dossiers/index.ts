@@ -637,6 +637,7 @@ export function createCompanyDossiers(
     signal: AbortSignal | undefined,
     siren: string | null | undefined,
     hold: (key: string) => Promise<boolean>,
+    keepFacts?: (dossier: CompanyDossier) => Promise<void>,
   ): Promise<Built | null> {
     const dossier = await companyDossierFor(candidateId, employer, recorder, signal, siren);
     if (!dossier) return null;
@@ -648,6 +649,9 @@ export function createCompanyDossiers(
       if (!(await hold(resolved))) return { busy: resolved };
     }
     for (const page of pagesOf(dossier)) recorder.site(page);
+    // Its facts kept now, its news not yet searched: a Stop during the news search finds them kept whenever the page reads
+    // the dossier again, not only once this build has finished (#1221: the page refreshes as soon as the Candidate stops).
+    await keepFacts?.(dossier);
     // The task Playbook's words, on the web-search provider it names (else the configured one).
     const run = await taskRun(taskPlaybooks, "company-news-search", ai);
     let news: CompanyNewsArticle[];
@@ -721,6 +725,7 @@ export function createCompanyDossiers(
     record: () => ProvenanceRecorder,
     signal: AbortSignal | undefined,
     key0: string | null = employerKeyOf(employer),
+    link?: (key: string) => Promise<unknown>,
   ): Promise<{ key: string; building: boolean } | null> {
     if (!key0) return null;
     const key = await companies.canonical(key0);
@@ -737,7 +742,19 @@ export function createCompanyDossiers(
     };
     try {
       const recorder = record();
-      const built = await dossierFor(candidateId, employer, recorder, signal, sirenOfKey(key), hold);
+      const keptUnder = (dossier: CompanyDossier) => (dossier.source === "french_register" ? `siren:${dossier.siren}` : key);
+      const nameOf = (dossier: CompanyDossier) => (dossier.source === "french_register" ? dossier.name : employer);
+      // Its facts, kept and linked as soon as they are found; counted once the build ends, below.
+      const keepFacts = async (dossier: CompanyDossier) => {
+        const kept = keptUnder(dossier);
+        const name = nameOf(dossier);
+        await inTransaction(database, async (client) => {
+          await companies.keep(client, kept, name, { ...stored(dossier), employer: name }, recorder.provenance(), dossier.builtAt);
+          if (kept !== key) await companies.merge(key, kept, client);
+        });
+        await link?.(kept);
+      };
+      const built = await dossierFor(candidateId, employer, recorder, signal, sirenOfKey(key), hold, keepFacts);
       if (!built) return null;
       if ("busy" in built) {
         // The name is known as that SIREN, being built: whoever asked reads it once built.
@@ -750,8 +767,8 @@ export function createCompanyDossiers(
         return { key: built.known, building: false };
       }
       const { dossier } = built;
-      const kept = dossier.source === "french_register" ? `siren:${dossier.siren}` : key;
-      const name = dossier.source === "french_register" ? dossier.name : employer;
+      const kept = keptUnder(dossier);
+      const name = nameOf(dossier);
       await inTransaction(database, async (client) => {
         // The shared dossier names its company, never the words a Candidate typed for it.
         if (await companies.keep(client, kept, name, { ...stored(dossier), employer: name }, recorder.provenance(), dossier.builtAt)) {
@@ -835,14 +852,16 @@ export function createCompanyDossiers(
       return attempt(() => stateOf(application), options, async (record) => {
         const confirmed = (await rowOf(applicationId))?.confirmed_employer;
         if (confirmed) {
-          const outcome = await companyFor(candidateId, confirmed, record, options.signal);
-          return saveRow(application, { company_key: outcome?.key ?? null });
+          const link = (key: string | null) => saveRow(application, { company_key: key });
+          const outcome = await companyFor(candidateId, confirmed, record, options.signal, undefined, link);
+          return link(outcome?.key ?? null);
         }
         // A Spontaneous Application's company is its Target Company: no posting to read, the company known by its key.
         const spontaneous = await spontaneousCompanyOf(applicationId);
         if (spontaneous) {
-          const outcome = await companyFor(candidateId, spontaneous.name, record, options.signal, spontaneous.companyKey);
-          return saveRow(application, { company_key: outcome?.key ?? null });
+          const link = (key: string | null) => saveRow(application, { company_key: key });
+          const outcome = await companyFor(candidateId, spontaneous.name, record, options.signal, spontaneous.companyKey, link);
+          return link(outcome?.key ?? null);
         }
         const reading = record();
         const { recruitingAgency, presumedEmployer } = await analyse(candidateId, application, reading);
@@ -860,15 +879,17 @@ export function createCompanyDossiers(
         }
         const employer = application.jobOffer.employer;
         // No employer named, or not a company: the Candidate is asked to name it.
-        const outcome = employer ? await companyFor(candidateId, employer, record, options.signal) : null;
-        return saveRow(application, {
-          awaiting_confirmation: false,
-          presumed_employer: null,
-          presumed_employer_description: null,
-          agency: null,
-          company_key: outcome?.key ?? null,
-          provenance: reading.provenance(),
-        });
+        const link = (key: string | null) =>
+          saveRow(application, {
+            awaiting_confirmation: false,
+            presumed_employer: null,
+            presumed_employer_description: null,
+            agency: null,
+            company_key: key,
+            provenance: reading.provenance(),
+          });
+        const outcome = employer ? await companyFor(candidateId, employer, record, options.signal, undefined, link) : null;
+        return link(outcome?.key ?? null);
       });
     },
 
@@ -880,11 +901,12 @@ export function createCompanyDossiers(
       const employer = parsed.data.employer;
       return attempt(() => stateOf(application), options, async (record) => {
         const row = await rowOf(applicationId);
-        const outcome = await companyFor(candidateId, employer, record, options.signal);
-        if (!outcome) return NOT_A_COMPANY;
         // The reading of the offer that presumed this employer is part of how the dossier came about.
         const presumed = row?.awaiting_confirmation ? readProvenance(row.provenance) : null;
-        return saveRow(application, { awaiting_confirmation: false, confirmed_employer: employer, company_key: outcome.key, provenance: presumed });
+        const link = (key: string) => saveRow(application, { awaiting_confirmation: false, confirmed_employer: employer, company_key: key, provenance: presumed });
+        const outcome = await companyFor(candidateId, employer, record, options.signal, undefined, link);
+        if (!outcome) return NOT_A_COMPANY;
+        return link(outcome.key);
       });
     },
 

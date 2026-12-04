@@ -1026,6 +1026,24 @@ describe.skipIf(!connectionString)("Company Dossiers (needs Postgres: DATABASE_U
         expect(await dossiers.get(candidateId, applicationId)).toMatchObject(state);
       });
 
+      it("keeps the facts as soon as they are found: read while the news is still searched, as the page does once stopped (#1221)", async () => {
+        const stop = new AbortController();
+        const applicationId = await applicationFor({ employer: "Acme Industrie" });
+        const search = perplexity.search!;
+        let readMeanwhile: unknown;
+        perplexity.search = async (query, options) => {
+          if (![query].flat().join("\n").startsWith("Articles de presse")) return search(query, options);
+          // The page, refreshed the moment the Candidate stops, reads the dossier before this build has ended.
+          readMeanwhile = await dossiers.get(candidateId, applicationId);
+          stop.abort();
+          throw stop.signal.reason;
+        };
+
+        await dossiers.build(candidateId, applicationId, { signal: stop.signal });
+
+        expect(readMeanwhile).toMatchObject({ status: "built", dossier: { siren: "552100554", news: [], newsSearched: false } });
+      });
+
       it("keeps nothing new when stopped before the dossier's facts were found: the dossier stays as it was", async () => {
         register.companies = [];
         const applicationId = await applicationFor({ employer: "Globex Corp" });

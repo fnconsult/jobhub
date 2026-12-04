@@ -349,6 +349,48 @@ test.describe("below 64rem", () => {
   });
 });
 
+test.describe("on a phone, 390px wide", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("« Fermer le menu » is the ✕ alone on the logo's row, at its right, a 44px target (#1251, ADR-0009)", async ({ page }) => {
+    await signInWithMagicLink(page, newAddress("sidebar-drawer-close"));
+    await menuButton(page).click();
+    await expect(drawer(page)).toBeVisible();
+    await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined))));
+
+    const close = drawer(page).getByRole("button", { name: fr.sidebar.close, exact: true });
+    await expect(close).toHaveAttribute("title", fr.sidebar.close);
+    await expect(close).toHaveText("");
+    const brand = drawer(page).locator(".sidebar-head .brand");
+    await expect(brand).toHaveAttribute("href", "/");
+
+    const [closeBox, brandBox, drawerBox, below] = await Promise.all([
+      close.boundingBox(),
+      brand.boundingBox(),
+      drawer(page).boundingBox(),
+      drawer(page).locator(".sidebar-scroll").boundingBox(),
+    ]);
+    // One row: the ✕ beside the logo, never under it, and the menu right under that row.
+    expect(closeBox!.y).toBeLessThan(brandBox!.y + brandBox!.height);
+    expect(closeBox!.y + closeBox!.height).toBeGreaterThan(brandBox!.y);
+    expect(closeBox!.x).toBeGreaterThanOrEqual(brandBox!.x + brandBox!.width);
+    expect(closeBox!.x + closeBox!.width).toBeLessThanOrEqual(drawerBox!.x + drawerBox!.width);
+    expect(below!.y).toBeLessThan(brandBox!.y + brandBox!.height + 44);
+    // A touch target.
+    expect(closeBox!.width).toBeGreaterThanOrEqual(44);
+    expect(closeBox!.height).toBeGreaterThanOrEqual(44);
+
+    await close.click();
+    await expect(drawer(page)).toHaveCount(0);
+    await expect(menuButton(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(drawer(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(drawer(page)).toHaveCount(0);
+    await expect(menuButton(page)).toBeFocused();
+  });
+});
+
 test("screenshots at 3 widths", async ({ page }, testInfo) => {
   await signInWithMagicLink(page, newAddress("sidebar-screens"));
   const profileId = await createProfile(page, "Directrice administrative et financière");

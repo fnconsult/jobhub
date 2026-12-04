@@ -6,8 +6,9 @@ import { newAddress } from "./support/mailbox";
 import { subscribe } from "./support/plan";
 
 // Issue #447: Recherches d'offres shows, per Profile, the Job Offers Email intake gave it (« Reçues par email »,
-// newest first, with how many arrived this week), « Non classées », the emails ignored this week with their reason,
-// sender's domain and date, and « Filtre trop large » past the daily threshold. The worker's reading is #445's spec:
+// newest first, with how many arrived this week) and « Non classées »; Mon compte › Réception par email shows the emails
+// ignored this week with their reason, sender's domain and date, and « Filtre trop large » past the daily threshold, and
+// nothing of them shows beside the offers (ADR-0124, #1233). The worker's reading is #445's spec:
 // here the Received offer emails are seeded in the database as the worker leaves them once read (outcome, sender's
 // domain, dates and the offers they gave, never a text), then the built web app is driven in a browser, in French.
 const origin = process.env.E2E_WEB_ORIGIN!;
@@ -78,7 +79,7 @@ async function expectNoAxeViolations(page: Page) {
   expect(results.violations.map(({ id, nodes }) => ({ id, nodes: nodes.map((node) => node.target.join(" ")) }))).toEqual([]);
 }
 
-test("a Candidate with Received offer emails sees each offer under its Profile, « Non classées », the emails ignored this week and their reasons (#447)", async ({ page, browser }) => {
+test("a Candidate with Received offer emails sees each offer under its Profile and « Non classées », and on Mon compte the emails ignored this week and their reasons (#447, #1233)", async ({ page, browser }) => {
   const email = newAddress("received-by-email");
   await signInWithMagicLink(page, email);
   const candidateId = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string;
@@ -147,15 +148,9 @@ test("a Candidate with Received offer emails sees each offer under its Profile, 
   await expect(toCapture.getByRole("link")).toHaveCount(1);
   await expect(page.getByText(`Annonce de Paul ${tag}`)).toHaveCount(0);
 
-  const ignored = page.getByRole("region", { name: "4 mails ignorés cette semaine" });
-  const reasons = ignored.getByRole("list", { name: "Mails ignorés cette semaine" }).getByRole("listitem");
-  await expect(reasons).toHaveCount(4);
-  await expect(reasons.filter({ hasText: "Autre : jobijoba.com" })).toHaveCount(1);
-  await expect(reasons.filter({ hasText: "Expéditeur non reconnu : inconnu.example" })).toHaveCount(1);
-  await expect(reasons.filter({ hasText: "Échec : welcometothejungle.com" })).toHaveCount(1);
-  await expect(reasons.filter({ hasText: "Écarté par un garde-fou : piege.example" })).toHaveCount(1);
-  await expect(ignored.getByText("paul-only.example")).toHaveCount(0);
-  await expect(page.getByText("Filtre trop large")).toHaveCount(0);
+  // The emails ignored are on Mon compte › Réception par email, not beside the offers (ADR-0124).
+  await expect(page.getByText(/mails? ignorés? cette semaine/)).toHaveCount(0);
+  await expect(page.getByText("inconnu.example")).toHaveCount(0);
   await expectNoAxeViolations(page);
 
   const theirs = receivedFor("Consultante en transformation financière");
@@ -164,9 +159,28 @@ test("a Candidate with Received offer emails sees each offer under its Profile, 
 
   // Every Profile at once: each one's offers in its own group.
   await expect(pane.getByRole("region", { name: "Reçues par email" })).toHaveCount(2);
+
+  await page.goto("/compte/reception-email");
+  const ignored = page.getByRole("region", { name: "4 mails ignorés cette semaine" });
+  const reasons = ignored.getByRole("list", { name: "Mails ignorés cette semaine" }).getByRole("listitem");
+  await expect(reasons).toHaveCount(4);
+  await expect(reasons.filter({ hasText: "Autre : jobijoba.com" })).toHaveCount(1);
+  await expect(reasons.filter({ hasText: "Expéditeur non reconnu : inconnu.example" })).toHaveCount(1);
+  await expect(reasons.filter({ hasText: "Échec : welcometothejungle.com" })).toHaveCount(1);
+  await expect(reasons.filter({ hasText: "Écarté par un garde-fou : piege.example" })).toHaveCount(1);
+  await expect(ignored.getByText("paul-only.example")).toHaveCount(0);
+  // Never an offer, never an email's content.
+  await expect(page.getByText(`DAF groupe industriel ${tag}`)).toHaveCount(0);
+  await expect(page.getByText("Filtre trop large")).toHaveCount(0);
+
+  // « C'est une alerte d'offres » from this page (#450).
+  const unrecognised = reasons.filter({ hasText: "inconnu.example" });
+  await unrecognised.getByRole("button", { name: "inconnu.example : c'est une alerte d'offres" }).click();
+  await expect(unrecognised.getByRole("status")).toHaveText("Reconnu pour vous à partir de son prochain email.");
+  await expectNoAxeViolations(page);
 });
 
-test("past the daily threshold of emails, the Candidate is told their filter is too broad and led to the forwarding wizard (#447)", async ({ page }) => {
+test("past the daily threshold of emails, Mon compte › Réception par email says the filter is too broad and leads to the forwarding wizard (#447, #1233)", async ({ page }) => {
   const email = newAddress("received-by-email-broad");
   await signInWithMagicLink(page, email);
   const candidateId = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string;
@@ -174,10 +188,16 @@ test("past the daily threshold of emails, the Candidate is told their filter is 
   // EMAIL_INTAKE_BROAD_FILTER_THRESHOLD's default: 20 emails a day.
   for (let n = 0; n < 20; n++) await receivedEmail(candidateId, n % 2 ? "other" : "unrecognised_sender", "newsletter.example");
 
-  await page.goto("/recherches?recues=1");
+  await page.goto("/compte/reception-email");
 
-  const notice = page.getByRole("complementary", { name: "Reçues par email" }).getByRole("note", { name: "Filtre trop large" });
+  const notice = page.getByRole("main").getByRole("note", { name: "Filtre trop large" });
   await expect(notice).toContainText("20 emails sont arrivés à votre adresse de transfert");
   await expect(notice.getByRole("link", { name: "Revoir le transfert pas à pas" })).toHaveAttribute("href", "/compte/reception-email/assistant");
+  await expect(page.getByRole("region", { name: "20 mails ignorés cette semaine" })).toBeVisible();
   await expectNoAxeViolations(page);
+
+  // Nothing of it beside the offers (ADR-0124).
+  await page.goto("/recherches?recues=1");
+  await expect(page.getByRole("complementary", { name: "Reçues par email" })).toBeVisible();
+  await expect(page.getByText("Filtre trop large")).toHaveCount(0);
 });

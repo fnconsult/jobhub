@@ -825,6 +825,33 @@
         "too_many": "You have already added 50 senders: remove one first.",
         "error": "Something went wrong. Try again."
       }
+    },
+    "ignored": {
+      "title_one": "{{count}} email ignored this week",
+      "title_other": "{{count}} emails ignored this week",
+      "none": "No email ignored this week",
+      "intro": "These emails gave no offer. Only their reason, the sender's domain and the date are kept, never their content.",
+      "listLabel": "Emails ignored this week",
+      "item": "{{reason}}: {{domain}}, on {{date}}",
+      "reasons": {
+        "other": "Other",
+        "unrecognised_sender": "Unrecognised sender",
+        "not_a_forward": "Not a forward",
+        "guardrail": "Set aside by a guardrail",
+        "failed": "Failed"
+      },
+      "recognise": "It's a job alert",
+      "recogniseLabel": "{{domain}}: it's a job alert",
+      "recognised": "Recognised for you from its next email.",
+      "recognisedAlready": "Now recognised for you.",
+      "pasteAddress": "Add its « From: » address",
+      "notAForward": "« Not a forward »: an email from one of your addresses is read only if it forwards a message. Forward only your alerts and recruiters' messages, never all your mail.",
+      "pasteAddressHint": "This domain sends for many companies: the full sending address is needed."
+    },
+    "tooBroad": {
+      "title": "Filter too broad",
+      "text": "{{count}} emails reached your forwarding address on {{date}}. Your filter probably forwards more than your job alerts: narrow it down.",
+      "link": "Review forwarding step by step"
     }
   },
   "forwardingWizard": {
@@ -5917,8 +5944,6 @@
     "intro_one": "{{count}} offer taken from your offer emails for this profile, newest first.",
     "intro_other": "{{count}} offers taken from your offer emails for this profile, newest first.",
     "none": "No offer received by email for this profile yet. In your mailbox, open a job offer's email, choose « Forward », then paste your forwarding address as the recipient and send.",
-    "off": "Get the offers of your job alerts and recruiters' messages here too, by forwarding them to Jobbbox.",
-    "setUp": "Set up forwarding step by step",
     "listLabel": "Offers received by email for “{{profile}}”",
     "receivedFrom": "Received on {{date}} from {{domain}}",
     "unclassified": {
@@ -5927,32 +5952,6 @@
       "none": "No unclassified offer.",
       "listLabel": "Unclassified offers received by email",
       "bestScore": "Best match: {{score}} out of 100"
-    },
-    "ignored": {
-      "title_one": "{{count}} email ignored this week",
-      "title_other": "{{count}} emails ignored this week",
-      "intro": "These emails gave no offer. Only their reason, the sender's domain and the date are kept, never their content.",
-      "listLabel": "Emails ignored this week",
-      "item": "{{reason}}: {{domain}}, on {{date}}",
-      "reasons": {
-        "other": "Other",
-        "unrecognised_sender": "Unrecognised sender",
-        "not_a_forward": "Not a forward",
-        "guardrail": "Set aside by a guardrail",
-        "failed": "Failed"
-      },
-      "recognise": "It's a job alert",
-      "recogniseLabel": "{{domain}}: it's a job alert",
-      "recognised": "Recognised for you from its next email.",
-      "recognisedAlready": "Now recognised for you.",
-      "pasteAddress": "Add its « From: » address",
-      "notAForward": "« Not a forward »: an email from one of your addresses is read only if it forwards a message. Forward only your alerts and recruiters' messages, never all your mail.",
-      "pasteAddressHint": "This domain sends for many companies: the full sending address is needed."
-    },
-    "tooBroad": {
-      "title": "Filter too broad",
-      "text": "{{count}} emails reached your forwarding address on {{date}}. Your filter probably forwards more than your job alerts: narrow it down.",
-      "link": "Review forwarding step by step"
     }
   },
   "failureReasons": {

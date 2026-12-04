@@ -1,10 +1,12 @@
 /**
  * What Email intake gave a Candidate, as the rest of the app reads it (#447): the Job Offers its Received offer emails
- * brought to each Profile (or « Non classées »), the emails it ignored this week and whether their filter is too broad,
- * for the Recherches d'offres page; and, for the Job Digest, the Job Offers it gave one Profile.
+ * brought to each Profile (or « Non classées »), for the Recherches d'offres page; the emails it ignored this week and
+ * whether their filter is too broad, for Mon compte › Réception par email (ADR-0124); and, for the Job Digest, the Job
+ * Offers it gave one Profile.
  *
  *   const received = createReceivedOffers(database, { jobOffers, profiles, applications });
- *   await received.overview(candidateId, { broadFilterThreshold }); // the « Reçues par email » section
+ *   await received.overview(candidateId);                           // the « Reçues par email » section
+ *   await received.standing(candidateId, { broadFilterThreshold }); // Mon compte › Réception par email
  *   await received.givenTo(candidateId, profileId, since, until);   // the Job Digest's: Job Offer ids, newest first
  *
  * Only the offers new for the Candidate count (an offer « déjà vue », too old or « À capturer » made none for them),
@@ -58,6 +60,14 @@ export interface IgnoredEmail {
   receivedAt: Date;
 }
 
+/** How the Candidate's forwarding fared this week, for Mon compte › Réception par email (ADR-0124): never an offer. */
+export interface EmailIntakeWeek {
+  /** The emails ignored this week, newest first. */
+  ignored: IgnoredEmail[];
+  /** « Filtre trop large »: the latest day this week (Paris, `YYYY-MM-DD`) that many emails reached the Forwarding address, from the threshold up; null when none did. */
+  tooBroad: { day: string; count: number } | null;
+}
+
 export interface ReceivedOffersOverview {
   /** Latest distinct source links that could not be read: no Job Offer or Match Score was made. */
   toCapture: { title: string; link: string; receivedAt: Date; senderDomain: string }[];
@@ -65,15 +75,13 @@ export interface ReceivedOffersOverview {
   byProfile: Record<string, { offers: ReceivedOffer[]; fresh: number }>;
   /** « Non classées »: the Job Offers no Profile scored 60 or more for. */
   unclassified: { offers: UnclassifiedOffer[]; fresh: number };
-  /** The emails ignored this week, newest first. */
-  ignored: IgnoredEmail[];
-  /** « Filtre trop large »: the latest day this week (Paris, `YYYY-MM-DD`) that many emails reached the Forwarding address, from the threshold up; null when none did. */
-  tooBroad: { day: string; count: number } | null;
 }
 
 export interface ReceivedOffers {
-  /** What the Recherches d'offres page shows of Email intake for the Candidate. `broadFilterThreshold`: EMAIL_INTAKE_BROAD_FILTER_THRESHOLD in use. */
-  overview(candidateId: string, settings: { broadFilterThreshold: number }): Promise<ReceivedOffersOverview>;
+  /** The Job Offers the Recherches d'offres page shows from Email intake for the Candidate. */
+  overview(candidateId: string): Promise<ReceivedOffersOverview>;
+  /** The emails ignored this week and « Filtre trop large ». `broadFilterThreshold`: EMAIL_INTAKE_BROAD_FILTER_THRESHOLD in use. */
+  standing(candidateId: string, settings: { broadFilterThreshold: number }): Promise<EmailIntakeWeek>;
   /**
    * The Job Offers Email intake gave the Profile from the emails read after `since`, up to `until`, newest first:
    * what the Profile's Job Digest adds to the Job Offers stored since its previous one. Whether the Candidate may
@@ -158,7 +166,7 @@ export function createReceivedOffers(database: Pool, deps: ReceivedOffersDeps): 
   }
 
   /** The latest Paris day this week whose emails reached `threshold`; Gmail's forwarding confirmation is not one. */
-  async function tooBroadOf(candidateId: string, at: Date, threshold: number): Promise<ReceivedOffersOverview["tooBroad"]> {
+  async function tooBroadOf(candidateId: string, at: Date, threshold: number): Promise<EmailIntakeWeek["tooBroad"]> {
     const { rows } = await database.query<{ day: string; count: number }>(
       `SELECT to_char((received_at AT TIME ZONE '${TIME_ZONE}')::date, 'YYYY-MM-DD') AS day, count(*)::int AS count FROM received_offer_email
         WHERE candidate_id = $1 AND outcome <> 'forwarding_confirmation' AND received_at >= ${weekStart("$2")}
@@ -169,14 +177,8 @@ export function createReceivedOffers(database: Pool, deps: ReceivedOffersDeps): 
   }
 
   return {
-    async overview(candidateId, { broadFilterThreshold }) {
-      const at = now();
-      const [offers, ignored, tooBroad, saved] = await Promise.all([
-        offersOf(candidateId, at),
-        ignoredOf(candidateId, at),
-        tooBroadOf(candidateId, at, broadFilterThreshold),
-        deps.applications.list(candidateId),
-      ]);
+    async overview(candidateId) {
+      const [offers, saved] = await Promise.all([offersOf(candidateId, now()), deps.applications.list(candidateId)]);
       const applicationOf = new Map(saved.map((application) => [application.jobOffer.id, application.id]));
       const toCapture = await toCaptureOf(candidateId, new Set(applicationOf.keys()));
       const groups = new Map<string | null, OfferRow[]>();
@@ -212,9 +214,13 @@ export function createReceivedOffers(database: Pool, deps: ReceivedOffersDeps): 
         toCapture,
         byProfile,
         unclassified: { offers: (await listed(unclassified)).map(({ row, jobOffer }) => ({ ...facts(row, jobOffer), matchScore: row.matchScore })), fresh: fresh(unclassified) },
-        ignored,
-        tooBroad,
       };
+    },
+
+    async standing(candidateId, { broadFilterThreshold }) {
+      const at = now();
+      const [ignored, tooBroad] = await Promise.all([ignoredOf(candidateId, at), tooBroadOf(candidateId, at, broadFilterThreshold)]);
+      return { ignored, tooBroad };
     },
 
     async givenTo(candidateId, profileId, since, until) {

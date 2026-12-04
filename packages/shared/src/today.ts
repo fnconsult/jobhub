@@ -1,8 +1,9 @@
-import type { AgendaResponse, ApplicationsResponse, CoachConversationsResponse } from "@jobhub/shared/reads";
+import type { AgendaResponse, ApplicationsResponse, CoachConversationsResponse } from "./reads";
 
 /**
- * One line of « Votre point du jour », the home page's card (#979): only what calls for the Candidate's action, in this
- * order. A line with nothing to show is left out; with no line at all, the home page shows no card.
+ * One line of « Votre point du jour », the home page's card in the app (#979) and on the web (#983), one model for
+ * both (ADR-0070, ADR-0076): only what calls for the Candidate's action, in this order. A line with nothing to show is
+ * left out; with no line at all, the home page shows no card.
  */
 export type TodayLine =
   | { kind: "offersToHandle"; count: number }

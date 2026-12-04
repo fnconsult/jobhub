@@ -14,7 +14,7 @@ import { radius, space, useTheme } from "../theme/theme";
 import { AppText, CappedTextScale, ROW_MAX_SCALE } from "../ui/AppText";
 import { ObjectRow } from "../ui/ObjectRow";
 import { SessionWebPage } from "../web-pages/WebPageScreen";
-import { todayLines, type TodayLine } from "./today";
+import { todayLines, type TodayLine } from "@jobhub/shared/today";
 
 /** The web's page creating a Profile: its Onboarding Questionnaire for a Candidate with no CV to send (#979). */
 const NEW_PROFILE_ON_WEB = "/profils/nouveau";
@@ -47,7 +47,7 @@ function TodayCard() {
   const applications = useRead("applications", "/api/applications", applicationsResponseSchema, []);
   const conversations = useFreeConversations();
   const formats = useMemo(() => agendaFormats(i18n.language), [i18n.language]);
-  const when = (instant: string) => t("mobile.home.when", { day: formats.day(frenchDay(new Date(instant))), time: formats.time(instant) });
+  const when = (instant: string) => t("home.when", { day: formats.day(frenchDay(new Date(instant))), time: formats.time(instant) });
   const lines = todayLines(
     { offersToHandle: offers.data?.toHandle, agenda: agenda.data, applications: applications.data, conversations: conversations.data },
     new Date(),
@@ -61,28 +61,28 @@ function TodayCard() {
       case "interview":
         return {
           icon: Calendar,
-          label: t("mobile.home.interview", { when: when(line.scheduledAt) }),
+          label: t("home.interview", { when: when(line.scheduledAt) }),
           detail: [line.jobTitle, line.employer].filter(Boolean).join(" · "),
           open: () => router.navigate(paths.applicationSection(line.applicationId, INTERVIEWS)),
         };
       case "coachingSession":
-        return { icon: Users, label: t("mobile.home.coachingSession", { when: when(line.scheduledAt) }), detail: line.coachName, open: () => router.navigate(paths.coachingSession(line.id)) };
+        return { icon: Users, label: t("home.coachingSession", { when: when(line.scheduledAt) }), detail: line.coachName, open: () => router.navigate(paths.coachingSession(line.id)) };
       case "toSchedule":
-        return { icon: Calendar, label: t("mobile.home.toSchedule", { count: line.count }), open: () => router.navigate(paths.agenda) };
+        return { icon: Calendar, label: t("home.toSchedule", { count: line.count }), open: () => router.navigate(paths.agenda) };
       case "followUps":
         return {
           icon: Briefcase,
-          label: t("mobile.home.followUps", { count: line.count }),
+          label: t("home.followUps", { count: line.count }),
           detail: line.titles.join(", ") + (line.count > line.titles.length ? "…" : ""),
           open: () => router.navigate(line.applicationId ? paths.application(line.applicationId) : paths.applications),
         };
       case "resume":
-        return { icon: RotateCcw, label: t("mobile.home.resume", { title: line.title }), open: () => router.navigate(paths.conversation(line.conversationId)) };
+        return { icon: RotateCcw, label: t("home.resume", { title: line.title }), open: () => router.navigate(paths.conversation(line.conversationId)) };
     }
   };
 
   return (
-    <HomeCardFrame title={t("mobile.home.today")}>
+    <HomeCardFrame title={t("home.today")}>
       {lines.map((line) => {
         const shown = row(line);
         return <Line key={line.kind} {...shown} />;
@@ -96,11 +96,11 @@ function StartCard() {
   const box = useCoachBox();
   const workPane = useWorkPane();
   return (
-    <HomeCardFrame title={t("mobile.home.start.title")}>
-      <Line icon={FileUp} label={t("mobile.home.start.sendCv")} detail={t("mobile.home.start.sendCvDetail")} open={box.pickCv} />
+    <HomeCardFrame title={t("home.start.title")}>
+      <Line icon={FileUp} label={t("home.start.sendCv")} detail={t("home.start.sendCvDetail")} open={box.pickCv} />
       <Line
         icon={MessageSquare}
-        label={t("mobile.home.start.noCv")}
+        label={t("home.start.noCv")}
         detail={t("mobile.home.start.noCvDetail")}
         open={() => workPane.open({ title: t("mobile.attachments.newProfile"), fill: true, content: <SessionWebPage path={NEW_PROFILE_ON_WEB} /> })}
       />

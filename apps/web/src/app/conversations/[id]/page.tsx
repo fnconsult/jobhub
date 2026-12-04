@@ -42,7 +42,7 @@ export default async function ConversationPage({ params }: Params) {
   return (
     <CandidateLayout candidateId={candidate.id} title={conversation.title}>
       {conversation.subject === null ? (
-        <FreeConversationPage conversationId={conversation.id} />
+        <FreeConversationPage candidateId={candidate.id} conversationId={conversation.id} />
       ) : (
         <CoachConversationPage
           key={conversation.id}

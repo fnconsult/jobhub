@@ -1,4 +1,5 @@
-import type { AgendaResponse, ApplicationRow, ApplicationsResponse } from "@jobhub/shared/reads";
+import { describe, expect, it } from "vitest";
+import type { AgendaResponse, ApplicationRow, ApplicationsResponse } from "./reads";
 import { todayLines } from "./today";
 
 const NOW = new Date("2026-11-12T09:00:00.000Z");

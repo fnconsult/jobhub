@@ -14,7 +14,7 @@ The activity shows the search while it runs, then the page's history, in the ord
 
 A job offer opens beside the conversation, without hiding it, with its score, what explains it, and « Save as an application » to follow it in your applications. « Close » or the Escape key closes it.
 
-The offers you receive by email for this profile are not among a search's results: they are in the Inbox, with the « Email » chip, and in « Received by email », at its foot.
+The offers you receive by email for this profile are not among a search's results: they are in the Inbox, with the « Email » chip.
 
 On a phone, the conversation takes the whole screen. « Fiche » opens the panel over it, full screen, the other views are under « … », and a job offer opens full screen too: « Close » closes them and brings you back to the conversation.
 

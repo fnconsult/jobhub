@@ -14,7 +14,7 @@ L'activité montre la recherche tant qu'elle tourne, puis l'historique de la pag
 
 Une offre s'ouvre à côté de la conversation, sans la cacher, avec son score, ce qui l'explique, et « Enregistrer en candidature » pour la suivre dans vos candidatures. « Fermer » ou la touche Échap la referme.
 
-Les offres que vous recevez par e-mail pour ce profil ne sont pas dans les résultats d'une recherche : elles sont dans la Boîte de réception, avec la puce « Email », et dans « Reçues par email », en bas de celle-ci.
+Les offres que vous recevez par e-mail pour ce profil ne sont pas dans les résultats d'une recherche : elles sont dans la Boîte de réception, avec la puce « Email ».
 
 Sur téléphone, la conversation occupe tout l'écran. « Fiche » ouvre le volet par-dessus, en plein écran, les autres vues sont sous « … », et une offre s'ouvre aussi en plein écran : « Fermer » les referme et vous ramène à la conversation.
 

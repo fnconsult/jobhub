@@ -9,6 +9,8 @@
   display: inline-flex;
   gap: var(--space-2);
   align-items: center;
+  /* A control, not a link in a sentence: it keeps WCAG 2.5.8's 24px at every Text Size (ADR-0009). */
+  min-height: 24px;
   font-weight: 600;
 }
 
@@ -22,6 +24,6 @@
   display: block;
   margin-top: var(--space-1);
   padding-left: calc(1.25em + var(--space-2));
+  /* At the body's size: a Candidate's page has no text under 16px (ADR-0009). */
   color: var(--color-text-secondary);
-  font-size: var(--font-size-meta);
 }

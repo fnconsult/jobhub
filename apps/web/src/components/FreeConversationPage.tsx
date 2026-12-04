@@ -42,7 +42,8 @@ export async function FreeConversationPage({ candidateId, conversationId }: { ca
           {card ? <HomeCard card={card} t={t} locale={locale} /> : null}
         </>
       }
-      suggestions={start ? undefined : <QuickActions />}
+      // Without a Profile, no suggestions above the box, and not the help's « Souvent demandé » either: the home page has its own.
+      suggestions={start ? null : <QuickActions />}
     />
   );
 }

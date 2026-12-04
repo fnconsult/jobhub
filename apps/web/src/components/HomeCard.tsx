@@ -11,7 +11,7 @@ import "./HomeCard.css";
 /** Agenda Items are written in French time (ADR-0028), whatever the browser's zone, as the app and the Agenda write them. */
 const FRENCH_TIME = "Europe/Paris";
 
-/** The card's one title: the page has one card, named by it. */
+/** The card's one title: the page has one card, named by it. Level 3, in the thread under its conversation's title. */
 const TITLE_ID = "home-card-title";
 
 type Line = { icon: ComponentType; label: string; detail?: string; href: string };
@@ -73,7 +73,7 @@ export function HomeCard({ card, t, locale }: { card: HomeCardData; t: TFunction
 
 function HomeCardFrame({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Card title={title} headingId={TITLE_ID} flat>
+    <Card title={title} headingId={TITLE_ID} headingLevel={3} flat>
       {/* Lines, not a list: the thread's messages are its list's items, and a card's lines are not messages. */}
       <div className="home-card-lines">{children}</div>
     </Card>

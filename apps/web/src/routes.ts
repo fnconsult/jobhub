@@ -57,6 +57,11 @@ export const routes = {
   accountProfiles: "/compte/profils",
   accountFollowUps: "/compte/relances",
   accountReminders: "/compte/rappels",
+  /**
+   * « Job Digests » (ADR-0124, #1235): each active Profile's Job Digest frequency and every Job Digest sent, each leading
+   * to its page; where `/job-digests` leads.
+   */
+  accountJobDigests: "/compte/job-digests",
   accountEuAi: "/compte/ia-europeenne",
   /** « Réception par email » (#441): Email intake and the Candidate's Forwarding address. */
   accountEmailIntake: "/compte/reception-email",
@@ -88,7 +93,7 @@ export const routes = {
   jobSearchesByProfile: "/recherches?profils=1",
   /** An Offer box entry's Job Offer (« Lire l'offre », ADR-0090), in the Work Pane beside the Offer box. */
   offerBoxOffer: (jobOfferId: string) => `/recherches?offre=${encodeURIComponent(jobOfferId)}`,
-  /** The Job Digests page (ADR-0024). */
+  /** The former Job Digests page (ADR-0024): it leads to Mon compte's « Job Digests » Section now (ADR-0124, #1235). */
   jobDigests: "/job-digests",
   /** A Section of a Profile's page (ADR-0024); `profile` itself shows the first one there is. */
   profileSection: (id: string, section: ProfileSection) => `/profils/${id}/${section}`,

@@ -6,10 +6,11 @@ import pg from "pg";
 import { newAddress } from "./support/mailbox";
 import { signInByEmail, startOwnServer, type OwnServer } from "./support/own-server";
 
-// Issue #606 (ADR-0070): under « Conversation au centre », Recherches d'offres, Job Digests, the Agenda and Mes coachs
-// humains are their menus' conversations, one per Candidate each, their content cards in the thread: the Job Digests by
-// Profile (Recherches d'offres opens on the Offer box instead, its conversation after it: ADR-0090, #815), the Agenda's list (its week, month and « Ajouter un entretien » in the Work Pane), the
-// Coaching Sessions and the Human Coaches. Recherches d'offres and Job Digests unfold in the Sidebar into their objects.
+// Issue #606 (ADR-0070): under « Conversation au centre », Recherches d'offres, the Agenda and Mes coachs
+// humains are their menus' conversations, one per Candidate each, their content cards in the thread (Recherches d'offres
+// opens on the Offer box instead, its conversation after it: ADR-0090, #815), the Agenda's list (its week, month and « Ajouter un entretien » in the Work Pane), the
+// Coaching Sessions and the Human Coaches. Recherches d'offres unfolds in the Sidebar into its objects. The Job Digests left
+// the menus for Mon compte, their conversation retired (ADR-0124): e2e/account-job-digests.spec.ts.
 // The switch changes every Candidate's pages, so this spec runs on a server of its own (own-server.ts), switched on by
 // its environment; the AI Coach is faked inside it (fake-mistral.mjs), and so are the reference data's sources.
 const fr = JSON.parse(readFileSync("packages/shared/src/i18n/locales/fr.json", "utf8"));
@@ -102,7 +103,7 @@ async function send(page: Page, text: string) {
 
 test.describe.configure({ mode: "serial" });
 
-test.describe("« Conversation au centre »: Recherches d'offres, Job Digests, Agenda, Mes coachs humains (#606)", () => {
+test.describe("« Conversation au centre »: Recherches d'offres, Agenda, Mes coachs humains (#606)", () => {
   test.beforeAll(async () => {
     test.setTimeout(180_000);
     server = await startOwnServer(PORT_OFFSET, "conversation_menus", {
@@ -289,31 +290,6 @@ test.describe("« Conversation au centre »: Recherches d'offres, Job Digests, A
     }
   });
 
-  test("Job Digests is its conversation: the Job Digests by Profile a card, each line to its page; the Sidebar unfolds into them", async ({ browser }) => {
-    const email = newAddress("conversation-job-digests");
-    const page = await signedIn(browser, email);
-    const profileId = await createProfile(page);
-    const [digest] = await query<{ id: string }>("INSERT INTO job_digest (profile_id, candidate_id, job_offer_ids, sent_at) VALUES ($1, $2, '{}', now() - interval '2 days') RETURNING id::text", [
-      profileId,
-      await candidateOf(email),
-    ]);
-
-    await page.goto("/job-digests");
-    await expect(messages(page).first()).toContainText(fr.jobDigestsMenu.introduction);
-    const card = conversation(page).getByRole("region", { name: fr.jobDigestsMenu.title });
-    const rows = card.getByRole("region", { name: "DAF" }).getByRole("row");
-    await expect(rows).toHaveCount(2);
-    await noAxeViolations(page);
-    const sublist = sidebar(page).getByRole("list", { name: fr.sidebar.jobDigests });
-    await expect(sublist.getByRole("link")).toHaveText([/^DAF · /, tr(texts.seeAll, { count: 1 })]);
-
-    await send(page, "Lesquelles regarder ?");
-    await expect.poll(() => menuConversationsOf(email)).toEqual([{ subject: "menu:jobDigests", messages: 2 }]);
-
-    await rows.nth(1).getByRole("link").click();
-    await expect(page).toHaveURL(`${server.origin}/job-digests/${digest!.id}`);
-  });
-
   test("the Agenda is its conversation: its list a card; the week and the month open in the Work Pane, as does « Ajouter un entretien »", async ({ browser }) => {
     const email = newAddress("conversation-agenda");
     const page = await signedIn(browser, email);
@@ -390,8 +366,9 @@ test.describe("« Conversation au centre »: Recherches d'offres, Job Digests, A
     await Promise.all([page.waitForURL(/\/commande\?/), card.getByRole("button", { name: tr(fr.humanCoaches.book, { name }) }).click()]);
   });
 
-  test("the Help Articles of /recherches, /job-digests, /agenda and /coachs exist in French and English, and the Release Note fragment announces them", async () => {
-    const pages = { "page-job-searches": "/recherches", "page-job-digests": "/job-digests", "page-agenda": "/agenda", "page-human-coaches": "/coachs" };
+  test("the Help Articles of /recherches, /agenda and /coachs exist in French and English, and the Release Note fragment announces them", async () => {
+    // The Job Digests left the menus for Mon compte (ADR-0124): their article's route is /compte/job-digests.
+    const pages = { "page-job-searches": "/recherches", "page-agenda": "/agenda", "page-human-coaches": "/coachs" };
     for (const locale of ["fr", "en"] as const) {
       for (const [name, route] of Object.entries(pages)) {
         const article = readFileSync(`packages/help/articles/${locale}/${name}.md`, "utf8");

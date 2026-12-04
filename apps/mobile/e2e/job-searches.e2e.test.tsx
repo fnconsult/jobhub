@@ -201,17 +201,43 @@ describe("Recherches d'offres (#692)", () => {
   });
 });
 
-describe("Job Digests (#692)", () => {
+describe("Job Digests, a page of Mon compte (#692, ADR-0124, #1235)", () => {
   it("shows each active Profile's frequency and Job Digests sent, and a Job Digest opens its Job Offers", async () => {
     await signedIn();
-    await openApp("/job-digests");
+    await openApp("/compte/job-digests");
 
     expect(await screen.findByText("DAF")).toBeOnTheScreen();
     expect(await screen.findByText(/Offres : 1/)).toBeOnTheScreen();
     expect(screen.getByText(/hebdomadaire|chaque semaine|Hebdomadaire/i)).toBeOnTheScreen();
+    // No conversation: the Job Digests menu's is retired.
+    expect(screen.queryByTestId("coach-message")).toBeNull();
 
     await userEvent.setup().press(screen.getByRole("link", { name: /Envoyé le/ }));
     expect(screen).toHavePathname("/job-digests/d1");
     expect(await screen.findByRole("link", { name: "Offre c · Acme Industrie" })).toBeOnTheScreen();
+  });
+
+  it("opens the Job Digests menu's conversation saved before, to read: it takes no message", async () => {
+    const retired = { id: "c-old", title: "Mes Job Digests ?", subject: { kind: "menu", id: "jobDigests", name: "Job Digests" } };
+    const coach = fakeCoachWeb({ conversations: [{ ...retired, messages: [{ from: "candidate", text: "Mes Job Digests ?" }, { from: "coach", text: "Un par semaine." }] }] });
+    jest.spyOn(globalThis, "fetch").mockImplementation(jobWeb(withCoach(coach, mockWeb.app.fetch)));
+    await signedIn();
+    await openApp("/conversations/c-old");
+
+    expect(await screen.findByText("Un par semaine.")).toBeOnTheScreen();
+    expect(screen.getByText(/ne reçoit plus de messages/)).toBeOnTheScreen();
+    expect(screen.queryByTestId("coach-message")).toBeNull();
+    expect(coach.asked).toEqual([]);
+  });
+
+  it("is reached from Mon compte, and the former Job Digests address leads there", async () => {
+    await signedIn();
+    await openApp("/job-digests");
+    expect(screen).toHavePathname("/compte/job-digests");
+    expect(await screen.findByText(/Offres : 1/)).toBeOnTheScreen();
+
+    await openApp("/compte");
+    await userEvent.setup().press(await screen.findByRole("button", { name: "Job Digests" }));
+    expect(screen).toHavePathname("/compte/job-digests");
   });
 });

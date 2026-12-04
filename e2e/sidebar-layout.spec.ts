@@ -43,7 +43,8 @@ const helpButton = (page: Page) => page.getByRole("banner").getByRole("button", 
 const workPane = (page: Page) => page.locator("aside.work-pane");
 const drawer = (page: Page) => page.getByRole("dialog", { name: fr.sidebar.menu });
 
-const NAV_LABELS = [fr.nav.applications, fr.sidebar.agenda, fr.sidebar.jobSearches, fr.sidebar.jobDigests, fr.account.humanCoaches];
+// No « Job Digests »: they are a Section of Mon compte (ADR-0124, #1235).
+const NAV_LABELS = [fr.nav.applications, fr.sidebar.agenda, fr.sidebar.jobSearches, fr.account.humanCoaches];
 /** The Sidebar's links to the menus are all there, among « Nouvelle conversation », the Free conversations and the menus' objects. */
 async function expectNavLinks(nav: ReturnType<typeof sidebarNav>) {
   for (const label of NAV_LABELS) await expect(nav.getByRole("link", { name: label, exact: true }), label).toBeVisible();

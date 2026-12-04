@@ -92,7 +92,6 @@ test.describe("the compact Top Bar on a phone (#897)", () => {
       { path: `/profils/${profile}`, shown: fr.fiche.label, more: [fr.fiche.activity, fr.fiche.views.documents, fr.contextBar.clear] },
       { path: "/candidatures", shown: fr.aiActivity.label, more: [fr.contextBar.clear] },
       { path: "/recherches", shown: fr.offerBox.filter, more: [fr.fiche.activity, fr.contextBar.clear] },
-      { path: "/job-digests", shown: fr.aiActivity.label, more: [fr.contextBar.clear] },
       { path: "/agenda", shown: fr.aiActivity.label, more: [fr.contextBar.clear] },
       { path: "/compte", shown: fr.aiActivity.label, more: [fr.conversationFirst.help] },
     ];

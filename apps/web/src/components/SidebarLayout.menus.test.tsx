@@ -10,14 +10,12 @@ vi.mock("next/navigation", () => ({ usePathname: () => pathname.current, useRout
 
 const PROFILE = { id: "11111111-1111-4111-8111-111111111111", name: "DAF", archived: false };
 const SEARCH = "22222222-2222-4222-8222-222222222222";
-const DIGEST = "33333333-3333-4333-8333-333333333333";
 
 const JOB_SEARCHES: UnfoldedMenu = { shown: [{ id: SEARCH, label: "DAF · 12 oct.", href: `/recherches/${SEARCH}`, toHandle: true }], total: 4 };
-const JOB_DIGESTS: UnfoldedMenu = { shown: [{ id: DIGEST, label: "DAF · 19 oct.", href: `/job-digests/${DIGEST}`, toHandle: false }], total: 1 };
 
 function Page({ jobSearches = JOB_SEARCHES }: { jobSearches?: UnfoldedMenu }) {
   return (
-    <SidebarLayout profiles={[PROFILE]} canAddProfile={false} title="Accueil" version="1.2.3" freeConversations={[]} menus={{ jobSearches, jobDigests: JOB_DIGESTS }}>
+    <SidebarLayout profiles={[PROFILE]} canAddProfile={false} title="Accueil" version="1.2.3" freeConversations={[]} menus={{ jobSearches }}>
       <p>Page</p>
     </SidebarLayout>
   );
@@ -26,7 +24,7 @@ function Page({ jobSearches = JOB_SEARCHES }: { jobSearches?: UnfoldedMenu }) {
 const sidebar = () => screen.getAllByRole("navigation").find((nav) => within(nav).queryByRole("link", { name: /^Recherches d'offres/ }))!;
 const linksOf = (list: HTMLElement) => within(list).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")]);
 
-describe("the Sidebar's Recherches d'offres and Job Digests unfold into their objects (#606, ADR-0070)", () => {
+describe("the Sidebar's Recherches d'offres unfolds into its objects (#606, ADR-0070)", () => {
   beforeEach(() => {
     pathname.current = "/";
     window.localStorage.clear();
@@ -53,12 +51,10 @@ describe("the Sidebar's Recherches d'offres and Job Digests unfold into their ob
     ]);
   });
 
-  it("unfolds Job Digests into its Job Digests, then « Tout voir (N) »", () => {
+  it("has no « Job Digests »: they are a Section of Mon compte (ADR-0124, #1235)", () => {
     renderInFrench(<Page />);
-    expect(linksOf(within(sidebar()).getByRole("list", { name: "Job Digests" }))).toEqual([
-      ["DAF · 19 oct.", `/job-digests/${DIGEST}`],
-      ["Tout voir (1)", "/job-digests"],
-    ]);
+    expect(within(sidebar()).queryByRole("link", { name: /^Job Digests/ })).toBeNull();
+    expect(within(sidebar()).queryByRole("list", { name: "Job Digests" })).toBeNull();
   });
 
   it("highlights the Job Search open rather than Recherches d'offres", () => {

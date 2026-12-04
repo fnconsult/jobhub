@@ -1346,11 +1346,16 @@
   },
   "targetCompanies": {
     "title": "Entreprises cibles",
-    "intro": "Les entreprises que la recherche d'offres vise pour ce profil : celles que La Bonne Boite donne comme susceptibles de recruter pour votre métier et votre zone, et celles que vous ajoutez. Elles peuvent recruter sans avoir publié d'offre : une candidature spontanée y a sa place.",
+    "intro": "Les entreprises que la recherche d'offres vise pour ce profil : celles que La Bonne Boite donne comme susceptibles de recruter pour votre métier et votre zone, celles que vous ajoutez et celles que vous trouvez selon vos critères. Elles peuvent recruter sans avoir publié d'offre : une candidature spontanée y a sa place.",
     "source": "Entreprises à fort potentiel d'embauche : La Bonne Boite, un service de",
     "listLabel": "Les entreprises cibles du profil",
-    "empty": "Aucune entreprise cible pour l'instant. La prochaine recherche d'offres demandera à La Bonne Boite les entreprises qui recrutent pour votre métier et votre zone ; vous pouvez aussi en ajouter une.",
+    "empty": "Aucune entreprise cible pour l'instant. La prochaine recherche d'offres demandera à La Bonne Boite les entreprises qui recrutent pour votre métier et votre zone ; vous pouvez aussi rechercher des entreprises selon vos critères, ou en ajouter une.",
     "yours": "Ajoutée par vous",
+    "found": "Trouvée par votre recherche",
+    "foundSource": {
+      "la_bonne_boite": "La Bonne Boite",
+      "register": "Registre des entreprises"
+    },
     "hiringScore": "Potentiel d'embauche {{score}}/100",
     "offersFound_one": "{{count}} offre trouvée chez elle",
     "offersFound_other": "{{count}} offres trouvées chez elle",
@@ -1382,6 +1387,22 @@
       "invalid": "Indiquez le nom d'une entreprise.",
       "exists": "Cette entreprise est déjà parmi les entreprises cibles de ce profil, ou vous l'avez écartée.",
       "not_a_company": "Le registre des entreprises donne ce nom pour celui d'un entrepreneur individuel, une personne : indiquez le nom d'une entreprise."
+    },
+    "search": {
+      "title": "Rechercher des entreprises",
+      "hint": "Selon les secteurs, sous-secteurs, domaines et lieux de vos critères de recherche : jusqu'à 20 nouvelles entreprises, de La Bonne Boite et du registre des entreprises. Une recherche par heure.",
+      "button": "Rechercher des entreprises",
+      "running": "Recherche en cours…",
+      "added_one": "{{count}} entreprise ajoutée",
+      "added_other": "{{count}} entreprises ajoutées",
+      "none": "Aucune nouvelle entreprise",
+      "tooSoon": "Une recherche a eu lieu il y a moins d'une heure",
+      "failed": "La recherche n'a pas abouti. Réessayez plus tard.",
+      "criteriaTitle": "Vos secteurs et domaines",
+      "criteriaIntro": "Pour rechercher des entreprises, indiquez au moins un secteur, un sous-secteur ou un domaine. Ils sont enregistrés dans les critères de recherche de ce profil, puis la recherche se lance.",
+      "criteriaSubmit": "Enregistrer et rechercher",
+      "criteriaRequired": "Choisissez au moins un secteur, un sous-secteur ou un domaine.",
+      "conflict": "Les critères de recherche de ce profil ont changé entre-temps : rechargez la page."
     }
   },
   "searchCriteriaEditor": {

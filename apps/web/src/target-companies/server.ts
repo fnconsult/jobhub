@@ -3,7 +3,10 @@ import { getApplications } from "@/applications/server";
 import { createFrenchRegister } from "@/company-dossiers/french-register";
 import { sharedPool } from "@/database/pool";
 import { getJobOffers } from "@/job-offers/server";
+import { getJobQueue } from "@/job-queue/server";
+import { getProfiles } from "@/profiles/server";
 import { createTargetCompanies, type TargetCompanies } from "./index";
+import { createTargetCompanySearches, type TargetCompanySearches } from "./search";
 
 let instance: TargetCompanies | undefined;
 
@@ -18,4 +21,12 @@ export function getTargetCompanies(): TargetCompanies {
     applications: getApplications(),
   });
   return instance;
+}
+
+let searches: TargetCompanySearches | undefined;
+
+/** The Candidate's search for Target Companies (#1214): started here, run by the worker on its queue. */
+export function getTargetCompanySearches(): TargetCompanySearches {
+  searches ??= createTargetCompanySearches(sharedPool(), { profiles: getProfiles(), queue: getJobQueue() });
+  return searches;
 }

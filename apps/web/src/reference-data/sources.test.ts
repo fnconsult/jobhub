@@ -69,6 +69,14 @@ describe("ROME 4.0 professional domains from France Travail's open data", () => 
     expect(rome.domains.find((entry) => entry.code === "M13")?.label.fr).toBe("Direction d'entreprise");
   });
 
+  it("each hold their jobs (#1214), each job under its Domain: what La Bonne Boite is asked for a Domain", async () => {
+    const rome = await fetchRomeDomains(answering(romeArchive()).fetch);
+
+    expect(rome.jobs.filter((entry) => entry.parent === "M13")).toEqual([{ code: "M1301", parent: "M13", label: { fr: "Dirigeant / Dirigeante d'entreprise privée" } }]);
+    expect(rome.jobs).toHaveLength(13);
+    for (const job of rome.jobs) expect(job.code.slice(0, 3)).toBe(job.parent);
+  });
+
   it("fails when the archive does not come, or holds no main tree", async () => {
     await expect(fetchRomeDomains(answering("not found", 404).fetch)).rejects.toThrow(/404/);
     await expect(fetchRomeDomains(answering(zipOf({ "version.txt": "62" })).fetch)).rejects.toThrow(/main tree/);

@@ -3,7 +3,7 @@
  * both public, without a key:
  *
  *   fetchNaf(fetch)          NAF rév. 2 sections and divisions, French and English, from INSEE's SPARQL endpoint
- *   fetchRomeDomains(fetch)  ROME 4.0 professional domains, French only, from France Travail's open data archive
+ *   fetchRomeDomains(fetch)  ROME 4.0 professional domains, French only, from France Travail's open data archive, and the jobs of each (#1214)
  *   fetchRomeJobs(fetch)     ROME 4.0 jobs (code → label), from the same archive: what Job discovery's ROME table is checked against (#406)
  *
  * Each throws when its source does not answer what it should, so the labels kept stay as they were.
@@ -69,25 +69,35 @@ function decoded(bytes: Buffer): string {
   }
 }
 
-/** ROME 4.0's professional domains ("M13"), in the main tree's order, each under its grand domain ("M"); and the ROME version. */
-export async function fetchRomeDomains(fetch: typeof globalThis.fetch): Promise<{ domains: ReferenceEntry[]; version?: string }> {
+/**
+ * ROME 4.0's professional domains ("M13"), in the main tree's order, each under its grand domain ("M"); the jobs of each
+ * ("M1301", under its Domain), which La Bonne Boite is asked for when a Profile names the Domain (#1214); and the ROME version.
+ */
+export async function fetchRomeDomains(fetch: typeof globalThis.fetch): Promise<{ domains: ReferenceEntry[]; jobs: ReferenceEntry[]; version?: string }> {
   const archive = new Uint8Array(await (await download(fetch, ROME_OPEN_DATA_URL, "application/zip, application/octet-stream")).arrayBuffer());
   const tree = zipEntry(archive, (name) => /arborescence_principale[^/]*\.json$/.test(name));
   if (!tree) throw new Error("the ROME archive holds no main tree");
   const parsed: unknown = JSON.parse(decoded(tree));
   const grandDomains = isObject(parsed) && Array.isArray(parsed.arbo_principale) ? parsed.arbo_principale.filter(isObject) : [];
   const domains: ReferenceEntry[] = [];
+  const jobs = new Map<string, ReferenceEntry>();
   for (const grand of grandDomains) {
     const parent = text(grand.code_metier);
     for (const domain of (Array.isArray(grand.liste_domaine_prof) ? grand.liste_domaine_prof : []).filter(isObject)) {
       const [code, fr] = [text(domain.code_metier), text(domain.libelle)];
-      if (code && fr && /^[A-Z]\d{2}$/.test(code)) domains.push(parent ? { code, parent, label: { fr } } : { code, label: { fr } });
+      if (!code || !fr || !/^[A-Z]\d{2}$/.test(code)) continue;
+      domains.push(parent ? { code, parent, label: { fr } } : { code, label: { fr } });
+      // A job's code starts with its Domain's: one that does not is not this Domain's.
+      for (const job of (Array.isArray(domain.liste_metier) ? domain.liste_metier : []).filter(isObject)) {
+        const [jobCode, jobLabel] = [text(job.code_rome), text(job.libelle)];
+        if (jobCode && jobLabel && /^[A-Z]\d{4}$/.test(jobCode) && jobCode.startsWith(code) && !jobs.has(jobCode)) jobs.set(jobCode, { code: jobCode, parent: code, label: { fr: jobLabel } });
+      }
     }
   }
   if (domains.length === 0) throw new Error("the ROME main tree holds no professional domain");
   const versionFile = zipEntry(archive, (name) => /(^|\/)version\.txt$/.test(name));
   const version = versionFile ? /version\s*:\s*(\d+)/i.exec(decoded(versionFile))?.[1] : undefined;
-  return version ? { domains, version: `ROME 4.0 v${version}` } : { domains };
+  return version ? { domains, jobs: [...jobs.values()], version: `ROME 4.0 v${version}` } : { domains, jobs: [...jobs.values()] };
 }
 
 /** ROME 4.0's jobs ("M1205" → its label), from the archive's code list; and the ROME version. Each job once, by its own code. */

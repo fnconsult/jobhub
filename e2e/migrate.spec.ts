@@ -190,6 +190,7 @@ test.describe("Candidate accounts database (npm run db:migrate)", () => {
         "tailored_document_version", // issue #1079: the versions of the Tailored CV, Cover Letter and Outreach Message
         "target_company", // issue #406: a Profile's Target Companies
         "target_company_refresh", // issue #406: what a Profile's La Bonne Boite companies were last fetched for
+        "target_company_search", // issue #1214: each Profile's latest « Rechercher des entreprises », one at a time and one an hour
         "tool_quota_alert", // issue #1117: the day's « Quota atteint » email, once sent, and the Tools it listed; no Candidate
         "two_step_verification", // issue #663: a Candidate's Two-step verification, its key encrypted, its backup codes hashed
         "unanswered_question", // issue #344: the questions the AI Coach could not answer, no link to a Candidate
@@ -440,6 +441,7 @@ test.describe("Candidate accounts database (npm run db:migrate)", () => {
         { from_table: "target_company", from_column: "candidate_id", to_table: "candidate" },
         { from_table: "target_company", from_column: "profile_id", to_table: "profile" },
         { from_table: "target_company_refresh", from_column: "profile_id", to_table: "profile" },
+        { from_table: "target_company_search", from_column: "profile_id", to_table: "profile" },
         // Two-step verification (issue #663) goes with its Candidate.
         { from_table: "two_step_verification", from_column: "candidate_id", to_table: "candidate" },
         // A Withdrawal (issue #511) goes with its Candidate's account, and with the Coaching Session it withdrew from; its refunds with it.

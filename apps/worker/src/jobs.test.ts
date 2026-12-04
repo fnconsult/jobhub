@@ -30,7 +30,7 @@ import { alertEmail, inboundRequest } from "../../web/src/email-intake/fixtures/
 import { createEmailIntakeInbound, receivedTextOf } from "@jobhub/web/email-intake";
 import { createAesGcmCipher } from "../../web/src/provider-secrets/cipher";
 import type { ReadyToCloseOutcome } from "@jobhub/web/signalements/ready-to-close";
-import { ACCEPTANCES_PURGE, AI_USAGE_PURGE, APPOINTMENT_REMINDERS, CONSUMPTION_PURGE, EXTENSION_EVENTS_PURGE, DELIVERY_STATUS_EMAIL, SIGNALEMENTS_READY_TO_CLOSE, LEGAL_TEXT_NOTICES, NOUVEAUTES_EMAILS, DISCOVERY_RUNS_PURGE, OFFER_BOX_PURGE, EMAIL_INTAKE_PURGE, EMAIL_INTAKE_READ, EXCHANGE_CHECK, EXCHANGES_PURGE, BACK_OFFICE_ASSISTANT_PURGE, GUARDRAIL_TRIGGERS_PURGE, BACK_OFFICE_AUDIT_PURGE, COACH_CONVERSATIONS_PURGE, UNANSWERED_QUESTIONS_PURGE, SIGNALEMENTS_PURGE, PUSH_NOTIFICATIONS_SEND, PUSH_FAILURES_PURGE, createJobs, PROVIDER_SECRETS_REENCRYPT, REFERENCE_DATA_REFRESH, TOOL_QUOTA_ALERT, WEB_SEARCH_ALERT, FOLLOW_UPS, JOB_DIGEST_RUN, JOB_DIGEST_SCHEDULE, JOB_DISCOVERY, JOB_SEARCH_TIMEOUTS, SOURCE_RECHECK, type JobsDeps } from "./jobs";
+import { ACCEPTANCES_PURGE, AI_USAGE_PURGE, APPOINTMENT_REMINDERS, CONSUMPTION_PURGE, EXTENSION_EVENTS_PURGE, DELIVERY_STATUS_EMAIL, SIGNALEMENTS_READY_TO_CLOSE, LEGAL_TEXT_NOTICES, NOUVEAUTES_EMAILS, DISCOVERY_RUNS_PURGE, OFFER_BOX_PURGE, EMAIL_INTAKE_PURGE, EMAIL_INTAKE_READ, EXCHANGE_CHECK, EXCHANGES_PURGE, BACK_OFFICE_ASSISTANT_PURGE, GUARDRAIL_TRIGGERS_PURGE, BACK_OFFICE_AUDIT_PURGE, COACH_CONVERSATIONS_PURGE, UNANSWERED_QUESTIONS_PURGE, SIGNALEMENTS_PURGE, PUSH_NOTIFICATIONS_SEND, PUSH_FAILURES_PURGE, createJobs, PROVIDER_SECRETS_REENCRYPT, REFERENCE_DATA_REFRESH, TOOL_QUOTA_ALERT, WEB_SEARCH_ALERT, FOLLOW_UPS, JOB_DIGEST_RUN, JOB_DIGEST_SCHEDULE, JOB_DISCOVERY, JOB_SEARCH_TIMEOUTS, SOURCE_RECHECK, TARGET_COMPANY_SEARCH, type JobsDeps } from "./jobs";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -777,6 +777,29 @@ describe("the Exchanges' jobs (#1099)", () => {
 
   it("forgets the emails offered too long ago, hourly", () => {
     expect(createJobs({ ...otherDeps, database: noDatabase })[EXCHANGES_PURGE]?.cron).toBe("25 * * * *");
+  });
+});
+
+describe("the Candidate's search for Target Companies (#1214)", () => {
+  it("runs each search the web app queued, never tried again: the Candidate sees it failed and may search again", async () => {
+    const ran: { candidateId: string; profileId: string }[] = [];
+    const logs: string[] = [];
+    const job = createJobs({ ...otherDeps, database: noDatabase, log: (line) => logs.push(line), targetCompanySearch: { run: async (target) => (ran.push(target), { added: 3 }) } })[TARGET_COMPANY_SEARCH];
+
+    expect(TARGET_COMPANY_SEARCH).toBe("target-companies.search");
+    expect(job?.retry).toBeUndefined();
+    await job!.handler({ candidateId: "marie", profileId: "p-daf" });
+    await job!.handler({ profileId: "p-daf" });
+
+    expect(ran).toEqual([{ candidateId: "marie", profileId: "p-daf" }]);
+    expect(logs).toEqual(["[target-company-search] ignored a malformed job"]);
+  });
+
+  it("leaves the search waiting when this worker has none", async () => {
+    const logs: string[] = [];
+    await createJobs({ ...otherDeps, database: noDatabase, log: (line) => logs.push(line) })[TARGET_COMPANY_SEARCH]!.handler({ candidateId: "marie", profileId: "p-daf" });
+
+    expect(logs).toEqual(["[target-company-search] profile p-daf not searched: no search in this worker"]);
   });
 });
 

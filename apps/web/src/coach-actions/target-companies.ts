@@ -139,7 +139,7 @@ export function targetCompaniesRead(sources: TargetCompanyReadSources) {
         const [dossier, contacts] = await Promise.all([sources.companyDossiers.ofCompany(company), application ? sources.enrichedContacts.get(candidateId, application) : null]);
         return [
           `- entreprise cible (id ${company.id}) ${company.name}`,
-          company.origin === "candidate" ? "ajoutée par le candidat" : `La Bonne Boite${company.hiringScore === null ? "" : `, potentiel d'embauche ${Math.round(company.hiringScore)}/100`}`,
+          originLine(company),
           company.city,
           company.activity,
           dossierLine(dossier),
@@ -428,4 +428,12 @@ function contactsApplied(result: Awaited<ReturnType<EnrichedContacts["find"]>>, 
   if (result.error === "quota_exceeded") return { ok: false, error: "quota", prompt: upgradePrompt(result.refusal, language) };
   if (result.error === "not_found") return NOT_FOUND;
   throw new TargetCompanyActionFailed(result.error);
+}
+
+/** Where a Target Company came from, as the AI Coach reads it: the Candidate, La Bonne Boite, or their search and its source (#1214). */
+function originLine(company: Pick<TargetCompanyOnProfile, "origin" | "searchSource" | "hiringScore">): string {
+  if (company.origin === "candidate") return "ajoutée par le candidat";
+  const laBonneBoite = `La Bonne Boite${company.hiringScore === null ? "" : `, potentiel d'embauche ${Math.round(company.hiringScore)}/100`}`;
+  if (company.origin === "la_bonne_boite") return laBonneBoite;
+  return `trouvée par sa recherche (${company.searchSource === "register" ? "registre des entreprises" : laBonneBoite})`;
 }

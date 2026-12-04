@@ -65,7 +65,7 @@ import { secretCipherFromEnv, watchProviderSecrets } from "@jobhub/web/provider-
 import { createReferenceData } from "@jobhub/web/reference-data";
 import { createSearchSites } from "@jobhub/web/search-sites";
 import { appleFailureEmail, signInProvidersWorker } from "@jobhub/web/sign-in-providers";
-import { createTargetCompanies } from "@jobhub/web/target-companies";
+import { createTargetCompanies, createTargetCompanySearches } from "@jobhub/web/target-companies";
 import { taskPlaybooksReader } from "@jobhub/web/task-playbooks";
 import { createWebSearchAlert, postgresWebSearchAlertStore, webSearchAlertThresholdFromEnv } from "@jobhub/web/web-search-alert";
 import { createToolQuotaAlert, postgresToolQuotaAlertStore } from "@jobhub/web/tool-quota-alert";
@@ -77,6 +77,7 @@ import { createEmailReading } from "./email-intake";
 import { createEmailSourceReader } from "./email-intake/source-reading";
 import { createJobs, LEGAL_TEXT_NOTICES, NOUVEAUTES_EMAILS, PROVIDER_SECRETS_REENCRYPT, SIGNALEMENTS_READY_TO_CLOSE } from "./jobs";
 import { workerClients } from "./provider-secrets";
+import { createTargetCompanySearch } from "./target-company-search";
 import { workerPostgresUsageLog } from "./ai-usage-log";
 
 const connectionString = process.env.DATABASE_URL;
@@ -229,7 +230,20 @@ const cancellations = () =>
     sendNotice: (record, kind) =>
       cancellationNotice(database, record, kind, baseURL, (email, message) => mailer.send({ to: email, ...message }), pushNotifications),
   });
+// « Rechercher des entreprises » (#1214): La Bonne Boite for the Domains, the company register for the Sectors, both free.
+const targetCompanySearch = createTargetCompanySearch({
+  profiles,
+  store: createTargetCompanies(database),
+  // Only `finish` is used here: the web app queues the searches.
+  searches: createTargetCompanySearches(database, { profiles, queue: { send: async () => {} } }),
+  laBonneBoite: worker.laBonneBoite,
+  register: worker.register,
+  places: worker.places,
+  domainJobs: (domains) => referenceData.domainJobs(domains),
+  industries: () => referenceData.read(),
+});
 const jobs = createJobs({
+  targetCompanySearch,
   coachSpaceV2,
   coachingTaxes:coachingTaxes(database,{cipher:secretCipherFromEnv(secrets.current().env),permitted:async()=>taxLegalReady(),sendCopy:async notice=>{await mailer.send({to:notice.to,...fiscalCopyEmail(notice,baseURL)})}}),
   coachingContentReports:coachingContentReports(database,{platformEmail:()=>{const from=settingsEnv().MAIL_FROM??'';return /<([^<>]+)>$/.exec(from)?.[1]??(from.includes('@')?from:undefined)},send:async notice=>{await mailer.send({to:notice.to,...contentReportEmail(notice,baseURL)})}}),

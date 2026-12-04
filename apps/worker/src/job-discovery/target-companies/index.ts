@@ -105,7 +105,7 @@ export interface TargetCompaniesOptions {
   /** La Bonne Boite and ROMEO, asked on each run: null without France Travail's credentials. Default: none. */
   franceTravail?: () => { laBonneBoite: LaBonneBoite; romeo: RomePredictor | null } | null;
   /** The INSEE code of a place's commune. */
-  cityCodes: CityCodes;
+  cityCodes: Pick<CityCodes, "cityCode">;
   /** The French company register: a Target Company's name is web-searched only once it lists it as a company. */
   register: CompanyRegister;
   /** Asked on each run. Default: the catalog's (5 Target Companies, 7 days). */

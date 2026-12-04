@@ -166,7 +166,7 @@ export type { RefusalReason } from "@jobhub/shared/page-reading";
 export { franceTravailFromEnv, type FranceTravail } from "./france-travail";
 export { chargedCostEur, eurPerJobFromEnv, fantasticJobsFromEnv, type FantasticJobs } from "./fantastic-jobs";
 export { franceTravailApisFromEnv } from "./france-travail/la-bonne-boite";
-export { createCityCodes, createTargetCompanies, targetCompanySettingsFromEnv, type TargetCompanies } from "./target-companies";
+export { createCityCodes, createTargetCompanies, targetCompanySettingsFromEnv, type CityCodes, type TargetCompanies } from "./target-companies";
 
 /** Where Job Offers are stored. Satisfied by the web app's Job Offers module. */
 export interface JobOfferStore {

@@ -65,6 +65,7 @@ import { migrateProviderSecrets } from "./provider-secrets/index";
 import { migrateQuotaReductions } from "./quota-reductions/index";
 import { migrateRecipientList } from "./recipient-list/index";
 import { migrateReferenceData } from "./reference-data/index";
+import { migrateEntityLogos } from "./entity-logos/index";
 import { migrateSearchSites } from "./search-sites/index";
 import { migrateSends } from "./sends/index";
 import { migrateSignInProviders } from "./sign-in-providers/index";
@@ -159,6 +160,7 @@ export async function migrateDatabase(
     ["Guardrails are up to date", () => migrateGuardrails(database)],
     ["Eval Cases and Eval Runs are up to date", () => migrateEvals(database)],
     ["Reference data is up to date", () => migrateReferenceData(database)],
+    ["The logo store is up to date", () => migrateEntityLogos(database)],
     ["Unanswered Questions are up to date", () => migrateUnansweredQuestions(database)],
     ["Signalements are up to date", () => migrateSignalements(database)],
     ["Agent Keys are up to date", () => migrateAgentKeys(database)],

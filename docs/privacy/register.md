@@ -644,6 +644,23 @@ _Added by #1214: « Rechercher des entreprises » on a Profile's « Entreprises 
 | Retention | While the Profile and the account live; deleted with them. Only the Profile's latest search is kept. |
 | Rights | In the Data export (`profiles[].targetCompanies`, origin `search`, and `profiles[].targetCompanySearch`); a company is set aside for good with « Écarter »; erased with the Profile or the account. |
 
+## Entity logos (« Logos des entités », ADR-0126, #1262)
+
+_Added by #1262: the logo store, its fetch by the worker and the route that serves it. No surface shows the logos yet._
+
+| | |
+| --- | --- |
+| Purpose | Show, beside the name of an external entity (a company, a job board, a site, a vendor), its logo, served by Jobbbox from its own origin so that no Candidate's browser, app or extension ever reaches a third party for it. |
+| Legal basis | None needed: no personal data is processed. A logo belongs to a domain, never to a Candidate. |
+| People concerned | None. |
+| Data | Per domain (`acme.fr`, in lower case, without `www.`): the logo as two square PNGs (64 and 128 px), re-encoded from the site's own icon; the address of that icon; when it was fetched, when a fetch failed, and when one was last queued. Nothing of a Candidate: no account, no IP address, no page viewed. A shared sending platform (`jobs2web.com`, `mjt.lu`, `sendgrid.net`) and Jobbbox's own domains get no logo. |
+| Source | The entity's own public site, read by the worker's job `entity-logo-fetch` through the polite fetcher (ADR-0002: robots.txt, Jobbbox's own User-Agent, private addresses refused, 512 KB and 8 s at most): its `apple-touch-icon`, its web manifest's largest icon, its `<link rel="icon">`, then `/favicon.ico`. The job is queued when an entity gets a domain, never when a page is viewed. Each request is recorded in `external_api_usage` under the Tool `entity-logos` (« Logos des sites »), by the site's domain only, never the address. The site sees the worker's address and User-Agent: that Jobbbox looks at it, never which Candidate. |
+| Processors | None new: the fetch runs on Jobbbox's worker (Hostinger, EU). The sites read receive no personal data (`receivesPersonalData` false in the Tool catalog), so `entity-logos` has no line in « Recipients and their entries ». |
+| Who can read it | Anyone, at `/logos/d/<domain>.png?s=64` or `?s=128`, answered from the table only (a logo not stored is a 404, and nothing is fetched on request); open during the second sign-in step and during maintenance, like `/brand`. |
+| Storage | The `entity_logo` table in the app's Postgres database (EU). |
+| Retention | Fetched again after 90 days, tried again 30 days after a failure; a logo kept stays when fetching it again fails. Tied to no account: kept on any Account deletion. |
+| Rights | Not personal data: in no Data export. |
+
 ## Offer box (ADR-0090)
 
 _Added by the Offer box decision; its tickets ship the table. Amended by #1232 (ADR-0124): the « À capturer » links of Received offer emails are entries too; same data Email intake already kept, same purpose, no new recipient or Tool, so no « Légal : » issue. Amended by #1257: an « À capturer » link also keeps the company the email names for its offer; a company's name is not personal data, same purpose, no new recipient or Tool, so no « Légal : » issue._

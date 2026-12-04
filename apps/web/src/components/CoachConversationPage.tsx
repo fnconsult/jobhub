@@ -789,12 +789,13 @@ export function CoachConversationPage(page: PagePlacement) {
             <label className="visually-hidden" htmlFor={`${id}-message`}>
               {t("coachPanel.messageLabel")}
             </label>
-            {/* The Send button sits inside the message box; a click anywhere in the box writes in it. One line to start
-                with, the badge and Send on its row where the column has room (#933), in words while it is empty, their
-                icons while the Candidate writes; it grows with the text. */}
+            {/* The Send button sits inside the message box; a click anywhere in the box writes in it. One line at every
+                width, the badge and Send always on its row (#933, #1249): on a wide column in words while it is empty and
+                their icons while the Candidate writes, on a narrow one their icons always; it grows with the text. */}
             <CoachComposer
               inputRef={input}
-              // While the Candidate writes, the badge and Send shrink to their icons (#933); not while « Arrêter » shows.
+              // While the Candidate writes, the badge and Send shrink to their icons (#933). « Arrêter » keeps its words;
+              // on a narrow column the badge stays « IA » beside it (#1249).
               writing={draft !== "" && status !== "sending"}
               textarea={
                 <textarea
@@ -831,7 +832,7 @@ export function CoachConversationPage(page: PagePlacement) {
               action={
                 // While a reply is on its way « Envoyer » becomes « Arrêter » (#328), the same button, so focus stays on it.
                 status === "sending" ? (
-                  <button key="send" className={buttonClass()} type="button" onClick={() => stopper.current?.abort()}>
+                  <button key="send" className={`${buttonClass()} composer-stop`} type="button" onClick={() => stopper.current?.abort()}>
                     {t("coachPanel.stop")}
                   </button>
                 ) : (

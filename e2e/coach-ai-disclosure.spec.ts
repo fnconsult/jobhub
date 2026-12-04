@@ -91,7 +91,8 @@ test.describe("the AI Coach says it is an AI", () => {
       await expect(messagesOf(page, fr).first(), `message at ${viewport.width}px`).toContainText(fr.coachPanel.aiDisclosure);
       await expect(page.getByText(fr.coachPanel.aiDisclosure), `message at ${viewport.width}px`).toBeInViewport();
       await panelOf(page, fr).getByLabel(fr.coachPanel.messageLabel).focus();
-      await expect(badgeOf(page, fr), `badge at ${viewport.width}px`).toBeInViewport({ ratio: 1 });
+      // On a narrow column the badge shows « IA » and keeps « Coach IA » in its name (#1249), so it is found by its name.
+      await expect(panelOf(page, fr).getByRole("button", { name: fr.conversationFirst.welcomeOpen }), `badge at ${viewport.width}px`).toBeInViewport({ ratio: 1 });
     }
   });
 

@@ -718,11 +718,11 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
     });
   });
 
-  it("opens « Recherches par Profil » and « Reçues par email » from its foot, in the Work Pane at their own addresses", () => {
+  it("opens « Recherches par Profil » from its foot, in the Work Pane at its own address; the offers received by email are its own, under « Email » (#1234)", () => {
     renderInFrench(<OfferBox box={box([])} />);
 
     expect(within(offerBox()).getByRole("link", { name: "Recherches par Profil" }).getAttribute("href")).toBe("/recherches?profils=1");
-    expect(within(offerBox()).getByRole("link", { name: "Reçues par email" }).getAttribute("href")).toBe("/recherches?recues=1");
+    expect(within(offerBox()).queryByRole("link", { name: /reçues par email/i })).toBeNull();
     expect(within(offerBox()).getByText("Aucune offre pour l'instant")).toBeTruthy();
   });
 });

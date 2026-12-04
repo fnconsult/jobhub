@@ -1,4 +1,5 @@
 import type { LegalTextId } from "@jobhub/help";
+import { offerBoxSourceOf, type ArrivalSource } from "@jobhub/shared";
 import type { CalendarView } from "./agenda/calendar";
 
 /** The Sections of a Profile's page, in order (ADR-0024). */
@@ -87,8 +88,8 @@ export const routes = {
   jobSearches: (profileId?: string) => (profileId ? `/recherches?profil=${encodeURIComponent(profileId)}` : "/recherches"),
   /** The Recherches d'offres page for all active Profiles at once, their results in tabs or, with `lanes`, in swimlanes. */
   allJobSearches: (lanes = false) => `/recherches?profil=tous${lanes ? "&vue=couloirs" : ""}`,
-  /** « Reçues par email » under « Conversation au centre » (#606): Recherches d'offres' conversation, the Work Pane showing them. */
-  receivedByEmail: "/recherches?recues=1",
+  /** The Boîte de réception on one source chip (#1231, ADR-0124): `offerBoxSource("email")`, its « Email » chip. */
+  offerBoxSource: (source: ArrivalSource) => `/recherches?source=${offerBoxSourceOf(source)}`,
   /** « Recherches par Profil » (ADR-0090): the Job Searches by active Profile, in the Work Pane beside the Offer box. */
   jobSearchesByProfile: "/recherches?profils=1",
   /** An Offer box entry's Job Offer (« Lire l'offre », ADR-0090), in the Work Pane beside the Offer box. */

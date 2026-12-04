@@ -652,7 +652,7 @@ export function CoachConversationPage(page: PagePlacement) {
     input.current?.focus();
   }
   // The help's articles, while the Candidate types, take the suggestions' place (#602).
-  const showSuggestions = !restoring && page.suggestions !== undefined && messages.length === 0 && suggestions.length === 0;
+  const showSuggestions = !restoring && page.suggestions != null && messages.length === 0 && suggestions.length === 0;
 
   return (
     <BoxControl.Provider value={control}>

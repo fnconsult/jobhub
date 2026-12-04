@@ -39,7 +39,6 @@ Attendez votre prochaine alerte, ou transférez-en une à la main : « Premier e
 
 ## Vos offres reçues par email
 - zoom off
-- goto /recherches
-- click link « Reçues par email »
+- goto /recherches?source=email
 
-Ouvrez la Boîte de réception : les offres de vos emails arrivent dans « Offres à traiter », avec la puce « Email ». Au pied de la boîte, « Reçues par email » les range sous le profil qui leur correspond le mieux, ou dans « Non classées » quand aucun profil n'atteint 60.
+Ouvrez la Boîte de réception et choisissez la puce « Email » : les offres de vos emails y attendent dans « Offres à traiter », chacune avec le profil qui lui correspond le mieux, ou « Non classée » quand aucun profil n'atteint 60.

@@ -29,8 +29,8 @@ import "./OfferBox.css";
  * turning slowly (still under reduced motion). Each tier of « Précédemment » with two entries or more offers « Tout
  * écarter (n) » (#817): those the source chip shows, without a reason, a toast with « Annuler ». Then, folded, « Plus
  * tard » (each « revient lundi n », still counted), « Expirées sans décision » (out of the count, « Écarter » only) and
- * « Écartées », each with « Revenir sur ce choix »; then « Recherches par Profil » and « Reçues par email », which open
- * in the Work Pane. Laid out by `offerBoxView`, as the app does. An « À capturer » entry (ADR-0124) says so, with its
+ * « Écartées », each with « Revenir sur ce choix »; then « Recherches par Profil », which opens in the Work Pane (the
+ * offers received by email are entries here, under « Email », #1234). Laid out by `offerBoxView`, as the app does. An « À capturer » entry (ADR-0124) says so, with its
  * link's title, the sender's domain and day, no Match Score, in « Peu adaptées »; « Ouvrir pour capturer » opens its link
  * through the Exit Page, to use Capture there, with « Écarter » and « Plus tard » as any entry.
  *
@@ -315,7 +315,6 @@ function OfferBoxPage({ box }: { box: OfferBoxResponse }) {
 
         <p className="offer-box-foot">
           <Link href={routes.jobSearchesByProfile}>{t("offerBox.byProfile")}</Link>
-          <Link href={routes.receivedByEmail}>{t("offerBox.receivedByEmail")}</Link>
         </p>
       </section>
     </OfferBoxPageHandle.Provider>

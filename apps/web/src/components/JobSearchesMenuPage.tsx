@@ -7,14 +7,12 @@ import { JobOfferInPane } from "@/components/JobOfferInPane";
 import { RefreshWhileSearching } from "@/components/JobSearchControls";
 import { JobSearchesMenuSuggestions } from "@/components/JobSearchesMenuSuggestions";
 import { OfferBox } from "@/components/OfferBox";
-import { EmailIntakeUnsorted, ReceivedByEmail } from "@/components/ReceivedByEmail";
 import { InWorkPane } from "@/components/WorkPane";
 import type { AddressedKind } from "@/components/work-pane";
 import { buttonClass } from "@/design/button-class";
 import { EmptyState } from "@/design/EmptyState";
 import { Pill, type Tone } from "@/design/Pill";
 import { Table, type Column } from "@/design/Table";
-import { getReceivedOffers } from "@/email-intake/server";
 import { getRequestLocale, getServerT } from "@/i18n/server";
 import type { JobSearchStatus, JobSearchSummary } from "@/job-searches";
 import { jobSearchesMenu, type JobSearchesMenuGroup } from "@/job-searches/menu";
@@ -27,18 +25,17 @@ import { objectDay } from "@/sidebar-menus";
 import "./MenuCards.css";
 
 type T = Awaited<ReturnType<typeof getServerT>>;
-type Profile = { id: string; name: string };
 
 /** Recherches d'offres' Subject: the menu's one conversation per Candidate (ADR-0070). */
 const SUBJECT = { kind: "menu", id: "jobSearches" } as const;
 
-/** « Recherches par Profil » and « Reçues par email » in the Work Pane: Sections of Recherches d'offres. */
+/** « Recherches par Profil » in the Work Pane: a Section of Recherches d'offres. */
 const SECTION: AddressedKind = "section";
 /** An Offer box entry's Job Offer in the Work Pane (« Lire l'offre »): one of its Results. */
 const RESULT: AddressedKind = "result";
 
-/** What the address opens in the Work Pane beside the Offer box: « Recherches par Profil », « Reçues par email » or a Job Offer. */
-export type JobSearchesPane = { kind: "byProfile" } | { kind: "received" } | { kind: "offer"; jobOfferId: string } | null;
+/** What the address opens in the Work Pane beside the Offer box: « Recherches par Profil » or a Job Offer. */
+export type JobSearchesPane = { kind: "byProfile" } | { kind: "offer"; jobOfferId: string } | null;
 
 /** A Job Search's outcome, tinted; its words carry the meaning. */
 const STATUS_TONES: Record<JobSearchStatus, Tone> = { searching: "accent", done: "success", failed: "danger", stopped: "neutral" };
@@ -47,9 +44,9 @@ const STATUS_TONES: Record<JobSearchStatus, Tone> = { searching: "accent", done:
  * Recherches d'offres (ADR-0090, amending ADR-0070 for this menu): the Offer box (« Offres à traiter ») is the page, its
  * header, day and tier staying in view while it scrolls; the menu's conversation, one per Candidate, follows it, its box
  * at the foot, « Lancer une recherche » a suggestion above it. « Recherches par Profil » (the Job Searches by active
- * Profile: when, where each stands, the Job Offers found, those still unseen), « Reçues par email » (#447) and an entry's
- * Job Offer (« Lire l'offre ») open in the Work Pane (`pane`), each at its own address. While a Job Search is under way,
- * the page refreshes itself until it ends.
+ * Profile: when, where each stands, the Job Offers found, those still unseen) and an entry's Job Offer (« Lire
+ * l'offre ») open in the Work Pane (`pane`), each at its own address. The offers received by email are the box's own
+ * entries, under its « Email » chip (#1234). While a Job Search is under way, the page refreshes itself until it ends.
  */
 export async function JobSearchesMenuPage({ candidateId, pane }: { candidateId: string; pane: JobSearchesPane }) {
   const [t, locale, profiles, searches, subject, box] = await Promise.all([
@@ -78,7 +75,6 @@ export async function JobSearchesMenuPage({ candidateId, pane }: { candidateId: 
           <JobSearchesByProfile groups={jobSearchesMenu({ profiles: active, searches, dateLabel: objectDay(locale) }).groups} locale={locale} t={t} />
         </InWorkPane>
       ) : null}
-      {pane?.kind === "received" ? <ReceivedByEmailPane candidateId={candidateId} profiles={active} t={t} locale={locale} /> : null}
       {pane?.kind === "offer" ? <OfferBoxOfferPane box={box} jobOfferId={pane.jobOfferId} t={t} locale={locale} /> : null}
     </>
   );
@@ -146,24 +142,5 @@ function JobSearchesByProfile({ groups, locale, t }: { groups: JobSearchesMenuGr
         ))
       )}
     </>
-  );
-}
-
-/**
- * « Reçues par email » (#447) in the Work Pane: each active Profile's Job Offers from Email intake, then those outside
- * any Profile (« À capturer », « Non classées »). The emails ignored and « Filtre trop large » are on Mon compte (ADR-0124).
- */
-async function ReceivedByEmailPane({ candidateId, profiles, t, locale }: { candidateId: string; profiles: Profile[]; t: T; locale: string }) {
-  const overview = await getReceivedOffers().overview(candidateId);
-  return (
-    <InWorkPane kind={SECTION} title={t("receivedByEmail.title")} href={routes.receivedByEmail} back={routes.jobSearches()}>
-      {profiles.map((profile) => (
-        <section key={profile.id} className="menu-card-group" aria-labelledby={`received-of-${profile.id}`}>
-          <h3 id={`received-of-${profile.id}`}>{profile.name}</h3>
-          <ReceivedByEmail profile={profile} group={overview.byProfile[profile.id]} t={t} locale={locale} headingLevel={4} />
-        </section>
-      ))}
-      <EmailIntakeUnsorted overview={overview} t={t} locale={locale} headingLevel={3} />
-    </InWorkPane>
   );
 }

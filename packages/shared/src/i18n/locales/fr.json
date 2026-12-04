@@ -5,7 +5,24 @@
   },
   "home": {
     "intro": "Nous construisons votre positionnement, trouvons les offres d'emploi qui vous correspondent et préparons vos candidatures.",
-    "comingSoon": "L'application est en cours de construction."
+    "ask": "Que voulez-vous faire aujourd'hui ?",
+    "today": "Votre point du jour",
+    "when": "{{day}} à {{time}}",
+    "interview": "Entretien le {{when}}",
+    "coachingSession": "Séance le {{when}}",
+    "toSchedule_one": "{{count}} séance à planifier",
+    "toSchedule_other": "{{count}} séances à planifier",
+    "followUps_one": "{{count}} candidature à relancer",
+    "followUps_other": "{{count}} candidatures à relancer",
+    "resume": "Reprendre « {{title}} »",
+    "start": {
+      "title": "Pour commencer",
+      "intro": "Commençons par votre profil : votre CV et le poste que vous visez. Ensuite, je cherche les offres pour vous.",
+      "sendCv": "Envoyer mon CV",
+      "sendCvDetail": "PDF ou Word, je le lis pour créer votre profil",
+      "noCv": "Je n'ai pas de CV à jour",
+      "noCvDetail": "Quelques questions, une à la fois"
+    }
   },
   "landing": {
     "coachPath": {
@@ -5932,28 +5949,6 @@
     "neverTitle": "Pas encore de recherche pour ce profil",
     "noActiveProfileTitle": "Aucun profil actif"
   },
-  "receivedByEmail": {
-    "toCapture": {
-      "title": "À capturer",
-      "intro": "La source de ces annonces n’a pas pu être lue : aucun Match Score n’a été calculé. Ouvrez le lien, puis utilisez l’extension pour capturer l’annonce. Au plus 50 liens distincts sont affichés, les plus récents en premier.",
-      "listLabel": "Annonces à capturer"
-    },
-    "title": "Reçues par email",
-    "fresh_one": "{{count}} nouvelle cette semaine",
-    "fresh_other": "{{count}} nouvelles cette semaine",
-    "intro_one": "{{count}} offre tirée de vos emails d'offres pour ce profil, la plus récente en premier.",
-    "intro_other": "{{count}} offres tirées de vos emails d'offres pour ce profil, les plus récentes en premier.",
-    "none": "Aucune offre reçue par email pour ce profil pour l'instant. Dans votre messagerie, ouvrez un email d'offre, choisissez « Transférer », puis collez votre adresse de transfert comme destinataire et envoyez.",
-    "listLabel": "Offres reçues par email pour « {{profile}} »",
-    "receivedFrom": "Reçue le {{date}} de {{domain}}",
-    "unclassified": {
-      "title": "Non classées",
-      "intro": "Offres reçues par email qu'aucun de vos profils ne rejoint assez (correspondance sous 60), la plus récente en premier.",
-      "none": "Aucune offre non classée.",
-      "listLabel": "Offres reçues par email non classées",
-      "bestScore": "Meilleure correspondance : {{score}} sur 100"
-    }
-  },
   "failureReasons": {
     "provider_unavailable": "Fournisseur indisponible",
     "provider_rejected": "Appel refusé par le fournisseur",
@@ -6605,7 +6600,6 @@
     "stillSearching": "recherche en cours",
     "unseen": "Nouveaux résultats",
     "none": "Aucune recherche pour ce profil pour l'instant.",
-    "receivedByEmail": "Voir les offres reçues par email",
     "start": "Lancer une recherche",
     "startFor": "Lancer une recherche · {{profile}}"
   },
@@ -6675,7 +6669,6 @@
     "followed": "Suivie",
     "seeApplication": "Voir la candidature",
     "byProfile": "Recherches par Profil",
-    "receivedByEmail": "Reçues par email",
     "dismiss": "Écarter",
     "dismissLabel": "Écarter : {{title}}",
     "dismissWhy": "Pourquoi ? (facultatif)",
@@ -7361,22 +7354,7 @@
     },
     "home": {
       "aiDisclosure": "Je suis un coach IA, pas une personne. Pour parler à quelqu'un, réservez un coach humain.",
-      "ask": "Que voulez-vous faire aujourd'hui ?",
-      "today": "Votre point du jour",
-      "when": "{{day}} à {{time}}",
-      "interview": "Entretien le {{when}}",
-      "coachingSession": "Séance le {{when}}",
-      "toSchedule_one": "{{count}} séance à planifier",
-      "toSchedule_other": "{{count}} séances à planifier",
-      "followUps_one": "{{count}} candidature à relancer",
-      "followUps_other": "{{count}} candidatures à relancer",
-      "resume": "Reprendre « {{title}} »",
       "start": {
-        "title": "Pour commencer",
-        "intro": "Commençons par votre profil : votre CV et le poste que vous visez. Ensuite, je cherche les offres pour vous.",
-        "sendCv": "Envoyer mon CV",
-        "sendCvDetail": "PDF ou Word, je le lis pour créer votre profil",
-        "noCv": "Je n'ai pas de CV à jour",
         "noCvDetail": "Quelques questions, une à la fois, sur jobbbox.ai"
       }
     }

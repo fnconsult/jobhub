@@ -140,18 +140,23 @@ test.describe("« Conversation au centre »: the home page is a conversation (#6
     await page.goto("/");
     await expect(conversation(page)).toBeVisible();
 
-    // The home page: « Nouvelle conversation », its Introduction, the note, the Quick actions above the box.
+    // The home page: « Nouvelle conversation », its Introduction, as the app's (#983, #979): for a Candidate without a
+    // Profile (« Plus tard » chosen), « Pour commencer », both of its lines on the Profile's creation, and no Quick actions
+    // above the box; no note that the application is being built.
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(texts.newConversation);
     await expect(topBar(page).getByRole("button", { name: fr.coachPanel.open })).toHaveCount(0);
     // « Effacer » left the Top Bar for the Context bar's « Effacer la conversation » (#980).
     await expect(topBar(page).getByRole("button", { name: texts.clear })).toHaveCount(0);
     const introduction = messages(page).first();
     await expect(introduction).toContainText(fr.coachPanel.aiDisclosure);
-    await expect(introduction).toContainText(fr.app.tagline);
-    await expect(introduction).toContainText(fr.home.comingSoon);
+    await expect(introduction).toContainText(fr.home.start.intro);
+    await expect(introduction).not.toContainText("L'application est en cours de construction.");
+    const start = introduction.getByRole("region", { name: fr.home.start.title });
+    await expect(start.getByRole("link", { name: fr.home.start.sendCv })).toHaveAttribute("href", "/profils/nouveau");
+    await expect(start.getByRole("link", { name: fr.home.start.noCv })).toHaveAttribute("href", "/profils/nouveau");
+    await expect(introduction.getByRole("region", { name: fr.home.today })).toHaveCount(0);
     const suggestions = conversation(page).getByRole("group", { name: texts.suggestions });
-    await expect(suggestions.getByRole("link", { name: fr.quickActions.searchJobOffers })).toBeVisible();
-    await expect(suggestions.getByRole("button", { name: fr.quickActions.addApplication })).toBeVisible();
+    await expect(suggestions).toHaveCount(0);
     await expect(conversation(page).getByText(fr.coachPanel.badge, { exact: true })).toBeVisible();
     // The Sidebar: « Nouvelle conversation » and « Coach », and its links still there.
     await expect(sidebar(page).getByRole("link", { name: texts.newConversation })).toBeVisible();

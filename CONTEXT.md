@@ -173,7 +173,10 @@ What a Coach Conversation is about, fixed when it starts: one object (an Applica
 _Avoid_: Focus (that is per reply), owner, topic
 
 **Introduction**:
-The first message of a conversation page, shown until the Candidate sends one: the AI disclosure, the page's own text and, while it applies, the note that the page is under construction.
+The first message of a conversation page, shown until the Candidate sends one: the AI disclosure and the page's own text; on the home page, in the app and on the web, « Votre point du jour », or « Pour commencer » for a Candidate without a Profile (#979, #983: the web follows the app's home model, ADR-0070, ADR-0076).
+
+**Votre point du jour / Pour commencer**:
+The home page's card in its Introduction, shared by the app and the web (`@jobhub/shared/today`): offers to handle, next appointment, applications to follow up and latest Free conversation, each a link. « Pour commencer » replaces it for a Candidate without a Profile, with no Quick actions; both its lines lead to `/profils/nouveau`.
 
 **Retired menu conversation**:
 A Sidebar menu's Coach Conversation that is still read but takes no message (ADR-0124; `RETIRED_MENUS` and `takesMessages` in `packages/shared`). The Job Digests menu's is the only one: no new one starts, a new message in an existing one is refused, and it stays in the conversation history (the web Sidebar, and the app's drawer beside the Free conversations), opening without a message box and with a note linking to Mon compte › Job Digests (`/compte/job-digests`).
@@ -398,7 +401,7 @@ A Job Offer in a list of Job Offers (a Job Search, a Job Digest): its title, emp
 _Avoid_: Job Offer card, result card
 
 **Offer box**:
-The page of « Boîte de réception », the main menu's entry that replaced « Recherches d'offres » (ADR-0090, ADR-0124; its address stays `/recherches`, `source=` choosing a source chip), titled « Boîte de réception »; « Boîte de réception » is its label on screen, Offer box the term: every Offer box entry of the Candidate, « Aujourd'hui » then « Précédemment », each grouped by Importance tier, filtered by Arrival source, with the count of those still à traiter, then « Plus tard », « Expirées sans décision » and « Écartées », folded. Its header, the current day and the current tier stay in view while it scrolls (on a phone only the tier, the header being the panel of the **Offer box filter icon**, and « Aujourd'hui » reading « n arrivées aujourd'hui · N à traiter »: the **arrivées aujourd'hui** are the whole box's entries whose day is today, whatever the source chip). It is the page; the menu's Coach Conversation follows it, its box at the foot. At its foot « Recherches par Profil » opens the Job Searches in the Work Pane; « Reçues par email » no longer exists (ADR-0124).
+The page of « Boîte de réception », the main menu's entry that replaced « Recherches d'offres » (ADR-0090, ADR-0124; its address stays `/recherches`, `source=` choosing a source chip), titled « Boîte de réception »; « Boîte de réception » is its label on screen, Offer box the term: every Offer box entry of the Candidate, « Aujourd'hui » then « Précédemment », each grouped by Importance tier, filtered by Arrival source, with the count of those still à traiter, then « Plus tard », « Expirées sans décision » and « Écartées », folded. Its header, the current day and the current tier stay in view while it scrolls (on a phone only the tier, the header being the panel of the **Offer box filter icon**, and « Aujourd'hui » reading « n arrivées aujourd'hui · N à traiter »: the **arrivées aujourd'hui** are the whole box's entries whose day is today, whatever the source chip). It is the page; the menu's Coach Conversation follows it, its box at the foot. At its foot « Recherches par Profil » opens the Job Searches in the Work Pane; « Reçues par email » no longer exists (ADR-0124): the offers received by email are entries under the « Email » chip, and its former address `/recherches?recues=1` redirects to `/recherches?source=email`.
 _Avoid_: Inbox, feed, offer list
 
 **Offer box filter icon**:

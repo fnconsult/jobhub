@@ -79,7 +79,8 @@ function setHidden(hidden: boolean) {
  * links call to close the drawer, and `closeDrawerThen` for what opens beside the page
  * (the Work Pane): the page is inert behind the drawer, so that opens once the drawer has
  * closed, the focus back on the Menu button, which it then gives back to. Icons always come with words, but in the
- * compact Top Bar.
+ * compact Top Bar and on the brand's row: « Masquer le menu » and the drawer's « Fermer le menu », a ✕, are icons alone
+ * named by their words (#1251, ADR-0009).
  *
  * `compactTopBar` (the Candidate's pages, #897): on a phone, below 40rem, the Top Bar is one line, « Menu » as an icon,
  * the title, the page's one action shown as an icon and « … » with the others in words (CompactTopBarActions); the

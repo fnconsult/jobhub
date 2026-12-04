@@ -365,6 +365,16 @@ describe("Recherches d'offres in the app: the Offer box (ADR-0090), on the web's
       expect(screen.getByRole("button", { name: "Email, 1 à traiter" })).toBeOnTheScreen();
     });
 
+    it("show the company its email named at the head of the facts line, as a Job Offer's entry does; none named, the line is unchanged (#1257)", async () => {
+      serve([], [link("x", { title: "Engagement Director", employer: "Exemple Conseil" }), link("y", { title: "Contrôleur de gestion" })]);
+      await renderInApp(<OfferBox />);
+
+      const named = await screen.findByLabelText("Engagement Director");
+      expect(within(named).getByText("Exemple Conseil · reçue de linkedin.com le 5 nov.")).toBeOnTheScreen();
+      const unnamed = screen.getByLabelText("Contrôleur de gestion");
+      expect(within(unnamed).getByText("reçue de linkedin.com le 5 nov.")).toBeOnTheScreen();
+    });
+
     it("« Ouvrir pour capturer » opens its link and reminds « Partager vers Jobbbox »", async () => {
       const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
       serve([], [link("x")]);

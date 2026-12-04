@@ -41,6 +41,80 @@ async function openConversation(page: Page, size: { width: number; height: numbe
   await expect(boxOf(page)).toBeVisible();
 }
 
+/**
+ * The message box's corners (#1258), measured around its text `box`: their radius, the box's padding and border, and
+ * whether every corner of the text's content box lies inside the box's rounded inner edge (no line of text under a
+ * corner). `focusRing` is the box's outline while it holds the focus.
+ */
+async function cornersOf(box: Locator) {
+  return box.evaluate((textarea) => {
+    const composer = textarea.closest(".coach-panel-composer")!;
+    const style = getComputedStyle(composer);
+    const radii = [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius].map(parseFloat);
+    const border = parseFloat(style.borderTopWidth);
+    const outer = composer.getBoundingClientRect();
+    // The rounded inner edge: the border box less the border, its radius less the border too.
+    const inner = { left: outer.left + border, top: outer.top + border, right: outer.right - border, bottom: outer.bottom - border };
+    const radius = radii[0]! - border;
+    const isInside = (x: number, y: number) => {
+      if (x < inner.left || x > inner.right || y < inner.top || y > inner.bottom) return false;
+      const centreX = Math.min(Math.max(x, inner.left + radius), inner.right - radius);
+      const centreY = Math.min(Math.max(y, inner.top + radius), inner.bottom - radius);
+      return Math.hypot(x - centreX, y - centreY) <= radius + 0.5;
+    };
+    const text = getComputedStyle(textarea);
+    const rect = textarea.getBoundingClientRect();
+    const content = {
+      left: rect.left + parseFloat(text.borderLeftWidth) + parseFloat(text.paddingLeft),
+      top: rect.top + parseFloat(text.borderTopWidth) + parseFloat(text.paddingTop),
+      right: rect.right - parseFloat(text.borderRightWidth) - parseFloat(text.paddingRight),
+      bottom: rect.bottom - parseFloat(text.borderBottomWidth) - parseFloat(text.paddingBottom),
+    };
+    return {
+      radii,
+      padding: [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft].map(parseFloat),
+      border,
+      height: outer.height,
+      textInside: [
+        [content.left, content.top],
+        [content.right, content.top],
+        [content.right, content.bottom],
+        [content.left, content.bottom],
+      ].every(([x, y]) => isInside(x!, y!)),
+      focused: composer.matches(":focus-within"),
+      focusRing: { style: style.outlineStyle, offset: style.outlineOffset },
+    };
+  });
+}
+
+/**
+ * The message box is rounded as its buttons (#1258): its four corners share one radius, half its icons' `target` plus
+ * its padding, concentric with « IA » and ↵. On one line it is a pill; grown to eight lines it keeps that radius, never an
+ * oval, and its text stays clear of the corners. Its focus ring is its outline, which follows the same corners.
+ */
+async function expectRoundedAsItsButtons(box: Locator, target: number) {
+  const oneLine = await cornersOf(box);
+  const radius = oneLine.radii[0]!;
+  for (const corner of oneLine.radii) expect(corner, "one radius for the four corners").toBe(radius);
+  for (const side of oneLine.padding) expect(side, "one padding round the box").toBe(oneLine.padding[0]);
+  expect(radius, "half the icons' target plus the box's padding").toBeCloseTo(target / 2 + oneLine.padding[0]!, 1);
+  expect(oneLine.height - 2 * radius, "a pill on one line").toBeLessThanOrEqual(2 * oneLine.border + 1);
+  expect(oneLine.textInside, "the text clear of the corners on one line").toBe(true);
+
+  await box.fill(Array.from({ length: 12 }, (_, index) => `Ligne ${index + 1} : une ligne de texte assez longue pour la boîte`).join("\n"));
+  await expect.poll(() => box.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+  const eightLines = await cornersOf(box);
+  expect(eightLines.radii, "the same radius at eight lines").toEqual(oneLine.radii);
+  expect(eightLines.height, "never an oval").toBeGreaterThan(4 * radius);
+  expect(eightLines.textInside, "the text clear of the corners at eight lines").toBe(true);
+
+  // The focus ring: the box's own outline, which follows its border-radius, flush with its border.
+  expect(eightLines.focused).toBe(true);
+  expect(eightLines.focusRing).toEqual({ style: "solid", offset: "0px" });
+  await box.fill("");
+  expect((await cornersOf(box)).radii).toEqual(oneLine.radii);
+}
+
 for (const [name, size] of [
   ["computer", COMPUTER],
   ["phone", PHONE],
@@ -73,6 +147,17 @@ for (const [name, size] of [
       const axe = await new AxeBuilder({ page }).include(".page-conversation-foot").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
       expect(axe.violations.map(({ id }) => id)).toEqual([]);
     });
+  });
+}
+
+for (const [name, size] of [
+  ["computer", COMPUTER],
+  ["phone", PHONE],
+] as const) {
+  test(`on a ${name} the message box's corners are rounded as its buttons, concentric with « IA » and ↵ (#1258)`, async ({ page }) => {
+    await openConversation(page, size);
+    // « Envoyer au coach » is as tall as its icon, in words or not: the icons' target.
+    await expectRoundedAsItsButtons(boxOf(page), (await sendOf(page).boundingBox())!.height);
   });
 }
 
@@ -280,6 +365,7 @@ for (const [name, size] of [["computer", COMPUTER], ["phone", PHONE]] as const) 
     // Never a line under the text, empty or not (#1249); the targets at least 44px.
     const actions = await expectActionsOnTheRow(page, box, [box.locator("xpath=..").getByRole("button", { name: fr.conversationFirst.welcomeOpen }), send]);
     for (const target of actions) expect(Math.round(Math.min(target.width, target.height))).toBeGreaterThanOrEqual(TARGET);
+    await expectRoundedAsItsButtons(box, actions[1]!.height);
     await checkOtherComposerGrowth(box, oneLine);
     await box.fill("Marie Dupont");
     await box.press("Enter");
@@ -308,6 +394,8 @@ for (const [name, size] of [["computer", COMPUTER], ["phone", PHONE]] as const) 
       expect(Math.round(badge!.width)).toBe(oneLine);
       await expect(assistant.locator(".coach-panel-badge .composer-short")).toHaveText(fr.coachPanel.badgeShort);
     }
+    // Its corners too, round its Compact Density's smaller icons (#1258).
+    await expectRoundedAsItsButtons(box, sent!.height);
     await checkOtherComposerGrowth(box, oneLine);
     await box.fill("Comment fonctionne Jobbbox ?");
     await box.press("Enter");

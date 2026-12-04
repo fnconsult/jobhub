@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { OfferBoxEntryRead, OfferBoxResponse } from "@jobhub/shared/reads";
+import type { OfferBoxEntryRead, OfferBoxResponse, OfferBoxToCaptureRead } from "@jobhub/shared/reads";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
@@ -39,7 +39,32 @@ function entry(id: string, overrides: Partial<OfferBoxEntryRead> = {}): OfferBox
 const earlier = (id: string, matchScore: number, overrides: Partial<OfferBoxEntryRead> = {}) =>
   entry(id, { matchScore, arrivalDay: "2026-11-03", firstArrivalAt: "2026-11-03T08:00:00.000Z", ...overrides });
 
-const box = (entries: OfferBoxEntryRead[]): OfferBoxResponse => ({ today: TODAY, toHandle: entries.filter((one) => one.state === "to_handle" || one.state === "later").length, entries });
+/** An « À capturer » entry (ADR-0124): a link of an email read today, à traiter, unless told otherwise. */
+function link(id: string, overrides: Partial<OfferBoxToCaptureRead> = {}): OfferBoxToCaptureRead {
+  return {
+    id,
+    kind: "to_capture",
+    title: `Annonce ${id}`,
+    link: `https://www.linkedin.com/jobs/view/${id}/`,
+    senderDomain: "linkedin.com",
+    firstArrivalAt: "2026-11-05T07:00:00.000Z",
+    arrivalDay: TODAY,
+    sources: [{ source: "email", at: "2026-11-05T07:00:00.000Z" }],
+    state: "to_handle",
+    dismissalReason: null,
+    dismissedAt: null,
+    laterUntil: null,
+    ...overrides,
+  };
+}
+
+const undecided = (one: { state: string }) => one.state === "to_handle" || one.state === "later";
+const box = (entries: OfferBoxEntryRead[], toCapture: OfferBoxToCaptureRead[] = []): OfferBoxResponse => ({
+  today: TODAY,
+  toHandle: [...entries, ...toCapture].filter(undecided).length,
+  entries,
+  toCapture,
+});
 
 const offerBox = () => screen.getByRole("region", { name: /^Offres à traiter/ });
 
@@ -574,6 +599,66 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
       const byId = (id: string) => container.querySelector(`[id="${id}"]`)!;
       expect(byId(icon.getAttribute("aria-labelledby")!).textContent).toBe("Filtrer les offres à traiter : 3 à traiter, toutes les sources");
       expect(byId(icon.getAttribute("aria-controls")!).className).toContain("offer-box-head");
+    });
+  });
+
+  describe("« À capturer » entries (ADR-0124, #1232)", () => {
+    it("show « À capturer », the link's title, the sender's domain and day, no Match Score, « Email » and « Non classée », in « Peu adaptées », counted", () => {
+      renderInFrench(<OfferBox box={box([entry("a", { matchScore: 85 })], [link("x")])} />);
+
+      expect(within(offerBox()).getByText("2", { selector: ".offer-box-count b" })).toBeTruthy();
+      const tier = within(day("Aujourd'hui")).getByRole("region", { name: /Peu adaptées/ });
+      const line = within(tier).getByRole("listitem", { name: "Annonce x" });
+      expect(within(line).getByText("À capturer")).toBeTruthy();
+      expect(within(line).getByRole("img", { name: "Match Score non calculable" })).toBeTruthy();
+      expect(line.textContent).toContain("reçue de linkedin.com le 5 nov.");
+      expect(within(line).getByText("Email", { selector: ".offer-box-source" })).toBeTruthy();
+      expect(line.textContent).toContain("Non classée");
+      expect(within(line).queryByRole("button", { name: "Suivre" })).toBeNull();
+      expect(within(line).queryByRole("link", { name: "Lire l'offre" })).toBeNull();
+      const chips = within(offerBox()).getByRole("group", { name: "Filtrer par source" });
+      expect(within(chips).getByRole("button", { name: "Email, 1 à traiter" })).toBeTruthy();
+    });
+
+    it("« Ouvrir pour capturer » opens its link through the Exit Page, in a new tab", () => {
+      renderInFrench(<OfferBox box={box([], [link("x")])} />);
+      const line = within(offerBox()).getByRole("listitem", { name: "Annonce x" });
+
+      const open = within(line).getByRole("link", { name: /Ouvrir pour capturer/ });
+      expect(open.getAttribute("href")).toContain(encodeURIComponent("https://www.linkedin.com/jobs/view/x/"));
+      expect(open.getAttribute("href")?.startsWith("/")).toBe(true);
+      expect(open.getAttribute("target")).toBe("_blank");
+    });
+
+    it("« Écarter » with a reason, « Plus tard » and « Tout écarter » take it as any entry", async () => {
+      const fetch = vi.fn(async (url: string) =>
+        url.endsWith("/later") ? Response.json({ laterUntil: "2026-11-08T23:00:00.000Z" }) : url.endsWith("/dismissals") ? Response.json({ dismissed: ["old1", "old2"] }) : new Response(null, { status: 204 }),
+      );
+      vi.stubGlobal("fetch", fetch);
+      const before = { arrivalDay: "2026-11-03", firstArrivalAt: "2026-11-03T07:00:00.000Z" };
+      renderInFrench(<OfferBox box={box([earlier("weak", 40)], [link("x"), link("old1", before), link("old2", before)])} />);
+      const line = within(offerBox()).getByRole("listitem", { name: "Annonce x" });
+
+      await userEvent.click(within(line).getByRole("button", { name: "Écarter" }));
+      await userEvent.click(within(within(line).getByRole("group", { name: "Pourquoi ? (facultatif)" })).getByRole("button", { name: "Pas pour moi" }));
+      expect(fetch).toHaveBeenCalledWith("/api/offer-box/x/dismissal", expect.objectContaining({ method: "POST", body: JSON.stringify({ reason: "not_for_me" }) }));
+      await waitFor(() => expect(screen.getByRole("status").textContent).toContain("« Annonce x » écartée."));
+
+      await userEvent.click(within(line).getByRole("button", { name: "Plus tard : Annonce x" }));
+      expect(fetch).toHaveBeenCalledWith("/api/offer-box/x/later", expect.objectContaining({ method: "POST" }));
+
+      await userEvent.click(within(day("Précédemment")).getByRole("button", { name: "Tout écarter dans « Peu adaptées » (3)" }));
+      expect(fetch).toHaveBeenCalledWith("/api/offer-box/dismissals", expect.objectContaining({ method: "POST", body: JSON.stringify({ entryIds: ["weak", "old1", "old2"] }) }));
+    });
+
+    it("écartée, it is folded under « Écartées » with « Revenir sur ce choix »", () => {
+      renderInFrench(<OfferBox box={box([], [link("x", { state: "dismissed", dismissalReason: "salary", dismissedAt: "2026-11-05T09:00:00.000Z" })])} />);
+
+      const dismissed = within(offerBox()).getByText("Écartées (1)").closest("details")!;
+      const line = within(dismissed).getByRole("listitem", { name: "Annonce x" });
+      expect(line.textContent).toContain("Écartée · Salaire");
+      expect(within(line).getByRole("button", { name: "Revenir sur ce choix : Annonce x" })).toBeTruthy();
+      expect(within(line).queryByRole("link", { name: /Ouvrir pour capturer/ })).toBeNull();
     });
   });
 

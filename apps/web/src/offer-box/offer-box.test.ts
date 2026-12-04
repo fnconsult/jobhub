@@ -11,7 +11,18 @@ import { createJobOffers, migrateJobOffers, type JobOffers } from "../job-offers
 import { migrateJobDigests } from "../job-digests";
 import { migrateJobSearches } from "../job-searches";
 import { createProfiles, migrateProfiles, type Profiles } from "../profiles";
-import { backfillOfferBox, createOfferBox, dismissedJobOffers, migrateOfferBox, offerBoxOf, offersToHandle, purgeExpiredOfferBoxEntries, recordArrivals, type OfferBox } from "./index";
+import {
+  backfillOfferBox,
+  createOfferBox,
+  dismissedJobOffers,
+  migrateOfferBox,
+  offerBoxOf,
+  offersToHandle,
+  purgeExpiredOfferBoxEntries,
+  recordArrivals,
+  recordToCapture,
+  type OfferBox,
+} from "./index";
 
 const masterCv: MasterCvContent = {
   fullName: "Marie Dupont",
@@ -535,6 +546,7 @@ describe.skipIf(!connectionString)("The Offer box (needs Postgres: DATABASE_URL)
       {
         jobOfferId: offer,
         profileId: daf,
+        toCapture: null,
         firstArrivalAt: new Date("2026-11-05T06:00:00Z"),
         arrivalSources: [{ source: "job_digest", at: new Date("2026-11-05T06:00:00Z") }],
         state: "followed",
@@ -736,6 +748,234 @@ describe.skipIf(!connectionString)("The Offer box (needs Postgres: DATABASE_URL)
     });
   });
 
+  describe("an « À capturer » link (#1232, ADR-0124)", () => {
+    let following: Applications;
+    const READ_AT = new Date("2026-11-05T08:00:00Z");
+    const LINK = "https://www.linkedin.com/jobs/view/4242/?trk=alert";
+
+    beforeEach(async () => {
+      await migrateJobSearches(database);
+      await migrateJobDigests(database);
+      await migrateCoachConversations(database);
+      following = createApplications(database, { jobOffers, profiles, sentByShareCapture: (candidateId, jobOfferId) => sentByShareCapture(database, candidateId, jobOfferId) });
+    });
+
+    /** A Received offer email read at `at` whose links make no Job Offer. */
+    const emailed = (links: { title: string; link: string }[], options: { candidateId?: string; at?: Date; senderDomain?: string } = {}) =>
+      recordToCapture(database, { candidateId: options.candidateId ?? marie, senderDomain: options.senderDomain ?? "linkedin.com", at: options.at ?? READ_AT, links });
+
+    /** The Job Offer of `url`, as a Capture or a Share capture stores it. */
+    async function capturedAt(url: string, title = "DAF H/F") {
+      const result = await jobOffers.capture({ source: { url }, title, content: `${title}. Poste à pourvoir à Lyon.`, employer: "Acme Industrie", location: "Lyon", contractType: "cdi" }, "candidate");
+      if (!result.ok) throw new Error("fixture Job Offer refused");
+      return result.jobOffer.id;
+    }
+
+    const toCapture = async (candidateId = marie) => (await offerBox.read(candidateId)).toCapture;
+
+    it("makes one entry per link: its title, the sender's domain and the day its email was read, source « Email », no Profile, à traiter and counted", async () => {
+      await emailed([
+        { title: "DAF H/F", link: LINK },
+        { title: "Contrôleur de gestion", link: "https://www.linkedin.com/jobs/view/5151/" },
+      ]);
+
+      const box = await offerBox.read(marie);
+      expect(box.entries).toEqual([]);
+      expect(box.toCapture.map((entry) => entry.title).sort()).toEqual(["Contrôleur de gestion", "DAF H/F"]);
+      expect(box.toCapture.find((entry) => entry.title === "DAF H/F")).toEqual({
+        id: expect.any(String),
+        title: "DAF H/F",
+        link: LINK,
+        senderDomain: "linkedin.com",
+        firstArrivalAt: READ_AT,
+        arrivalDay: "2026-11-05",
+        sources: [{ source: "email", at: READ_AT }],
+        state: "to_handle",
+        dismissalReason: null,
+        dismissedAt: null,
+        laterUntil: null,
+      });
+      expect(box.toHandle).toBe(2);
+      expect(await offersToHandle(database, marie, clock.now)).toBe(2);
+    });
+
+    it("the same link from a later email adds nothing, tracking parameters aside; another Candidate's makes their own", async () => {
+      await emailed([{ title: "DAF H/F", link: LINK }]);
+      await emailed([{ title: "DAF H/F (relance)", link: "https://linkedin.com/jobs/view/4242?utm_source=mail" }], { at: new Date("2026-11-06T08:00:00Z") });
+      await emailed([{ title: "DAF H/F", link: LINK }], { candidateId: paul });
+
+      expect(await toCapture()).toEqual([expect.objectContaining({ title: "DAF H/F", firstArrivalAt: READ_AT })]);
+      expect(await toCapture(paul)).toHaveLength(1);
+    });
+
+    it("a link the Exit Page would refuse makes no entry", async () => {
+      await emailed([
+        { title: "Script", link: "javascript:alert(1)" },
+        { title: "Identifiants", link: "https://user:secret@example.com/jobs/1" },
+        { title: "Pas un lien", link: "offre 42" },
+      ]);
+
+      expect(await toCapture()).toEqual([]);
+    });
+
+    it("a link whose Job Offer the Candidate already has, in the box or as an Application, adds nothing", async () => {
+      const inBox = await capturedAt("https://careers.example.org/jobs/1");
+      const applied = await capturedAt("https://careers.example.org/jobs/2", "Contrôleuse de gestion");
+      await recordArrivals(database, { candidateId: marie, profileId: daf, source: "job_search", at: READ_AT, jobOfferIds: [inBox] });
+      await applications.save(marie, { jobOfferId: applied, profileId: daf });
+
+      await emailed([
+        { title: "Dans la boîte", link: "https://careers.example.org/jobs/1" },
+        { title: "Déjà suivie", link: "https://careers.example.org/jobs/2" },
+      ]);
+
+      expect(await toCapture()).toEqual([]);
+    });
+
+    it("can be écartée with a reason, put « Plus tard », brought back, and « Tout écarter » takes it", async () => {
+      await emailed([
+        { title: "Un", link: "https://careers.example.org/jobs/1" },
+        { title: "Deux", link: "https://careers.example.org/jobs/2" },
+      ]);
+      const [one, two] = await toCapture();
+
+      expect(await offerBox.dismiss(marie, one!.id, { reason: "not_for_me" })).toEqual({ ok: true });
+      expect(await toCapture()).toEqual(expect.arrayContaining([expect.objectContaining({ id: one!.id, state: "dismissed", dismissalReason: "not_for_me", dismissedAt: clock.now })]));
+      expect(await offerBox.toHandle(marie)).toBe(1);
+      expect(await offerBox.reconsider(marie, one!.id)).toEqual({ ok: true });
+
+      expect(await offerBox.later(marie, two!.id)).toMatchObject({ ok: true });
+      expect(await toCapture()).toEqual(expect.arrayContaining([expect.objectContaining({ id: two!.id, state: "later" })]));
+
+      expect(await offerBox.dismissAll(marie, [one!.id, two!.id])).toEqual({ dismissed: expect.arrayContaining([one!.id, two!.id]) });
+      expect(await offerBox.toHandle(marie)).toBe(0);
+      expect((await database.query(dismissedJobOffers("$1"), [marie])).rows).toEqual([]);
+    });
+
+    it("expires without decision 30 days after its email was read, out of the count", async () => {
+      await emailed([{ title: "DAF H/F", link: LINK }], { at: new Date(clock.now.getTime() - 31 * DAY) });
+
+      expect(await toCapture()).toEqual([expect.objectContaining({ state: "expired" })]);
+      expect(await offerBox.toHandle(marie)).toBe(0);
+      expect(await offersToHandle(database, marie, clock.now)).toBe(0);
+    });
+
+    it("becomes « Suivie » once its Job Offer is saved from the extension: the same entry, its day kept, « Extension » added", async () => {
+      await emailed([{ title: "DAF H/F", link: LINK }]);
+      const [entry] = await toCapture();
+      const captured = await capturedAt("https://linkedin.com/jobs/view/4242");
+
+      const saved = await following.save(marie, { jobOfferId: captured, profileId: daf }, { extension: { candidateId: marie, extensionVersion: null } });
+      if (!saved.ok) throw new Error("not saved");
+
+      const box = await offerBox.read(marie);
+      expect(box.toCapture).toEqual([]);
+      expect(box.entries).toEqual([
+        expect.objectContaining({
+          id: entry!.id,
+          jobOffer: expect.objectContaining({ id: captured }),
+          profile: { id: daf, name: "DAF" },
+          firstArrivalAt: READ_AT,
+          sources: [
+            { source: "email", at: READ_AT },
+            { source: "extension", at: saved.application.createdAt },
+          ],
+          state: "followed",
+          applicationId: saved.application.id,
+        }),
+      ]);
+      expect(box.toHandle).toBe(0);
+
+      // The same link from a later email adds nothing.
+      await emailed([{ title: "DAF H/F", link: LINK }], { at: new Date("2026-11-06T08:00:00Z") });
+      expect(await offerBoxOf(database, marie)).toHaveLength(1);
+    });
+
+    it("becomes « Suivie » once its Job Offer is saved by a Share capture, « Partage » added", async () => {
+      await emailed([{ title: "DAF H/F", link: LINK }]);
+      const captured = await capturedAt(LINK);
+      const conversation = await database.query<{ id: string }>(`INSERT INTO coach_conversation (candidate_id, title, created_at, last_message_at) VALUES ($1, 'Partagée', $2, $2) RETURNING id`, [marie, clock.now]);
+      await database.query(`INSERT INTO coach_message (conversation_id, author, text, created_at, job_offer_id, share_capture) VALUES ($1, 'coach', 'J''ai lu cette offre.', $2, $3, true)`, [conversation.rows[0]!.id, clock.now, captured]);
+
+      const saved = await following.save(marie, { jobOfferId: captured, profileId: daf });
+      if (!saved.ok) throw new Error("not saved");
+
+      expect(await entries()).toEqual([expect.objectContaining({ state: "followed", sources: [expect.objectContaining({ source: "email" }), expect.objectContaining({ source: "share" })] })]);
+      expect(await toCapture()).toEqual([]);
+    });
+
+    it("becomes its Job Offer's entry when that Job Offer reaches the box another way, its day and decision kept", async () => {
+      await emailed([{ title: "DAF H/F", link: LINK }]);
+      const [entry] = await toCapture();
+      await offerBox.later(marie, entry!.id);
+      const found = await capturedAt(LINK);
+
+      await recordArrivals(database, { candidateId: marie, profileId: daf, source: "job_search", at: clock.now, jobOfferIds: [found] });
+
+      const box = await offerBox.read(marie);
+      expect(box.toCapture).toEqual([]);
+      expect(box.entries).toEqual([
+        expect.objectContaining({ id: entry!.id, firstArrivalAt: READ_AT, profile: { id: daf, name: "DAF" }, state: "later", sources: [expect.objectContaining({ source: "email" }), expect.objectContaining({ source: "job_search" })] }),
+      ]);
+    });
+
+    it("joins the entry its Job Offer already has once that Job Offer is followed: one entry, the earliest day", async () => {
+      const found = await capturedAt(LINK);
+      await emailed([{ title: "DAF H/F", link: LINK }]);
+      // The Job Offer reached the box after the email, its link not tied to the entry then (an entry kept from before #1232).
+      await database.query(`INSERT INTO offer_box_entry (candidate_id, job_offer_id, profile_id, first_arrival_at, arrival_sources) VALUES ($1, $2, $3, $4, $5)`, [
+        marie,
+        found,
+        daf,
+        clock.now,
+        { job_search: clock.now.toISOString() },
+      ]);
+
+      const saved = await following.save(marie, { jobOfferId: found, profileId: daf });
+      if (!saved.ok) throw new Error("not saved");
+
+      const box = await offerBox.read(marie);
+      expect(box.toCapture).toEqual([]);
+      expect(box.entries).toEqual([
+        expect.objectContaining({
+          firstArrivalAt: READ_AT,
+          profile: { id: daf, name: "DAF" },
+          state: "followed",
+          sources: [
+            { source: "email", at: READ_AT },
+            { source: "job_search", at: clock.now },
+          ],
+        }),
+      ]);
+    });
+
+    it("is in the Data export, deleted with the account and purged 12 months after its email was read", async () => {
+      await emailed([{ title: "DAF H/F", link: LINK }]);
+      await emailed([{ title: "Ancienne", link: "https://careers.example.org/jobs/old" }], { at: new Date("2025-11-01T08:00:00Z") });
+
+      expect(await offerBoxOf(database, marie)).toEqual([
+        expect.objectContaining({ jobOfferId: null, toCapture: { title: "Ancienne", link: "https://careers.example.org/jobs/old", senderDomain: "linkedin.com" } }),
+        {
+          jobOfferId: null,
+          profileId: null,
+          toCapture: { title: "DAF H/F", link: LINK, senderDomain: "linkedin.com" },
+          firstArrivalAt: READ_AT,
+          arrivalSources: [{ source: "email", at: READ_AT }],
+          state: "to_handle",
+          decidedAt: null,
+          dismissalReason: null,
+          laterUntil: null,
+        },
+      ]);
+
+      expect(await purgeExpiredOfferBoxEntries(database, clock.now)).toBe(1);
+      expect(await offerBoxOf(database, marie)).toHaveLength(1);
+
+      await database.query("DELETE FROM candidate WHERE id = $1", [marie]);
+      expect((await database.query("SELECT 1 FROM offer_box_entry")).rowCount).toBe(0);
+    });
+  });
+
   describe("at launch, filled from the last 30 days", () => {
     beforeEach(async () => {
       await migrateJobSearches(database);
@@ -833,6 +1073,48 @@ describe.skipIf(!connectionString)("The Offer box (needs Postgres: DATABASE_URL)
 
       expect(await offerBoxOf(database, paul)).toEqual(once);
       expect(once.map((entry) => entry.jobOfferId)).toEqual([shared]);
+    });
+
+    it("makes the last 30 days' « À capturer » links entries à traiter, dated by their email, once each, without those followed (#1232)", async () => {
+      const followed = await stored("Capturée et suivie");
+      await applications.save(marie, { jobOfferId: followed, profileId: daf });
+      const twentyDaysAgo = new Date(clock.now.getTime() - 20 * DAY);
+      const tenDaysAgo = new Date(clock.now.getTime() - 10 * DAY);
+      await seedReceivedOfferEmail(database, {
+        candidateId: marie,
+        senderDomain: "linkedin.com",
+        receivedAt: new Date(clock.now.getTime() - 40 * DAY),
+        offers: [{ disposition: "to_capture", title: "Trop ancienne", link: "https://www.linkedin.com/jobs/view/1/" }],
+      });
+      await seedReceivedOfferEmail(database, {
+        candidateId: marie,
+        senderDomain: "linkedin.com",
+        receivedAt: twentyDaysAgo,
+        offers: [
+          { disposition: "to_capture", title: "DAF H/F", link: "https://www.linkedin.com/jobs/view/2/" },
+          { disposition: "to_capture", title: "Déjà suivie", link: "https://carrieres.example.fr/1" },
+        ],
+      });
+      await seedReceivedOfferEmail(database, {
+        candidateId: marie,
+        senderDomain: "indeed.fr",
+        receivedAt: tenDaysAgo,
+        offers: [
+          { disposition: "to_capture", title: "DAF H/F (relance)", link: "https://www.linkedin.com/jobs/view/2/" },
+          { disposition: "to_capture", title: "Contrôleur", link: "https://fr.indeed.com/viewjob?jk=3" },
+        ],
+      });
+
+      await backfillOfferBox(database, clock.now);
+      const once = await offerBoxOf(database, marie);
+      await backfillOfferBox(database, clock.now);
+
+      expect(await offerBoxOf(database, marie)).toEqual(once);
+      const { toCapture } = await offerBox.read(marie);
+      expect(toCapture.map((entry) => [entry.title, entry.senderDomain, entry.firstArrivalAt, entry.state])).toEqual([
+        ["Contrôleur", "indeed.fr", tenDaysAgo, "to_handle"],
+        ["DAF H/F", "linkedin.com", twentyDaysAgo, "to_handle"],
+      ]);
     });
   });
 });

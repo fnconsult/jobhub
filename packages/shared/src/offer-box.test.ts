@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { importanceTier, isExpiredWithoutDecision, nextMondayInParis, offerBoxFilterOf, offerBoxSourceOf, offerBoxView, postingAge } from "./offer-box";
-import { offerBoxResponseSchema, type OfferBoxEntryRead, type OfferBoxResponse } from "./reads";
+import { entryTitle, importanceTier, isExpiredWithoutDecision, isToCapture, nextMondayInParis, offerBoxFilterOf, offerBoxSourceOf, offerBoxView, postingAge } from "./offer-box";
+import { offerBoxResponseSchema, type OfferBoxEntryRead, type OfferBoxResponse, type OfferBoxToCaptureRead } from "./reads";
 
 const TODAY = "2026-11-05";
 
@@ -25,7 +25,32 @@ function entry(id: string, overrides: Partial<OfferBoxEntryRead> = {}): OfferBox
   };
 }
 
-const box = (entries: OfferBoxEntryRead[]): OfferBoxResponse => ({ today: TODAY, toHandle: entries.filter((one) => one.state === "to_handle" || one.state === "later").length, entries });
+/** An « À capturer » entry (ADR-0124): a link of a Received offer email read today, à traiter, unless told otherwise. */
+function link(id: string, overrides: Partial<OfferBoxToCaptureRead> = {}): OfferBoxToCaptureRead {
+  return {
+    id,
+    kind: "to_capture",
+    title: `Annonce ${id}`,
+    link: `https://www.linkedin.com/jobs/view/${id}/`,
+    senderDomain: "linkedin.com",
+    firstArrivalAt: "2026-11-05T07:00:00.000Z",
+    arrivalDay: TODAY,
+    sources: [{ source: "email", at: "2026-11-05T07:00:00.000Z" }],
+    state: "to_handle",
+    dismissalReason: null,
+    dismissedAt: null,
+    laterUntil: null,
+    ...overrides,
+  };
+}
+
+const undecided = (one: { state: string }) => one.state === "to_handle" || one.state === "later";
+const box = (entries: OfferBoxEntryRead[], toCapture: OfferBoxToCaptureRead[] = []): OfferBoxResponse => ({
+  today: TODAY,
+  toHandle: [...entries, ...toCapture].filter(undecided).length,
+  entries,
+  toCapture,
+});
 
 describe("Importance tiers", () => {
   it("are « À ne pas manquer » from 80, « À regarder » from 60 to 79, « Peu adaptées » under 60 or not computable", () => {
@@ -257,9 +282,43 @@ describe("The Offer box's view", () => {
   });
 });
 
+describe("« À capturer » entries (ADR-0124, #1232)", () => {
+  it("sit in « Peu adaptées » of their day, à traiter, under the « Email » chip, with the Job Offers' entries", () => {
+    const view = offerBoxView(box([entry("weak", { matchScore: 40, firstArrivalAt: "2026-11-05T06:00:00.000Z" })], [link("x"), link("old", { arrivalDay: "2026-11-02", firstArrivalAt: "2026-11-02T07:00:00.000Z" })]));
+
+    expect(view.today.tiers).toEqual([{ tier: "less_suited", entries: [expect.objectContaining({ id: "x" }), expect.objectContaining({ id: "weak" })] }]);
+    expect(view.earlier.tiers).toEqual([{ tier: "less_suited", entries: [expect.objectContaining({ id: "old" })] }]);
+    expect(view.toHandle).toBe(3);
+    expect(view.chips.find(({ source }) => source === "email")).toEqual({ source: "email", toHandle: 2 });
+    expect(view.arrivedToday).toBe(2);
+    expect(offerBoxView(box([entry("weak")], [link("x")]), "job_search").today.tiers.flatMap((tier) => tier.entries.map((one) => one.id))).toEqual(["weak"]);
+  });
+
+  it("go to « Plus tard », « Expirées sans décision » and « Écartées » as any entry, « Écartée » counted traitée", () => {
+    const view = offerBoxView(
+      box([], [
+        link("later", { state: "later", laterUntil: "2026-11-08T23:00:00.000Z" }),
+        link("expired", { state: "expired", arrivalDay: "2026-10-01", firstArrivalAt: "2026-10-01T07:00:00.000Z" }),
+        link("dismissed", { state: "dismissed", dismissedAt: "2026-11-05T09:00:00.000Z" }),
+      ]),
+    );
+
+    expect([view.later, view.expired, view.dismissed].map((block) => block.map((one) => one.id))).toEqual([["later"], ["expired"], ["dismissed"]]);
+    expect(view).toMatchObject({ toHandle: 1, treated: 1 });
+  });
+
+  it("are told apart from a Job Offer's entry, and named by their link's title", () => {
+    expect(isToCapture(link("x"))).toBe(true);
+    expect(isToCapture(entry("a"))).toBe(false);
+    expect([entryTitle(link("x")), entryTitle(entry("a"))]).toEqual(["Annonce x", "Offre a"]);
+  });
+});
+
 describe("GET /api/offer-box's schema", () => {
   it("parses an Offer box, and refuses a source it does not know", () => {
-    expect(offerBoxResponseSchema.parse(box([entry("a")]))).toEqual(box([entry("a")]));
+    expect(offerBoxResponseSchema.parse(box([entry("a")], [link("x")]))).toEqual(box([entry("a")], [link("x")]));
+    // From a web app before #1232: no « À capturer » entries.
+    expect(offerBoxResponseSchema.parse({ today: TODAY, toHandle: 1, entries: [entry("a")] })).toEqual(box([entry("a")]));
     expect(() => offerBoxResponseSchema.parse(box([entry("a", { sources: [{ source: "pigeon" as never, at: "2026-11-05T08:00:00.000Z" }] })]))).toThrow();
   });
 });

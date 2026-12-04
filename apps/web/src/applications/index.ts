@@ -53,7 +53,7 @@ import * as z from "zod";
 import { inTransaction, type Queryable } from "../database/pool";
 import { migrateExtensionEvents, recordExtensionAction, type ExtensionCall } from "../extension-events";
 import type { JobOffers } from "../job-offers";
-import { dismissalReplacedBy, migrateOfferBox, recordArrivals } from "../offer-box";
+import { attachToCapture, dismissalReplacedBy, migrateOfferBox, recordArrivals } from "../offer-box";
 import type { Profiles } from "../profiles";
 import { migrateRescheduleHistory, rescheduleHistories, revertAgendaItemDate, setAgendaItemDate, type Reschedule } from "../reschedules";
 import { readOrigin, type Origin } from "../origin";
@@ -694,6 +694,8 @@ export function createApplications(
         // Its entry made already « Suivie », with the Application's Profile, or its source added to the one there. An
         // Application they had already arrives now: dated by its own creation, it would move the entry's day and Profile back.
         const at = saved.created ? saved.row.created_at : now();
+        // An « À capturer » link's entry for this Job Offer becomes its entry, « Suivie » (ADR-0124).
+        await attachToCapture(client, candidateId, [jobOffer.id]);
         for (const source of arrivals) {
           await recordArrivals(client, { candidateId, profileId: saved.row.profile_id, source, at, jobOfferIds: [jobOffer.id] });
         }

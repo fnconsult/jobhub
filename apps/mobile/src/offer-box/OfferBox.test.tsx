@@ -1,6 +1,6 @@
-import type { OfferBoxEntryRead, OfferBoxOfferResponse, OfferBoxResponse } from "@jobhub/shared/reads";
+import type { OfferBoxEntryRead, OfferBoxOfferResponse, OfferBoxResponse, OfferBoxToCaptureRead } from "@jobhub/shared/reads";
 import { act, screen, userEvent, waitFor, within } from "@testing-library/react-native";
-import { AccessibilityInfo, BackHandler } from "react-native";
+import { AccessibilityInfo, BackHandler, Linking } from "react-native";
 import { found } from "../job-searches/testing";
 import { Shell } from "../shell/Shell";
 import { hardwareKeyboard, renderInApp, setWindow } from "../testing";
@@ -31,6 +31,25 @@ function entry(id: string, overrides: Partial<OfferBoxEntryRead> = {}): OfferBox
   };
 }
 
+/** An « À capturer » entry (ADR-0124): a link of an email read today, à traiter, unless told otherwise. */
+function link(id: string, overrides: Partial<OfferBoxToCaptureRead> = {}): OfferBoxToCaptureRead {
+  return {
+    id,
+    kind: "to_capture",
+    title: `Annonce ${id}`,
+    link: `https://www.linkedin.com/jobs/view/${id}/`,
+    senderDomain: "linkedin.com",
+    firstArrivalAt: "2026-11-05T07:00:00.000Z",
+    arrivalDay: TODAY,
+    sources: [{ source: "email", at: "2026-11-05T07:00:00.000Z" }],
+    state: "to_handle",
+    dismissalReason: null,
+    dismissedAt: null,
+    laterUntil: null,
+    ...overrides,
+  };
+}
+
 /** An entry's Job Offer as `GET /api/offer-box/:id` gives it (#692): Match Score 86, with why, its summary and its text. */
 function opened(one: OfferBoxEntryRead): OfferBoxOfferResponse {
   const offer = found(one.jobOffer.id);
@@ -54,13 +73,17 @@ const inShell = () => (
  * « Revenir sur ce choix » à traiter again; « Plus tard » puts it away until Monday 9 November; « Tout écarter » écarte
  * the entries it names.
  */
-function serve(entries: OfferBoxEntryRead[]) {
-  const box: OfferBoxResponse = { today: TODAY, toHandle: 0, entries };
+function serve(entries: OfferBoxEntryRead[], toCapture: OfferBoxToCaptureRead[] = []) {
+  const box: OfferBoxResponse = { today: TODAY, toHandle: 0, entries, toCapture };
   const writes: { path: string; method?: string; body: unknown }[] = [];
+  /** A decision on « À capturer » entries, as on the others. */
+  const decideLinks = (ids: string[], change: Partial<OfferBoxToCaptureRead>) => {
+    box.toCapture = box.toCapture.map((one) => (ids.includes(one.id) ? { ...one, ...change } : one));
+  };
   jest.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = new URL(String(input));
     if (url.pathname === "/api/offer-box") {
-      return Response.json({ ...box, toHandle: box.entries.filter((one) => one.state === "to_handle" || one.state === "later").length });
+      return Response.json({ ...box, toHandle: [...box.entries, ...box.toCapture].filter((one) => one.state === "to_handle" || one.state === "later").length });
     }
     const one = /^\/api\/offer-box\/([^/]+)$/.exec(url.pathname);
     const read = one && box.entries.find((each) => each.id === decodeURIComponent(one[1]!));
@@ -76,6 +99,10 @@ function serve(entries: OfferBoxEntryRead[]) {
       const id = decodeURIComponent(dismissal[1]!);
       const body = init?.body ? (JSON.parse(String(init.body)) as { reason: OfferBoxEntryRead["dismissalReason"] }) : undefined;
       writes.push({ path: url.pathname, method: init?.method, body });
+      decideLinks(
+        [id],
+        init?.method === "POST" ? { state: "dismissed", dismissalReason: body?.reason ?? null, dismissedAt: "2026-11-05T11:00:00.000Z" } : { state: "to_handle", dismissalReason: null, dismissedAt: null },
+      );
       box.entries = box.entries.map((one) =>
         one.id !== id
           ? one
@@ -90,6 +117,7 @@ function serve(entries: OfferBoxEntryRead[]) {
       const id = decodeURIComponent(later[1]!);
       writes.push({ path: url.pathname, method: init?.method, body: undefined });
       const laterUntil = init?.method === "POST" ? MONDAY : null;
+      decideLinks([id], { state: laterUntil ? "later" : "to_handle", laterUntil });
       box.entries = box.entries.map((one) => (one.id === id ? { ...one, state: laterUntil ? "later" : "to_handle", laterUntil } : one));
       return laterUntil ? Response.json({ laterUntil }) : new Response(null, { status: 204 });
     }
@@ -97,6 +125,7 @@ function serve(entries: OfferBoxEntryRead[]) {
       const { entryIds } = JSON.parse(String(init?.body)) as { entryIds: string[] };
       writes.push({ path: url.pathname, method: init?.method, body: { entryIds } });
       const dismissing = init?.method === "POST";
+      decideLinks(entryIds, { state: dismissing ? "dismissed" : "to_handle", dismissedAt: dismissing ? "2026-11-05T11:00:00.000Z" : null });
       box.entries = box.entries.map((one) =>
         entryIds.includes(one.id) ? { ...one, state: dismissing ? "dismissed" : "to_handle", dismissedAt: dismissing ? "2026-11-05T11:00:00.000Z" : null } : one,
       );
@@ -317,6 +346,52 @@ describe("Recherches d'offres in the app: the Offer box (ADR-0090), on the web's
     await user.press(screen.getByRole("button", { name: "Suivre : Offre a" }));
     expect(writes).toEqual([{ path: "/api/applications", body: { jobOfferId: "offer-a", profileId: "p1" } }]);
     expect(await screen.findByRole("button", { name: "Voir la candidature" })).toBeOnTheScreen();
+  });
+
+  describe("« À capturer » entries (ADR-0124, #1232)", () => {
+    it("say « À capturer », with the link's title, the sender's domain and day, no Match Score, « Email » and « Non classée », in « Peu adaptées », counted", async () => {
+      serve([entry("a", { matchScore: 88 })], [link("x")]);
+      await renderInApp(<OfferBox />);
+
+      const line = await screen.findByLabelText("Annonce x");
+      expect(screen.getByText("2 à traiter · 0 traitée")).toBeOnTheScreen();
+      expect(screen.getAllByRole("heading").map((heading) => heading.props.children)).toEqual(["Offres à traiter", "Aujourd'hui", "À ne pas manquer", "Peu adaptées", "Précédemment"]);
+      expect(within(line).getByText("À capturer")).toBeOnTheScreen();
+      expect(within(line).getByText("Match Score non calculable")).toBeOnTheScreen();
+      expect(within(line).getByText("reçue de linkedin.com le 5 nov.")).toBeOnTheScreen();
+      expect(within(line).getByText("Email · Non classée")).toBeOnTheScreen();
+      expect(within(line).queryByRole("button", { name: /^Suivre/ })).toBeNull();
+      expect(screen.getByRole("button", { name: "Email, 1 à traiter" })).toBeOnTheScreen();
+    });
+
+    it("« Ouvrir pour capturer » opens its link and reminds « Partager vers Jobbbox »", async () => {
+      const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+      serve([], [link("x")]);
+      await renderInApp(<OfferBox />);
+      const line = await screen.findByLabelText("Annonce x");
+
+      expect(within(line).getByText(/« Partager vers Jobbbox »/)).toBeOnTheScreen();
+      await userEvent.setup().press(within(line).getByRole("button", { name: "Ouvrir pour capturer : Annonce x" }));
+
+      expect(open).toHaveBeenCalledWith("https://www.linkedin.com/jobs/view/x/");
+    });
+
+    it("« Écarter » with a reason and « Plus tard » take it as any entry, with « Annuler »", async () => {
+      const { writes } = serve([], [link("x"), link("y")]);
+      const user = userEvent.setup();
+      await renderInApp(<OfferBox />);
+      const line = await screen.findByLabelText("Annonce x");
+
+      await user.press(within(line).getByRole("button", { name: "Écarter : Annonce x" }));
+      await user.press(within(line).getByRole("button", { name: "Pas pour moi" }));
+      expect(writes).toEqual([{ path: "/api/offer-box/x/dismissal", method: "POST", body: { reason: "not_for_me" } }]);
+      expect(await screen.findByText("« Annonce x » écartée.")).toBeOnTheScreen();
+      await waitFor(() => expect(screen.getByText("1 à traiter · 1 traitée")).toBeOnTheScreen());
+
+      await user.press(within(screen.getByLabelText("Annonce y")).getByRole("button", { name: "Plus tard : Annonce y" }));
+      expect(writes.at(-1)).toEqual({ path: "/api/offer-box/y/later", method: "POST", body: undefined });
+      expect(await screen.findByText(/« Annonce y » revient lundi/)).toBeOnTheScreen();
+    });
   });
 
   it("says when nothing has arrived yet", async () => {

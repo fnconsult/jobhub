@@ -1,7 +1,7 @@
 "use client";
 
-import { importanceTier, offerBoxFilterOf, offerBoxSourceOf, offerBoxView, postingAge, type OfferBoxDay, type OfferBoxFilter } from "@jobhub/shared";
-import { DISMISSAL_REASONS, type DismissalReason, type OfferBoxEntryRead, type OfferBoxResponse } from "@jobhub/shared/reads";
+import { entryTitle, importanceTier, isToCapture, offerBoxFilterOf, offerBoxSourceOf, offerBoxView, postingAge, type OfferBoxDay, type OfferBoxFilter, type OfferBoxItem } from "@jobhub/shared";
+import { DISMISSAL_REASONS, type DismissalReason, type OfferBoxEntryRead, type OfferBoxResponse, type OfferBoxToCaptureRead } from "@jobhub/shared/reads";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
@@ -10,6 +10,7 @@ import { Icons } from "@/components/icons";
 import { compactTopBarPlaceOf, narrowScreen, useTopBarPrimary } from "@/components/top-bar";
 import { buttonClass } from "@/design/button-class";
 import { EmptyState } from "@/design/EmptyState";
+import { ExternalLink } from "@/components/ExternalLink";
 import { useHydrated } from "@/design/hydrated";
 import { Pill } from "@/design/Pill";
 import { ToastProvider, useToast, type ToastMessage } from "@/design/Toast";
@@ -29,7 +30,9 @@ import "./OfferBox.css";
  * écarter (n) » (#817): those the source chip shows, without a reason, a toast with « Annuler ». Then, folded, « Plus
  * tard » (each « revient lundi n », still counted), « Expirées sans décision » (out of the count, « Écarter » only) and
  * « Écartées », each with « Revenir sur ce choix »; then « Recherches par Profil » and « Reçues par email », which open
- * in the Work Pane. Laid out by `offerBoxView`, as the app does.
+ * in the Work Pane. Laid out by `offerBoxView`, as the app does. An « À capturer » entry (ADR-0124) says so, with its
+ * link's title, the sender's domain and day, no Match Score, in « Peu adaptées »; « Ouvrir pour capturer » opens its link
+ * through the Exit Page, to use Capture there, with « Écarter » and « Plus tard » as any entry.
  *
  * On a phone (#898) the header leaves the page for the filter icon of the compact Top Bar (OfferBoxTopBarTitle), which
  * opens it as a panel under the bar, wherever the column is scrolled, over a scrim that dims the entries and closes it
@@ -281,7 +284,7 @@ function OfferBoxPage({ box }: { box: OfferBoxResponse }) {
           </p>
         ) : null}
 
-        {box.entries.length === 0 ? (
+        {box.entries.length === 0 && box.toCapture.length === 0 ? (
           <EmptyState headingLevel={3} title={t("offerBox.empty")}>{t("offerBox.emptyText")}</EmptyState>
         ) : (
           <>
@@ -391,7 +394,7 @@ function FoundOffersList({ box, rest }: { box: OfferBoxResponse; rest?: ReactNod
 }
 
 /** « Plus tard », « Expirées sans décision » or « Écartées »: folded at the foot of the box, absent when empty. */
-function FoldedEntries({ className, summary, hint, entries, today }: { className: string; summary: string; hint: string; entries: OfferBoxEntryRead[]; today: string }) {
+function FoldedEntries({ className, summary, hint, entries, today }: { className: string; summary: string; hint: string; entries: OfferBoxItem[]; today: string }) {
   if (entries.length === 0) return null;
   return (
     <details className={`offer-box-followed ${className}`}>
@@ -478,8 +481,71 @@ function OfferBoxDaySection({
 /** A day as the Offer box writes it, in French time: « 9 nov. ». */
 const parisDate = (instant: string, language: string) => new Intl.DateTimeFormat(language, { day: "numeric", month: "short", timeZone: "Europe/Paris" }).format(new Date(instant));
 
-/** One Offer box entry. */
-function OfferBoxLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; today: string; showDay: boolean }) {
+/** One Offer box entry: a Job Offer's, or an « À capturer » link's (ToCaptureLine). */
+function OfferBoxLine({ entry, today, showDay }: { entry: OfferBoxItem; today: string; showDay: boolean }) {
+  return isToCapture(entry) ? <ToCaptureLine entry={entry} showDay={showDay} /> : <JobOfferLine entry={entry} today={today} showDay={showDay} />;
+}
+
+/** Where an entry stands, as its title's pill says: « Suivie », « Plus tard · revient lundi n », « Écartée » and its reason. */
+function StatePill({ entry }: { entry: OfferBoxItem }) {
+  const { t, i18n } = useTranslation();
+  if (entry.state === "followed") return <Pill tone="success">{t("offerBox.followed")}</Pill>;
+  if (entry.state === "later" && entry.laterUntil) return <Pill tone="accent">{t("offerBox.laterUntil", { date: parisDate(entry.laterUntil, i18n.language) })}</Pill>;
+  if (entry.state === "dismissed") {
+    return <Pill>{entry.dismissalReason ? t("offerBox.dismissedWithReason", { reason: t(`offerBox.dismissalReasons.${entry.dismissalReason}`) }) : t("offerBox.dismissed")}</Pill>;
+  }
+  return null;
+}
+
+/**
+ * An « À capturer » entry (ADR-0124): « À capturer », its link's title, the sender's domain and the day its email was
+ * read, no Match Score (« n.c. »), « Email » and « Non classée »; « Ouvrir pour capturer » (the Exit Page, a new tab: the
+ * extension's Capture is used there), « Écarter » and « Plus tard » while undecided, « Revenir sur ce choix » once écartée.
+ */
+function ToCaptureLine({ entry, showDay }: { entry: OfferBoxToCaptureRead; showDay: boolean }) {
+  const { t, i18n } = useTranslation();
+  const titleId = useId();
+  const receivedOn = parisDate(`${entry.arrivalDay}T12:00:00Z`, i18n.language);
+  return (
+    <li className="offer-box-entry offer-box-entry--to-capture" data-tier="less_suited" data-state={entry.state} aria-label={entry.title}>
+      <span className="offer-box-score" aria-label={t("offerBox.noScore")} role="img">
+        —<small aria-hidden>{t("offerBox.notComputable")}</small>
+      </span>
+      <p className="offer-box-title" id={titleId}>
+        <span>{entry.title}</span>
+        <Pill tone="warn">{t("offerBox.toCapture")}</Pill>
+        <StatePill entry={entry} />
+      </p>
+      <p className="offer-box-facts">{t("offerBox.toCaptureFrom", { domain: entry.senderDomain, date: receivedOn })}</p>
+      <p className="offer-box-tags">
+        {showDay ? <span className="offer-box-arrived">{t("offerBox.arrivedOn", { date: receivedOn })}</span> : null}
+        {entry.sources.map(({ source }) => (
+          <span key={source} className="offer-box-source">
+            {t(`offerBox.sources.${source}`)}
+          </span>
+        ))}
+        <span className="offer-box-profile">{t("offerBox.unsorted")}</span>
+      </p>
+      {entry.state !== "dismissed" ? <p className="offer-box-nothing">{t("offerBox.toCaptureHint")}</p> : null}
+      <div className="offer-box-actions">
+        {entry.state === "dismissed" ? (
+          <ReconsiderButton entry={entry} />
+        ) : (
+          <>
+            <ExternalLink className={buttonClass({ variant: "primary", size: "sm" })} href={entry.link} aria-describedby={titleId}>
+              {t("offerBox.openToCapture")}
+            </ExternalLink>
+            <DismissButton entry={entry} describedBy={titleId} />
+            {entry.state === "to_handle" ? <LaterButton entry={entry} /> : null}
+          </>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** One Job Offer's entry. */
+function JobOfferLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; today: string; showDay: boolean }) {
   const { t, i18n } = useTranslation();
   const { jobOffer } = entry;
   const tier = importanceTier(entry.matchScore);
@@ -497,11 +563,7 @@ function OfferBoxLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; tod
       </span>
       <p className="offer-box-title" id={titleId}>
         <Link href={offerHref(jobOffer.id)}>{jobOffer.title}</Link>
-        {entry.state === "followed" ? <Pill tone="success">{t("offerBox.followed")}</Pill> : null}
-        {entry.state === "later" && entry.laterUntil ? <Pill tone="accent">{t("offerBox.laterUntil", { date: parisDate(entry.laterUntil, i18n.language) })}</Pill> : null}
-        {entry.state === "dismissed" ? (
-          <Pill>{entry.dismissalReason ? t("offerBox.dismissedWithReason", { reason: t(`offerBox.dismissalReasons.${entry.dismissalReason}`) }) : t("offerBox.dismissed")}</Pill>
-        ) : null}
+        <StatePill entry={entry} />
       </p>
       {facts.length > 0 ? <p className="offer-box-facts">{facts.join(" · ")}</p> : null}
       <p className="offer-box-tags">
@@ -593,7 +655,7 @@ async function decide(entryId: string, method: "POST" | "DELETE", reason?: Dismi
  * Top Bar's filter icon, the header behind it). An « Annuler »
  * that fails is said above the entries.
  */
-function DismissButton({ entry, describedBy }: { entry: OfferBoxEntryRead; describedBy: string }) {
+function DismissButton({ entry, describedBy }: { entry: OfferBoxItem; describedBy: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const toast = useToast();
@@ -603,7 +665,7 @@ function DismissButton({ entry, describedBy }: { entry: OfferBoxEntryRead; descr
   const [open, setOpen] = useState(false);
   const [working, setWorking] = useState(false);
   const [failed, setFailed] = useState(false);
-  const title = entry.jobOffer.title;
+  const title = entryTitle(entry);
 
   async function dismiss(reason: DismissalReason | null) {
     setWorking(true);
@@ -668,7 +730,7 @@ function DismissButton({ entry, describedBy }: { entry: OfferBoxEntryRead; descr
 }
 
 /** « Revenir sur ce choix »: the entry écartée is à traiter again, and the page refreshes. */
-function ReconsiderButton({ entry }: { entry: OfferBoxEntryRead }) {
+function ReconsiderButton({ entry }: { entry: OfferBoxItem }) {
   const { t } = useTranslation();
   const router = useRouter();
   const hydrated = useHydrated();
@@ -692,7 +754,7 @@ function ReconsiderButton({ entry }: { entry: OfferBoxEntryRead }) {
         className={buttonClass({ size: "sm" })}
         type="button"
         disabled={!hydrated || working}
-        aria-label={t("offerBox.reconsiderLabel", { title: entry.jobOffer.title })}
+        aria-label={t("offerBox.reconsiderLabel", { title: entryTitle(entry) })}
         onClick={() => void reconsider()}
       >
         {t("offerBox.reconsider")}
@@ -719,7 +781,7 @@ async function send(path: string, method: "POST" | "DELETE", body?: unknown): Pr
  * refreshes (the entry into « Plus tard », still counted) and a toast says when it comes back, with « Annuler », which
  * takes the keyboard focus since this line's buttons go.
  */
-function LaterButton({ entry }: { entry: OfferBoxEntryRead }) {
+function LaterButton({ entry }: { entry: OfferBoxItem }) {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const toast = useToast();
@@ -741,7 +803,7 @@ function LaterButton({ entry }: { entry: OfferBoxEntryRead }) {
       return;
     }
     toast({
-      message: t("offerBox.laterToast", { title: entry.jobOffer.title, date: parisDate(laterUntil, i18n.language) }),
+      message: t("offerBox.laterToast", { title: entryTitle(entry), date: parisDate(laterUntil, i18n.language) }),
       action: {
         label: t("offerBox.undo"),
         focus: true,
@@ -762,7 +824,7 @@ function LaterButton({ entry }: { entry: OfferBoxEntryRead }) {
         className={buttonClass({ variant: "quiet", size: "sm" })}
         type="button"
         disabled={!hydrated || working}
-        aria-label={t("offerBox.laterLabel", { title: entry.jobOffer.title })}
+        aria-label={t("offerBox.laterLabel", { title: entryTitle(entry) })}
         onClick={() => void later()}
       >
         {t("offerBox.later")}
@@ -780,7 +842,7 @@ function LaterButton({ entry }: { entry: OfferBoxEntryRead }) {
  * « Tout écarter (n) » on a tier of « Précédemment » (#817): the entries it shows, within the source chip, écartées
  * without a reason. Then the page refreshes and a toast says how many, with « Annuler », which puts back exactly those.
  */
-function DismissAllButton({ entries, tierName }: { entries: OfferBoxEntryRead[]; tierName: string }) {
+function DismissAllButton({ entries, tierName }: { entries: OfferBoxItem[]; tierName: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const toast = useToast();

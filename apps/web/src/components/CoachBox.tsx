@@ -64,22 +64,39 @@ export function CoachBadge({ open, onOpenChange, children }: { open: boolean; on
   );
 }
 
-/** « Envoyer au coach », its icon alone while the Candidate writes (#933). */
-export function SendButton({ disabled }: { disabled?: boolean }) {
+/**
+ * An AI badge that opens nothing (the Back Office Assistant's « Assistant IA »): `label` for screen readers, and in words
+ * on a wide column while the box is empty; « IA » to the eye once shrunk (#1249), still saying an AI answers.
+ */
+export function AiBadge({ label }: { label: string }) {
+  const { t } = useTranslation();
+  const dwell = useDwellReveal();
+  return (
+    <span className="ds-pill coach-panel-badge" data-tone="accent" {...dwell}>
+      <span className="composer-label">{label}</span>
+      <span className="composer-short" aria-hidden="true">
+        {t("coachPanel.badgeShort")}
+      </span>
+    </span>
+  );
+}
+
+/** Send, « Envoyer au coach » unless the page names it otherwise: its icon alone while shrunk (#933, #1249). */
+export function SendButton({ disabled, label }: { disabled?: boolean; label?: string }) {
   const { t } = useTranslation();
   const dwell = useDwellReveal();
   return (
     <button key="send" className={`${buttonClass({ variant: "primary" })} composer-send`} type="submit" disabled={disabled} {...dwell}>
       <Icons.enter />
-      <span className="composer-label">{t("coachPanel.send")}</span>
+      <span className="composer-label">{label ?? t("coachPanel.send")}</span>
     </button>
   );
 }
 
 /**
  * The message box: `textarea` with the badge and the send action inside it; a click anywhere in the box writes in it.
- * One line to start with, the badge and Send on its row where the column has room (#933), in words while it is empty,
- * their icons while the Candidate `writing`; it grows with the text.
+ * One line to start with, the badge and Send always on its row, at its right (#933, #1249): on a wide column in words
+ * while it is empty, their icons while the Candidate is `writing`; on a narrow one their icons always. It grows with the text.
  */
 export function CoachComposer({
   inputRef,

@@ -452,6 +452,7 @@ describe.skipIf(!connectionString)("The Candidate's reads over HTTP, the Jobbbox
             title: "DAF H/F",
             link: "https://www.linkedin.com/jobs/view/4242/",
             senderDomain: "linkedin.com",
+            employer: null,
             firstArrivalAt: NOW.toISOString(),
             arrivalDay: "2026-11-04",
             sources: [{ source: "email", at: NOW.toISOString() }],
@@ -465,6 +466,18 @@ describe.skipIf(!connectionString)("The Candidate's reads over HTTP, the Jobbbox
       expect(overHttp(offersToHandleResponseSchema, await reads.offersToHandle(marie))).toEqual({ toHandle: 1 });
       // It has no Job Offer to open in the Work Pane.
       expect(await reads.offerBoxOffer(marie, box.toCapture[0]!.id)).toBeNull();
+    });
+
+    it("gives an « À capturer » entry's company as its email named it, `employer` (#1257): added only, none before", async () => {
+      await recordToCapture(database, { candidateId: marie, senderDomain: "linkedin.com", at: NOW, links: [{ title: "Engagement Director", link: "https://www.linkedin.com/jobs/view/4343/", employer: "Exemple Conseil" }] });
+
+      const box = overHttp(offerBoxResponseSchema, await reads.offerBox(marie));
+
+      expect(box.toCapture.map((entry) => [entry.title, entry.employer])).toEqual([["Engagement Director", "Exemple Conseil"]]);
+      // A web app built before sends none: an app reads it as no company named.
+      const { employer: _sent, ...before } = box.toCapture[0]!;
+      void _sent;
+      expect(offerBoxResponseSchema.parse({ ...box, toCapture: [before] }).toCapture[0]!.employer).toBeNull();
     });
 
     it("gives one entry's Job Offer as its Work Pane shows it in the app: its text and why its Match Score, against the Profile « Suivre » saves it with (#692)", async () => {

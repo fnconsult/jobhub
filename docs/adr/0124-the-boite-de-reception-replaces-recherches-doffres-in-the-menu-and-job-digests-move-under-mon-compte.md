@@ -17,7 +17,7 @@ The product owner asked to see the relevant Job Offers from Email intake in the 
 
 ## What is kept
 
-An « À capturer » entry keeps what « À capturer » already showed from the Received offer email: the link, its title, the sender's domain and the day it was received, plus the entry's own state (decision and when, Dismissal reason, « Plus tard » date). Tied to the Candidate, in their Data export, deleted with their account and 12 months after it was received. Never shown to Administrators. The privacy register's Offer box line says so; no new processing, recipient or Tool.
+An « À capturer » entry keeps what « À capturer » already showed from the Received offer email: the link, its title, the company the email names for that offer (its employer, else who publishes it; kept as the email gave it, never looked up afterwards; entries from before #1257 have none, emails not being read again), the sender's domain and the day it was received, plus the entry's own state (decision and when, Dismissal reason, « Plus tard » date). Tied to the Candidate, in their Data export, deleted with their account and 12 months after it was received. Never shown to Administrators. The privacy register's Offer box line says so; no new processing, recipient or Tool.
 
 ## Considered Options
 

@@ -13,13 +13,13 @@ Two earlier conclusions stand in the way, and this ADR answers both:
 
 1. **One component, `EntityLogo`.** It lives in the web Design System (`apps/web/src/design/EntityLogo.tsx`) and has its twin in the app (`apps/mobile/src/ui/EntityLogo.tsx`).
    - It always stands beside the entity's name, never alone. It is therefore decorative: `alt=""` on the web, `accessible={false}` in the app. The name in text carries the meaning (ADR-0009).
-   - It takes the entity (`{ kind, key, name }`) and a size: `xs` 1rem, `sm` 1.25rem, `md` 1.5rem, `lg` 2rem or `xl` 2.5rem. The sizes are in rem, so they follow the Text Size.
+   - It takes the entity's name, its Official domain (or none) and a size: `xs` 1rem, `sm` 1.25rem, `md` 1.5rem, `lg` 2rem or `xl` 2.5rem. The sizes are in rem, so they follow the Text Size.
    - The logo sits on a fixed light tile with rounded corners and a hairline border, in both themes, because most logos are drawn for a white background.
    - With no logo, the tile shows a **monogram**: one or two initials of the name, in Inter, on a colour drawn from a set of Design System tokens by a hash of the key. The text keeps at least 4.5:1 against its colour, in light and dark. The token audit checks the set.
    - `width` and `height` are set (no layout shift), with `loading="lazy"` and `decoding="async"`. A failed load falls back to the monogram.
    - It replaces the existing initials: the Application card's `.fiche-object-mark` and the square on the app's Application Fiche.
 2. **Jobbbox serves every logo.** Neither the Candidate's browser, the app nor the extension ever reaches a third party for one.
-   - The address is `/logos/e/<kind>/<key>.png?s=64|128`, on Jobbbox's own origin. It is in the paths already open during the second sign-in step (`/logos/`).
+   - The address is `/logos/d/<domain>.png?s=64|128`, on Jobbbox's own origin. The APIs give the web, the app and the extension each entity's Official domain beside its name; the address is built from it. It is in the paths already open during the second sign-in step (`/logos/`).
    - It answers only from the logo store and never fetches on request. A logo not yet stored is a 404, and the component shows the monogram. A request therefore never makes Jobbbox call a site, so it cannot be used to probe one and reveals nothing by its timing.
    - Its `Cache-Control` lasts 7 days, with an `ETag`. A logo weighs 1 to 6 KB.
 3. **The logo store.** The table is `entity_logo(domain PRIMARY KEY, status, png_64, png_128, source_url, fetched_at, failed_at)`. A logo belongs to a **domain**, never to a Candidate. It is not personal data and is in no Data export.
@@ -44,7 +44,7 @@ Two earlier conclusions stand in the way, and this ADR answers both:
 7. **No third-party logo file is committed.** The repository is public. Every logo is fetched at run time from the entity's own site and kept in the database. France Travail's file, committed under its written permission, is the only exception, and `docs/legal/entity-logos.md` records the provenance of each Tool's `logoOnCandidateSurfaces`.
 8. **Out of scope** (Q5, default recommended):
    - **Emails**: an image loaded from Jobbbox in an email reveals that it was opened, which is a tracker. Emails keep names in text.
-   - **The employers of the Candidate's own Master CV**: they are the Candidate's data. Fetching their logos would make Jobbbox call sites because of what a Candidate wrote. They keep their monogram (`EntityLogo` with no key).
+   - **The employers of the Candidate's own Master CV**: they are the Candidate's data. Fetching their logos would make Jobbbox call sites because of what a Candidate wrote. They keep their monogram (`EntityLogo` with no domain).
    - **The Recipient list** (ADR-0064).
 9. **Order of delivery** (Q4, default recommended):
    1. the component and the logo store;

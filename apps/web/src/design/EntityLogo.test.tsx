@@ -62,6 +62,44 @@ describe("EntityLogo (ADR-0126)", () => {
     expect(container.querySelector("img")!.getAttribute("src")).toBe("/logos/d/acme.example.png?s=64");
   });
 
+  describe("with a fallback in place of the Monogram (a Provenance site's 🌐, #1269)", () => {
+    const globe = <span className="globe">🌐</span>;
+
+    it("shows only the fallback with no domain", () => {
+      const { container } = render(<EntityLogo name="apec.fr" size="xs" fallback={globe} />);
+      expect(container.querySelector("img")).toBeNull();
+      expect(container.querySelector(".globe")).not.toBeNull();
+      expect(container.querySelector("[data-monogram]")).toBeNull();
+    });
+
+    it("shows the fallback while the logo loads, and the logo alone once it has", () => {
+      const { container } = render(<EntityLogo name="apec.fr" domain="apec.fr" size="xs" fallback={globe} />);
+      const img = container.querySelector("img")!;
+      expect(img.getAttribute("src")).toBe("/logos/d/apec.fr.png?s=64");
+      expect(container.querySelector(".globe")).not.toBeNull();
+      expect(tile(container).dataset.loading).toBe("true");
+      fireEvent.load(img);
+      expect(container.querySelector(".globe")).toBeNull();
+      expect(tile(container).hasAttribute("data-loading")).toBe(false);
+    });
+
+    it("keeps the fallback, never a Monogram, when no logo is stored (a 404)", () => {
+      const { container } = render(<EntityLogo name="apec.fr" domain="apec.fr" size="xs" fallback={globe} />);
+      fireEvent.error(container.querySelector("img")!);
+      expect(container.querySelector("img")).toBeNull();
+      expect(container.querySelector(".globe")).not.toBeNull();
+      expect(container.querySelector("[data-monogram]")).toBeNull();
+    });
+
+    it("shows the logo that loaded before the page came to life", () => {
+      vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+      vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(64);
+      const { container } = render(<EntityLogo name="apec.fr" domain="apec.fr" size="xs" fallback={globe} />);
+      expect(container.querySelector("img")).not.toBeNull();
+      expect(container.querySelector(".globe")).toBeNull();
+    });
+  });
+
   it("comes in five sizes, in rem so it follows the Text Size: 1, 1.25, 1.5, 2 and 2.5", () => {
     const css = readFileSync("apps/web/src/design/EntityLogo.css", "utf8");
     const sizes: Record<EntityLogoSize, string> = { xs: "1rem", sm: "1.25rem", md: "1.5rem", lg: "2rem", xl: "2.5rem" };

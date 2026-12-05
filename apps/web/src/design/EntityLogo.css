@@ -42,6 +42,15 @@
     --entity-logo-size: 2.5rem;
   }
 
+  /* A logo with a fallback, until it has loaded: laid out, so a lazy one loads, but unseen and taking no room. */
+  .ds-entity-logo[data-loading] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
   .ds-entity-logo__image {
     display: block;
     width: 100%;

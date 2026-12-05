@@ -1,3 +1,4 @@
+import { PROVENANCE_GLYPHS } from "@jobhub/shared";
 import type { ReactNode } from "react";
 import { EntityLogo, type EntityLogoSize } from "@/design/EntityLogo";
 import { logoDomain } from "@/entity-logos/domain";
@@ -10,7 +11,7 @@ import "./SiteName.css";
  *
  *   <SiteName site="https://www.indeed.fr/viewjob?jk=1">Indeed</SiteName>       // Indeed's logo, « Indeed »
  *   <SiteName site="alertes.apec.fr" />                                        // its logo, « alertes.apec.fr »
- *   <SiteName site={domain} fallback={<span aria-hidden="true">🌐</span>} />
+ *   <SiteName site={domain} fallback={<SiteGlyph />} />                         // a Provenance site: its logo, else 🌐
  *
  * `site` is a host or an address; `name`, the site's name its Monogram is drawn from (« Indeed » in « Source : Indeed »);
  * what shows beside the logo is `children`, else `name`, else the site's domain.
@@ -34,6 +35,15 @@ export function SiteName({
     <span className="site-name">
       <EntityLogo name={named} domain={domain} size={size} fallback={fallback} />
       {children ?? named}
+    </span>
+  );
+}
+
+/** A Provenance site's glyph, 🌐, where it has no logo (#1269): never a Monogram, which would name a site by guess. */
+export function SiteGlyph() {
+  return (
+    <span className="site-glyph" aria-hidden="true">
+      {PROVENANCE_GLYPHS.site}
     </span>
   );
 }

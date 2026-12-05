@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { rulesProvenance, type Provenance, type ReplyCost } from "@jobhub/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -113,6 +113,33 @@ describe("the history of Activity (#808)", () => {
     const site = within(detail).getByRole("button", { name: /welcometothejungle\.com/ });
     await user.click(site);
     expect(within(detail).getByRole("link", { name: /welcometothejungle\.com\/offre/ }).getAttribute("href")).toContain(encodeURIComponent("https://www.welcometothejungle.com/offre"));
+  });
+
+  it("shows a site's logo in place of its 🌐 once loaded; with none kept, the 🌐 stays, never a Monogram (#1269)", async () => {
+    const user = userEvent.setup();
+    const history = show();
+    const row = within(history).getAllByRole("button")[2]!;
+    await user.click(row);
+    const detail = document.getElementById(row.getAttribute("aria-controls")!)!;
+    const site = within(detail).getByRole("button", { name: /welcometothejungle\.com/ });
+    expect(site.querySelector("img")!.getAttribute("src")).toBe("/logos/d/welcometothejungle.com.png?s=64");
+    expect(site.querySelector(".ai-activity-glyph")!.textContent).toBe("🌐");
+    fireEvent.load(site.querySelector("img")!);
+    expect(site.querySelector(".ai-activity-glyph")).toBeNull();
+    expect(site.textContent).toBe("welcometothejungle.com");
+  });
+
+  it("keeps the 🌐 of a site whose logo is not kept (a 404)", async () => {
+    const user = userEvent.setup();
+    const history = show();
+    const row = within(history).getAllByRole("button")[2]!;
+    await user.click(row);
+    const detail = document.getElementById(row.getAttribute("aria-controls")!)!;
+    const site = within(detail).getByRole("button", { name: /welcometothejungle\.com/ });
+    fireEvent.error(site.querySelector("img")!);
+    expect(site.querySelector("img")).toBeNull();
+    expect(site.querySelector("[data-monogram]")).toBeNull();
+    expect(site.textContent).toBe("🌐welcometothejungle.com");
   });
 
   it("unfolds the entry « Dans l'activité » asks for, each time it is asked", () => {

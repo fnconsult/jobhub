@@ -78,7 +78,7 @@ The `entity_logo` table (ADR-0126, ADR-0127): per **logo domain** (lower case, n
 _Avoid_: Logo cache, favicon store
 
 **Official domain**:
-The domain an Entity Logo is read from: for a company, from its shared Company Dossier's website, its own Careers site or a job board feed's company URL, in that order, or set by an Administrator, never guessed from its name; for a site, the domain it is named by (`www.` removed; a shared sending platform has none); for a Tool, `officialDomain` in the catalogue (none for the State's services).
+The domain an Entity Logo is read from: for a company, from its shared Company Dossier's website, its own Careers site or a job board feed's company URL, in that order, or set by an Administrator, never guessed from its name (ADR-0128, #1263). A company keeps one domain and the `domain_source` it came from, `admin` > `dossier` > `careers_site` > `feed`: a source replaces a domain from a less reliable source or from itself, never from a more reliable one, and a Careers site on a job board or ATS platform gives none; a SIREN merge keeps the more reliable of the two. A Job Offer keeps the feed's own in `job_offer.employer_domain`, and reads show `employerDomain`: the company its Application is linked to, else the company with its name key, else the feed's, else none; for a site, the domain it is named by (`www.` removed; a shared sending platform has none); for a Tool, `officialDomain` in the catalogue (none for the State's services).
 _Avoid_: Website (alone), company URL
 
 **Visitor**:

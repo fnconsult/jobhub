@@ -25,6 +25,7 @@ import { routes } from "../routes";
 import { MAX_DOCUMENT_VERSIONS, VERSIONED_DOCUMENTS, type VersionedDocument } from "../tailored-documents/kinds";
 import type { TailoredDocumentVersion, TailoredDocumentVersions } from "../tailored-documents/versions";
 import { defineCoachAction, type ApplyProposalResult, type CoachAction, type CoachActionCall, type CoachActionResult, type ProposedChange } from "./index";
+import { offerName, offerTarget } from "./offer-target";
 
 export const DOCUMENT_VERSION_ACTIONS = {
   read: "read_document_versions",
@@ -76,7 +77,7 @@ const NONE: Record<VersionedDocument, string> = {
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-const nameOf = (application: Application) => [application.jobOffer.title, application.jobOffer.employer].filter(Boolean).join(" · ");
+const nameOf = (application: Application) => offerName(application.jobOffer);
 
 /** A Tailored CV's content as plain text, without the identity block: what a card shows before → after, and what is read. */
 function cvText(cv: CvContent): string {
@@ -185,7 +186,7 @@ export function documentVersionCoachActions(sources: DocumentVersionActionSource
       const { t } = createI18n(call.language);
       const page = routes.applicationResult(application.id, document);
       const change: ProposedChange = {
-        target: { kind: "application", id: application.id, name: nameOf(application), href: page },
+        target: offerTarget("application", application.id, application.jobOffer, page),
         what: t(`coachProposals.fields.restoreVersion.${document}`, { version }),
         before: textOf(current),
         after: textOf(asked),

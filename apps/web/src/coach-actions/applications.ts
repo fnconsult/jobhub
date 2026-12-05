@@ -30,6 +30,7 @@ import { readOrigin, type Origin } from "../origin";
 import type { Profiles } from "../profiles";
 import { routes } from "../routes";
 import { defineCoachAction, type ApplyProposalResult, type CoachAction, type CoachActionCall, type CoachActionResult, type ProposalCall, type ProposedChange } from "./index";
+import { offerTarget } from "./offer-target";
 
 /** The domain modules the Candidatures Coach Actions go through, each scoped to the Candidate. */
 export interface ApplicationActionSources {
@@ -59,7 +60,6 @@ const told = (message: string, more: { applicationId?: string; href?: string } =
   ...(more.href ? { pages: [more.href] } : {}),
 });
 
-const offerName = (jobOffer: { title: string; employer?: string | null }) => [jobOffer.title, jobOffer.employer].filter(Boolean).join(" · ");
 
 /** A change the domain module refused, as « Appliquer » reports it. */
 const refused = (changed: Exclude<ApplicationChangeResult, { ok: true }>): Exclude<ApplyProposalResult, { ok: true }> =>
@@ -122,7 +122,7 @@ export function applicationCoachActions(sources: ApplicationActionSources): Coac
       const { t } = createI18n(call.language);
       const href = routes.jobOffer(jobOffer.id);
       const change: ProposedChange = {
-        target: { kind: "job_offer", id: jobOffer.id, name: offerName(jobOffer), href },
+        target: offerTarget("job_offer", jobOffer.id, jobOffer, href),
         what: t("coachProposals.fields.application"),
         before: t("coachProposals.values.notSaved"),
         after: t("coachProposals.values.saved", { status: t("applicationStatuses.to_apply"), profile: profile.name }),
@@ -171,7 +171,7 @@ export function applicationCoachActions(sources: ApplicationActionSources): Coac
       if (state.status === args.status) return told(`La candidature est déjà au statut « ${label(state.status)} » : rien à proposer.`, { applicationId: found.id, href });
       const what = t("coachProposals.fields.applicationStatus");
       const change: ProposedChange = {
-        target: { kind: "application", id: found.id, name: offerName(found.jobOffer), href },
+        target: offerTarget("application", found.id, found.jobOffer, href),
         what,
         before: label(state.status),
         after: label(args.status),
@@ -219,7 +219,7 @@ export function applicationCoachActions(sources: ApplicationActionSources): Coac
       const { t } = createI18n(call.language);
       const field = await profileField(candidateId, t("coachProposals.fields.applicationProfile"));
       const change: ProposedChange = {
-        target: { kind: "application", id: found.id, name: offerName(found.jobOffer), href },
+        target: offerTarget("application", found.id, found.jobOffer, href),
         what: field.label,
         before: found.profile.name,
         after: to.name,
@@ -271,7 +271,7 @@ export function applicationCoachActions(sources: ApplicationActionSources): Coac
       const { t } = createI18n(call.language);
       const sentLabel = (count: number) => (count === 0 ? t("coachProposals.values.noFollowUp") : t("coachProposals.values.followUps", { count }));
       const change: ProposedChange = {
-        target: { kind: "application", id: found.id, name: offerName(found.jobOffer), href },
+        target: offerTarget("application", found.id, found.jobOffer, href),
         what: t("coachProposals.fields.followUpSent"),
         before: sentLabel(sent.count),
         after: t("coachProposals.values.followedUp", { sent: sentLabel(sent.count + 1), status: t("applicationStatuses.followed_up") }),
@@ -319,7 +319,7 @@ export function applicationCoachActions(sources: ApplicationActionSources): Coac
       const { t } = createI18n(call.language);
       const what = t("coachProposals.fields.applicationTitle");
       const change: ProposedChange = {
-        target: { kind: "application", id: found.id, name: offerName(found.jobOffer), href },
+        target: offerTarget("application", found.id, found.jobOffer, href),
         what,
         before: state.title,
         after: next,

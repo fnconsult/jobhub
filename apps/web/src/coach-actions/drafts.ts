@@ -38,6 +38,7 @@ import {
   type ProposedChange,
   type ProposalField,
 } from "./index";
+import { offerName, offerTarget } from "./offer-target";
 
 export const DRAFT_ACTIONS = {
   read: "read_draft",
@@ -102,7 +103,7 @@ const LANGUAGE_REFUSED: Record<DocumentLanguage, string> = {
   en: "Ce brouillon est rédigé en anglais : propose son nouveau texte entièrement en anglais, objet compris, sans paragraphe dans une autre langue.",
 };
 
-const nameOf = (application: Application) => [application.jobOffer.title, application.jobOffer.employer].filter(Boolean).join(" · ");
+const nameOf = (application: Application) => offerName(application.jobOffer);
 
 /** The page each draft is on: the Follow-up in « Propositions », the Cover Letter and the Outreach Message their Result. */
 const pageOf = (applicationId: string, document: DraftDocument) =>
@@ -258,12 +259,7 @@ export function draftCoachActions(sources: DraftActionSources): CoachAction[] {
       ];
       const page = pageOf(application.id, document);
       const change: ProposedChange = {
-        target: {
-          kind: "application",
-          id: application.id,
-          name: nameOf(application),
-          href: page,
-        },
+        target: offerTarget("application", application.id, application.jobOffer, page),
         what: t(`coachProposals.fields.draft.${document}`),
         before: current.text,
         after: text,

@@ -138,7 +138,11 @@ export const PROPOSAL_TARGET_KINDS = ["profile", "application", "job_offer", "jo
  * under « Texte actuel » (nothing folded when there is none).
  */
 export interface ProposedChange {
-  target: { kind: ProposalTargetKind; id: string; name: string; href: string };
+  /**
+   * The object it changes, named, and the page that shows it. `employer`: an Application's or a Job Offer's employer, with
+   * its Official domain, for its Entity Logo beside the name on the card (ADR-0126, #1265); absent on a card made before.
+   */
+  target: { kind: ProposalTargetKind; id: string; name: string; href: string; employer?: { name: string; domain: string | null } };
   what: string;
   before: string;
   after: string;

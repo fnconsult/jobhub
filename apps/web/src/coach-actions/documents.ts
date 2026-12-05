@@ -28,6 +28,7 @@ import type { ApplicationTailoredCv, TailoredCvs } from "../tailored-cv";
 import type { ApplicationDrafts, TailoredDocuments } from "../tailored-documents";
 import { OUTREACH_CHANNELS, type TailoredDocumentKind } from "../tailored-documents/kinds";
 import { defineCoachAction, type CoachAction, type CoachActionCall, type CoachActionResult, type ProposedChange } from "./index";
+import { offerTarget } from "./offer-target";
 
 /** The domain modules these Coach Actions read, each scoped to the Candidate. */
 export interface DocumentActionSources {
@@ -75,7 +76,6 @@ const outreachSchema = letterSchema.extend({ channel: z.enum(OUTREACH_CHANNELS).
 
 const languageArgument = "language : fr ou en ; omis, la langue des documents de la candidature.";
 
-const nameOf = (application: Application) => [application.jobOffer.title, application.jobOffer.employer].filter(Boolean).join(" · ");
 const longDate = (language: "fr" | "en", date: Date) => new Intl.DateTimeFormat(language === "en" ? "en-GB" : "fr-FR", { dateStyle: "long", timeZone: "Europe/Paris" }).format(date);
 const applicationUrl = (applicationId: string, path: "tailored-cv" | "tailored-documents") => `/api/applications/${encodeURIComponent(applicationId)}/${path}`;
 
@@ -106,7 +106,7 @@ export function documentCoachActions(sources: DocumentActionSources): CoachActio
   /** The card's common part: the Application, the Result it opens, launched in the Candidate's request. */
   const launched = (application: Application, result: ApplicationResult, run: Omit<NonNullable<ProposedChange["runs"]>, "opens">) => {
     const opens = routes.applicationResult(application.id, result);
-    return { target: { kind: "application" as const, id: application.id, name: nameOf(application), href: opens }, value: {}, fields: [], launches: true as const, runs: { ...run, opens } };
+    return { target: offerTarget("application", application.id, application.jobOffer, opens), value: {}, fields: [], launches: true as const, runs: { ...run, opens } };
   };
 
   const tailoredCv = defineCoachAction({

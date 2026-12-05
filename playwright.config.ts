@@ -146,7 +146,7 @@ export default defineConfig({
     { name: "prototype", testMatch: /notion-layout-prototype\.spec\.ts/, use: { ...devices["Desktop Chrome"], locale: "fr-FR" } },
     // The eight emails' HTML (#472): screenshot baselines, light and dark, rendered from their samples with no web app.
     // Run it alone with E2E_NO_WEB_SERVER=1 npx playwright test --project=emails. Its baselines stay per platform, next to the spec.
-    { name: "emails", testMatch: /email-html\.spec\.ts/, snapshotPathTemplate: "{testDir}/{testFilePath}-snapshots/{arg}-{projectName}-{platform}{ext}", use: { ...devices["Desktop Chrome"], viewport: { width: 680, height: 800 }, locale: "fr-FR" } },
+    { name: "emails", testMatch: /(email-html|job-digest-email-logos)\.spec\.ts/, snapshotPathTemplate: "{testDir}/{testFilePath}-snapshots/{arg}-{projectName}-{platform}{ext}", use: { ...devices["Desktop Chrome"], viewport: { width: 680, height: 800 }, locale: "fr-FR" } },
     // The logo's files, the emails' header, the edge's pages (#988), checked with no web app: E2E_NO_WEB_SERVER=1 npx playwright test --project=logo.
     { name: "logo", testMatch: /logo-files\.spec\.ts/, use: { ...devices["Desktop Chrome"], viewport: { width: 680, height: 800 }, locale: "fr-FR" } },
     // The worker's background jobs, run by `tsx src/main.ts` against the web server's database.

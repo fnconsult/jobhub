@@ -742,6 +742,80 @@ describe.skipIf(!connectionString)("Job Digests (needs Postgres: DATABASE_URL)",
       expect(await jobDigests.settings(otherCandidateId, profileId)).toBeNull();
     });
 
+    it("draws each employer's logo left of its offer when one is stored when it is sent, else its Monogram; the text part unchanged (#1276)", async () => {
+      const acme = await strong("DAF H/F");
+      await capture("Responsable financier", { employer: "Cabinet Lumière", location: "Lyon", contractType: "cdi", skills: ["IFRS"] });
+      await capture("Contrôleur de gestion", { employer: "Sans Domaine", location: "Lyon", contractType: "cdi", skills: ["SAP"] });
+      await subscribed();
+      const domains: Record<string, string> = { "Acme Industrie": "acme.fr", "Cabinet Lumière": "lumiere.fr" };
+      const asked: string[][] = [];
+      const withLogos = createJobDigests(database, {
+        profiles,
+        // Each Job Offer's employer's domain, as the reads give it (#1263).
+        jobOffers: { get: async (id, reader) => {
+          const jobOffer = await jobOffers.get(id, reader);
+          return jobOffer && { ...jobOffer, employerDomain: domains[jobOffer.employer ?? ""] ?? null };
+        } },
+        applications,
+        billing,
+        receivedOffers: createReceivedOffers(database),
+        mailer: { send: async (message) => void outbox.push(message) },
+        baseURL: "https://app.jobbbox.fr",
+        now: () => clock.now,
+        logos: { stored: async (asking) => (asked.push([...asking]), new Set(asking.filter((domain) => domain === "acme.fr"))) },
+      });
+
+      await withLogos.deliver(candidateId, profileId, async () => discovered());
+
+      const { text } = outbox[0]!;
+      const html = outbox[0]!.html!;
+      expect(asked).toHaveLength(1);
+      expect([...asked[0]!].sort()).toEqual(["acme.fr", "lumiere.fr"]);
+      const images = [...html.matchAll(/<img\b[^>]*\/logos\/d\/[^>]*>/g)].map(([image]) => image);
+      expect(images).toHaveLength(1);
+      expect(images[0]).toContain('src="https://jobbbox.ai/logos/d/acme.fr.png?s=64"');
+      expect(html.indexOf(images[0]!)).toBeLessThan(html.indexOf(`/offres/${acme}?`));
+      expect(html).toMatch(/class="jb-monogram\d"[^>]*>CL<\/td>/);
+      expect(html).toMatch(/class="jb-monogram\d"[^>]*>SD<\/td>/);
+      expect(html).not.toContain("lumiere.fr");
+      expect(text).not.toContain("/logos/");
+    });
+
+    it("is still sent, with Monograms, when the logo store cannot be read (#1276)", async () => {
+      const failing = createJobDigests(database, {
+        profiles,
+        jobOffers: { get: async (id, reader) => {
+          const jobOffer = await jobOffers.get(id, reader);
+          return jobOffer && { ...jobOffer, employerDomain: "acme.fr" };
+        } },
+        applications,
+        billing,
+        receivedOffers: createReceivedOffers(database),
+        mailer: { send: async (message) => void outbox.push(message) },
+        baseURL: "https://app.jobbbox.fr",
+        now: () => clock.now,
+        logos: { stored: async () => Promise.reject(new Error("down")) },
+      });
+      await strong("DAF H/F");
+      await subscribed();
+
+      await failing.deliver(candidateId, profileId, async () => discovered());
+
+      expect(outbox).toHaveLength(1);
+      expect(outbox[0]!.html).not.toContain("/logos/d/");
+      expect(outbox[0]!.html).toMatch(/class="jb-monogram\d"[^>]*>AI<\/td>/);
+    });
+
+    it("draws no logo, only Monograms, when it cannot tell which are stored (#1276)", async () => {
+      await strong("DAF H/F");
+      await subscribed();
+
+      await jobDigests.deliver(candidateId, profileId, async () => discovered());
+
+      expect(outbox[0]!.html).not.toContain("/logos/d/");
+      expect(outbox[0]!.html).toMatch(/class="jb-monogram\d"[^>]*>AI<\/td>/);
+    });
+
     it("greets the Candidate by their Preferred Name (#921)", async () => {
       await database.query(`UPDATE candidate SET given_name = 'Marie', preferred_name = 'Mimi' WHERE id = $1`, [candidateId]);
       await strong("DAF H/F");

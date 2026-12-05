@@ -15,6 +15,8 @@ import { coachingTimeZones } from "../coaching-time";
  *    workers at once, sends nothing twice, and a Rescheduled item gets one for its new date.
  *    With the same rules, the Candidate's devices get one Push notification for the next day (#699, ADR-0076), under
  *    its own switch in Rappels: the email switched off, it still goes, and the other way round. It opens the Agenda.
+ *    Left of an Interview's title, its employer's Entity Logo when one is stored when the email is sent, else its
+ *    Monogram (ADR-0126, #1276): its domain read as every read of a Job Offer reads it, the logo store asked once.
  *
  * The reminders sent are kept, and deleted with their item and with the account.
  */
@@ -24,6 +26,8 @@ import type { Pool } from "pg";
 import { frenchDateTime, frenchDayStart, INTERVIEW_TIME_ZONE, interviewWallClock } from "../applications";
 import { dayAfter } from "../agenda/calendar";
 import type { Mailer } from "../auth";
+import { employerDomainsOf } from "../company-dossiers/employer-domains";
+import type { EntityLogos } from "../entity-logos";
 import type { PushNotifier } from "../push-notifications";
 import type { AgendaItemTable } from "../reschedules";
 import { routes } from "../routes";
@@ -45,6 +49,11 @@ export interface AppointmentRemindersDeps {
    * Candidate's time zone (ADR-0096). Off, or none: French time, as before the Human Coach epic.
    */
   coachSpaceV2?: () => boolean;
+  /**
+   * The logo store (ADR-0126, #1276): which employers' logos are stored when the email is sent, drawn left of their
+   * Interviews; the others show their Monogram. Without it, Monograms only.
+   */
+  logos?: Pick<EntityLogos, "stored">;
 }
 
 export interface AppointmentReminders {
@@ -61,8 +70,11 @@ export interface AppointmentReminders {
   sendDue(): Promise<{ emails: number; items: number; failed: number; notified: number }>;
 }
 
-/** One Agenda Item, as a reminder lists it, and whether its Candidate gets the email (Appointment Reminders on). */
-type ReminderItem = { id: string; candidateId: string; emailed: boolean } & ReminderEmailItem;
+/**
+ * One Agenda Item, as a reminder lists it, and whether its Candidate gets the email (Appointment Reminders on); an
+ * Interview with its Job Offer, whose employer's domain gives its Entity Logo.
+ */
+type ReminderItem = { id: string; candidateId: string; emailed: boolean; jobOfferId?: string } & ReminderEmailItem;
 
 /** The day (French time, "2026-10-20") of the latest reminder time at or before `now`, and that time. */
 function latestReminder(now: Date): { day: string; at: Date } {
@@ -88,8 +100,8 @@ export function createAppointmentReminders(database: Pool, deps: AppointmentRemi
     const tomorrow = dayAfter(day);
     const window = [frenchDayStart(tomorrow), frenchDayStart(dayAfter(tomorrow)), reminderAt, at];
     const [interviews, sessions] = await Promise.all([
-      database.query<{ id: string; candidate_id: string; emailed: boolean; scheduled_at: Date; duration_minutes: number | null; note: string; title: string; employer: string | null; format: InterviewFormat | null; place: string }>(
-        `SELECT i.id, a.candidate_id, ${REMINDERS_ON("a.candidate_id")} AS emailed, i.scheduled_at, i.duration_minutes, i.note, COALESCE(a.job_title, o.title) AS title, o.employer, i.format, i.place
+      database.query<{ id: string; candidate_id: string; emailed: boolean; scheduled_at: Date; duration_minutes: number | null; note: string; title: string; job_offer_id: string; employer: string | null; format: InterviewFormat | null; place: string }>(
+        `SELECT i.id, a.candidate_id, ${REMINDERS_ON("a.candidate_id")} AS emailed, i.scheduled_at, i.duration_minutes, i.note, COALESCE(a.job_title, o.title) AS title, o.id AS job_offer_id, o.employer, i.format, i.place
            FROM interview i
            JOIN application a ON a.id = i.application_id
            JOIN job_offer o ON o.id = a.job_offer_id
@@ -116,6 +128,7 @@ export function createAppointmentReminders(database: Pool, deps: AppointmentRemi
         durationMinutes: row.duration_minutes,
         note: row.note || null,
         title: row.title,
+        jobOfferId: row.job_offer_id,
         employer: row.employer,
         format: row.format,
         place: row.place,
@@ -146,6 +159,28 @@ export function createAppointmentReminders(database: Pool, deps: AppointmentRemi
     }
   }
 
+  /**
+   * The Candidate's `items` with each Interview's employer's domain, and whether a logo is stored for it now: only those
+   * are drawn, so none is broken (#1276). A logo is a decoration: when the domains or the store cannot say, Monograms.
+   */
+  async function withEmployerLogos(candidateId: string, items: ReminderItem[]): Promise<ReminderItem[]> {
+    const offers = items.flatMap((item) => (item.table === "interview" && item.jobOfferId && item.employer ? [{ id: item.jobOfferId, employer: item.employer }] : []));
+    if (offers.length === 0) return items;
+    try {
+      const domains = await employerDomainsOf(database, offers, candidateId);
+      const wanted = [...new Set([...domains.values()].filter((domain): domain is string => Boolean(domain)))];
+      const stored = deps.logos && wanted.length > 0 ? await deps.logos.stored(wanted).catch(() => new Set<string>()) : new Set<string>();
+      return items.map((item) => {
+        if (item.table !== "interview" || !item.jobOfferId || !item.employer) return item;
+        const employerDomain = domains.get(item.jobOfferId) ?? null;
+        return { ...item, employerDomain, employerLogo: Boolean(employerDomain && stored.has(employerDomain)) };
+      });
+    } catch (error) {
+      console.warn("[appointment-reminders] the employers' domains could not be read:", error instanceof Error ? error.message : error);
+      return items;
+    }
+  }
+
   /** Emails the Candidate their `items` (all on one day), in their Interface Language. */
   async function email(candidateId: string, items: ReminderItem[]): Promise<void> {
     const { rows } = await database.query<{ email: string; interfaceLanguage: string | null; preferredName: string | null }>(
@@ -158,7 +193,7 @@ export function createAppointmentReminders(database: Pool, deps: AppointmentRemi
     const coachSpaceV2 = deps.coachSpaceV2?.() ?? false;
     const email = appointmentReminderEmail(
       {
-        items,
+        items: await withEmployerLogos(candidateId, items),
         agendaUrl: new URL(routes.agendaList(), deps.baseURL).toString(),
         settingsUrl: new URL(routes.accountReminders, deps.baseURL).toString(),
         preferredName: candidate.preferredName,

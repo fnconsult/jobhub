@@ -25,3 +25,38 @@ describe("the Appointment Reminder's Coaching Session time (« Espace coach v2 �
     expect(appointmentReminderEmail({ items, ...links, coachSpaceV2: true }, "fr").text).toContain("14:30 (Europe/Paris) · Séance de coaching");
   });
 });
+
+describe("the Appointment Reminder's employer logos (ADR-0126, #1276)", () => {
+  const [interview, coachingSession] = items as [Extract<ReminderEmailItem, { table: "interview" }>, ReminderEmailItem];
+  const logoImages = (html: string) => [...html.matchAll(/<img\b[^>]*\/logos\/d\/[^>]*>/g)].map(([image]) => image);
+  const monograms = (html: string) => [...html.matchAll(/class="jb-monogram\d"[^>]*>([^<]*)<\/td>/g)].map(([, initials]) => initials);
+
+  it("draws an Interview's employer's logo left of its card's title when one is stored, at an address naming no recipient", () => {
+    const { html } = appointmentReminderEmail({ items: [{ ...interview, employerDomain: "acme.fr", employerLogo: true }, coachingSession], ...links }, "fr");
+    const [logo, ...others] = logoImages(html);
+    expect(others).toEqual([]);
+    expect(logo).toContain('src="https://jobbbox.ai/logos/d/acme.fr.png?s=64"');
+    expect(html.indexOf(logo!)).toBeLessThan(html.indexOf("Entretien"));
+    expect(monograms(html)).toEqual([]);
+    // The same in another Candidate's reminder.
+    expect(logoImages(appointmentReminderEmail({ items: [{ ...interview, employerDomain: "acme.fr", employerLogo: true }], ...links, preferredName: "Jo" }, "en").html)).toEqual([logo]);
+  });
+
+  it("draws its employer's Monogram, no image, without a domain or without a logo stored", () => {
+    for (const employer of [{}, { employerDomain: "acme.fr", employerLogo: false }, { employerDomain: null, employerLogo: true }]) {
+      const { html } = appointmentReminderEmail({ items: [{ ...interview, ...employer }, coachingSession], ...links }, "fr");
+      expect(logoImages(html)).toEqual([]);
+      expect(monograms(html)).toEqual(["AI"]);
+    }
+  });
+
+  it("draws no tile for an Interview with no employer, nor for a Coaching Session (its Human Coach is no company)", () => {
+    const { html } = appointmentReminderEmail({ items: [{ ...interview, employer: null, employerDomain: "acme.fr", employerLogo: true }, coachingSession], ...links }, "fr");
+    expect(logoImages(html)).toEqual([]);
+    expect(monograms(html)).toEqual([]);
+  });
+
+  it("leaves the text part as it was", () => {
+    expect(appointmentReminderEmail({ items: [{ ...interview, employerDomain: "acme.fr", employerLogo: true }, coachingSession], ...links }, "fr").text).toBe(appointmentReminderEmail({ items, ...links }, "fr").text);
+  });
+});

@@ -18,6 +18,10 @@ describe("mailClientLint", () => {
     expect(mailClientLint(page('<img src="https://x/a.png" alt="">'))).toEqual(['image without alt text: <img src="https://x/a.png" alt="">']);
   });
 
+  it("passes a decorative image: empty alt text, marked presentation, beside the words that name it (#1276)", () => {
+    expect(mailClientLint(page('<img src="https://x/logos/d/acme.fr.png?s=64" alt="" role="presentation"> Acme'))).toEqual([]);
+  });
+
   it("refuses scripts, web fonts and layout mail clients drop", () => {
     expect(mailClientLint(page("<script>1</script>"))).toEqual(["script: <script>"]);
     expect(mailClientLint(page("", "<style>@font-face{font-family:X;src:url(https://x/f.woff2)}</style>"))).toEqual(["web font: @font-face"]);

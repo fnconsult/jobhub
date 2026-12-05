@@ -2,7 +2,7 @@ import { companyDossierResponseSchema } from "@jobhub/shared/reads";
 import { describe, expect, it } from "vitest";
 import { STOPPED } from "../ndjson";
 import { companyDossierOutcome, companyDossierRead } from "./http";
-import type { CompanyDossierState } from "./index";
+import type { CompanyDossier, CompanyDossierState } from "./index";
 
 describe("a Company Dossier build, as its route answers", () => {
   it("answers the state built, the errors, not found or unavailable", () => {
@@ -78,7 +78,7 @@ describe("a Company Dossier, as its GET answers the app (ADR-0076, #691)", () =>
   });
 
   it("answers its company's Official domain beside its name, for its logo (ADR-0126, #1263)", () => {
-    const dossier = { source: "web", reliability: "less_reliable", employer: "Globex", builtAt, sources: [], suggestedContactRoles: [], news: [], newsSearched: true } as const;
+    const dossier: CompanyDossier = { source: "web", reliability: "less_reliable", employer: "Globex", builtAt, sources: [], suggestedContactRoles: [], news: [], newsSearched: true };
     expect(overHttp({ status: "built", dossier, domain: "globex.de" })).toMatchObject({ dossier: { employer: "Globex" }, domain: "globex.de" });
     // A web app built before #1263 answers none.
     const before = { status: "built", dossier: { ...dossier, builtAt: builtAt.toISOString(), country: null, address: null, industry: null, headcount: null, revenue: null, website: null } };

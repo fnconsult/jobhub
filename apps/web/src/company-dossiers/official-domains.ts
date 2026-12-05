@@ -122,6 +122,8 @@ export interface OfficialDomains {
   keep(companyKey: string, url: string, source: DomainSource, within?: Queryable): Promise<string | null>;
   /** The company's Official domain and its source, its merge into its SIREN followed; null when it has none. */
   of(companyKey: string): Promise<{ domain: string; source: DomainSource } | null>;
+  /** Queues the logo of the domain `url` gives when it is no company's (a Job Offer's own, #1263): the domain, or null. */
+  queueLogo(url: string): Promise<string | null>;
 }
 
 export interface OfficialDomainsOptions {
@@ -132,6 +134,8 @@ export interface OfficialDomainsOptions {
 
 export function createOfficialDomains(database: Queryable, options: OfficialDomainsOptions = {}): OfficialDomains {
   const log = options.log ?? ((line) => console.warn(line));
+
+  const queue = (domain: string) => (options.enqueue?.(domain) ?? Promise.resolve()).catch((error: unknown) => log(`[official-domains] logo of ${domain} not queued: ${String(error)}`));
 
   async function canonical(key: string, within: Queryable): Promise<string> {
     const { rows } = await within.query<{ merged_into: string | null }>("SELECT merged_into FROM company WHERE company_key = $1", [key]);
@@ -154,7 +158,13 @@ export function createOfficialDomains(database: Queryable, options: OfficialDoma
         [key, /^siren:(\d{9})$/.exec(key)?.[1] ?? null, domain, source],
       );
       if (!rowCount || kept?.domain === domain) return null;
-      await options.enqueue?.(domain).catch((error: unknown) => log(`[official-domains] logo of ${domain} not queued: ${String(error)}`));
+      await queue(domain);
+      return domain;
+    },
+
+    async queueLogo(url) {
+      const domain = officialDomainIn(url);
+      if (domain) await queue(domain);
       return domain;
     },
 

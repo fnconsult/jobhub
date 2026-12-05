@@ -64,7 +64,7 @@ describe("AI Activity's page loaders (#332)", () => {
       ],
       [{ name: "Claude Opus 5", tokens: 2100, ms: 4200 }],
     ]);
-    expect(elements.map((element) => element.served?.tools)).toEqual([[{ name: "Sites d'emploi", ms: 900 }], [{ name: "Sites d'emploi", ms: 700 }]]);
+    expect(elements.map((element) => element.served?.tools)).toEqual([[{ name: "Sites d'emploi", entity: { name: "Sites d'emploi", domain: null }, ms: 900 }], [{ name: "Sites d'emploi", entity: { name: "Sites d'emploi", domain: null }, ms: 700 }]]);
     expect(elements.map((element) => ({ tokens: element.served?.tokens, ms: element.served?.ms }))).toEqual([
       { tokens: 7800, ms: 9100 },
       { tokens: 2100, ms: 6400 },

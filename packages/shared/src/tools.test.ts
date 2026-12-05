@@ -114,7 +114,7 @@ describe("the Tools", () => {
     expect(toolById("email-intake")?.hostedBy).toBe("hostinger");
   });
 
-  it("say the public facts in French and in English, in plain words, without a model version or a logo (ADR-0064)", () => {
+  it("say the public facts in French and in English, in plain words, without a model version (ADR-0064); the logo is its Official domain's (ADR-0126)", () => {
     const listed = [...(TOOLS as readonly Tool[]).flatMap((tool) => (tool.recipient ? [tool.recipient] : [])), ...HOSTS.map((host) => host.recipient as RecipientFacts)];
     for (const facts of listed) {
       expect(facts.name, facts.name).not.toMatch(/\d/);

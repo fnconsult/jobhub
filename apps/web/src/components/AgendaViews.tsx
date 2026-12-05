@@ -17,6 +17,7 @@ import { CoachingSessionDialog } from "@/components/CoachingSessionDialog";
 import { InterviewFacts, InterviewTimes } from "@/components/InterviewDetails";
 import { RescheduleHistory } from "@/components/RescheduleHistory";
 import { buttonClass } from "@/design/button-class";
+import { EntityName } from "@/design/EntityLogo";
 import { Note } from "@/design/Note";
 import { SegmentedLinks } from "@/design/SegmentedLinks";
 import type { getServerT } from "@/i18n/server";
@@ -555,7 +556,12 @@ function InterviewItem({ item, scope, past, formats, t }: { item: InterviewAgend
             {t(item.cancelledAt ? "agendaChanges.cancelledInterview" : "agenda.interview")}
           </span>
           <span className="agenda-item-title">{item.jobTitle}</span>
-          {item.employer ? <span className="agenda-item-employer">{item.employer}</span> : null}
+          {/* The employer with its Entity Logo before its name (ADR-0126, #1265). */}
+          {item.employer ? (
+            <span className="agenda-item-employer">
+              <EntityName name={item.employer} domain={item.employerDomain} size="sm" />
+            </span>
+          ) : null}
         </span>
       </Link>
       {item.cancelledAt ? <p className="cancelled-on">{t("agendaChanges.cancelledOn", { date: formats.day.format(item.cancelledAt) })}</p> : null}

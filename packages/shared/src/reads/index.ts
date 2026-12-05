@@ -367,6 +367,8 @@ export const interviewAgendaItemSchema = z.object({
   applicationId: z.string(),
   jobTitle: z.string(),
   employer: z.string().nullable(),
+  /** Its employer's Official domain, for its Entity Logo (ADR-0126, #1265); added without a new API Version: none from a web app built before. */
+  employerDomain: z.string().nullable().default(null),
   scheduledAt: instant,
   durationMinutes: z.number().int().positive().nullable(),
   format: z.enum(INTERVIEW_FORMATS).nullable(),

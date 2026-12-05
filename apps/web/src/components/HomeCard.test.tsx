@@ -19,7 +19,7 @@ describe("the web home page's card in its Introduction (#983), as the app's (#97
           kind: "today",
           lines: [
             { kind: "offersToHandle", count: 3 },
-            { kind: "interview", scheduledAt: "2026-11-12T14:00:00.000Z", applicationId: "a-1", jobTitle: "Responsable qualité", employer: "Aéroline" },
+            { kind: "interview", scheduledAt: "2026-11-12T14:00:00.000Z", applicationId: "a-1", jobTitle: "Responsable qualité", employer: "Aéroline", employerDomain: "aeroline.test" },
             { kind: "followUps", count: 3, titles: ["Chef de projet · Norelec", "Acheteur · Vialis"], applicationId: null },
             { kind: "resume", conversationId: "c-1", title: "Préparer mon pitch", lastMessageAt: "2026-11-11T10:00:00.000Z" },
           ],
@@ -40,6 +40,10 @@ describe("the web home page's card in its Introduction (#983), as the app's (#97
     expect(link("3 candidatures à relancer")).toBe("/candidatures");
     expect(link("Reprendre « Préparer mon pitch »")).toBe("/conversations/c-1");
     expect(within(card).getByText("Responsable qualité · Aéroline")).toBeTruthy();
+    // The employer's logo before what the Interview is about (ADR-0126, #1265).
+    const logo = within(card).getByText("Responsable qualité · Aéroline").closest(".ds-entity-name")!.querySelector<HTMLElement>(".ds-entity-logo")!;
+    expect(logo.dataset.size).toBe("sm");
+    expect(logo.querySelector("img")!.getAttribute("src")).toBe("/logos/d/aeroline.test.png?s=64");
     expect(within(card).getByText("Chef de projet · Norelec, Acheteur · Vialis…")).toBeTruthy();
     // Its lines are no list items: the thread's messages are, and a page counts them.
     expect(within(card).queryAllByRole("listitem")).toHaveLength(0);
@@ -80,7 +84,7 @@ describe("the web home page's card in its Introduction (#983), as the app's (#97
   });
 
   it("in English too", () => {
-    render(<HomeCard card={{ kind: "today", lines: [{ kind: "interview", scheduledAt: "2026-11-12T14:00:00.000Z", applicationId: "a-1", jobTitle: "Quality manager", employer: null }] }} t={en} locale="en" />);
+    render(<HomeCard card={{ kind: "today", lines: [{ kind: "interview", scheduledAt: "2026-11-12T14:00:00.000Z", applicationId: "a-1", jobTitle: "Quality manager", employer: null, employerDomain: null }] }} t={en} locale="en" />);
     expect(screen.getByRole("region", { name: "Your day at a glance" })).toBeTruthy();
     expect(link("Interview on Thursday, November 12 at 3:00 PM")).toBe("/candidatures/a-1/entretiens");
   });

@@ -182,6 +182,7 @@ const agendaItem = (item: AgendaItem): AgendaItemRead =>
         applicationId: item.applicationId,
         jobTitle: item.jobTitle,
         employer: item.employer ?? null,
+        employerDomain: item.employerDomain ?? null,
         scheduledAt: iso(item.scheduledAt),
         durationMinutes: item.durationMinutes,
         format: item.format,

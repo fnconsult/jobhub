@@ -10,6 +10,7 @@ const interview = (id: string, scheduledAt: string, cancelledAt: string | null =
   applicationId: `a-${id}`,
   jobTitle: "Responsable qualité",
   employer: "Aéroline",
+  employerDomain: "aeroline.test",
   scheduledAt,
   durationMinutes: 45,
   format: null,
@@ -59,7 +60,8 @@ describe("« Votre point du jour », the home page's card (#979)", () => {
       NOW,
     );
     expect(lines.map((line) => line.kind)).toEqual(["offersToHandle", "interview", "followUps", "resume"]);
-    expect(lines[1]).toMatchObject({ applicationId: "a-next", scheduledAt: "2026-11-13T08:00:00.000Z" });
+    // The employer with its Official domain, for its logo beside its name (ADR-0126, #1265).
+    expect(lines[1]).toEqual({ kind: "interview", applicationId: "a-next", scheduledAt: "2026-11-13T08:00:00.000Z", jobTitle: "Responsable qualité", employer: "Aéroline", employerDomain: "aeroline.test" });
     expect(lines[2]).toEqual({ kind: "followUps", count: 2, titles: ["Poste a · Employeur a", "Poste c · Employeur c"], applicationId: null });
     expect(lines[3]).toMatchObject({ conversationId: "c1" });
   });

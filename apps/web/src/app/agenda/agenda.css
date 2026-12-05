@@ -288,7 +288,8 @@
 /* Cancelled (#250): struck through, with « Annulé le … » in words (a strike-through alone is not read out). */
 .agenda-item-cancelled .agenda-item-time,
 .agenda-item-cancelled .agenda-item-title,
-.agenda-item-cancelled .agenda-item-employer {
+.agenda-item-cancelled .agenda-item-employer,
+.agenda-item-cancelled .agenda-item-employer .ds-entity-name__text {
   text-decoration: line-through;
 }
 

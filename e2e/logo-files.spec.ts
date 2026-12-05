@@ -66,9 +66,17 @@ test.describe("the nine emails (Brevo)", () => {
     expect(Object.keys(samples)).toHaveLength(9);
     for (const [name, html] of Object.entries(samples)) {
       const images = [...html.matchAll(/<img\b[^>]*>/g)].map((match) => match[0]);
-      expect(images, name).toHaveLength(1);
-      const image = images[0]!;
-      expect(image, name).toMatch(/src="https?:\/\/[^"]+\/brand\/email-logo@2x\.png"/);
+      // Jobbbox's logo is the first image and the only named one; any other is a company's logo (#1276),
+      // decorative and served from our own store, with no identifier of the recipient.
+      const [image, ...entityLogos] = images;
+      expect(image, name).toBeDefined();
+      expect(images.filter((img) => img.includes('alt="Jobbbox"')), name).toHaveLength(1);
+      for (const logo of entityLogos) {
+        expect(logo, name).toMatch(/src="https?:\/\/[^"]+\/logos\/d\/[a-z0-9.-]+\.png\?s=64"/);
+        expect(logo, name).toContain('alt=""');
+        expect(logo, name).toContain('role="presentation"');
+      }
+      expect(image!, name).toMatch(/src="https?:\/\/[^"]+\/brand\/email-logo@2x\.png"/);
       expect(image, name).toContain('alt="Jobbbox"');
       expect(image, name).toContain('width="28"');
       expect(image, name).toContain('height="28"');

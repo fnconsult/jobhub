@@ -1,6 +1,6 @@
 "use client";
 
-import { entryTitle, importanceTier, isToCapture, offerBoxFilterOf, offerBoxSourceOf, offerBoxView, postingAge, type OfferBoxDay, type OfferBoxFilter, type OfferBoxItem } from "@jobhub/shared";
+import { entryTitle, importanceTier, isToCapture, jobOfferVendor, offerBoxFilterOf, offerBoxSourceOf, offerBoxView, postingAge, type OfferBoxDay, type OfferBoxFilter, type OfferBoxItem } from "@jobhub/shared";
 import { DISMISSAL_REASONS, type DismissalReason, type OfferBoxEntryRead, type OfferBoxResponse, type OfferBoxToCaptureRead } from "@jobhub/shared/reads";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,6 +10,7 @@ import { Icons } from "@/components/icons";
 import { compactTopBarPlaceOf, narrowScreen, useTopBarPrimary } from "@/components/top-bar";
 import { buttonClass } from "@/design/button-class";
 import { EmptyState } from "@/design/EmptyState";
+import { EntityName } from "@/design/EntityLogo";
 import { ExternalLink } from "@/components/ExternalLink";
 import { useHydrated } from "@/design/hydrated";
 import { Pill } from "@/design/Pill";
@@ -556,6 +557,8 @@ function JobOfferLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; tod
   const posted = age.postedDaysAgo === null ? null : age.postedDaysAgo === 0 ? t("offerBox.postedToday") : t("offerBox.postedAgo", { count: age.postedDaysAgo });
   const titleId = useId();
   const offerHref = useContext(OfferHref);
+  // The vendor it came from (France Travail, APEC, an ATS), with its Entity Logo (ADR-0126 point 5, #1271).
+  const vendor = jobOfferVendor(jobOffer.url);
   return (
     <li className="offer-box-entry" data-tier={tier} data-state={entry.state} aria-label={jobOffer.title}>
       <span className="offer-box-score" aria-label={entry.matchScore === null ? t("offerBox.noScore") : t("offerBox.score", { score: entry.matchScore })} role="img">
@@ -579,6 +582,11 @@ function JobOfferLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; tod
             {t(`offerBox.sources.${source}`)}
           </span>
         ))}
+        {vendor ? (
+          <span className="offer-box-vendor">
+            <EntityName entity={vendor}>{t("jobSearch.source", { site: vendor.name })}</EntityName>
+          </span>
+        ) : null}
         {posted || age.leavesInDays !== null ? (
           <span className="offer-box-age" data-soon={age.leavesInDays !== null || undefined}>
             {[posted, age.leavesInDays !== null ? t("offerBox.leavesIn", { count: age.leavesInDays }) : null].filter(Boolean).join(" · ")}

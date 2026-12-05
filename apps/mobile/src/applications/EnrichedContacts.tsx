@@ -1,3 +1,4 @@
+import { toolEntity } from "@jobhub/shared";
 import type { EnrichedContactsResponse } from "@jobhub/shared/reads";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
@@ -5,6 +6,7 @@ import { useEnrichedContacts } from "../api/reads";
 import { ReadState } from "../screens/ReadState";
 import { radius, space, useTheme } from "../theme/theme";
 import { AppText } from "../ui/AppText";
+import { EntityName } from "../ui/EntityLogo";
 import { TextLink } from "../ui/TextLink";
 import { applicationFormats } from "./application-formats";
 
@@ -64,9 +66,7 @@ export function EnrichedContacts({ applicationId }: { applicationId: string }) {
                       <TextLink label={phone} url={`tel:${phone.replace(/[^\d+]/g, "")}`} />
                     </View>
                   ))}
-                  <AppText variant="meta" tone="meta">
-                    {t("enrichedContacts.source", { provider: t(`enrichedContacts.providers.${contact.source.provider}`), date: formats.date(contact.source.retrievedAt) })}
-                  </AppText>
+                  <ProviderSource source={contact.source} words={t("enrichedContacts.source", { provider: t(`enrichedContacts.providers.${contact.source.provider}`), date: formats.date(contact.source.retrievedAt) })} />
                 </View>
               ))}
               <AppText tone="secondary">{t("enrichedContacts.useInOutreach")}</AppText>
@@ -78,6 +78,20 @@ export function EnrichedContacts({ applicationId }: { applicationId: string }) {
         </View>
       )}
     </ReadState>
+  );
+}
+
+/**
+ * Where an Enriched Contact's details came from, its provider's Entity Logo before the sentence that names it, as the
+ * web's ProviderLogo (ADR-0126 point 5, #1271).
+ */
+function ProviderSource({ source, words }: { source: { provider: string }; words: string }) {
+  return (
+    <EntityName entity={toolEntity(source.provider)}>
+      <AppText variant="meta" tone="meta">
+        {words}
+      </AppText>
+    </EntityName>
   );
 }
 

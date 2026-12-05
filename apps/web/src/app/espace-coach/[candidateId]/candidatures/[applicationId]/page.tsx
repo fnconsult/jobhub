@@ -81,7 +81,7 @@ export default async function CoachedApplicationPage({ params, searchParams }: P
       {/* The employer with its Entity Logo, the head of the Application (ADR-0126, #1265). */}
       {application.jobOffer.employer?.trim() ? (
         <p className="lead">
-          <EntityName name={application.jobOffer.employer.trim()} domain={application.jobOffer.employerDomain} size="lg" />
+          <EntityName entity={{ name: application.jobOffer.employer.trim(), domain: application.jobOffer.employerDomain ?? null }} size="lg" />
         </p>
       ) : null}
       <p>{t("coachSpace.status", { status: t(`applicationStatuses.${application.status}`) })}</p>

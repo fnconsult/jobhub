@@ -128,6 +128,17 @@ describe("Activité entries (#807): a pure builder over a page's elements, Coach
       expect(search!.cost).toEqual({ quota: "jobSearches", tokens: { count: 36_100, calls: null, partial: false }, noAi: false });
     });
 
+    it("names each step's Tool or model with its provider's Entity Logo (ADR-0126 point 5, #1271); Jobbbox's rules with none", () => {
+      const [, search] = entries;
+      expect(search!.steps.map(({ label, entity }) => ({ label, entity }))).toEqual([
+        { label: "web_search", entity: { name: "Brave Search", domain: "brave.com" } },
+        { label: "read", entity: { name: "Mistral AI", domain: "mistral.ai" } },
+        { label: "compute", entity: undefined },
+      ]);
+      expect(search!.models.map((model) => model.entity)).toEqual([{ name: "Mistral AI", domain: "mistral.ai" }]);
+      expect(search!.tools.map((tool) => tool.entity)).toEqual([{ name: "Brave Search", domain: "brave.com" }, undefined]);
+    });
+
     it("counts the Job Offer's reading in no Plan Quota", () => {
       expect(entries[0]!.cost).toEqual({ quota: null, tokens: { count: 2_300, calls: null, partial: false }, noAi: false });
     });
@@ -164,6 +175,11 @@ describe("Activité entries (#807): a pure builder over a page's elements, Coach
       expect(first!.models.map((model) => model.name)).toEqual(["Mistral Small", "Claude Opus 5.5"]);
       expect(first!.tools.map((tool) => tool.name)).toEqual(["Profil", "Recherches d'offres"]);
       expect(first!.object).toEqual({ href: null, label: null });
+    });
+
+    it("names a Coach Action's group without an Entity Logo, Jobbbox's own code, and the models with their provider's", () => {
+      expect(first!.steps.map(({ entity }) => entity?.domain)).toEqual([undefined, undefined, undefined, "mistral.ai", "anthropic.com"]);
+      expect(first!.tools.map((tool) => tool.entity)).toEqual([undefined, undefined]);
     });
 
     it("costs a reply all its calls' tokens summed, in no Plan Quota", () => {
@@ -397,7 +413,7 @@ describe("Activité entries (#807): a pure builder over a page's elements, Coach
     it("costs what its Provenance holds, marked partial (« dernier appel seulement »)", () => {
       expect(old!.cost).toEqual({ quota: null, tokens: { count: 6_700, calls: null, partial: true }, noAi: false });
       expect(old!.models.map((model) => model.name)).toEqual(["Claude Opus 5"]);
-      expect(old!.steps).toEqual([{ label: "think_write", tool: null, model: "Claude Opus 5", count: 1, ms: null, tokens: 6_700, seen: [] }]);
+      expect(old!.steps).toEqual([{ label: "think_write", tool: null, model: "Claude Opus 5", entity: { name: "Anthropic", domain: "anthropic.com" }, count: 1, ms: null, tokens: 6_700, seen: [] }]);
       expect(old!.read).toEqual([]);
     });
 

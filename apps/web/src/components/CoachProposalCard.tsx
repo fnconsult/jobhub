@@ -512,7 +512,7 @@ function ProposalInput({ field, value, onChange }: { field: ProposalField; value
 function ObjectName({ target, name }: { target: Card["change"]["target"]; name: string }) {
   const named = target.href ? <Link href={target.href}>{name}</Link> : name;
   return target.employer ? (
-    <EntityName name={target.employer.name} domain={target.employer.domain} size="sm">
+    <EntityName entity={{ name: target.employer.name, domain: target.employer.domain }} size="sm">
       {named}
     </EntityName>
   ) : (

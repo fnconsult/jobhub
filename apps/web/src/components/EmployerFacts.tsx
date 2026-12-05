@@ -23,7 +23,7 @@ export function EmployerFacts({
   if (!name) return rest || null;
   return (
     <>
-      <EntityName name={name} domain={domain} size={size} />
+      <EntityName entity={{ name, domain: domain ?? null }} size={size} />
       {rest ? ` · ${rest}` : null}
     </>
   );

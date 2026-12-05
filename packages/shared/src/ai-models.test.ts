@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeModel, whereItRan } from "./ai-models";
+import { describeModel, modelEntity, whereItRan } from "./ai-models";
 
 describe("a model, named for people", () => {
   it.each([
@@ -17,7 +17,16 @@ describe("a model, named for people", () => {
     ["gpt-5-mini", "GPT-5 mini", "OpenAI"],
     ["gpt-5-nano-2025-08-07", "GPT-5 nano", "OpenAI"],
   ])("%s is « %s » by %s", (model, name, provider) => {
-    expect(describeModel(model)).toEqual({ name, provider });
+    expect(describeModel(model)).toMatchObject({ name, provider });
+  });
+
+  it.each([
+    ["claude-opus-5-5", "anthropic.com"],
+    ["eu.anthropic.claude-haiku-4-5-v1:0", "anthropic.com"],
+    ["mistral-medium-3-5", "mistral.ai"],
+    ["gpt-5-mini", "openai.com"],
+  ])("%s shows its provider's Entity Logo, by its Official domain %s (ADR-0126 point 4)", (model, domain) => {
+    expect(describeModel(model).domain).toBe(domain);
   });
 
   it.each([
@@ -25,11 +34,22 @@ describe("a model, named for people", () => {
     ["brave", "web", "Brave Search"],
     ["tavily", "advanced", "Tavily"],
   ])("a web search on %s (%s) is named for its provider", (provider, model, name) => {
-    expect(describeModel(model, provider)).toEqual({ name, provider: name });
+    expect(describeModel(model, provider)).toEqual({ name, provider: name, domain: `${provider}.${provider === "perplexity" ? "ai" : "com"}` });
   });
 
-  it("shows an unknown model raw, with no provider", () => {
-    expect(describeModel("claude-opus-7-preview")).toEqual({ name: "claude-opus-7-preview", provider: null });
+  it("shows an unknown model raw, with no provider and no logo", () => {
+    expect(describeModel("claude-opus-7-preview")).toEqual({ name: "claude-opus-7-preview", provider: null, domain: null });
+  });
+});
+
+describe("the Entity Logo a model shows (ADR-0126 point 4, #1271)", () => {
+  it("is its provider's, by its Official domain: Anthropic's for Claude wherever it ran", () => {
+    expect(modelEntity("eu.anthropic.claude-opus-5-v1:0")).toEqual({ name: "Anthropic", domain: "anthropic.com" });
+    expect(modelEntity("fast", "perplexity")).toEqual({ name: "Perplexity", domain: "perplexity.ai" });
+  });
+
+  it("is none for a model not in the catalogue", () => {
+    expect(modelEntity("claude-opus-7-preview")).toBeUndefined();
   });
 });
 

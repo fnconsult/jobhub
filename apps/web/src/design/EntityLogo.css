@@ -95,14 +95,14 @@
     background: var(--color-monogram-8);
   }
 
-  /* An entity's name with its logo before it: on one line with its text, which wraps beside the logo. */
+  /* An entity's name with its Entity Logo before it: in a line of text, the tile centred on the text, which wraps beside it. */
   .ds-entity-name {
     display: inline-flex;
     gap: 0.375em;
     align-items: center;
     min-width: 0;
     max-width: 100%;
-    vertical-align: middle;
+    vertical-align: bottom;
   }
 
   .ds-entity-name__text {

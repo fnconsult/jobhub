@@ -13,14 +13,16 @@
  * prompt, AI task, Playbook Agent or id: a Provenance has none of the first ones, and the line leaves out its tasks.
  * No Provenance is « modèle non enregistré » (`recorded: false`).
  */
-import { describeModel, residencyOf, whereItRan } from "./ai-models";
+import { describeModel, modelEntity, residencyOf, whereItRan } from "./ai-models";
 import type { Provenance, ProvenanceSite } from "./provenance";
 import { markOf, type ProvenanceMark } from "./provenance-marks";
-import type { Translated } from "./tools";
+import type { LogoEntity, Translated } from "./tools";
 
 export interface ProvenanceLineModel {
   /** Its display name, e.g. « Claude Opus 5 »; an unknown model raw. */
   name: string;
+  /** Its provider, whose Entity Logo stands beside its name (ADR-0126 point 4); absent for an unknown model. */
+  entity?: LogoEntity;
   /** Where it ran, e.g. « AWS Bedrock · UE (Stockholm) »; null when the endpoint was not kept. */
   where: Translated | null;
   /** It went to the identity route under the Candidate's EU AI Consent: « consentement IA UE ». */
@@ -38,7 +40,7 @@ export interface ProvenanceLine {
   tokens: number | null;
   /** The wall-clock time, from start to end; null when it is not known (a reply saved before Provenance). */
   ms: number | null;
-  /** The Tools it called, each once. */
+  /** The Tools it called, each once, with their Entity Logo. */
   tools: ProvenanceMark[];
   /** The pages it was built from: sites on the web by their domain, the Candidate's own data (« Vos données »). */
   sites: ProvenanceSite[];
@@ -58,8 +60,10 @@ export function provenanceLine(provenance: Provenance | null): ProvenanceLine {
     if (step.kind !== "ai") continue;
     if (step.tokens) tokens = (tokens ?? 0) + step.tokens.input + step.tokens.output;
     if (!step.model) continue;
+    const entity = modelEntity(step.model, step.provider);
     const model: ProvenanceLineModel = {
       name: describeModel(step.model, step.provider).name,
+      ...(entity ? { entity } : {}),
       where: step.endpoint ? whereItRan(step.endpoint) : null,
       euAiConsent: step.euAiConsent === true,
       outsideEu: step.endpoint ? residencyOf(step.endpoint) === "outside_eu" : false,

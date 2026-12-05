@@ -1,12 +1,17 @@
 import { Amount } from "@/design/Amount";
 import { buttonClass } from "@/design/button-class";
 import { Card } from "@/design/Card";
+import { EntityName } from "@/design/EntityLogo";
 import { Field, TextInput } from "@/design/Field";
 import { Status, type StatusTone } from "@/design/Pill";
 import { Properties, Property } from "@/design/Properties";
 import { getServerT } from "@/i18n/server";
+import { toolEntity } from "@jobhub/shared";
 import { coachingTime } from "@jobhub/shared/coaching-time";
 import type { EarningsStatement, EarningsPayout } from "./index";
+
+/** Stripe, where a label names it, with its Entity Logo (ADR-0126 point 5, #1271). */
+const STRIPE = toolEntity("stripe");
 const MONTH = "mois",
   PDF = "/api/coaching/earnings",
   ARTICLE = "article",
@@ -64,7 +69,8 @@ export async function Earnings({ statement, path, locale, timeZone }: { statemen
               <Property term={t("coachEarnings.commission")}>{money(summary.commission, summary.currency)}</Property>
               <Property term={t("coachEarnings.refunds")}>{money(summary.refunded, summary.currency)}</Property>
               <Property term={t("coachEarnings.refundedCommission")}>{money(summary.refundedCommission, summary.currency)}</Property>
-              <Property term={t("coachEarnings.fees")}>{money(summary.processingFees, summary.currency)}</Property>
+              {/* Stripe, named by the label, with its Entity Logo (ADR-0126 point 5, #1271). */}
+              <Property term={<EntityName entity={STRIPE}>{t("coachEarnings.fees")}</EntityName>}>{money(summary.processingFees, summary.currency)}</Property>
               <Property term={t("coachEarnings.withheld")}>{money(summary.withheld, summary.currency)}</Property>
               <Property term={t("coachEarnings.net")}>{money(summary.net, summary.currency)}</Property>
               <Property term={t("coachEarnings.outstanding")}>{money(summary.outstanding, summary.currency)}</Property>

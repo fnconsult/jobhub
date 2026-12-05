@@ -56,15 +56,15 @@ describe("an AI Activity element, read from its Provenance (#332)", () => {
   });
 
   it("sums each Tool's calls", () => {
-    expect(served(activityElement("coach_reply", reply)).tools).toEqual([{ name: "Sites d'emploi", ms: 600 }]);
+    expect(served(activityElement("coach_reply", reply)).tools).toEqual([{ name: "Sites d'emploi", entity: { name: "Sites d'emploi", domain: null }, ms: 600 }]);
   });
 
   it("names each model for people, with where it ran, its raw id kept for the tooltip, and the EU AI Consent or outside-EU route", () => {
     const consent = provenance([ai({ provider: "mistral", endpoint: "api.eu.mistral.ai", model: "mistral-large-latest", euAiConsent: true }), ai({ provider: "anthropic", endpoint: "api.anthropic.com" })]);
 
     expect(served(activityElement("coach_reply", consent)).models).toEqual([
-      { name: "Mistral Large", ids: ["mistral-large-latest"], where: { fr: "Mistral AI · UE", en: "Mistral AI · EU" }, euAiConsent: true, outsideEu: false, tokens: 1800, ms: 4200 },
-      { name: "Claude Opus 5", ids: ["anthropic.claude-opus-5"], where: { fr: "API Anthropic · hors UE", en: "Anthropic API · outside the EU" }, euAiConsent: false, outsideEu: true, tokens: 1800, ms: 4200 },
+      { name: "Mistral Large", entity: { name: "Mistral AI", domain: "mistral.ai" }, ids: ["mistral-large-latest"], where: { fr: "Mistral AI · UE", en: "Mistral AI · EU" }, euAiConsent: true, outsideEu: false, tokens: 1800, ms: 4200 },
+      { name: "Claude Opus 5", entity: { name: "Anthropic", domain: "anthropic.com" }, ids: ["anthropic.claude-opus-5"], where: { fr: "API Anthropic · hors UE", en: "Anthropic API · outside the EU" }, euAiConsent: false, outsideEu: true, tokens: 1800, ms: 4200 },
     ]);
   });
 
@@ -106,7 +106,7 @@ describe("an AI Activity element, read from its Provenance (#332)", () => {
 
     expect(element.models.map(({ name, tokens }) => ({ name, tokens }))).toEqual([{ name: "Claude Opus 5", tokens: 1800 }]);
     expect(element.tokens).toBe(1800);
-    expect(element.tools).toEqual([{ name: "Sites d'emploi", ms: 80 }]);
+    expect(element.tools).toEqual([{ name: "Sites d'emploi", entity: { name: "Sites d'emploi", domain: null }, ms: 80 }]);
   });
 
   describe("each element's end state (#368)", () => {

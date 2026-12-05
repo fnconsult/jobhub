@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { markOfTool, toolById } from "@jobhub/shared";
+import { entityOfTool, toolById } from "@jobhub/shared";
 import { routes, type ApplicationSection } from "@/routes";
 import { HelpText } from "@/components/HelpTerm";
+import { EntityName } from "@/design/EntityLogo";
 import { Pill } from "@/design/Pill";
 import type { IndustryValue } from "./IndustryInputs";
 import { TargetCompanySearch, type TargetCompanySearchView } from "./TargetCompanySearch";
@@ -277,18 +278,15 @@ export function TargetCompanies({ profileId, companies, search }: { profileId: s
 }
 
 /**
- * France Travail, credited where La Bonne Boite's companies are shown: its terms ask for its logo. Its Tool's mark, the
- * same `Tool.logo` AI Activity shows: its logo (#424), else its name as a wordmark (the logo is France Travail's to
- * give, not to redraw).
+ * France Travail, credited where La Bonne Boite's companies are shown, as its terms ask: its name, with the Entity Logo
+ * of its Official domain that Jobbbox serves (ADR-0126 point 7: no logo file of its own is committed any more).
  */
 function FranceTravailMark() {
-  const mark = markOfTool(toolById("france-travail"));
-  const name = mark.text ?? FRANCE_TRAVAIL;
-  if (mark.logo) return <img className="france-travail-logo" src={mark.logo} alt={name} />;
+  const entity = entityOfTool(toolById("france-travail")) ?? { name: FRANCE_TRAVAIL, domain: null };
   return (
-    <span className="france-travail-mark" role="img" aria-label={name}>
-      <span aria-hidden="true">{name}</span>
-    </span>
+    <strong className="france-travail-mark">
+      <EntityName entity={entity} size="lg" />
+    </strong>
   );
 }
 

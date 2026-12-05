@@ -423,6 +423,24 @@ describe("SessionGate (#685)", () => {
       expect(screen.getByLabelText("Votre adresse e-mail")).toBeOnTheScreen();
     });
 
+    /** The host components under `node`, by type: an Entity Logo or any logo would be an « Image ». */
+    type HostNode = { type: unknown; children: readonly (HostNode | string)[] };
+    const hostTypes = (node: HostNode | string): string[] => (typeof node === "string" ? [] : [String(node.type), ...node.children.flatMap(hostTypes)]);
+
+    // The product owner's decision Q1 (ADR-0126 point 5, #1271): vendors' logos everywhere but on the sign-in buttons.
+    it("shows no logo on « Continuer avec … »: the provider's name in text only", async () => {
+      const { web, render } = setUp();
+      web.offerProviders(PROVIDERS);
+      await render();
+
+      for (const name of ["Google", "Apple"]) {
+        const button = await screen.findByRole("button", { name: `Continuer avec ${name}` });
+        const types = hostTypes(button as unknown as HostNode);
+        expect(types).toContain("Text");
+        expect(types).not.toContain("Image");
+      }
+    });
+
     it("offers the magic link alone when no provider is shown to Candidates", async () => {
       const { render } = setUp();
       await render();

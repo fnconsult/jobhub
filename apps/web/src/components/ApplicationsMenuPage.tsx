@@ -74,7 +74,7 @@ function ApplicationsCard({ rows, toHandle, archivedHidden, showArchived, t }: {
         <>
           {/* The employer's logo before the line that names it (ADR-0126, #1265); none when the Job Offer names no employer. */}
           {row.employer ? (
-            <EntityName name={row.employer} domain={row.employerDomain} size="sm">
+            <EntityName entity={{ name: row.employer, domain: row.employerDomain }} size="sm">
               <Link href={routes.application(row.id)}>{[row.title, row.employer].join(" · ")}</Link>
             </EntityName>
           ) : (

@@ -4,7 +4,9 @@ import type { EnrichedContactsResponse } from "@jobhub/shared/reads";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toolEntity } from "@jobhub/shared";
 import type { UpgradePrompt as Prompt } from "@/billing/upgrade-prompt";
+import { EntityLogo } from "@/design/EntityLogo";
 import { UpgradePrompt, upgradePromptIn } from "./UpgradePrompt";
 
 /** The Enriched Contacts as their routes answer them (`@jobhub/shared/reads`): dates as strings. */
@@ -210,6 +212,8 @@ export function EnrichedContactsPanel({ url, initial, hasDossier, locale }: { ur
                     ))}
                   </dl>
                   <p className="hint">
+                    {/* The provider's Entity Logo, before the sentence that names it (ADR-0126 point 5, #1271). */}
+                    <ProviderLogo provider={contact.source.provider} />{" "}
                     {t("enrichedContacts.source", {
                       provider: t(`enrichedContacts.providers.${contact.source.provider}`),
                       date: date.format(new Date(contact.source.retrievedAt)),
@@ -267,4 +271,10 @@ export function EnrichedContactsPanel({ url, initial, hasDossier, locale }: { ur
       ) : null}
     </section>
   );
+}
+
+/** The Entity Logo of the provider an Enriched Contact's details came from (a Tool of the catalogue: Lusha, Kaspr, Apollo). */
+function ProviderLogo({ provider }: { provider: string }) {
+  const entity = toolEntity(provider);
+  return entity ? <EntityLogo name={entity.name} domain={entity.domain} size="xs" /> : null;
 }

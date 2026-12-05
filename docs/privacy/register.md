@@ -646,7 +646,7 @@ _Added by #1214: « Rechercher des entreprises » on a Profile's « Entreprises 
 
 ## Entity logos (« Logos des entités », ADR-0126, #1262)
 
-_Added by #1262: the logo store, its fetch by the worker and the route that serves it. No surface shows the logos yet._
+_Added by #1262: the logo store, its fetch by the worker and the route that serves it. Surfaces showing them since #1271: no new processing._
 
 | | |
 | --- | --- |

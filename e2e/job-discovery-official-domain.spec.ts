@@ -163,8 +163,10 @@ test.describe("The Official domain from a Job Search (#1263)", () => {
 
         // The new domain's logo was queued, and the worker has fetched it (the fake web has no such site): never the job board's.
         await expect.poll(async () => (await logoRow(domain))?.status, { timeout: 60_000, message: output() }).toMatch(/^(none|ok)$/);
-        expect(await logoRow("francetravail.fr")).toBeUndefined();
+        // The job board's domain is never a company's nor a Job Offer's (the employer_domain above). Its logo may be in the
+        // store all the same: it is the France Travail Tool's Official domain, queued at the worker's startup (#1271).
         expect(await query("SELECT 1 FROM company WHERE domain LIKE '%francetravail%'")).toEqual([]);
+        expect(await query("SELECT 1 FROM job_offer WHERE employer_domain LIKE '%francetravail%'")).toEqual([]);
       },
     );
   });

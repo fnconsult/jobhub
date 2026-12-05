@@ -46,7 +46,7 @@ export function HomeCard({ card, t, locale }: { card: HomeCardData; t: TFunction
           label: t("home.interview", { when: when(shown.scheduledAt) }),
           // The employer's logo before what it is about (ADR-0126, #1265).
           detail: shown.employer ? (
-            <EntityName name={shown.employer} domain={shown.employerDomain} size="sm">
+            <EntityName entity={{ name: shown.employer, domain: shown.employerDomain }} size="sm">
               {`${shown.jobTitle} · ${shown.employer}`}
             </EntityName>
           ) : (

@@ -92,6 +92,45 @@ describe("the history of Activity (#808)", () => {
     expect(within(detail).getByRole("button", { name: "Voir dans la conversation" })).toBeTruthy();
   });
 
+  it("shows each model with its provider's Entity Logo, served by Jobbbox, never by a third party (ADR-0126, #1271)", async () => {
+    const user = userEvent.setup();
+    const history = show();
+    const row = within(history).getAllByRole("button")[2]!;
+    await user.click(row);
+    const detail = document.getElementById(row.getAttribute("aria-controls")!)!;
+    const logos = [...detail.querySelectorAll("img")].map((img) => img.getAttribute("src"));
+    expect(logos).toContain("/logos/d/mistral.ai.png?s=64");
+    expect(logos.every((src) => src!.startsWith("/logos/d/"))).toBe(true);
+    expect(detail.querySelector(".ds-entity-logo")!.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("shows a Job Search's steps and Tools with their vendor's Entity Logo, and Jobbbox's rules with none (#1271)", async () => {
+    const run: Provenance = {
+      v: 1,
+      steps: [
+        { kind: "tool", activity: "search", tool: "france-travail", ms: 400, at: minutesAgo(20), outcome: "ok", count: 1 },
+        { kind: "tool", activity: "web_search", tool: "brave", ms: 900, at: minutesAgo(20), outcome: "ok", count: 3 },
+        { kind: "rules", activity: "compute", rule: "match_score", ms: 60, at: minutesAgo(19), outcome: "ok", count: 1 },
+      ],
+      sites: [],
+      startedAt: minutesAgo(20),
+      wallMs: 2_000,
+    };
+    const user = userEvent.setup();
+    const history = show(activityEntries({ page: "job_search", elements: [{ kind: "job_search", provenance: run, href: "/recherches/s", result: { offers: 3 } }] }), new Set());
+    const row = within(history).getByRole("button");
+    await user.click(row);
+    const detail = document.getElementById(row.getAttribute("aria-controls")!)!;
+    const steps = within(detail).getByRole("list", { name: "Étapes" });
+    const [search, web, compute] = within(steps).getAllByRole("listitem");
+    expect(search!.querySelector("img")!.getAttribute("src")).toBe("/logos/d/francetravail.fr.png?s=64");
+    expect(search!.textContent).toContain("France Travail");
+    expect(web!.querySelector("img")!.getAttribute("src")).toBe("/logos/d/brave.com.png?s=64");
+    expect(compute!.querySelector(".ds-entity-logo")).toBeNull();
+    const tools = [...detail.querySelectorAll(".activity-entry-line")].find((line) => line.textContent!.startsWith("Outils"))!;
+    expect([...tools.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(["/logos/d/francetravail.fr.png?s=64", "/logos/d/brave.com.png?s=64"]);
+  });
+
   it("says « dernier appel seulement » for a reply saved before #791, and no « Voir dans la conversation » for one the thread does not show", async () => {
     const user = userEvent.setup();
     const before = activityEntries({ page: "any", replies: [{ ...reply, sent: null, cards: [] }] });

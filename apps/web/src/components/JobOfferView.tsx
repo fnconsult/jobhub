@@ -1,4 +1,4 @@
-import type { JobOffer } from "@jobhub/shared";
+import { jobOfferVendor, type JobOffer } from "@jobhub/shared";
 import type { ReactNode } from "react";
 import { ExternalLink } from "@/components/ExternalLink";
 import { SkillTags } from "@/components/SkillTags";
@@ -28,7 +28,7 @@ export function JobOfferTiles({ jobOffer, t, locale }: { jobOffer: JobOffer; t: 
   const tiles: [string, ReactNode][] = [];
   if (salaryText) tiles.push([t("jobOffer.salary"), salaryText]);
   // The employer with its Entity Logo, large: the head of the Job Offer (ADR-0126, #1265).
-  if (jobOffer.employer?.trim()) tiles.push([t("jobOffer.employer"), <EntityName name={jobOffer.employer.trim()} domain={jobOffer.employerDomain} size="lg" />]);
+  if (jobOffer.employer?.trim()) tiles.push([t("jobOffer.employer"), <EntityName entity={{ name: jobOffer.employer.trim(), domain: jobOffer.employerDomain ?? null }} size="lg" />]);
   if (jobOffer.sector) tiles.push([t("jobOffer.sector"), [jobOffer.sector, jobOffer.subsector].filter(Boolean).join(" · ")]);
   if (jobOffer.location) tiles.push([t("jobOffer.location"), jobOffer.location]);
   if (jobOffer.contractType) tiles.push([t("jobOffer.contractType"), t(`cvReview.contractTypes.${jobOffer.contractType}`)]);
@@ -69,6 +69,8 @@ export function JobOfferTiles({ jobOffer, t, locale }: { jobOffer: JobOffer; t: 
 export function JobOfferView({ jobOffer, t, locale, details = true }: { jobOffer: JobOffer; t: T; locale: string; details?: boolean }) {
   const salaryText = jobOfferSalary(jobOffer, t, locale);
   const site = jobOfferSite(jobOffer);
+  // The vendor it came from, with its Entity Logo (ADR-0126 point 5, #1271); none for any other site.
+  const vendor = jobOfferVendor(jobOffer.source.url);
   return (
     <>
       {details ? (
@@ -77,7 +79,7 @@ export function JobOfferView({ jobOffer, t, locale, details = true }: { jobOffer
           <dl className="job-offer-details">
             {jobOffer.employer?.trim() ? (
               <Detail term={t("jobOffer.employer")}>
-                <EntityName name={jobOffer.employer.trim()} domain={jobOffer.employerDomain} size="sm" />
+                <EntityName entity={{ name: jobOffer.employer.trim(), domain: jobOffer.employerDomain ?? null }} size="sm" />
               </Detail>
             ) : null}
             {jobOffer.location ? <Detail term={t("jobOffer.location")}>{jobOffer.location}</Detail> : null}
@@ -94,13 +96,15 @@ export function JobOfferView({ jobOffer, t, locale, details = true }: { jobOffer
             ) : null}
             {site ? (
               <Detail term={t("jobOffer.source")}>
-                {jobOffer.source.url ? (
-                  <ExternalLink href={jobOffer.source.url}>
-                    {t("jobOffer.sourceLink", { site })}
-                  </ExternalLink>
-                ) : (
-                  site
-                )}
+                <EntityName entity={vendor}>
+                  {jobOffer.source.url ? (
+                    <ExternalLink href={jobOffer.source.url}>
+                      {t("jobOffer.sourceLink", { site })}
+                    </ExternalLink>
+                  ) : (
+                    site
+                  )}
+                </EntityName>
               </Detail>
             ) : null}
           </dl>

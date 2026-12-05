@@ -4,12 +4,13 @@ import { useId, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { formatDuration, formatTimeOfDay, formatTokens, provenanceLine, type Provenance, type ProvenanceSite } from "@jobhub/shared";
 import { ExternalLink } from "@/components/ExternalLink";
+import { EntityName } from "@/design/EntityLogo";
 
 type Language = "fr" | "en";
 
 /**
  * The quiet line under an AI Coach or Back Office Assistant reply (#327, ADR-0009 amendment): the models that served it,
- * tokens · time, its Tools, its Provenance sites behind a disclosure button (a card on mouse hover) and its hour.
+ * tokens · time, its Tools (each model and Tool with its provider's Entity Logo, ADR-0126), its Provenance sites behind a disclosure button (a card on mouse hover) and its hour.
  * A reply with no Provenance says « modèle non enregistré ». Metadata: 0.8125rem in the metadata colour, never the only place
  * anything lives; screen readers hear the words the eye reads, the tokens named as such.
  */
@@ -33,7 +34,8 @@ export function ProvenanceLine({ provenance, at }: { provenance: Provenance | nu
       {line.recorded ? null : <span>{t("provenanceLine.unrecorded")}</span>}
       {line.models.map((model) => (
         <span key={`${model.name}-${model.where?.en ?? ""}-${model.euAiConsent}`} className="provenance-line-model" title={model.where?.[language]}>
-          {model.name}
+          {/* Its provider's Entity Logo, served by Jobbbox (ADR-0126 point 4, #1271). */}
+          <EntityName entity={model.entity}>{model.name}</EntityName>
           {model.where ? <span className="visually-hidden"> ({model.where[language]})</span> : null}
           {/* Said in the line's own metadata text, after « · » as its other parts: the Design System has no boxed tag
               at the metadata size (a Pill is read at body size), so none is drawn. */}
@@ -57,7 +59,9 @@ export function ProvenanceLine({ provenance, at }: { provenance: Provenance | nu
         </span>
       ) : null}
       {line.tools.map((tool) => (
-        <span key={tool.text}>{tool.text}</span>
+        <span key={tool.text}>
+          <EntityName entity={tool.entity}>{tool.text}</EntityName>
+        </span>
       ))}
       {line.sites.length > 0 ? (
         <div

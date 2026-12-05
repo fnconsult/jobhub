@@ -29,7 +29,7 @@ export function CoachJobOfferCard({ jobOffer }: { jobOffer: JobOfferCard }) {
       {/* The employer with its Entity Logo before its name (ADR-0126, #1265). */}
       {jobOffer.employer ? (
         <p className="coach-job-offer-card__employer">
-          <EntityName name={jobOffer.employer} domain={jobOffer.employerDomain} size="sm" />
+          <EntityName entity={{ name: jobOffer.employer, domain: jobOffer.employerDomain ?? null }} size="sm" />
         </p>
       ) : null}
       <Pill tone={jobOffer.followed ? "success" : "accent"}>

@@ -1,4 +1,5 @@
 import { CancellationWindow } from "@/coaching-cancellations/Window";
+import { toolEntity } from "@jobhub/shared";
 import type { Meeting } from "@jobhub/shared/coaching-meeting";
 import { MeetingLink } from "@/coach-space/MeetingLink";
 import { coachingSessionOver, coachingTime } from "@jobhub/shared/coaching-time";
@@ -23,6 +24,9 @@ import { SegmentedLinks } from "@/design/SegmentedLinks";
 import type { getServerT } from "@/i18n/server";
 import { routes, type ApplicationSection } from "@/routes";
 import "@/app/agenda/agenda.css";
+
+/** Cal.com, where a label names it, with its Entity Logo (ADR-0126 point 5, #1271). */
+const CAL_COM = toolEntity("cal-com");
 
 /**
  * The Agenda's views (ADR-0028), drawn on its page and, under « Conversation au centre » (#606, ADR-0070), in its menu's
@@ -395,8 +399,9 @@ export function ToSchedule({
               <RescheduleHistory reschedules={session.reschedules} coachName={session.coach.name} dateTime={formats.changedAt} t={t} />
             </div>
             <div className="agenda-unscheduled-actions">
+              {/* Cal.com, named by the label, with its Entity Logo (ADR-0126 point 5, #1271). */}
               <ExternalLink className={buttonClass({ variant: "primary" })} href={session.coach.bookingUrl}>
-                {t("humanCoaches.pickSlot", { name: session.coach.name })}
+                <EntityName entity={CAL_COM}>{t("humanCoaches.pickSlot", { name: session.coach.name })}</EntityName>
               </ExternalLink>
               <CoachingSessionDialog
                 coachSpaceV2={formats.coachSpaceV2}
@@ -470,7 +475,7 @@ function CoachingSessionItem({
           </span>
           <span className="agenda-item-title">{t("agenda.withCoach", { name: item.coach.name })}</span>
           {item.durationMinutes ? <span className="agenda-item-employer">{t("agenda.duration", { count: item.durationMinutes })}</span> : null}
-          {formats.coachSpaceV2 && item.changedBy === "cal_com" ? <span className="agenda-item-changed">{t("coachingBooking.viaCal")}</span> : null}
+          {formats.coachSpaceV2 && item.changedBy === "cal_com" ? <span className="agenda-item-changed"><EntityName entity={CAL_COM}>{t("coachingBooking.viaCal")}</EntityName></span> : null}
           {item.changedBy === "coach" ? <span className="agenda-item-changed">{t("agenda.changedByCoach")}</span> : null}
         </span>
       </Link>
@@ -559,7 +564,7 @@ function InterviewItem({ item, scope, past, formats, t }: { item: InterviewAgend
           {/* The employer with its Entity Logo before its name (ADR-0126, #1265). */}
           {item.employer ? (
             <span className="agenda-item-employer">
-              <EntityName name={item.employer} domain={item.employerDomain} size="sm" />
+              <EntityName entity={{ name: item.employer, domain: item.employerDomain ?? null }} size="sm" />
             </span>
           ) : null}
         </span>

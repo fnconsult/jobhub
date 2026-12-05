@@ -58,4 +58,22 @@ describe("Job Offers found for a Profile", () => {
     expect(monogram.dataset.monogram).toMatch(/^monogram[1-8]$/);
     expect(second!.querySelector(".job-offer-result__meta .ds-entity-name__text")!.textContent).toBe("Acme Industrie");
   });
+
+  it("show the source of an offer a job board's API gave with its Entity Logo, served by Jobbbox (ADR-0126 point 5, #1271)", () => {
+    const found = { ...jobOffer, source: { url: "https://candidat.francetravail.fr/offres/recherche/detail/123" } } as JobOffer;
+    renderInFrench(<JobOfferResults results={[{ jobOffer: found, matchScore, applicationId: null }]} profileId="p1" t={t} locale="fr" />);
+    const list = screen.getByRole("list", { name: "Offres trouvées" });
+    expect(list.textContent).toContain("Source : France Travail");
+    expect(list.querySelector("img")!.getAttribute("src")).toBe("/logos/d/francetravail.fr.png?s=64");
+  });
+
+  it("leave any other site's source as it was, its own logo being the sites' (#1269)", () => {
+    const found = { ...jobOffer, source: { url: "https://www.welcometothejungle.com/fr/jobs/1" } } as JobOffer;
+    renderInFrench(<JobOfferResults results={[{ jobOffer: found, matchScore, applicationId: null }]} profileId="p1" t={t} locale="fr" />);
+    const list = screen.getByRole("list", { name: "Offres trouvées" });
+    const source = [...list.querySelectorAll(".job-offer-result__meta > span")].find((fact) => fact.textContent!.startsWith("Source"))!;
+    expect(source.textContent).toBe("Source : www.welcometothejungle.com");
+    expect(source.querySelector(".ds-entity-logo")).toBeNull();
+  });
 });
+

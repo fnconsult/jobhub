@@ -127,6 +127,14 @@ describe("the Agenda, as a list", () => {
     expect(within(session).getByText("60 min")).toBeOnTheScreen();
   });
 
+  it("names an Interview's employer with its Monogram, hidden from screen readers (ADR-0126, #1267)", async () => {
+    await renderAgenda();
+    const interview = screen.getByRole("link", { name: /Responsable qualité/ });
+    expect(within(interview).getByText("A", { includeHiddenElements: true })).toBeTruthy();
+    expect(within(interview).getAllByTestId("entity-logo", { includeHiddenElements: true })).toHaveLength(1);
+    expect(within(interview).queryAllByTestId("entity-logo-image", { includeHiddenElements: true })).toHaveLength(0);
+  });
+
   it("« Espace coach v2 » on: writes a Coaching Session's time with its zone, its meeting and « via Cal.com » (ADR-0107)", async () => {
     const [, sessionDay] = AGENDA.days;
     const session = { ...sessionDay!.items[0]!, changedBy: "cal_com" as const, timeZone: "America/Montreal" };

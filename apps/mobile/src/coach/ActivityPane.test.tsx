@@ -94,4 +94,19 @@ describe("Activité, beside a Coach Conversation (ADR-0070)", () => {
     expect(await screen.findByText(/^Réponse du coach · \d{1,2}:\d{2}$/)).toBeOnTheScreen();
     expect(screen.getByText("mistral-large-latest · 1,5k tokens")).toBeOnTheScreen();
   });
+
+  it("lists the sites a reply read under « Sources », each with its logo served by Jobbbox, and the Candidate's own data (#1267)", async () => {
+    await renderPage();
+    await ask("Bonjour");
+    const sites = [
+      { kind: "web", domain: "apec.fr", links: ["https://www.apec.fr/offre/1"] },
+      { kind: "candidate", links: [] },
+    ];
+    await act(async () => web.reply("Bonjour !", { provenance: { ...PROVENANCE, sites } }));
+    expect(await screen.findByText("Sources :")).toBeOnTheScreen();
+    expect(screen.getByText("apec.fr")).toBeOnTheScreen();
+    expect(screen.getByText("Vos données : CV de référence, Profil, critères")).toBeOnTheScreen();
+    const logos = screen.getAllByTestId("entity-logo-image", { includeHiddenElements: true }).map((image) => image.props.source.uri);
+    expect(logos).toEqual(["https://jobbbox.ai/logos/d/apec.fr.png?s=128"]);
+  });
 });

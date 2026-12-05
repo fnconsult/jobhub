@@ -68,7 +68,7 @@ const SAMPLE = {
   entities: [
     { name: "Atelier Exemple", domain: "atelier-exemple.test" },
     { name: "Groupe Sorelis", domain: null },
-    { name: "Ferlac", domain: null },
+    { name: "Lune", domain: null },
   ],
   helpHref: "#ds-empty",
 } as const;

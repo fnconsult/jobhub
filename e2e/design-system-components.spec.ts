@@ -77,7 +77,7 @@ test.describe("Design System components (#462)", () => {
       }
       // On its fixed light tile, the same in both themes.
       expect(await image.evaluate((img) => getComputedStyle(img.parentElement!).backgroundColor)).toBe("rgb(255, 255, 255)");
-      await expect(row.locator(".ds-entity-logo[data-monogram]")).toHaveText(["GS", "F"]);
+      await expect(row.locator(".ds-entity-logo[data-monogram]")).toHaveText(["GS", "L"]);
     }
 
     // No logo stored for the domain: Jobbbox answers 404, and the tile shows the Monogram.

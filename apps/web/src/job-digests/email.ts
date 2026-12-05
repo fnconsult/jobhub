@@ -6,6 +6,10 @@ import { DIGEST_TIME_ZONE } from "./schedule";
 export interface JobDigestEmailOffer {
   title: string;
   employer?: string | null;
+  /** Its employer's Official domain (ADR-0126): its Entity Logo's address, and its Monogram's colour. */
+  employerDomain?: string | null;
+  /** Whether a logo is stored for `employerDomain` when the email is rendered: only then is it drawn, else the Monogram. */
+  employerLogo?: boolean;
   location?: string | null;
   /** Its Posting date; « date unknown » when null. */
   postedAt?: Date | null;
@@ -19,7 +23,8 @@ export interface JobDigestEmailOffer {
  * The Job Digest email: its Job Offers as cards, best Match Score first; the button to the Job Digest, which holds
  * all `count` of them; then, while the Candidate's Offer box has some, « Il vous reste N offres à traiter » (`toHandle`,
  * #818, ADR-0090) leading to Recherches d'offres (`offerBoxUrl`); the unsubscribe link in the footer (the
- * List-Unsubscribe header is the mailer call's).
+ * List-Unsubscribe header is the mailer call's). Left of each title, in the HTML only, its employer's Entity Logo when
+ * one is stored, else its Monogram (ADR-0126, #1276).
  */
 export function jobDigestEmail(
   digest: { profileName: string; count: number; offers: JobDigestEmailOffer[]; digestUrl: string; toHandle: number; offerBoxUrl: string; unsubscribeUrl: string; preferredName?: string | null },
@@ -36,9 +41,10 @@ export function jobDigestEmail(
     title: t("jobDigest.email.title", { count, profile }),
     body: [
       t("jobDigest.email.intro", { count, profile }),
-      ...digest.offers.map(({ title, employer, location, postedAt, score, partial, url }) => ({
+      ...digest.offers.map(({ title, employer, employerDomain, employerLogo, location, postedAt, score, partial, url }) => ({
         card: {
           title,
+          ...(employer ? { logo: { name: employer, domain: employerDomain, stored: employerLogo } } : {}),
           subtitle: [employer, location].filter(Boolean).join(", ") || undefined,
           details: [
             t(partial ? "jobDigest.email.matchScorePartial" : "jobDigest.email.matchScore", { score }),

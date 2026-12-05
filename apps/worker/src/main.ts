@@ -82,6 +82,8 @@ import { createEntityLogoFetch } from "./entity-logo-fetch";
 import { createEntityLogos, logoQueue } from "@jobhub/web/entity-logos";
 import { queueSettingsSiteLogos } from "@jobhub/web/entity-logos/settings-sites";
 import { createRecognisedSenderList } from "@jobhub/web/email-intake/recognised-sender-list";
+import { createOfficialDomains } from "@jobhub/web/official-domains";
+import { withEmployerDomains } from "@jobhub/web/employer-domains";
 import { workerPostgresUsageLog } from "./ai-usage-log";
 
 const connectionString = process.env.DATABASE_URL;
@@ -125,11 +127,15 @@ const workerQueue = {
   },
 };
 // Entity Logos (ADR-0126): each domain's icon, read from its own site under robots.txt, kept in the logo store. The worker
-// queues the logos of the sites it gives a domain (#1269): a Job Offer found or read from an email, a Provenance site.
+// queues the logos of the sites it gives a domain (#1269): a Job Offer found or read from an email, a Provenance site,
+// and a company's Official domain given by Job discovery (#1263).
 const entityLogos = createEntityLogos(database, { queue: workerQueue });
 const queueLogo = logoQueue(entityLogos);
 onProvenanceSite((link) => void queueLogo(link));
-const jobOffers = createJobOffers(database, { queueLogo });
+// The companies' Official domains (#1263): a feed's company URL, a Careers site found; each new one has its logo queued.
+const officialDomains = createOfficialDomains(database, { enqueue: (domain) => entityLogos.enqueue(domain) });
+// Each Job Offer read with its employer's Official domain; a feed's company URL kept as its company's.
+const jobOffers = withEmployerDomains(createJobOffers(database, { queueLogo }), database, officialDomains);
 const searchSites = createSearchSites(database);
 // The Sectors', Subsectors' and Domains' labels (#236): refreshed monthly, read by each Job discovery run.
 const referenceData = createReferenceData(database, { externalApis: createPostgresExternalApiLog(database) });
@@ -160,7 +166,7 @@ const worker = workerClients({
   // The web searches name the Sectors wanted by their labels.
   industries: () => referenceData.read(),
   // Each Profile's Target Companies (#406): La Bonne Boite's and the Candidate's own, how many a run visits and how often.
-  targetCompanies: createTargetCompanies(database),
+  targetCompanies: createTargetCompanies(database, { officialDomains }),
   targetCompanySettings: () => targetCompanySettingsFromEnv(settingsEnv()),
   // The task Playbooks at the version this environment serves (JOBHUB_TARGET), as the web app reads them.
   taskPlaybooks,
@@ -242,7 +248,7 @@ const cancellations = () =>
 // « Rechercher des entreprises » (#1214): La Bonne Boite for the Domains, the company register for the Sectors, both free.
 const targetCompanySearch = createTargetCompanySearch({
   profiles,
-  store: createTargetCompanies(database),
+  store: createTargetCompanies(database, { officialDomains }),
   // Only `finish` is used here: the web app queues the searches.
   searches: createTargetCompanySearches(database, { profiles, queue: { send: async () => {} } }),
   laBonneBoite: worker.laBonneBoite,
@@ -251,6 +257,7 @@ const targetCompanySearch = createTargetCompanySearch({
   domainJobs: (domains) => referenceData.domainJobs(domains),
   industries: () => referenceData.read(),
 });
+// Each logo fetched is recorded in the logo store (ADR-0126).
 const entityLogoFetch = createEntityLogoFetch({ store: entityLogos, externalApis });
 const jobs = createJobs({
   targetCompanySearch,

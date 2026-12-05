@@ -4,16 +4,25 @@ import { getAi } from "@/ai/server";
 import { sharedPool } from "@/database/pool";
 import { queueEntityLogo } from "@/entity-logos/server";
 import { withApplicationTitles } from "@/applications";
+import { withEmployerDomains } from "@/company-dossiers/employer-domains";
+import { getOfficialDomains } from "@/company-dossiers/official-domains-server";
 import { createJobOffers, type JobOffers } from "./index";
 import { recordedReading } from "./summary-reading";
 
 let instance: JobOffers | undefined;
 let asCandidatesRead: JobOffers | undefined;
 
-/** The app's Job Offers module, on the database named by DATABASE_URL, each Job Offer under its own title. */
+/**
+ * The app's Job Offers module, on the database named by DATABASE_URL, each Job Offer under its own title, with its
+ * employer's Official domain (ADR-0126, #1263).
+ */
 export function getSharedJobOffers(): JobOffers {
-  // A saved Job Offer queues its site's logo (#1269).
-  instance ??= createJobOffers(sharedPool(), { queueLogo: queueEntityLogo });
+  // A saved Job Offer queues its site's logo (#1269); each one read with its employer's Official domain (#1263).
+  instance ??= withEmployerDomains(
+    createJobOffers(sharedPool(), { queueLogo: queueEntityLogo }),
+    sharedPool(),
+    getOfficialDomains(),
+  );
   return instance;
 }
 

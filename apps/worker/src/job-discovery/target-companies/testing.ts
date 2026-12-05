@@ -61,6 +61,7 @@ export function memoryTargetCompanies(): MemoryTargetCompanyStore {
           addedAt: at,
           lastVisitedAt: null,
           notACompanyAt: null,
+          domain: null,
           setAside: false,
         });
       }
@@ -86,6 +87,7 @@ export function memoryTargetCompanies(): MemoryTargetCompanyStore {
           addedAt: at,
           lastVisitedAt: null,
           notACompanyAt: null,
+          domain: null,
           setAside: false,
         });
         added++;
@@ -118,6 +120,7 @@ export function memoryTargetCompanies(): MemoryTargetCompanyStore {
         addedAt: at,
         lastVisitedAt: null,
         notACompanyAt: null,
+        domain: null,
         setAside: false,
       };
       of(profileId).push(row);

@@ -7,6 +7,7 @@ import { createJobOffers, migrateJobOffers, type JobOffers } from "../job-offers
 import { migrateJobSearches } from "../job-searches";
 import { createProfiles, migrateProfiles } from "../profiles";
 import { createThrowawayDatabase, type ThrowawayDatabase } from "../test-support/throwaway-database";
+import { createOfficialDomains } from "../company-dossiers/official-domains";
 import { companyKeyOf, createTargetCompanies, migrateTargetCompanies, webSearchableName, type TargetCompanies } from "./index";
 
 const connectionString = process.env.DATABASE_URL;
@@ -415,6 +416,49 @@ describe.skipIf(!connectionString)("Target Companies (needs Postgres: DATABASE_U
 
     expect(await targets.careersSites(["siren:552100554", "siren:380129866"])).toEqual(new Map([["siren:552100554", "https://jobs.lever.co/acme"]]));
     expect(await targets.careersSites([])).toEqual(new Map());
+  });
+
+  describe("the company's Official domain (ADR-0126, #1263)", () => {
+    let queued: string[];
+    beforeEach(() => {
+      queued = [];
+      targets = createTargetCompanies(database, {
+        now: () => NOW,
+        officialDomains: createOfficialDomains(database, { enqueue: async (domain) => void queued.push(domain) }),
+      });
+    });
+
+    it("takes a Careers site on the company's own domain as its domain, and queues its logo", async () => {
+      await targets.keepCareersSite("siren:552100554", "https://carrieres.acme-industrie.fr/offres", NOW);
+
+      const { rows } = await database.query("SELECT domain, domain_source FROM company WHERE company_key = 'siren:552100554'");
+      expect(rows).toEqual([{ domain: "carrieres.acme-industrie.fr", domain_source: "careers_site" }]);
+      expect(queued).toEqual(["carrieres.acme-industrie.fr"]);
+    });
+
+    it("ignores a Careers site on an ATS platform: its domain is the platform's", async () => {
+      await targets.keepCareersSite("siren:552100554", "https://boards.greenhouse.io/acme", NOW);
+      await targets.keepCareersSite("siren:380129866", "https://acme.teamtailor.com/jobs", NOW);
+
+      expect((await database.query("SELECT count(*)::int AS n FROM company WHERE domain IS NOT NULL")).rows[0].n).toBe(0);
+      expect(queued).toEqual([]);
+      expect((await targets.careersSites(["siren:552100554"])).size).toBe(1);
+    });
+
+    it("gives each Target Company its company's domain beside its name, none when it has none", async () => {
+      await targets.refresh("candidate-1", profileId, { key: "k", companies: [acme, beta] }, NOW);
+      await targets.keepCareersSite("siren:552100554", "https://www.acme-industrie.fr/carrieres", NOW);
+
+      const listed = await targets.list(profileId);
+      expect(listed.map(({ name, domain }) => ({ name, domain })).sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+        { name: acme.name, domain: "acme-industrie.fr" },
+        { name: beta.name, domain: null },
+      ]);
+      const shown = await targets.onProfile("candidate-1", profileId);
+      expect(shown!.find((company) => company.name === acme.name)).toMatchObject({ domain: "acme-industrie.fr" });
+      const one = await targets.find("candidate-1", profileId, listed.find((company) => company.name === acme.name)!.id);
+      expect(one).toMatchObject({ domain: "acme-industrie.fr" });
+    });
   });
 
   it("goes with its Profile", async () => {

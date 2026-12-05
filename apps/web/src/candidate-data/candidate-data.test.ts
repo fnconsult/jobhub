@@ -29,6 +29,8 @@ import { countUse } from "../consumption";
 import { createAcceptances } from "../acceptances";
 import { createFollowUps } from "../follow-ups";
 import { createJobOffers, type JobOffers } from "../job-offers";
+import { withEmployerDomains, withListedEmployerDomains } from "../company-dossiers/employer-domains";
+import { createOfficialDomains } from "../company-dossiers/official-domains";
 import { migrateDatabase } from "../migrations";
 import { recordArrivals, recordToCapture } from "../offer-box";
 import { createPushNotifications } from "../push-notifications";
@@ -118,8 +120,9 @@ describe.skipIf(!connectionString)("Candidate data export and account deletion (
     // Every table: the export reaches all of the Candidate's data.
     await migrateDatabase({ database, baseURL: BASE_URL, secret: "test-secret-test-secret-test-secret-0123", mailer: { send: async () => {} } });
     profiles = createProfiles(database);
-    jobOffers = createJobOffers(database);
-    applications = createApplications(database, { jobOffers, profiles });
+    // As the app reads them: each Job Offer with its employer's Official domain (ADR-0126, #1263).
+    jobOffers = withEmployerDomains(createJobOffers(database), database, createOfficialDomains(database));
+    applications = withListedEmployerDomains(createApplications(database, { jobOffers, profiles }), database);
     const ai = createAiLayer({ providers: [createFakeProvider({ id: "mistral", reply: writer })], routes: { writing: "mistral" }, usage: createMemoryUsageLog() });
     tailoredCvs = createTailoredCvs(database, { applications, profiles, ai });
     tailoredDocuments = createTailoredDocuments(database, { applications, profiles, ai });
@@ -307,6 +310,18 @@ describe.skipIf(!connectionString)("Candidate data export and account deletion (
         },
       }),
     ]);
+  });
+
+  it("the export holds no Official domain: it is the company's, not the Candidate's (ADR-0126, #1263)", async () => {
+    const profileId = await createProfile(candidateId, "DAF");
+    const application = await saveApplication(candidateId, profileId);
+    await createOfficialDomains(database).keep("name:acme industrie", "https://www.acme-industrie.example", "dossier");
+    expect((await applications.get(candidateId, application.id))!.jobOffer.employerDomain).toBe("acme-industrie.example");
+
+    const exported = await candidateData.export(candidateId);
+
+    expect(exported.applications).toEqual([expect.objectContaining({ id: application.id, jobOffer: expect.objectContaining({ employer: "Acme Industrie" }) })]);
+    expect(JSON.stringify(exported)).not.toMatch(/employerDomain|acme-industrie\.example/);
   });
 
   it("the export holds the Candidate's EU AI consent, dated, or null when they have not given it", async () => {
@@ -1463,7 +1478,10 @@ describe.skipIf(!connectionString)("Candidate data export and account deletion (
 
     const exported = await candidateData.export(candidateId);
 
-    expect(exported.privateJobOffers).toEqual([{ ...mine.jobOffer, createdAt: expect.any(Date) }]);
+    // As stored: its employer's Official domain, read with it, is the company's (#1263).
+    const { employerDomain: _companys, ...stored } = mine.jobOffer;
+    void _companys;
+    expect(exported.privateJobOffers).toEqual([{ ...stored, createdAt: expect.any(Date) }]);
     expect((await candidateData.export(other)).privateJobOffers).toEqual([expect.objectContaining({ title: "RAF H/F" })]);
   });
 

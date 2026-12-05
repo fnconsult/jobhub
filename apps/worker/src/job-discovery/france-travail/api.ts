@@ -173,8 +173,17 @@ function salary(text: string | undefined): SalaryRange | undefined {
   return min === undefined && max === undefined ? undefined : range;
 }
 
-/** One offer of a search answer as a posting at its France Travail page, or null without an id, a title or a description. */
-function readOffer(offer: unknown): { url: string; details: JobOfferDetails } | null {
+/** A web address (http or https) a feed states, or nothing. */
+const webAddress = (value: unknown): string | undefined => {
+  const text = str(value);
+  return text && /^https?:\/\//i.test(text) && URL.canParse(text) ? text : undefined;
+};
+
+/**
+ * One offer of a search answer as a posting at its France Travail page, or null without an id, a title or a description;
+ * with its company's URL when it states one (`entreprise.url`, #1263), as it states it.
+ */
+function readOffer(offer: unknown): { url: string; details: JobOfferDetails; employerUrl?: string } | null {
   if (!isObject(offer)) return null;
   const [id, title, content] = [str(offer.id), str(offer.intitule), str(offer.description)];
   if (!id || !title || !content) return null;
@@ -194,11 +203,12 @@ function readOffer(offer: unknown): { url: string; details: JobOfferDetails } | 
   // The creation date, not `dateActualisation`, which moves when the offer is updated (#116).
   const created = Date.parse(str(offer.dateCreation) ?? "");
   if (Number.isFinite(created)) details.postedAt = new Date(created);
-  return { url: offerPage(id), details };
+  const employerUrl = isObject(offer.entreprise) ? webAddress(offer.entreprise.url) : undefined;
+  return { url: offerPage(id), details, ...(employerUrl && { employerUrl }) };
 }
 
 /** The offers of a search answer that make postings, in its order. */
-export function readOffers(answer: unknown): { url: string; details: JobOfferDetails }[] {
+export function readOffers(answer: unknown): { url: string; details: JobOfferDetails; employerUrl?: string }[] {
   const results = isObject(answer) && Array.isArray(answer.resultats) ? answer.resultats : [];
   return results.map(readOffer).filter((offer) => offer !== null);
 }

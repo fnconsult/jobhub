@@ -913,8 +913,12 @@ export function createCandidateData(database: Pool, deps: CandidateDataDeps): Ca
           deps.tailoredDocumentVersions?.list(candidateId, id),
         ]);
         if (!application || !tailoredCv || !drafts) return null;
+        // Its employer's Official domain is the company's, read with the Job Offer, never the Candidate's (ADR-0126, #1263).
+        const { employerDomain: _companys, ...jobOffer } = application.jobOffer;
+        void _companys;
         return {
           ...application,
+          jobOffer,
           tailoredDocuments: {
             documentLanguage: drafts.documentLanguage,
             tailoredCv: tailoredCv.saved,

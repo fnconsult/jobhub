@@ -1,19 +1,21 @@
-/* A site's logo beside its name (#1269), on one line: a long name wraps beside the logo, never under it. Beside its
-   component, as the Design System's own CSS is (ADR-0053). */
+/* A site's logo beside its name (#1269), inline in the text it sits in: the name keeps the line's baseline, the logo is
+   centred on it, and a long name wraps as text does. Beside its component, as the Design System's own CSS is
+   (ADR-0053). */
 .site-name {
-  display: inline-flex;
-  gap: var(--space-1);
-  align-items: center;
-  max-width: 100%;
   overflow-wrap: anywhere;
+}
+
+.site-name > .ds-entity-logo,
+.site-name > .site-glyph {
+  margin-inline-end: var(--space-1);
 }
 
 /* A Provenance site's 🌐, where it has no logo: the size of an xs logo. */
 .site-glyph {
   display: inline-grid;
-  flex: none;
   place-items: center;
   width: 1rem;
   height: 1rem;
   line-height: 1;
+  vertical-align: middle;
 }

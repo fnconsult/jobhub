@@ -275,6 +275,11 @@ function freshnessSite(url) {
 const ftMode = process.env.E2E_DISCOVERY_FT ?? "";
 const ftCount = Number(process.env.E2E_DISCOVERY_FT_COUNT ?? 3);
 export const FT_CREATED_MS = Date.now() - 2 * 24 * 60 * 60 * 1000;
+// Official domain (#1263), when E2E_DISCOVERY_FT_EMPLOYER_URLS is set: the company is « INDUSTRIES DU RHONE <tag> », its own, and
+// (or E2E_DISCOVERY_FT_EMPLOYER's), the feed gives its URL for the 1st offer (its own site), a job board's for the 2nd (ignored) and none for the 3rd.
+const ftEmployerUrls = process.env.E2E_DISCOVERY_FT_EMPLOYER_URLS === "1";
+export const FT_EMPLOYER = process.env.E2E_DISCOVERY_FT_EMPLOYER || (ftEmployerUrls ? `INDUSTRIES DU RHONE ${tag}` : "INDUSTRIES DU RHONE");
+const ftEmployerUrl = (n) => (!ftEmployerUrls ? undefined : n === 1 ? `https://www.industries-du-rhone-${tag}.example/` : n === 2 ? "https://www.francetravail.fr/entreprises/industries-du-rhone" : undefined);
 const ftOffer = (n) => ({
   id: `FT${tag}x${n}`,
   intitule: `Directeur administratif et financier France Travail ${n} – réf. ${tag}`,
@@ -282,7 +287,7 @@ const ftOffer = (n) => ({
   dateCreation: new Date(FT_CREATED_MS).toISOString(),
   dateActualisation: new Date(Date.now() - 60_000).toISOString(),
   lieuTravail: { libelle: "69 - LYON 03", codePostal: "69003" },
-  entreprise: { nom: "INDUSTRIES DU RHONE" },
+  entreprise: { nom: FT_EMPLOYER, ...(ftEmployerUrl(n) && { url: ftEmployerUrl(n) }) },
   typeContrat: "CDI",
   salaire: { libelle: "Annuel de 110000.00 Euros à 130000.00 Euros" },
 });
@@ -316,10 +321,14 @@ const fjCount = Number(process.env.E2E_DISCOVERY_FJ_COUNT ?? 3);
 const fjKey = process.env.E2E_DISCOVERY_FJ_KEY ?? "";
 export const FJ_POSTED_MS = Date.now() - 2 * 24 * 60 * 60 * 1000;
 const fjFixture = JSON.parse(readFileSync(new URL("../../apps/worker/src/job-discovery/fixtures/fantastic-jobs/active-ats.json", import.meta.url), "utf8"));
+// Official domain (#1263), when E2E_DISCOVERY_FJ_TAG_EMPLOYERS is set: each organisation's name ends with the run's tag, so its
+// company is its own; its organization_url stays the fixture's (none, a company's site, a job board's).
+const fjTagEmployers = process.env.E2E_DISCOVERY_FJ_TAG_EMPLOYERS === "1";
 const fjJob = (n) => {
   const base = fjFixture[(n - 1) % fjFixture.length];
   return {
     ...base,
+    ...(fjTagEmployers && { organization: `${base.organization} ${tag}` }),
     id: n,
     title: `${base.title} – Fantastic ${n} – réf. ${tag}`,
     url: `https://ats-e2e.example/fantastic/${tag}/${n}`,

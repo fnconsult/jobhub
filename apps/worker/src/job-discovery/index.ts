@@ -176,7 +176,7 @@ export interface JobOfferStore {
   capture(
     input: { source: { url: string } } & Omit<JobOfferDetails, "postedAt" | "summary" | "sector" | "subsector">,
     capturedBy?: "candidate" | "guest",
-    trusted?: { postedAt?: Date; summary?: string; sector?: string; subsector?: string; provenance?: Provenance },
+    trusted?: { postedAt?: Date; summary?: string; sector?: string; subsector?: string; provenance?: Provenance; employerUrl?: string },
   ): Promise<{ ok: true; jobOffer: JobOffer; created?: boolean } | { ok: false; errors: unknown[] }>;
 }
 
@@ -340,7 +340,7 @@ interface JobApi {
     criteria: SearchCriteria,
     options: { max: number; now: Date; location?: string },
   ): Promise<
-    | { ok: true; offers: { url: string; details: JobOfferDetails }[]; calls: number; costEur?: number }
+    | { ok: true; offers: { url: string; details: JobOfferDetails; employerUrl?: string }[]; calls: number; costEur?: number }
     | { ok: false; reason: "refused" | "failed"; detail: string; calls: number }
   >;
 }
@@ -562,8 +562,9 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
        * (`searchDate`, weaker: it may be when the page was last updated); a date in the future is no date.
        * The store may answer with a Job Offer stored earlier with the same text (a mirror, an aggregator): that one
        * keeps its own Posting date, so the rule is applied to it too. `howFound`: the steps that led to it, for its Provenance.
+       * `employerUrl`: the company URL a job board's feed states for it, for its Official domain (#1263).
        */
-      const capture = async (url: string, details: JobOfferDetails, searchDate: Date | undefined, howFound: Provenance | null) => {
+      const capture = async (url: string, details: JobOfferDetails, searchDate: Date | undefined, howFound: Provenance | null, employerUrl?: string) => {
         const now = new Date(clock.now());
         const { postedAt: stated, summary, sector, subsector, ...untrusted } = details;
         const postedAt = believablePostingDate(stated, now) ?? believablePostingDate(searchDate, now);
@@ -581,6 +582,7 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
           ...(sector && { sector }),
           ...(subsector && { subsector }),
           ...(provenance && { provenance }),
+          ...(employerUrl && { employerUrl }),
         };
         const captured = await options.jobOffers.capture({ source: { url }, ...untrusted }, "candidate", trusted);
         if (!captured.ok) skipped.push({ url, reason: "invalid" });
@@ -688,7 +690,7 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
           seen.add(offer.url);
           const known = await storedAt(offer.url);
           if (known) alreadyStored(offer.url, known);
-          else await capture(offer.url, offer.details, undefined, searched);
+          else await capture(offer.url, offer.details, undefined, searched, offer.employerUrl);
         }
         metrics.offers += found.size - before;
       };

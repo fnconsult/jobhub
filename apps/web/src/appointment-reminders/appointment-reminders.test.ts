@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApplications, migrateApplications, type Applications } from "../applications";
 import type { MailMessage } from "../auth";
 import { connectionString, signInWithMagicLink, startTestAuth, type TestAuth } from "../auth/test-support";
+import { migrateCompanyDossiers } from "../company-dossiers";
+import { createOfficialDomains } from "../company-dossiers/official-domains";
 import { createHumanCoaches, migrateHumanCoaches, type HumanCoaches } from "../human-coaches";
 import { createJobOffers, migrateJobOffers, type JobOffers } from "../job-offers";
 import { createProfiles, migrateProfiles, type Profiles } from "../profiles";
@@ -75,6 +77,7 @@ describe.skipIf(!connectionString)("Appointment Reminders (needs Postgres: DATAB
     await migrateJobOffers(database);
     await migrateApplications(database);
     await migrateHumanCoaches(database);
+    await migrateCompanyDossiers(database);
     await migrateCoachingTimeZones(database);
     await migrateAppointmentReminders(database);
     await migrateAppointmentReminders(database); // safe to run twice
@@ -273,6 +276,63 @@ describe.skipIf(!connectionString)("Appointment Reminders (needs Postgres: DATAB
     expect(outbox).toHaveLength(2);
     expect(forPaul.text).toContain("Contrôleur de gestion");
     expect(forPaul.text).not.toContain("DAF H/F");
+  });
+
+  describe("employer logos (ADR-0126, #1276)", () => {
+    const logoImages = (html: string) => [...html.matchAll(/<img\b[^>]*\/logos\/d\/[^>]*>/g)].map(([image]) => image);
+    const monograms = (html: string) => [...html.matchAll(/class="jb-monogram\d"[^>]*>([^<]*)<\/td>/g)].map(([, initials]) => initials);
+
+    it("draws each Interview's employer's logo when one is stored when it is sent, else its Monogram; the text part unchanged", async () => {
+      await createOfficialDomains(database, { enqueue: async () => {} }).keep("name:acme industrie", "https://acme-industrie.fr", "careers_site");
+      await createOfficialDomains(database, { enqueue: async () => {} }).keep("name:cabinet lumiere", "https://lumiere.fr", "careers_site");
+      await interview(marie, "2026-10-21T09:00", { title: "DAF H/F", employer: "Acme Industrie" });
+      await interview(marie, "2026-10-21T14:00", { title: "Responsable financier", employer: "Cabinet Lumière" });
+      await interview(marie, "2026-10-21T16:00", { title: "Contrôleur de gestion", employer: "Sans Domaine" });
+      const asked: string[][] = [];
+      const withLogos = createAppointmentReminders(database, {
+        mailer: { send: async (message) => void outbox.push(message) },
+        baseURL: "https://app.jobbbox.fr",
+        now: () => clock.now,
+        logos: { stored: async (domains) => (asked.push([...domains]), new Set(domains.filter((domain) => domain === "acme-industrie.fr"))) },
+      });
+
+      at(REMINDER_TIME);
+      await withLogos.sendDue();
+
+      expect(outbox).toHaveLength(1);
+      expect(asked.map((domains) => [...domains].sort())).toEqual([["acme-industrie.fr", "lumiere.fr"]]);
+      const html = outbox[0]!.html!;
+      const images = logoImages(html);
+      expect(images).toHaveLength(1);
+      expect(images[0]).toContain('src="https://jobbbox.ai/logos/d/acme-industrie.fr.png?s=64"');
+      expect(html.indexOf(images[0]!)).toBeLessThan(html.indexOf("DAF H/F"));
+      expect(monograms(html)).toEqual(["CL", "SD"]);
+      expect(html).not.toContain("lumiere.fr");
+      expect(outbox[0]!.text).not.toContain("/logos/");
+    });
+
+    it("is still sent, with Monograms, when the logo store cannot be read, or without one", async () => {
+      await createOfficialDomains(database, { enqueue: async () => {} }).keep("name:acme industrie", "https://acme-industrie.fr", "careers_site");
+      await interview(marie, "2026-10-21T09:00");
+      await interview(paul, "2026-10-21T09:00");
+      const failing = createAppointmentReminders(database, {
+        mailer: { send: async (message) => void outbox.push(message) },
+        baseURL: "https://app.jobbbox.fr",
+        now: () => clock.now,
+        logos: { stored: async () => Promise.reject(new Error("down")) },
+      });
+
+      at(REMINDER_TIME);
+      await failing.sendDue();
+      await database.query("DELETE FROM appointment_reminder");
+      await reminders.sendDue();
+
+      expect(outbox).toHaveLength(4);
+      for (const { html } of outbox) {
+        expect(logoImages(html!)).toEqual([]);
+        expect(monograms(html!)).toEqual(["AI"]);
+      }
+    });
   });
 
   describe("as a Push notification (#699)", () => {

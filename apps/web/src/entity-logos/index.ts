@@ -6,6 +6,7 @@
  *   const logos = createEntityLogos(database, { queue });
  *   await logos.enqueue("https://www.acme.fr/carrieres"); // "queued" | "not_due" | "ignored"
  *   await logos.logo("acme.fr", 64);                      // { png, etag } | null
+ *   await logos.stored(["acme.fr", "inconnu.fr"]);         // Set { "acme.fr" }: what an email may draw (#1276)
  *   await logos.record("acme.fr", { ok: true, png64, png128, sourceUrl }); // the worker's word, or { ok: false }
  *
  * `enqueue` is called when an entity gets a domain, never when a page is viewed. It claims the domain first (`pending`),
@@ -52,6 +53,11 @@ export interface EntityLogos {
   enqueue(hostOrUrl: string): Promise<EnqueueOutcome>;
   /** The logo kept for `domain` (in its kept form) at `size`; none when none is kept. Never queues anything. */
   logo(domain: string, size: LogoSize): Promise<StoredLogo | null>;
+  /**
+   * Of `domains` (in their kept form), those with a logo stored now: what `logo` serves, so an email draws an image only
+   * for them and none is ever broken (#1276). A logo kept while it is fetched again counts. Never queues anything.
+   */
+  stored(domains: readonly string[]): Promise<Set<string>>;
   /** Records what the worker's fetch of `domain` gave. */
   record(domain: string, outcome: LogoFetchOutcome): Promise<void>;
 }
@@ -98,6 +104,12 @@ export function createEntityLogos(database: Pick<Pool, "query">, options: Entity
       const { rows } = await database.query<{ png: Buffer }>(`SELECT ${column} AS png FROM entity_logo WHERE domain = $1 AND ${column} IS NOT NULL`, [domain]);
       const png = rows[0]?.png;
       return png ? { png, etag: etagOf(png) } : null;
+    },
+
+    async stored(domains) {
+      if (domains.length === 0) return new Set();
+      const { rows } = await database.query<{ domain: string }>("SELECT domain FROM entity_logo WHERE domain = ANY($1::text[]) AND png_64 IS NOT NULL", [[...new Set(domains)]]);
+      return new Set(rows.map((row) => row.domain));
     },
 
     async record(domain, outcome) {

@@ -24,6 +24,8 @@ export interface FranceTravailOffer {
   url: string;
   /** The posting, its Posting date (`postedAt`) the offer's creation date. */
   details: JobOfferDetails;
+  /** Its company's URL, when the offer states one (`entreprise.url`): perhaps its Official domain (#1263). */
+  employerUrl?: string;
 }
 
 export type FranceTravailSearch =

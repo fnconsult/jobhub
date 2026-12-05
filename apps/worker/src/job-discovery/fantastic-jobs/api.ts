@@ -106,8 +106,9 @@ function postedAt(value: unknown): Date | undefined {
 /**
  * One job as a posting at its ATS page, or null without a URL, a title or a description. Only what a Job
  * Offer holds is read: the hiring manager's name and email (`ai_hiring_manager_*`) never are (GDPR minimisation).
+ * With its organisation's URL when it states one (`organization_url`, #1263), as it states it.
  */
-function readJob(job: unknown): { url: string; details: JobOfferDetails } | null {
+function readJob(job: unknown): { url: string; details: JobOfferDetails; employerUrl?: string } | null {
   if (!isObject(job)) return null;
   const [url, title, content] = [str(job.url), str(job.title), str(job.description_text)];
   if (!url || !/^https?:\/\//i.test(url) || !title || !content) return null;
@@ -129,10 +130,11 @@ function readJob(job: unknown): { url: string; details: JobOfferDetails } | null
   if (years !== undefined) details.requiredExperienceYears = Number(years);
   const posted = postedAt(job.date_posted);
   if (posted) details.postedAt = posted;
-  return { url, details };
+  const employerUrl = str(job.organization_url);
+  return { url, details, ...(employerUrl && /^https?:\/\//i.test(employerUrl) && URL.canParse(employerUrl) && { employerUrl }) };
 }
 
 /** The jobs of an answer that make postings, in its order. */
-export function readJobs(answer: unknown): { url: string; details: JobOfferDetails }[] {
+export function readJobs(answer: unknown): { url: string; details: JobOfferDetails; employerUrl?: string }[] {
   return (Array.isArray(answer) ? answer : []).map(readJob).filter((job) => job !== null);
 }

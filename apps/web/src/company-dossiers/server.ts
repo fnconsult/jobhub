@@ -6,6 +6,7 @@ import { getTargetCompanies } from "@/target-companies/server";
 import { getTaskPlaybooks } from "@/task-playbooks/server";
 import { createFrenchRegister } from "./french-register";
 import { createCompanyDossiers, type CompanyDossiers } from "./index";
+import { getOfficialDomains } from "./official-domains-server";
 
 let instance: CompanyDossiers | undefined;
 
@@ -18,6 +19,7 @@ export function getCompanyDossiers(): CompanyDossiers {
     taskPlaybooks: getTaskPlaybooks(),
     // A Spontaneous Application reads its Target Company's dossier (#409, ADR-0122).
     spontaneousApplications: { companyOf: (applicationId) => getTargetCompanies().ofSpontaneousApplication(applicationId) },
+    officialDomains: getOfficialDomains(),
   });
   return instance;
 }

@@ -18,6 +18,7 @@ import { provenanceLink, type Provenance } from "@jobhub/shared";
 import type { Pool, PoolClient } from "pg";
 import { inTransaction } from "../database/pool";
 import { nameKey, sirenIn } from "./company-names";
+import { DOMAIN_SOURCES, MERGE_DOMAIN_SQL } from "./official-domains";
 
 /** How long a build may hold its company before another may start one (a build that crashed never releases it). */
 const BUILD_HOLD_MINUTES = 10;
@@ -135,6 +136,8 @@ export function createCompanyStore(database: Pool) {
           [from, to],
         );
         await client.query(`UPDATE company SET merged_into = $2, updated_at = now() WHERE merged_into = $1`, [from, to]);
+        // Its Official domain follows when more reliable than the SIREN's (#1263).
+        await client.query(MERGE_DOMAIN_SQL, [from, to]);
         await client.query(
           `INSERT INTO company_dossier_shared (company_key, dossier, provenance, built_at)
              SELECT $2, dossier, provenance, built_at FROM company_dossier_shared WHERE company_key = $1
@@ -252,5 +255,8 @@ export async function migrateCompanies(database: Pick<Pool, "query">): Promise<v
       company_key text PRIMARY KEY,
       started_at timestamptz NOT NULL
     );
+    -- Its Official domain (ADR-0126, #1263), the one its logo is read from, and where it came from (./official-domains).
+    ALTER TABLE company ADD COLUMN IF NOT EXISTS domain text;
+    ALTER TABLE company ADD COLUMN IF NOT EXISTS domain_source text CHECK (domain_source IN (${DOMAIN_SOURCES.map((source) => `'${source}'`).join(", ")}));
   `);
 }

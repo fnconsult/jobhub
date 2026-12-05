@@ -54,6 +54,7 @@ import {
 import type { Pool } from "pg";
 import * as z from "zod";
 import { fieldErrors, type FieldError } from "../validation";
+import { officialDomainIn } from "../company-dossiers/official-domains";
 import { GUEST_EXPIRY_SQL } from "./guest-retention";
 import { inTransaction, type Queryable } from "../database/pool";
 import { migrateExtensionEvents, recordExtensionAction, type ExtensionCall } from "../extension-events";
@@ -110,6 +111,12 @@ export interface TrustedFacts {
    * deduplicated only against their own private Job Offers, and deleted with their account.
    */
   privateTo?: string;
+  /**
+   * The company URL a job board's feed states for the posting (France Travail's `entreprise.url`, Fantastic.jobs'
+   * organisation URL): its domain is kept as the Job Offer's `employer_domain` (ADR-0126, #1263), unless it is a job
+   * board's. Given to a Job Offer stored without one, never replacing one kept.
+   */
+  employerUrl?: string;
 }
 
 /**
@@ -414,16 +421,17 @@ export function createJobOffers(database: Pool): JobOffers {
     const keys = [url ? urlKey(url) : null, contentFingerprint(offer.content)];
     // Deduplicated within its visibility only: shared with shared, private with the same Candidate's private.
     const privateTo = trusted.privateTo ?? null;
+    const employerDomain = trusted.employerUrl ? officialDomainIn(trusted.employerUrl) : null;
 
     const { rows } = await db.query<JobOfferRow>(
       `INSERT INTO job_offer (url_key, content_fingerprint, source_url, source_name, title, content, employer, location,
                               contract_type, remote_work, salary_min, salary_max, skills, required_experience_years,
                               posted_at, guest_expires_at, summary, summary_read_at, sector, subsector, sector_read_at, provenance, spontaneous,
-                              private_to_candidate_id)
+                              private_to_candidate_id, employer_domain)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
                CASE WHEN $16 = 'guest' THEN ${GUEST_EXPIRY_SQL} END,
                $17::text, CASE WHEN $17::text IS NOT NULL THEN now() END,
-               $18::text, $19::text, CASE WHEN $17::text IS NOT NULL THEN now() END, $20::jsonb, $21, $22)
+               $18::text, $19::text, CASE WHEN $17::text IS NOT NULL THEN now() END, $20::jsonb, $21, $22, $23)
        ON CONFLICT DO NOTHING
        RETURNING ${COLUMNS}`,
       [
@@ -448,6 +456,7 @@ export function createJobOffers(database: Pool): JobOffers {
         storable(trusted.provenance),
         trusted.spontaneous === true,
         privateTo,
+        employerDomain,
       ],
     );
     if (rows[0]) return { ok: true, jobOffer: jobOfferFrom(rows[0]), created: true };
@@ -482,6 +491,7 @@ export function createJobOffers(database: Pool): JobOffers {
     if (capturedBy === "candidate") {
       await db.query(`UPDATE job_offer SET guest_expires_at = NULL WHERE id = $1 AND guest_expires_at IS NOT NULL`, [row.id]);
     }
+    if (employerDomain) await db.query(`UPDATE job_offer SET employer_domain = $2 WHERE id = $1 AND employer_domain IS NULL`, [row.id, employerDomain]);
     // Captured again from its own source page: that page publishes it, so it is not expired,
     // and the gone checks so far no longer count (as after a live re-check).
     if (keys[0] !== null) {
@@ -653,5 +663,7 @@ export async function migrateJobOffers(database: Pool): Promise<void> {
     ALTER TABLE job_offer DROP CONSTRAINT IF EXISTS job_offer_url_key_key;
     ALTER TABLE job_offer DROP CONSTRAINT IF EXISTS job_offer_content_fingerprint_key;
     CREATE INDEX IF NOT EXISTS job_offer_private_to_candidate_id ON job_offer (private_to_candidate_id) WHERE private_to_candidate_id IS NOT NULL;
+    -- The domain of the company URL its job board's feed gave (ADR-0126, #1263): its employer's domain when no company gives one.
+    ALTER TABLE job_offer ADD COLUMN IF NOT EXISTS employer_domain text;
   `);
 }

@@ -10,7 +10,17 @@ export type ReminderEmailItem = {
   durationMinutes: number | null;
   note: string | null;
 } & (
-  | { table: "interview"; title: string; employer: string | null; format: InterviewFormat | null; place: string }
+  | {
+      table: "interview";
+      title: string;
+      employer: string | null;
+      /** Its employer's Official domain (ADR-0126): its Entity Logo's address, and its Monogram's colour. */
+      employerDomain?: string | null;
+      /** Whether a logo is stored for `employerDomain` when the email is rendered: only then is it drawn, else the Monogram. */
+      employerLogo?: boolean;
+      format: InterviewFormat | null;
+      place: string;
+    }
   | { table: "coaching_session"; coach: string; videoLink: string | null }
 );
 
@@ -19,6 +29,8 @@ export type ReminderEmailItem = {
  * order as given; the button opens the Agenda; the footer links to the Rappels Section, which switches them off.
  * With « Espace coach v2 » on (`coachSpaceV2`, ADR-0107), a Coaching Session's time is in the Candidate's `timeZone`
  * with its zone (ADR-0096); off (the default), French time like an Interview's, as before the Human Coach epic.
+ * Left of an Interview's title, in the HTML only, its employer's Entity Logo when one is stored, else its Monogram
+ * (ADR-0126, #1276); a Coaching Session names a Human Coach, no company: no tile.
  */
 export function appointmentReminderEmail(
   {
@@ -51,7 +63,8 @@ export function appointmentReminderEmail(
       item.durationMinutes ? t("appointmentReminder.email.duration", { count: item.durationMinutes }) : null,
       item.note ? t("appointmentReminder.email.note", { note: item.note }) : null,
     ].filter((line): line is string => Boolean(line));
-    return { card: { title: title!, details: rest } };
+    const logo = item.table === "interview" && item.employer ? { logo: { name: item.employer, domain: item.employerDomain, stored: item.employerLogo } } : {};
+    return { card: { title: title!, ...logo, details: rest } };
   });
   return renderEmail({
     language,

@@ -254,6 +254,12 @@ export interface JobOffer extends JobOfferDetails {
    * longer publishing it. Its Applications are flagged, never changed.
    */
   expiredAt?: Date;
+  /**
+   * Its employer's Official domain, for its Entity Logo (ADR-0126, #1263): read, never stored with it. The domain of the
+   * company its employer is matched to (the reader's Application's company, else the company of its employer's name),
+   * else the one its job board's feed gave; null when none. Absent where it was not read.
+   */
+  employerDomain?: string | null;
 }
 
 /**

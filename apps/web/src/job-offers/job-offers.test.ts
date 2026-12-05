@@ -179,6 +179,35 @@ describe.skipIf(!connectionString)("Job Offers (needs Postgres: DATABASE_URL)", 
     }
   });
 
+  describe("the employer's domain its job board's feed gives (ADR-0126, #1263)", () => {
+    const employerDomain = async (id: string) => (await throwaway.pool.query("SELECT employer_domain FROM job_offer WHERE id = $1", [id])).rows[0]?.employer_domain;
+
+    it("is kept from the company URL the feed states, as a trusted fact, and never from the posting a browser sends", async () => {
+      const fed = await jobOffers.capture(posting, "candidate", { employerUrl: "https://www.groupe-seb.example/fr" });
+      const browsed = await jobOffers.capture({ ...posting, source: { url: "https://example.com/daf" }, content: "Autre texte.", employerUrl: "https://intrus.example" });
+      if (!fed.ok || !browsed.ok) throw new Error("fixture refused");
+
+      expect(await employerDomain(fed.jobOffer.id)).toBe("groupe-seb.example");
+      expect(await employerDomain(browsed.jobOffer.id)).toBeNull();
+    });
+
+    it("is none when the feed's company URL is a job board's", async () => {
+      const fed = await jobOffers.capture(posting, "candidate", { employerUrl: "https://jobs.workable.com/company/x/jobs-at-seb" });
+      if (!fed.ok) throw new Error("fixture refused");
+
+      expect(await employerDomain(fed.jobOffer.id)).toBeNull();
+    });
+
+    it("is given to a Job Offer stored without one when its feed gives it again, never replacing one kept", async () => {
+      const first = await jobOffers.capture(posting);
+      await jobOffers.capture(posting, "candidate", { employerUrl: "https://groupe-seb.example" });
+      await jobOffers.capture(posting, "candidate", { employerUrl: "https://autre.example" });
+      if (!first.ok) throw new Error("fixture refused");
+
+      expect(await employerDomain(first.jobOffer.id)).toBe("groupe-seb.example");
+    });
+  });
+
   it("tells apart two postings on one site that differ only by their query string", async () => {
     const first = await jobOffers.capture({ source: { url: "https://www.indeed.fr/viewjob?jk=abc" }, title: "DAF", content: "Poste A." });
     const second = await jobOffers.capture({ source: { url: "https://www.indeed.fr/viewjob?jk=def" }, title: "DAF", content: "Poste B." });

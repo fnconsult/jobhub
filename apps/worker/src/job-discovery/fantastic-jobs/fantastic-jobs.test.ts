@@ -120,6 +120,12 @@ describe("Fantastic.jobs search", () => {
     expect(ividata).toMatchObject({ employer: "Ividata Life Sciences", location: "Paris, Ile-de-France, France", postedAt: new Date("2026-10-20T09:25:09Z") });
     expect(ividata?.contractType).toBeUndefined();
     expect(sezane).toMatchObject({ contractType: "cdd", requiredExperienceYears: 0 });
+    // The organisation's URL, as the feed states it (#1263): one on a job board is left to the Official domain to ignore.
+    expect(result.offers.map((offer) => offer.employerUrl)).toEqual([
+      undefined,
+      "https://recrutement.ividata.com",
+      "https://jobs.workable.com/company/sq4Tu4aVXWxeyy6FNpHkWZ/jobs-at-s%C3%A9zane",
+    ]);
   });
 
   it("never keeps the hiring manager's name or email (GDPR minimisation)", async () => {

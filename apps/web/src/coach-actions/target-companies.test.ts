@@ -27,6 +27,7 @@ const company = (more: Partial<TargetCompanyOnProfile> & Pick<TargetCompanyOnPro
   city: null,
   activity: null,
   headcount: null,
+  domain: null,
   addedAt: ADDED_AT,
   lastVisitedAt: null,
   notACompanyAt: null,

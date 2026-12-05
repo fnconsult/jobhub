@@ -1568,6 +1568,17 @@ describe("Job discovery", () => {
       expect(search.queries.length).toBeGreaterThan(0);
     });
 
+    it("hands the store the company URL an offer states as a trusted fact, for its Official domain (#1263)", async () => {
+      const offers = [{ ...ftOffer("201A", daysAgo(5)), employerUrl: "https://www.acme-industrie.example" }, ftOffer("201C", daysAgo(4))];
+      const ft = fakeFranceTravail({ ok: true, calls: 2, offers });
+      const { discovery, jobOffers } = setup({ sources: [], pages: {}, now: NOW, franceTravail: ft.franceTravail });
+
+      await discovery.discover({ candidateId: "c", criteria });
+
+      expect(jobOffers.captures.map((capture) => (capture.trusted as { employerUrl?: string }).employerUrl)).toEqual(["https://www.acme-industrie.example", undefined]);
+      expect(jobOffers.captures[0]!.input).not.toHaveProperty("employerUrl");
+    });
+
     it("finds an offer stored by an earlier run again rather than capturing it twice", async () => {
       const offer = ftOffer("201A", daysAgo(5));
       const stored: JobOffer = { id: "stored-1", source: { url: offer.url }, ...offer.details };

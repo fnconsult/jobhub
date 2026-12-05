@@ -1,10 +1,11 @@
-import { contextBar, formatTokens } from "@jobhub/shared";
+import { contextBar, formatTokens, modelEntity } from "@jobhub/shared";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { radius, space, useTheme } from "../theme/theme";
 import { AppText } from "../ui/AppText";
 import { Control } from "../ui/Control";
+import { EntityLogo } from "../ui/EntityLogo";
 import { useConfirmClear } from "./ClearConversation";
 import type { Live } from "./coach-reply";
 import { usePageConversation } from "./page-conversation";
@@ -103,7 +104,11 @@ function AiActivity() {
         const models = (reply.provenance?.steps ?? []).flatMap((step) =>
           step.kind === "ai"
             ? [
-                `${step.model ?? t("aiActivity.modelNotRecorded")} · ${t("aiActivity.tokens", { tokens: formatTokens(step.tokens ? step.tokens.input + step.tokens.output : 0, language) })}`,
+                {
+                  words: `${step.model ?? t("aiActivity.modelNotRecorded")} · ${t("aiActivity.tokens", { tokens: formatTokens(step.tokens ? step.tokens.input + step.tokens.output : 0, language) })}`,
+                  // Its provider, whose Entity Logo stands beside it (ADR-0126 point 4, #1271).
+                  entity: step.model ? modelEntity(step.model, step.provider) : undefined,
+                },
               ]
             : [],
         );
@@ -111,9 +116,12 @@ function AiActivity() {
           <View key={index} style={{ gap: space[1] }}>
             <AppText>{`${t("aiActivity.kinds.coach_reply")} · ${time.format(new Date(reply.at))}`}</AppText>
             {models.map((model, at) => (
-              <AppText key={at} variant="meta" tone="secondary">
-                {model}
-              </AppText>
+              <View key={at} style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
+                {model.entity ? <EntityLogo name={model.entity.name} domain={model.entity.domain} size={16} /> : null}
+                <AppText variant="meta" tone="secondary">
+                  {model.words}
+                </AppText>
+              </View>
             ))}
           </View>
         );

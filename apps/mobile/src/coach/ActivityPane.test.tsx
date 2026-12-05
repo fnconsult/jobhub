@@ -1,5 +1,6 @@
 import { act, screen, userEvent } from "@testing-library/react-native";
 import { Alert, type AlertButton } from "react-native";
+import { webAddress } from "../navigation/links";
 import { renderInApp } from "../testing";
 import { ActivityPane } from "./ActivityPane";
 import { CoachConversation } from "./CoachConversation";
@@ -93,5 +94,14 @@ describe("Activité, beside a Coach Conversation (ADR-0070)", () => {
     await act(async () => web.reply("Bonjour !", { provenance: PROVENANCE }));
     expect(await screen.findByText(/^Réponse du coach · \d{1,2}:\d{2}$/)).toBeOnTheScreen();
     expect(screen.getByText("mistral-large-latest · 1,5k tokens")).toBeOnTheScreen();
+  });
+
+  it("shows each model with its provider's Entity Logo, from Jobbbox's own origin (ADR-0126 point 4, #1271)", async () => {
+    await renderPage();
+    await ask("Bonjour");
+    await act(async () => web.reply("Bonjour !", { provenance: PROVENANCE }));
+    await screen.findByText("mistral-large-latest · 1,5k tokens");
+    const logo = screen.getByTestId("entity-logo-image", { includeHiddenElements: true });
+    expect(logo.props.source).toEqual({ uri: webAddress("/logos/d/mistral.ai.png?s=128") });
   });
 });

@@ -225,7 +225,9 @@ test.describe("The Official domain from a Job Search (#1263)", () => {
         expect(await employerDomainRead(page, byEmployer["Sézane"]!.source_url)).toBeNull();
         expect(await employerDomainRead(page, byEmployer["BIOGARAN"]!.source_url)).toBeNull();
         await expect.poll(async () => (await logoRow("recrutement.ividata.com"))?.status, { timeout: 60_000, message: output() }).toMatch(/^(pending|none|ok)$/);
-        expect(await query("SELECT 1 FROM entity_logo WHERE domain LIKE '%workable%'")).toEqual([]);
+        // The job board's company page gives no logo: never its domain. (Workable's apply.workable.com, a built-in Job Site
+        // of Paramètres, has its own queued when the worker starts, #1269: not this feed's.)
+        expect(await query("SELECT 1 FROM entity_logo WHERE domain IN ('jobs.workable.com', 'workable.com')")).toEqual([]);
       },
     );
   });

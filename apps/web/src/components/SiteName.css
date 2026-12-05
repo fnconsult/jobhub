@@ -1,7 +1,9 @@
-/* A site's logo beside its name (#1269), inline in the text it sits in: the name keeps the line's baseline, the logo is
-   centred on it, and a long name wraps as text does. Beside its component, as the Design System's own CSS is
-   (ADR-0053). */
+/* A site's logo beside its name (#1269), in the text it sits in: one block on the line's baseline, so the logo never
+   ends a line its name does not, the logo centred on the name, and a name longer than the line wrapping inside it.
+   Beside its component, as the Design System's own CSS is (ADR-0053). */
 .site-name {
+  display: inline-block;
+  max-width: 100%;
   overflow-wrap: anywhere;
 }
 

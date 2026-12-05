@@ -55,9 +55,9 @@ describe("SiteName (ADR-0126 point 4, #1269)", () => {
     expect(render(<SiteName site="apec.fr" size="sm" />).container.querySelector<HTMLElement>(".ds-entity-logo[data-size='sm']")).not.toBeNull();
   });
 
-  it("sits inline in its text, the name on the line's baseline, a long name wrapping as text does", () => {
+  it("sits in its text as one block on the line's baseline, the logo never apart from its name, a long name wrapping inside", () => {
     const css = readFileSync("apps/web/src/components/SiteName.css", "utf8");
-    expect(css).not.toMatch(/\.site-name \{[^}]*display: inline-flex;/);
+    expect(css).toMatch(/\.site-name \{[^}]*display: inline-block;[^}]*max-width: 100%;/);
     expect(css).toMatch(/\.site-name \{[^}]*overflow-wrap: anywhere;/);
     expect(css).toMatch(/\.site-name > \.ds-entity-logo,\n\.site-name > \.site-glyph \{\s*margin-inline-end: var\(--space-1\);/);
   });

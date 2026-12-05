@@ -67,6 +67,8 @@ test.describe("Tools (Outils)", () => {
     await expect(toolRow(page, "web_search", "Tavily")).toContainText(tools.statuses.key_missing);
     await expect(toolRow(page, "web_search", "Tavily")).toContainText(tr(tools.missingKeys, { keys: "TAVILY_API_KEY" }));
     await expect(toolRow(page, "job_discovery", "Greenhouse")).toContainText(tools.statuses.no_key_needed);
+    // The Entity Logos' fetch (ADR-0126, #1262): our own worker reading sites' icons, no key.
+    await expect(toolRow(page, "reference_data", "Logos des sites")).toContainText(tools.statuses.no_key_needed);
     // The Assistant's call counts in Mistral's last 30 days (recorded just after its reply: a reload may be needed).
     await expect(async () => {
       await page.reload();

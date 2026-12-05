@@ -39,9 +39,10 @@ export function maintenanceOf(snapshot: PlatformSettingsSnapshot): Maintenance |
 /**
  * What stays open during maintenance: the Back Office and its API (so Administrators can check and switch it off),
  * sign-in, the health check, the webhooks other services call (Stripe, Email intake's MTA), Next's assets, and the logo's
- * files: `/brand` (an email opened then still shows it), the web manifest and the favicons (#988).
+ * files: `/brand` (an email opened then still shows it), the web manifest and the favicons (#988); and `/logos`, the
+ * external entities' logos (ADR-0126), served from the logo store like `/brand`.
  */
-const OPEN_PREFIXES = ["/admin", "/api/admin", "/api/auth", "/api/health", "/api/billing/webhook", "/api/email-intake/inbound", "/_next", "/brand"];
+const OPEN_PREFIXES = ["/admin", "/api/admin", "/api/auth", "/api/health", "/api/billing/webhook", "/api/email-intake/inbound", "/_next", "/brand", "/logos"];
 const OPEN_FILES = ["/manifest.webmanifest", "/icon.svg", "/apple-icon.png"];
 
 export function staysOpen(path: string): boolean {

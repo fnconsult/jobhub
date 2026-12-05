@@ -28,6 +28,9 @@ export type RefusalReason =
   /** Down, too slow, too large or not HTML. */
   | "unreachable";
 
+/** A file read as it came (an image): its final address, its declared content type and its bytes; or why it was not read. */
+export type FileResult = { ok: true; url: string; contentType: string; bytes: Uint8Array } | { ok: false; reason: RefusalReason };
+
 export type PageResult<Known = never> =
   | { ok: true; url: string; html: string }
   | { ok: false; reason: RefusalReason }
@@ -124,9 +127,15 @@ function looksLikeLoginWall(url: URL, body: string): boolean {
 }
 
 async function readText(response: Response, maxBytes: number): Promise<string | null> {
+  const bytes = await readBytes(response, maxBytes);
+  return bytes === null ? null : new TextDecoder().decode(bytes);
+}
+
+/** The response's body, as it came; null when it is larger than `maxBytes`. */
+async function readBytes(response: Response, maxBytes: number): Promise<Uint8Array | null> {
   const declared = Number(response.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > maxBytes) return null;
-  if (!response.body) return "";
+  if (!response.body) return new Uint8Array();
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -146,7 +155,7 @@ async function readText(response: Response, maxBytes: number): Promise<string | 
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return new TextDecoder().decode(bytes);
+  return bytes;
 }
 
 /** A fetcher for one discovery run: robots.txt is read once per site. */
@@ -205,7 +214,7 @@ export function createPoliteFetcher(options: PoliteFetchOptions) {
   };
 
   type Fetched<Known> =
-    | { ok: true; url: URL; response: Response; body: string }
+    | { ok: true; url: URL; response: Response; body: string; bytes: Uint8Array }
     | { ok: false; reason: RefusalReason }
     | { ok: "known"; url: string; known: Known };
 
@@ -239,13 +248,14 @@ export function createPoliteFetcher(options: PoliteFetchOptions) {
         continue;
       }
 
-      const body = await readText(response, options.maxBytes).catch(() => null);
-      if (body === null) return { ok: false, reason: "unreachable" };
+      const bytes = await readBytes(response, options.maxBytes).catch(() => null);
+      if (bytes === null) return { ok: false, reason: "unreachable" };
+      const body = new TextDecoder().decode(bytes);
       if (looksLikeChallenge(response, body)) return { ok: false, reason: "bot_protection" };
       if (response.status === 401 || (response.status === 403 && looksLikeLoginWall(url, body))) return { ok: false, reason: "login_wall" };
       if (response.status === 404 || response.status === 410) return { ok: false, reason: "gone" };
       if (!response.ok) return { ok: false, reason: "unreachable" };
-      return { ok: true, url, response, body };
+      return { ok: true, url, response, body, bytes };
     }
     return { ok: false, reason: "unreachable" };
   };
@@ -265,6 +275,16 @@ export function createPoliteFetcher(options: PoliteFetchOptions) {
       if (!/html/i.test(response.headers.get("content-type") ?? "")) return { ok: false, reason: "unreachable" };
       if (looksLikeLoginWall(url, body)) return { ok: false, reason: "login_wall" };
       return { ok: true, url: url.toString(), html: body };
+    },
+
+    /**
+     * Reads a file, such as an image, the same polite way as a page, asking for `accept`: its bytes as they came,
+     * at most `maxBytes`, and the content type its site declares, which the caller does not trust.
+     */
+    async file(address: string, accept: string): Promise<FileResult> {
+      const fetched = await get(address, accept);
+      if (fetched.ok !== true) return fetched.ok === false ? fetched : { ok: false, reason: "unreachable" };
+      return { ok: true, url: fetched.url.toString(), contentType: fetched.response.headers.get("content-type") ?? "", bytes: fetched.bytes };
     },
 
     /** Reads a public JSON API URL the same polite way as a page (robots.txt, site terms, no bot-protection workaround). */

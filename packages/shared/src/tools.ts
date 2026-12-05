@@ -1107,6 +1107,26 @@ export const TOOLS = [
     residencyNote: { fr: "Service public français ; ne reçoit aucune donnée.", en: "French public service; receives no data." },
   },
   {
+    // ADR-0126: each external entity's logo, fetched by the worker from its own site, kept in the logo store, served by Jobbbox.
+    id: "entity-logos",
+    name: "Logos des sites",
+    purpose: {
+      fr: "Icône du site d'une entreprise, d'un site d'emploi ou d'un fournisseur, lue sur ce site par le worker et gardée par Jobbbox, qui l'affiche à côté de son nom. Seul le domaine du site est enregistré, jamais l'adresse de l'icône.",
+      en: "The icon of a company's, a job site's or a vendor's site, read on that site by the worker and kept by Jobbbox, which shows it beside its name. Only the site's domain is recorded, never the icon's address.",
+    },
+    category: "reference_data",
+    module: "apps/worker/src/entity-logo-fetch/index.ts",
+    runsIn: "worker",
+    keys: [],
+    usage: { table: "external_api_usage", provider: "entity-logos" },
+    residency: "eu",
+    receivesPersonalData: false,
+    residencyNote: {
+      fr: "Lues par notre worker, dans l'UE ; le site ne reçoit aucune donnée personnelle, seulement la demande de sa page d'accueil et de ses icônes.",
+      en: "Read by our worker, in the EU; the site receives no personal data, only the request for its home page and its icons.",
+    },
+  },
+  {
     id: "github",
     name: "GitHub",
     purpose: {

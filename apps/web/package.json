@@ -60,6 +60,7 @@
     "./candidate-identity": "./src/candidate-identity/index.ts",
     "./reference-data": "./src/reference-data/index.ts",
     "./target-companies": "./src/target-companies/index.ts",
+    "./entity-logos": "./src/entity-logos/index.ts",
     "./company-register": "./src/company-dossiers/french-register.ts",
     "./shared-reading": "./src/shared-reading/index.ts",
     "./coach-enrolments": "./src/coach-enrolments/index.ts",

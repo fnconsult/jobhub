@@ -16,6 +16,8 @@ The tools under « Local routes » are not external services: they are the group
 
 APNs (Apple, for iPhone and iPad) and FCM (Google, for Android), under « App notifications », send the Jobbbox app's notifications from the worker: APNs' .p8 key and FCM's service account are entered on Settings, « Environment » tab. Their page also shows « App notifications »: those not delivered in the last 90 days, with their event, reason and HTTP status, never the token, the account or the text; a device whose token is no longer valid is removed. A super-admin finds « Send a test notification » there, which sends it to their own devices of that platform, whatever their Reminders settings.
 
+« Logos des sites », under « Reference data », reads the icon of a company's, a job site's or a vendor's site, to show it beside its name: the worker asks the site itself for it, following its robots.txt, then Jobbbox keeps it and serves it from its own address, so a Candidate's browser never reaches that site. « No key needed », in the EU, it receives no personal data; each call counts in its « Calls (30 d) » under the site's domain only, never the icon's address. A logo is read again after 90 days, and a site whose icon could not be read is tried again after 30 days.
+
 GitHub, under « Delivery », serves the Delivery page: its read-only token is entered on Settings, « Environment » tab.
 
 Tools is read-only: a key, a setting or a provider is changed on Settings. « All tools » leads back to the list.

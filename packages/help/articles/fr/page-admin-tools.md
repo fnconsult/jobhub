@@ -16,6 +16,8 @@ Les outils rangés sous « Routes locales » ne sont pas des services externes :
 
 APNs (Apple, pour iPhone et iPad) et FCM (Google, pour Android), rangés sous « Notifications de l'app », envoient depuis le worker les notifications de l'app Jobbbox : la clé .p8 d'APNs et le compte de service de FCM se saisissent dans Paramètres, onglet « Environnement ». Leur fiche montre en plus « Notifications de l'app » : celles qui n'ont pas été remises ces 90 derniers jours, avec leur événement, leur raison et leur statut HTTP, jamais le jeton, le compte ni le texte ; un appareil dont le jeton n'est plus valide est retiré. Un super-admin y trouve « Envoyer une notification de test », qui l'envoie à ses propres appareils de cette plateforme, quels que soient ses réglages de Rappels.
 
+« Logos des sites », rangé sous « Référentiels », lit l'icône du site d'une entreprise, d'un site d'emploi ou d'un fournisseur, pour l'afficher à côté de son nom : le worker la demande au site lui-même, en respectant son robots.txt, puis Jobbbox la garde et la sert depuis sa propre adresse, si bien que le navigateur d'un candidat ne contacte jamais ce site. « Sans clé », dans l'UE, il ne reçoit aucune donnée personnelle ; chaque appel compte dans ses « Appels (30 j) » sous le seul domaine du site, jamais l'adresse de l'icône. Un logo est relu après 90 jours, et un site dont l'icône n'a pas pu être lue est réessayé après 30 jours.
+
 GitHub, rangé sous « Livraison », sert la page Livraison : son jeton en lecture seule se saisit dans Paramètres, onglet « Environnement ».
 
 Outils se lit seulement : une clé, un réglage ou un fournisseur se change dans Paramètres. « Tous les outils » ramène à la liste.

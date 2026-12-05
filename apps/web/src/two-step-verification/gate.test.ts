@@ -62,6 +62,8 @@ describe("what a session pending its second step reaches (ADR-0075)", () => {
   it("still loads what the second step's page is drawn with: Next's files, the logos", () => {
     expect(pendingSessionGate("/_next/static/chunks/app.js", "GET")).toBe("open");
     expect(pendingSessionGate("/logos/jobbbox.svg", "GET")).toBe("open");
+    // An Entity Logo (ADR-0126): from the logo store, no one's data.
+    expect(pendingSessionGate("/logos/d/acme.fr.png?s=64", "GET")).toBe("open");
     expect(pendingSessionGate("/robots.txt", "GET")).toBe("open");
   });
 

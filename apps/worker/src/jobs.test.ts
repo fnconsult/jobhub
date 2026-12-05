@@ -31,7 +31,7 @@ import { createEmailIntakeInbound, receivedTextOf } from "@jobhub/web/email-inta
 import { createAesGcmCipher } from "../../web/src/provider-secrets/cipher";
 import type { ReadyToCloseOutcome } from "@jobhub/web/signalements/ready-to-close";
 import { migrateEnrichedContacts } from "@jobhub/web/enriched-contacts";
-import { ACCEPTANCES_PURGE, AI_USAGE_PURGE, APPOINTMENT_REMINDERS, CONSUMPTION_PURGE, EXTENSION_EVENTS_PURGE, DELIVERY_STATUS_EMAIL, SIGNALEMENTS_READY_TO_CLOSE, LEGAL_TEXT_NOTICES, NOUVEAUTES_EMAILS, DISCOVERY_RUNS_PURGE, OFFER_BOX_PURGE, ENRICHED_CONTACTS_PURGE, TARGET_COMPANY_SEARCH, EMAIL_INTAKE_PURGE, EMAIL_INTAKE_READ, EXCHANGE_CHECK, EXCHANGES_PURGE, BACK_OFFICE_ASSISTANT_PURGE, GUARDRAIL_TRIGGERS_PURGE, BACK_OFFICE_AUDIT_PURGE, COACH_CONVERSATIONS_PURGE, UNANSWERED_QUESTIONS_PURGE, SIGNALEMENTS_PURGE, PUSH_NOTIFICATIONS_SEND, PUSH_FAILURES_PURGE, createJobs, PROVIDER_SECRETS_REENCRYPT, REFERENCE_DATA_REFRESH, TOOL_QUOTA_ALERT, WEB_SEARCH_ALERT, FOLLOW_UPS, JOB_DIGEST_RUN, JOB_DIGEST_SCHEDULE, JOB_DISCOVERY, JOB_SEARCH_TIMEOUTS, SOURCE_RECHECK, type JobsDeps } from "./jobs";
+import { ACCEPTANCES_PURGE, AI_USAGE_PURGE, APPOINTMENT_REMINDERS, CONSUMPTION_PURGE, EXTENSION_EVENTS_PURGE, DELIVERY_STATUS_EMAIL, SIGNALEMENTS_READY_TO_CLOSE, LEGAL_TEXT_NOTICES, NOUVEAUTES_EMAILS, DISCOVERY_RUNS_PURGE, OFFER_BOX_PURGE, ENRICHED_CONTACTS_PURGE, ENTITY_LOGO_FETCH, TARGET_COMPANY_SEARCH, EMAIL_INTAKE_PURGE, EMAIL_INTAKE_READ, EXCHANGE_CHECK, EXCHANGES_PURGE, BACK_OFFICE_ASSISTANT_PURGE, GUARDRAIL_TRIGGERS_PURGE, BACK_OFFICE_AUDIT_PURGE, COACH_CONVERSATIONS_PURGE, UNANSWERED_QUESTIONS_PURGE, SIGNALEMENTS_PURGE, PUSH_NOTIFICATIONS_SEND, PUSH_FAILURES_PURGE, createJobs, PROVIDER_SECRETS_REENCRYPT, REFERENCE_DATA_REFRESH, TOOL_QUOTA_ALERT, WEB_SEARCH_ALERT, FOLLOW_UPS, JOB_DIGEST_RUN, JOB_DIGEST_SCHEDULE, JOB_DISCOVERY, JOB_SEARCH_TIMEOUTS, SOURCE_RECHECK, type JobsDeps } from "./jobs";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -801,6 +801,36 @@ describe("the Candidate's search for Target Companies (#1214)", () => {
     await createJobs({ ...otherDeps, database: noDatabase, log: (line) => logs.push(line) })[TARGET_COMPANY_SEARCH]!.handler({ candidateId: "marie", profileId: "p-daf" });
 
     expect(logs).toEqual(["[target-company-search] profile p-daf not searched: no search in this worker"]);
+  });
+});
+
+describe("the fetch of an Entity Logo (ADR-0126)", () => {
+  it("fetches the logo of each domain the web app queued, never tried again: a failure is retried after 30 days", async () => {
+    const ran: string[] = [];
+    const logs: string[] = [];
+    const job = createJobs({ ...otherDeps, database: noDatabase, log: (line) => logs.push(line), entityLogoFetch: { run: async (domain) => (ran.push(domain), { outcome: "ok", sourceUrl: `https://${domain}/apple-touch-icon.png` }) } })[ENTITY_LOGO_FETCH];
+
+    expect(ENTITY_LOGO_FETCH).toBe("entity-logo-fetch");
+    expect(job?.retry).toBeUndefined();
+    await job!.handler({ domain: "acme.fr" });
+    await job!.handler({ domain: "WWW.Acme.fr" });
+    await job!.handler({ domain: 42 });
+
+    expect(ran).toEqual(["acme.fr"]);
+    expect(logs).toEqual(["[entity-logos] acme.fr: ok (https://acme.fr/apple-touch-icon.png)", "[entity-logos] ignored a malformed job", "[entity-logos] ignored a malformed job"]);
+  });
+
+  it("says why a domain has no logo", async () => {
+    const logs: string[] = [];
+    const entityLogoFetch = { run: async () => ({ outcome: "none" as const, reasons: ["robots" as const] }) };
+    await createJobs({ ...otherDeps, database: noDatabase, log: (line) => logs.push(line), entityLogoFetch })[ENTITY_LOGO_FETCH]!.handler({ domain: "acme.fr" });
+    expect(logs).toEqual(["[entity-logos] acme.fr: none (robots)"]);
+  });
+
+  it("leaves the domain pending when this worker cannot fetch: it is queued again an hour later", async () => {
+    const logs: string[] = [];
+    await createJobs({ ...otherDeps, database: noDatabase, log: (line) => logs.push(line) })[ENTITY_LOGO_FETCH]!.handler({ domain: "acme.fr" });
+    expect(logs).toEqual(["[entity-logos] acme.fr not fetched: no fetch in this worker"]);
   });
 });
 

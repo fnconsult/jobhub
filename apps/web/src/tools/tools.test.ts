@@ -220,6 +220,10 @@ describe.skipIf(!connectionString)("the Tools' calls (needs Postgres: DATABASE_U
 
     expect(overview.map((group) => group.category)).toEqual(["ai_model", "web_search", "local_routes", "job_discovery", "company_data", "contact_enrichment", "billing", "scheduling", "mail", "push", "sign_in", "geolocation", "reference_data", "delivery"]);
     expect(overview[0]!.rows.map((row) => row.tool.id)).toEqual(["anthropic", "anthropic-bedrock", "anthropic-vertex", "mistral", "openai"]);
+    // The Entity Logos' fetch (ADR-0126, #1262), among the reference data: no key needed.
+    const referenceData = overview.find((group) => group.category === "reference_data")!.rows;
+    expect(referenceData.map((row) => row.tool.id)).toEqual(["insee-naf", "rome-open-data", "entity-logos"]);
+    expect(referenceData.find((row) => row.tool.id === "entity-logos")).toMatchObject({ status: "no_key_needed" });
   });
 
   it("lists a Tool's latest calls, newest first: when, what, its outcome, duration and cost, never what was said", async () => {

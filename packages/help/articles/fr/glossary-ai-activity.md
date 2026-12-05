@@ -3,7 +3,7 @@ kind: glossary
 audience: candidate
 topic: utiliser
 title: Activité IA
-synonyms: [activité ia, activité, en ce moment, en cours ailleurs, rien ne tourne, historique, aujourd'hui, suite de, a donné, voir dans la conversation, dans l'activité, volet, icône activité, sans ia, dernier appel seulement, compté dans votre consommation, modèles, modèle, tokens, jetons, sources, outils, ce que l'ia a fait, arrêter, en cours, provenance, ai activity]
+synonyms: [logo, logos, activité ia, activité, en ce moment, en cours ailleurs, rien ne tourne, historique, aujourd'hui, suite de, a donné, voir dans la conversation, dans l'activité, volet, icône activité, sans ia, dernier appel seulement, compté dans votre consommation, modèles, modèle, tokens, jetons, sources, outils, ce que l'ia a fait, arrêter, en cours, provenance, ai activity]
 ---
 L'activité IA montre ce que l'IA, le coach et vous avez fait sur la page ouverte. Son icône, la première des icônes en haut à droite de la page, ouvre le volet de la page sur « Activité » et le referme ; Échap, sur l'icône, le referme aussi. On y trouve, de haut en bas, le contexte de la conversation, « En ce moment », l'historique, puis, sur la page d'un objet (un profil, une recherche d'offres, une candidature…), ses trois derniers résultats, avec « Tout voir ».
 
@@ -31,5 +31,7 @@ Le coût n'est jamais donné en euros :
 - ce que font les règles de Jobbbox, ou vous-même, sans IA, est dit « Sans IA ».
 
 Dans le détail d'une ligne, « Sources : » nomme une fois chaque site qu'elle a lu, avec son logo quand Jobbbox en a un, sinon 🌐 ; un clic sur un site montre les pages lues, qui s'ouvrent dans un nouvel onglet. L'activité IA ne montre jamais de réglage interne. « En savoir plus » mène à la section « IA dans Jobbbox » de la politique de confidentialité.
+
+Chaque service extérieur nommé dans l'activité, un fournisseur d'IA, une recherche web ou une source d'offres comme France Travail, s'affiche avec son logo, à côté de son nom ; un modèle, avec le logo de son fournisseur. Jobbbox garde ces logos et vous les envoie lui-même : votre navigateur ne contacte jamais le site du service. Un service sans logo connu, comme ceux de l'État, montre ses initiales sur une pastille de couleur.
 
 Sur téléphone, la barre du haut ne garde que des icônes. Sur l'accueil et les menus, « Activité » est l'icône montrée ; sur la page d'un objet, c'est « Fiche », et « Activité » est sous « … », en haut à droite, avec les autres vues du volet. Pendant qu'une action de l'IA tourne, « Activité » prend la place de l'icône montrée, avec son icône d'arrêt, puis retourne sous « … » quand elle se termine.

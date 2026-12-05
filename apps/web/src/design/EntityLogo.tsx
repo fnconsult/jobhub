@@ -1,6 +1,6 @@
 "use client";
 
-import { entityLogoPath, monogramOf } from "@jobhub/shared";
+import { entityLogoPath, monogramOf, type LogoEntity } from "@jobhub/shared";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import "./EntityLogo.css";
 
@@ -71,6 +71,22 @@ export function EntityLogo({ name, domain, size, fallback }: { name: string; dom
           {initials}
         </text>
       </svg>
+    </span>
+  );
+}
+
+/**
+ * An entity's name with its Entity Logo before it (ADR-0126 point 5): a Tool, a model's provider, a recipient. The
+ * text is `children`, else the entity's name; with no entity (Jobbbox's own code, which keeps its glyph), the text alone.
+ *
+ *   <EntityName entity={{ name: "France Travail", domain: "francetravail.fr" }} />
+ */
+export function EntityName({ entity, size = "xs", children }: { entity: LogoEntity | null | undefined; size?: EntityLogoSize; children?: ReactNode }) {
+  if (!entity) return <>{children}</>;
+  return (
+    <span className="ds-entity-name">
+      <EntityLogo name={entity.name} domain={entity.domain} size={size} />
+      {children ?? entity.name}
     </span>
   );
 }

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fireEvent, render } from "@testing-library/react";
 import { monogramOf } from "@jobhub/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EntityLogo, type EntityLogoSize } from "./EntityLogo";
+import { EntityLogo, type EntityLogoSize, EntityName } from "./EntityLogo";
 import "./testing";
 
 const tile = (container: HTMLElement) => container.querySelector<HTMLElement>(".ds-entity-logo")!;
@@ -113,5 +113,32 @@ describe("EntityLogo (ADR-0126)", () => {
     expect(css).toMatch(/background: var\(--color-logo-tile\);/);
     expect(css).toMatch(/border: 1px solid var\(--color-border\);/);
     for (let n = 1; n <= 8; n++) expect(css).toContain(`.ds-entity-logo[data-monogram="monogram${n}"] {\n    background: var(--color-monogram-${n});`);
+  });
+});
+
+describe("EntityName (ADR-0126 point 5)", () => {
+  it("is the entity's name in text, its Entity Logo before it, small by default", () => {
+    const { container } = render(<EntityName entity={{ name: "France Travail", domain: "francetravail.fr" }} />);
+    const label = container.querySelector<HTMLElement>(".ds-entity-name")!;
+    expect(label.textContent).toBe("France Travail");
+    expect(label.querySelector("img")!.getAttribute("src")).toBe("/logos/d/francetravail.fr.png?s=64");
+    expect(tile(container).dataset.size).toBe("xs");
+  });
+
+  it("shows its Monogram with no Official domain, and the text it is given in place of the name", () => {
+    const { container } = render(
+      <EntityName entity={{ name: "geo.api.gouv.fr", domain: null }} size="md">
+        Géolocalisation
+      </EntityName>,
+    );
+    expect(container.querySelector("img")).toBeNull();
+    expect(tile(container).dataset.size).toBe("md");
+    expect(container.querySelector(".ds-entity-name")!.textContent).toBe(`${monogramOf("geo.api.gouv.fr").initials}Géolocalisation`);
+  });
+
+  it("is the name alone, with no tile, for no entity: Jobbbox's own code keeps its glyph", () => {
+    const { container } = render(<EntityName entity={null}>Candidatures</EntityName>);
+    expect(container.querySelector(".ds-entity-logo")).toBeNull();
+    expect(container.textContent).toBe("Candidatures");
   });
 });

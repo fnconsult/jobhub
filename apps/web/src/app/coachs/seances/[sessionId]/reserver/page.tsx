@@ -8,7 +8,12 @@ import { BookingEmbed } from "@/coaching-booking/Embed";
 import { getServerT } from "@/i18n/server";
 import { routes } from "@/routes";
 import { PublicSite } from "@/design/PublicSite";
+import { toolEntity } from "@jobhub/shared";
 import { buttonClass } from "@/design/button-class";
+import { EntityName } from "@/design/EntityLogo";
+
+/** Cal.com, where a label names it, with its Entity Logo (ADR-0126 point 5, #1271). */
+const CAL_COM = toolEntity("cal-com");
 export default async function Page({ params }: { params: Promise<{ sessionId: string }> }) {
   requireCoachSpaceV2();
   const person = await getCurrentCandidate();
@@ -27,7 +32,7 @@ export default async function Page({ params }: { params: Promise<{ sessionId: st
           <div className="stack">
             <p>{t("coachingBooking.alreadyBooked")}</p>
             <a className={buttonClass({ variant: "primary" })} href={`https://cal.com/reschedule/${claim.uid}`}>
-              {t("coachingBooking.manage")}
+              <EntityName entity={CAL_COM}>{t("coachingBooking.manage")}</EntityName>
             </a>
           </div>
         )}

@@ -646,7 +646,7 @@ _Added by #1214: « Rechercher des entreprises » on a Profile's « Entreprises 
 
 ## Entity logos (« Logos des entités », ADR-0126, #1262)
 
-_Added by #1262: the logo store, its fetch by the worker and the route that serves it. Amended by #1269 (ADR-0129): sites show their logo and are queued when Jobbbox records them; the Exit Page shows a logo only when one is stored. Same data, same purpose, no new recipient or Tool (the fetch already reads the site by its domain only, and a site sees the worker, never a Candidate), so no « Légal : » issue._
+_Added by #1262: the logo store, its fetch by the worker and the route that serves it. Amended by #1269 (ADR-0129): sites show their logo and are queued when Jobbbox records them; the Exit Page shows a logo only when one is stored. Same data, same purpose, no new recipient or Tool (the fetch already reads the site by its domain only, and a site sees the worker, never a Candidate), so no « Légal : » issue. Surfaces showing them since #1271: no new processing._
 
 | | |
 | --- | --- |

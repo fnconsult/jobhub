@@ -1,17 +1,21 @@
 /**
  * The model catalogue AI Activity names models by (#314, #320): for people, not by their ids.
  *
- *   describeModel("anthropic.claude-opus-5")   { name: "Claude Opus 5", provider: "Anthropic" }
+ *   describeModel("anthropic.claude-opus-5")   { name: "Claude Opus 5", provider: "Anthropic", domain: "anthropic.com" }
  *   describeModel("basic", "tavily")           a web search: named for its provider, « Tavily »
  *   whereItRan("bedrock eu-north-1")           { fr: "AWS Bedrock · UE (Stockholm)", en: "AWS Bedrock · EU (Stockholm)" }
  *
  * A model or endpoint not in it shows raw. A region is said to be in the EU only where it is established
  * (ADR-0007), as the Tools say it (tools.ts).
  */
-import type { Translated } from "./tools";
+import { toolById, type LogoEntity, type Translated } from "./tools";
+
+/** Who makes a model: its name, and the Tool whose Official domain its Entity Logo is read from (ADR-0126 point 4). */
+const MAKERS = { Anthropic: "anthropic", "Mistral AI": "mistral", OpenAI: "openai" } as const;
+type Maker = keyof typeof MAKERS;
 
 /** Models by their id, without the endpoint's prefix (`anthropic.`, `eu.`) or a version's date. */
-const MODELS: Record<string, { name: string; provider: string }> = {
+const MODELS: Record<string, { name: string; provider: Maker }> = {
   "claude-opus-5-5": { name: "Claude Opus 5.5", provider: "Anthropic" },
   "claude-sonnet-5-5": { name: "Claude Sonnet 5.5", provider: "Anthropic" },
   "claude-haiku-5-5": { name: "Claude Haiku 5.5", provider: "Anthropic" },
@@ -41,11 +45,24 @@ function catalogueId(model: string): string {
     .replace(/-(latest|\d{4}-\d{2}-\d{2}|\d{8}|\d{4})$/, "");
 }
 
-/** The model named for people, with who makes it; an unknown model raw, with no provider. A web search's is its provider's name. */
-export function describeModel(model: string, provider?: string): { name: string; provider: string | null } {
+/** The Official domain of a Tool of the catalogue: a model's provider shows its logo. */
+const domainOf = (toolId: string): string | null => toolById(toolId)?.officialDomain ?? null;
+
+/**
+ * The model named for people, with who makes it and the Official domain of its maker, whose Entity Logo it shows
+ * (ADR-0126); an unknown model raw, with no provider and no logo. A web search's is its provider's name and logo.
+ */
+export function describeModel(model: string, provider?: string): { name: string; provider: string | null; domain: string | null } {
   const search = provider ? SEARCH_PROVIDERS[provider] : undefined;
-  if (search) return { name: search, provider: search };
-  return MODELS[catalogueId(model)] ?? { name: model, provider: null };
+  if (search) return { name: search, provider: search, domain: domainOf(provider!) };
+  const known = MODELS[catalogueId(model)];
+  return known ? { ...known, domain: domainOf(MAKERS[known.provider]) } : { name: model, provider: null, domain: null };
+}
+
+/** The Entity Logo a model shows beside its name: its provider's, by its Official domain (ADR-0126 point 4); none for an unknown model. */
+export function modelEntity(model: string, provider?: string): LogoEntity | undefined {
+  const { provider: maker, domain } = describeModel(model, provider);
+  return maker ? { name: maker, domain } : undefined;
 }
 
 export type Residency = "eu" | "outside_eu";

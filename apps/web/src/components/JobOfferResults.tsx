@@ -1,4 +1,4 @@
-import type { JobOffer, MatchScore } from "@jobhub/shared";
+import { jobOfferVendor, type JobOffer, type MatchScore } from "@jobhub/shared";
 import type { TFunction } from "i18next";
 import Link from "next/link";
 import { SaveSearchResultButton } from "@/components/JobSearchControls";
@@ -7,6 +7,7 @@ import { MatchScoreWhy } from "@/components/MatchScoreWhy";
 import { SiteName } from "@/components/SiteName";
 import { matchScoreFigure, matchScoreInWords, matchScoreReasons, matchScoreWhyInWords } from "@/components/job-search-words";
 import { buttonClass } from "@/design/button-class";
+import { EntityName } from "@/design/EntityLogo";
 import { Pill } from "@/design/Pill";
 import { Ring } from "@/design/Ring";
 import { routes } from "@/routes";
@@ -88,6 +89,8 @@ function JobOfferCard({
   // The same Job Offer can be found for two Profiles shown on one page: one id each.
   const titleId = `search-result-${profileId}-${jobOffer.id}`;
   const site = jobOfferSite(jobOffer);
+  // An offer a job board's API gave (France Travail, APEC, an ATS): its vendor, named with its Entity Logo (ADR-0126, #1271).
+  const vendor = jobOfferVendor(jobOffer.source.url);
   const postedOn = jobOffer.postedAt
     ? t("jobSearch.postedOn", { date: new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "Europe/Paris" }).format(new Date(jobOffer.postedAt)) })
     : null;
@@ -97,8 +100,15 @@ function JobOfferCard({
     ["salary", jobOfferSalary(jobOffer, t, locale)],
     // The freshness rule (#116): an undated Job Offer is labelled so, never left without a word.
     ["posted", postedOn ?? <span className="date-unknown">{t("jobOffer.dateUnknown")}</span>],
-    // The site's logo beside its name (#1269): the domain of the offer's address, else none (a Monogram).
-    ["source", site ? <SiteName site={jobOffer.source.url ?? site} name={site}>{t("jobSearch.source", { site })}</SiteName> : null],
+    // A job board's API gives its vendor's Entity Logo (#1271); any other site, the site's logo beside its name (#1269).
+    [
+      "source",
+      vendor ? (
+        <EntityName entity={vendor}>{t("jobSearch.source", { site: vendor.name })}</EntityName>
+      ) : site ? (
+        <SiteName site={jobOffer.source.url ?? site} name={site}>{t("jobSearch.source", { site })}</SiteName>
+      ) : null,
+    ],
   ];
   const pills = [
     jobOffer.contractType ? t(`cvReview.contractTypes.${jobOffer.contractType}`) : null,

@@ -23,12 +23,12 @@
  * review, never kept, so gone once the page is loaded again.
  */
 import type { ReadFieldValue } from "./cv-reading";
-import type { Provenance, ProvenanceSite, ProvenanceStep, ReplyCost, StepLabel, WeeklyQuota } from "@jobhub/shared";
-import { describeModel, markOf, stepLabel } from "@jobhub/shared";
+import type { LogoEntity, Provenance, ProvenanceSite, ProvenanceStep, ReplyCost, StepLabel, WeeklyQuota } from "@jobhub/shared";
+import { describeModel, markOf, modelEntity, stepLabel } from "@jobhub/shared";
 import type { ActionCardStatus } from "../action-cards";
 import type { ProposedChange } from "../coach-actions";
 import { consultedElements, seenElements, type ConsultedElement } from "../components/coach-tool-steps";
-import { activityElement, type ActionEnded, type ActivityModel, type ActivityTool, type ElementEnd, type ElementKind } from "./pane";
+import { activityElement, withEntity, type ActionEnded, type ActivityModel, type ActivityTool, type ElementEnd, type ElementKind } from "./pane";
 
 /**
  * Which page the entries are for, and so what counts (ADR-0086): a Profile's page, its object with its Master CV Versions
@@ -152,6 +152,8 @@ export interface EntryStep {
   tool: string | null;
   /** The model's display name, on an AI step that kept one. */
   model: string | null;
+  /** The Tool's vendor or the model's provider, whose Entity Logo stands beside its name (ADR-0126 point 5); absent otherwise. */
+  entity?: LogoEntity;
   count: number;
   /** Its calls' durations summed; null when not kept. */
   ms: number | null;
@@ -305,8 +307,10 @@ function stepsOf(provenance: Provenance | null, names: Readonly<Record<string, s
   const steps = new Map<string, EntryStep>();
   for (const step of provenance?.steps ?? []) {
     const label = stepLabel(step);
-    const tool = step.kind === "tool" ? (markOf(step).text ?? null) : null;
+    const mark = step.kind === "tool" ? markOf(step) : null;
+    const tool = mark?.text ?? null;
     const model = step.kind === "ai" && step.model ? describeModel(step.model, step.provider).name : null;
+    const entity = mark?.entity ?? (step.kind === "ai" && step.model ? modelEntity(step.model, step.provider) : undefined);
     const same = JSON.stringify([label, step.kind, tool, model]);
     const shown = steps.get(same);
     if (shown) {
@@ -316,7 +320,7 @@ function stepsOf(provenance: Provenance | null, names: Readonly<Record<string, s
       shown.seen = once([...shown.seen, ...seenOf(step, names)]);
       continue;
     }
-    steps.set(same, { label, tool, model, count: step.count, ms: known(step.ms), tokens: tokensOf(step), seen: seenOf(step, names) });
+    steps.set(same, { label, tool, model, ...withEntity(entity), count: step.count, ms: known(step.ms), tokens: tokensOf(step), seen: seenOf(step, names) });
   }
   return [...steps.values()];
 }

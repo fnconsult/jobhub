@@ -14,7 +14,7 @@ import { ConsultedLabel } from "@/components/CoachToolSteps";
 import { CvReadFields } from "@/components/CvReading";
 import { ExternalLink } from "@/components/ExternalLink";
 import { Icons } from "@/components/icons";
-import { EntityLogo } from "@/design/EntityLogo";
+import { EntityLogo, EntityName } from "@/design/EntityLogo";
 import { logoDomain } from "@/entity-logos/domain";
 import { StartJobSearchButton } from "@/components/JobSearchControls";
 import { routes } from "@/routes";
@@ -332,7 +332,7 @@ function Detail({
   const t = useT();
   const language = useLanguage();
   const column = useActivityColumn();
-  const toolNames = entry.tools.map((tool) => tool.name ?? t("aiActivity.rules"));
+  const hasTools = entry.tools.length > 0;
   const showInConversation = () => {
     const message = entry.messageId ? document.querySelector(messageAnchor(entry.messageId)) : null;
     if (!message) return;
@@ -367,7 +367,17 @@ function Detail({
           ))}
         </Line>
       ) : null}
-      {toolNames.length > 0 && !entry.parts ? <Line label={t("aiActivity.history.tools")}>{toolNames.join(", ")}</Line> : null}
+      {/* Each Tool with its vendor's Entity Logo (ADR-0126 point 5, #1271); Jobbbox's rules and Coach Actions without one. */}
+      {hasTools && !entry.parts ? (
+        <Line label={t("aiActivity.history.tools")}>
+          {entry.tools.map((tool, index) => (
+            <span key={`${tool.name ?? "rules"}-${index}`}>
+              {index > 0 ? ", " : null}
+              <EntityName entity={tool.entity}>{tool.name ?? t("aiActivity.rules")}</EntityName>
+            </span>
+          ))}
+        </Line>
+      ) : null}
       {/* Its Provenance sites, each once, its pages a disclosure: the page's « Sources et outils » block is gone (#980). */}
       {entry.sites.length > 0 ? (
         <div className="activity-entry-line activity-entry-sites">
@@ -386,7 +396,8 @@ function Detail({
           {entry.models.map((model, index) => (
             <span key={`${model.name}-${index}`} title={model.ids.join(", ")}>
               {index > 0 ? ", " : null}
-              {model.name}
+              {/* Its provider's Entity Logo (ADR-0126 point 4). */}
+              <EntityName entity={model.entity}>{model.name}</EntityName>
               {model.where ? ` (${model.where[language]})` : null}
             </span>
           ))}
@@ -434,7 +445,13 @@ function Step({ step }: { step: EntryStep }) {
       </span>
       <span>
         {t(`aiActivity.steps.${step.label}`)}
-        {by ? ` · ${by}` : null}
+        {/* The Tool or model with its vendor's or provider's Entity Logo (ADR-0126 point 5, #1271). */}
+        {by ? (
+          <>
+            {" · "}
+            <EntityName entity={step.entity}>{by}</EntityName>
+          </>
+        ) : null}
         {step.count > 1 ? ` · ${t("aiActivity.history.calls", { count: step.count })}` : null}
         {step.seen.length > 0 ? " · " : null}
         {step.seen.map((element, index) => (

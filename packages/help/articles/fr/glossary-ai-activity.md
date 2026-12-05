@@ -30,6 +30,6 @@ Le coût n'est jamais donné en euros :
 - pour une réponse du coach, ses appels et les jetons envoyés (par exemple 4 appels · 21,4k jetons envoyés), tous ses appels à l'IA additionnés. Les jetons sont une mesure technique, jamais décomptée de vos quotas. Une réponse plus ancienne n'a gardé que son dernier appel : elle le dit (« dernier appel seulement ») ;
 - ce que font les règles de Jobbbox, ou vous-même, sans IA, est dit « Sans IA ».
 
-Dans le détail d'une ligne, « Sources : » nomme une fois chaque site qu'elle a lu ; un clic sur un site montre les pages lues, qui s'ouvrent dans un nouvel onglet. L'activité IA ne montre jamais de réglage interne. « En savoir plus » mène à la section « IA dans Jobbbox » de la politique de confidentialité.
+Dans le détail d'une ligne, « Sources : » nomme une fois chaque site qu'elle a lu, avec son logo quand Jobbbox en a un, sinon 🌐 ; un clic sur un site montre les pages lues, qui s'ouvrent dans un nouvel onglet. L'activité IA ne montre jamais de réglage interne. « En savoir plus » mène à la section « IA dans Jobbbox » de la politique de confidentialité.
 
 Sur téléphone, la barre du haut ne garde que des icônes. Sur l'accueil et les menus, « Activité » est l'icône montrée ; sur la page d'un objet, c'est « Fiche », et « Activité » est sous « … », en haut à droite, avec les autres vues du volet. Pendant qu'une action de l'IA tourne, « Activité » prend la place de l'icône montrée, avec son icône d'arrêt, puis retourne sous « … » quand elle se termine.

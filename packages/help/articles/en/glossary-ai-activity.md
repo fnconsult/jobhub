@@ -30,6 +30,6 @@ The cost is never given in euros:
 - for a coach reply, its calls and the tokens sent (for example 4 calls · 21.4k tokens sent), all its AI calls added up. Tokens are a technical measure, never counted against your quotas. An older reply kept its last call only: it says so (« last call only »);
 - what Jobbbox's rules, or you, do without AI says « No AI ».
 
-In a row's detail, « Sources: » names each site it read once; a click on a site shows the pages read, which open in a new tab. AI activity never shows an internal setting. « Learn more » leads to the « AI in Jobbbox » section of the privacy policy.
+In a row's detail, « Sources: » names each site it read once, with its logo when Jobbbox has one, otherwise 🌐; a click on a site shows the pages read, which open in a new tab. AI activity never shows an internal setting. « Learn more » leads to the « AI in Jobbbox » section of the privacy policy.
 
 On a phone, the top bar keeps icons only. On the home page and the menus, « Activity » is the icon shown; on an object's page, « Fiche » is, and « Activity » is under « … », at the top right, with the panel's other views. While an AI action runs, « Activity » takes the shown icon's place, with its stop icon, then goes back under « … » once it ends.

@@ -1,5 +1,6 @@
 import type { JobOffer } from "@jobhub/shared";
 import { ExternalLink } from "@/components/ExternalLink";
+import { SiteName } from "@/components/SiteName";
 import { SkillTags } from "@/components/SkillTags";
 import type { getServerT } from "@/i18n/server";
 import { jobOfferSalary } from "@/job-offers/at-a-glance";
@@ -87,10 +88,11 @@ export function JobOfferView({ jobOffer, t, locale, details = true }: { jobOffer
             ) : null}
             {site ? (
               <Detail term={t("jobOffer.source")}>
+                {/* The site's logo beside « Voir l'offre sur <site> », out of the link: its name stays the words (#1269). */}
                 {jobOffer.source.url ? (
-                  <ExternalLink href={jobOffer.source.url}>
-                    {t("jobOffer.sourceLink", { site })}
-                  </ExternalLink>
+                  <SiteName site={jobOffer.source.url} name={site} size="sm">
+                    <ExternalLink href={jobOffer.source.url}>{t("jobOffer.sourceLink", { site })}</ExternalLink>
+                  </SiteName>
                 ) : (
                   site
                 )}

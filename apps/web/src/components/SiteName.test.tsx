@@ -12,6 +12,16 @@ describe("SiteName (ADR-0126 point 4, #1269)", () => {
     expect(container.querySelector(".site-name")!.textContent).toBe("Welcome to the Jungle");
   });
 
+  it("draws its Monogram from the site's name, not from the words beside it", () => {
+    const { container } = render(
+      <SiteName site="http://10.0.0.1/offre" name="Indeed">
+        Source : Indeed
+      </SiteName>,
+    );
+    expect(container.querySelector("[data-monogram]")!.textContent).toBe("I");
+    expect(container.textContent).toBe("ISource : Indeed");
+  });
+
   it("is named by its domain when given no name", () => {
     const { container } = render(<SiteName site="em.cadremploi.fr" />);
     expect(container.querySelector("img")!.getAttribute("src")).toBe("/logos/d/em.cadremploi.fr.png?s=64");

@@ -11,6 +11,7 @@ import { compactTopBarPlaceOf, narrowScreen, useTopBarPrimary } from "@/componen
 import { buttonClass } from "@/design/button-class";
 import { EmptyState } from "@/design/EmptyState";
 import { ExternalLink } from "@/components/ExternalLink";
+import { SiteName } from "@/components/SiteName";
 import { useHydrated } from "@/design/hydrated";
 import { Pill } from "@/design/Pill";
 import { ToastProvider, useToast, type ToastMessage } from "@/design/Toast";
@@ -505,7 +506,6 @@ function ToCaptureLine({ entry, showDay }: { entry: OfferBoxToCaptureRead; showD
   const { t, i18n } = useTranslation();
   const titleId = useId();
   const receivedOn = parisDate(`${entry.arrivalDay}T12:00:00Z`, i18n.language);
-  const facts = [entry.employer, t("offerBox.toCaptureFrom", { domain: entry.senderDomain, date: receivedOn })].filter(Boolean).join(" · ");
   return (
     <li className="offer-box-entry offer-box-entry--to-capture" data-tier="less_suited" data-state={entry.state} aria-label={entry.title}>
       <span className="offer-box-score" aria-label={t("offerBox.noScore")} role="img">
@@ -516,7 +516,11 @@ function ToCaptureLine({ entry, showDay }: { entry: OfferBoxToCaptureRead; showD
         <Pill tone="warn">{t("offerBox.toCapture")}</Pill>
         <StatePill entry={entry} />
       </p>
-      <p className="offer-box-facts">{facts}</p>
+      <p className="offer-box-facts">
+        {entry.employer ? `${entry.employer} · ` : null}
+        {/* The sender's logo, beside « reçue de <domain> » (#1269): its domain's, none for a shared sending platform. */}
+        <SiteName site={entry.senderDomain}>{t("offerBox.toCaptureFrom", { domain: entry.senderDomain, date: receivedOn })}</SiteName>
+      </p>
       <p className="offer-box-tags">
         {showDay ? <span className="offer-box-arrived">{t("offerBox.arrivedOn", { date: receivedOn })}</span> : null}
         {entry.sources.map(({ source }) => (

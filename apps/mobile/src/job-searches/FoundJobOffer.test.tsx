@@ -98,6 +98,15 @@ describe("a Job Offer a Job Search found, in the Work Pane (#692)", () => {
     expect(screen.getByText("Vous pilotez la consolidation IFRS sous SAP.")).toBeOnTheScreen();
   });
 
+  it("names its employer with its logo, served by Jobbbox for its Official domain (ADR-0126, #1267)", async () => {
+    serve();
+    const withDomain = found("a");
+    withDomain.jobOffer.employerDomain = "acme-industrie.fr";
+    await renderInApp(<FoundJobOfferPane found={withDomain} profile={DAF} />);
+    expect(screen.getByTestId("entity-logo-image", { includeHiddenElements: true }).props.source.uri).toBe("https://jobbbox.ai/logos/d/acme-industrie.fr.png?s=128");
+    expect(screen.getByText("Acme Industrie · Lyon · CDI")).toBeOnTheScreen();
+  });
+
   it("« Suivre » creates its Application with the Job Search's Profile, then leads to it", async () => {
     const { writes } = serve();
     await openPane();

@@ -349,6 +349,34 @@ describe("Recherches d'offres in the app: the Offer box (ADR-0090), on the web's
     expect(await screen.findByRole("button", { name: "Voir la candidature" })).toBeOnTheScreen();
   });
 
+  describe("the logos of the employers and of the sites (ADR-0126, #1267)", () => {
+    const hidden = { includeHiddenElements: true } as const;
+    const logoUris = (within_: ReturnType<typeof within>) => within_.queryAllByTestId("entity-logo-image", hidden).map((image) => image.props.source.uri);
+
+    it("leads a Job Offer's row with its employer's logo, served by Jobbbox for its Official domain", async () => {
+      serve([entry("a", { jobOffer: { ...entry("a").jobOffer, employer: "Acme Industrie", employerDomain: "acme-industrie.fr" } })]);
+      await renderInApp(<OfferBox />);
+      const line = within(await screen.findByLabelText("Offre a"));
+      expect(logoUris(line)).toEqual(["https://jobbbox.ai/logos/d/acme-industrie.fr.png?s=128"]);
+    });
+
+    it("shows the Monogram of an employer with no Official domain, and no logo for a Job Offer naming none", async () => {
+      serve([entry("a"), entry("b", { jobOffer: { ...entry("b").jobOffer, employer: null } })]);
+      await renderInApp(<OfferBox />);
+      const named = within(await screen.findByLabelText("Offre a"));
+      expect(named.getByText("AI", hidden)).toBeTruthy();
+      // Its row is named « Offre b » too, with no employer after the title: the entry is the first so named.
+      expect(within(screen.getAllByLabelText("Offre b")[0]!).queryAllByTestId("entity-logo", hidden)).toHaveLength(0);
+    });
+
+    it("puts the logo of the site an « À capturer » entry's email came from before its line", async () => {
+      serve([], [link("x", { senderDomain: "alertes.apec.fr" })]);
+      await renderInApp(<OfferBox />);
+      const line = within(await screen.findByLabelText("Annonce x"));
+      expect(logoUris(line)).toEqual(["https://jobbbox.ai/logos/d/alertes.apec.fr.png?s=128"]);
+    });
+  });
+
   describe("« À capturer » entries (ADR-0124, #1232)", () => {
     it("say « À capturer », with the link's title, the sender's domain and day, no Match Score, « Email » and « Non classée », in « Peu adaptées », counted", async () => {
       serve([entry("a", { matchScore: 88 })], [link("x")]);

@@ -45,4 +45,17 @@ describe("Job Offers found for a Profile", () => {
     renderInFrench(<JobOfferResults results={[{ jobOffer, matchScore, applicationId: null }]} profileId="p1" t={t} locale="fr" />);
     expect(screen.getByRole("list", { name: "Offres trouvées" }).textContent).not.toContain("Écartée");
   });
+
+  it("show each employer's logo beside its name, or its Monogram with no domain (ADR-0126, #1265)", () => {
+    const known = { ...jobOffer, id: "o2", title: "DAF", employer: "Atelier Exemple", employerDomain: "atelier-exemple.test" } as JobOffer;
+    renderInFrench(<JobOfferResults results={[{ jobOffer: known, matchScore, applicationId: null }, { jobOffer, matchScore, applicationId: null }]} profileId="p1" t={t} locale="fr" />);
+    const [first, second] = [...document.querySelectorAll("li.job-offer-result")];
+    const employer = first!.querySelector(".job-offer-result__meta .ds-entity-name")!;
+    expect(employer.textContent).toBe("Atelier Exemple");
+    expect(employer.querySelector<HTMLElement>(".ds-entity-logo")!.dataset.size).toBe("sm");
+    expect(employer.querySelector("img")!.getAttribute("src")).toBe("/logos/d/atelier-exemple.test.png?s=64");
+    const monogram = second!.querySelector<HTMLElement>(".job-offer-result__meta .ds-entity-logo")!;
+    expect(monogram.dataset.monogram).toMatch(/^monogram[1-8]$/);
+    expect(second!.querySelector(".job-offer-result__meta .ds-entity-name__text")!.textContent).toBe("Acme Industrie");
+  });
 });

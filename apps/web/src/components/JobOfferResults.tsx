@@ -6,6 +6,7 @@ import { jobOfferSalary, jobOfferSite } from "@/components/JobOfferView";
 import { MatchScoreWhy } from "@/components/MatchScoreWhy";
 import { matchScoreFigure, matchScoreInWords, matchScoreReasons, matchScoreWhyInWords } from "@/components/job-search-words";
 import { buttonClass } from "@/design/button-class";
+import { EntityName } from "@/design/EntityLogo";
 import { Pill } from "@/design/Pill";
 import { Ring } from "@/design/Ring";
 import { routes } from "@/routes";
@@ -91,7 +92,8 @@ function JobOfferCard({
     ? t("jobSearch.postedOn", { date: new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "Europe/Paris" }).format(new Date(jobOffer.postedAt)) })
     : null;
   const facts: Array<[key: string, fact: React.ReactNode]> = [
-    ["employer", jobOffer.employer],
+    // The employer with its Entity Logo before its name (ADR-0126, #1265).
+    ["employer", jobOffer.employer?.trim() ? <EntityName name={jobOffer.employer.trim()} domain={jobOffer.employerDomain} size="sm" /> : null],
     ["location", jobOffer.location],
     ["salary", jobOfferSalary(jobOffer, t, locale)],
     // The freshness rule (#116): an undated Job Offer is labelled so, never left without a word.

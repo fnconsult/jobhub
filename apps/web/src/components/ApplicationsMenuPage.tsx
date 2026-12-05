@@ -6,6 +6,7 @@ import { getCoachConversations } from "@/coach-conversations/server";
 import { ApplicationsMenuSuggestions } from "@/components/ApplicationsMenuSuggestions";
 import { CoachConversationPage } from "@/components/CoachConversationPage";
 import { Card } from "@/design/Card";
+import { EntityName } from "@/design/EntityLogo";
 import { MicroAnimation } from "@/design/MicroAnimation";
 import { Pill, type Tone } from "@/design/Pill";
 import { Table, type Column } from "@/design/Table";
@@ -71,7 +72,14 @@ function ApplicationsCard({ rows, toHandle, archivedHidden, showArchived, t }: {
       rowHeader: true,
       cell: (row) => (
         <>
-          <Link href={routes.application(row.id)}>{[row.title, row.employer].filter(Boolean).join(" · ")}</Link>
+          {/* The employer's logo before the line that names it (ADR-0126, #1265); none when the Job Offer names no employer. */}
+          {row.employer ? (
+            <EntityName name={row.employer} domain={row.employerDomain} size="sm">
+              <Link href={routes.application(row.id)}>{[row.title, row.employer].join(" · ")}</Link>
+            </EntityName>
+          ) : (
+            <Link href={routes.application(row.id)}>{row.title}</Link>
+          )}
           {/* An Expired Job Offer, or one reported unavailable, flagged in words; its status left as the Candidate set it. */}
           {row.expired ? (
             <span className="applications-flags">

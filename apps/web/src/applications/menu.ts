@@ -14,6 +14,8 @@ export interface ApplicationsMenuRow {
   id: string;
   title: string;
   employer: string | null;
+  /** Its employer's Official domain, for its Entity Logo beside its name (ADR-0126, #1265); null when none. */
+  employerDomain: string | null;
   status: ApplicationStatus;
   matchScore: number | null;
   toHandle: FollowUpNotice["kind"] | null;
@@ -58,6 +60,7 @@ export function applicationsMenu({
       id: application.id,
       title: application.jobOffer.title,
       employer: application.jobOffer.employer ?? null,
+      employerDomain: application.jobOffer.employerDomain ?? null,
       status: application.status,
       matchScore: matchScore && matchScoreReliability(matchScore) !== "not_computable" ? matchScore.score : null,
       toHandle: waiting.get(application.id) ?? null,

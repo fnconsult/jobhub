@@ -254,7 +254,8 @@ export type OfferBoxEntryRead = z.infer<typeof offerBoxEntrySchema>;
 /**
  * One « À capturer » entry (ADR-0124, #1232): a link of one of the Candidate's Received offer emails that made no Job
  * Offer (a Forbidden site, or a public source that could not be read). Its link's title, the link « Ouvrir pour
- * capturer » opens (through the Exit Page on the web), the sender's domain and when its email was read (its first
+ * capturer » opens (through the Exit Page on the web), the sender's domain, the company its email named for the offer
+ * (`employer`: its employer, else who publishes it; null when it named none, #1257) and when its email was read (its first
  * Arrival, `arrivalDay` in French time), its source « Email »; no Profile (« Non classée »), no Match Score (« Peu
  * adaptées »). À traiter, « Plus tard », « Écartée » or « Expirée sans décision » (30 days after its email was read); never
  * « Suivie »: once the Job Offer of its link is followed, the entry is that Job Offer's, in `entries`.
@@ -265,6 +266,8 @@ export const offerBoxToCaptureSchema = z.object({
   title: z.string(),
   link: z.string(),
   senderDomain: z.string(),
+  /** Added by #1257 without a new API Version: none from a web app built before. */
+  employer: z.string().nullable().default(null),
   firstArrivalAt: instant,
   arrivalDay: day,
   sources: z.array(z.object({ source: z.enum(ARRIVAL_SOURCES), at: instant })),

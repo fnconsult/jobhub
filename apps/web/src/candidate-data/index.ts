@@ -545,7 +545,7 @@ export const EXPORTED_TABLES: Readonly<Record<string, string>> = {
   forwarding_address: "emailIntake.forwardingAddresses (replaced and switched off ones included, with their dates)",
   sending_address: "emailIntake.sendingAddresses (those the Candidate added; their account's is account.email)",
   received_offer_email: "emailIntake.receivedOfferEmails (outcome, kind, sender's domain and dates; never the text)",
-  received_offer_email_offer: "emailIntake.receivedOfferEmails[].offers (each offer: new with its Profile and Match Score, déjà vue, À capturer or too old)",
+  received_offer_email_offer: "emailIntake.receivedOfferEmails[].offers (each offer: new with its Profile and Match Score, déjà vue, À capturer with the company the email names (#1257) or too old)",
   candidate_recognised_sender: "emailIntake.recognisedSenders (those the Candidate added for themselves, with their label and date)",
   candidate_switched_off_sender: "emailIntake.switchedOffSenders (the platform's Recognised senders they switched off for themselves, with the date)",
   follow_up_delay: "followUpDelays",
@@ -645,7 +645,7 @@ export const EXPORTED_TABLES: Readonly<Record<string, string>> = {
   withdrawal: "withdrawals (the contract, its dates, the name and address given, when the acknowledgement went; no Stripe identifiers)",
   withdrawal_refund: "withdrawals[].refunds (amount, currency and status; no Stripe identifiers)",
   job_offer: "privateJobOffers (only the Job Offers private to the Candidate, ADR-0049; shared ones are no one's and are kept)",
-  offer_box_entry: "offerBox (each entry's Job Offer, or « À capturer » link with its title and sender's domain (ADR-0124), Profile, first Arrival, Arrival sources with their dates, where it stands and its decision, ADR-0090)",
+  offer_box_entry: "offerBox (each entry's Job Offer, or « À capturer » link with its title, sender's domain and company (ADR-0124, #1257), Profile, first Arrival, Arrival sources with their dates, where it stands and its decision, ADR-0090)",
   legal_acceptance: "acceptances (each CGU and CGV version accepted, when and how; never the pseudonym kept after deletion, nor Stripe's Checkout session id)",
 };
 

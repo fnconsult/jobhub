@@ -200,8 +200,8 @@ export interface ExportedEmailIntake {
 
 /**
  * One offer a Received offer email gave, in its order: new (its Job Offer, the Profile it went to, null for « Non
- * classées », and its Match Score), seen (« déjà vue »: its Job Offer), to_capture (a Forbidden site's: its title and
- * link) or too_old.
+ * classées », and its Match Score), seen (« déjà vue »: its Job Offer), to_capture (a Forbidden site's: its title, link
+ * and the company the email names, #1257) or too_old.
  */
 export interface ExportedEmailOffer {
   disposition: string;
@@ -210,6 +210,8 @@ export interface ExportedEmailOffer {
   matchScore: number | null;
   title: string | null;
   link: string | null;
+  /** An « À capturer » offer's company as the email names it; null for none, and for any other offer. */
+  employer: string | null;
 }
 
 /** The Candidate's Email intake for their Data export (ADR-0051). */
@@ -253,7 +255,7 @@ async function offersOf(database: Pool, candidateId: string): Promise<Map<string
   try {
     const { rows } = await database.query<ExportedEmailOffer & { emailId: string }>(
       `SELECT received_offer_email_id AS "emailId", disposition, job_offer_id AS "jobOfferId", profile_id AS "profileId",
-              match_score AS "matchScore", title, link
+              match_score AS "matchScore", title, link, employer
          FROM received_offer_email_offer WHERE candidate_id = $1 ORDER BY received_offer_email_id, position`,
       [candidateId],
     );

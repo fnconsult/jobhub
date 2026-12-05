@@ -163,6 +163,8 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
           matchScore: null,
           title: linkedInDigest.reply.offers[index]!.title,
           link: `https://www.linkedin.com/jobs/view/${offerId}/`,
+          // The company the email names for it (#1257).
+          employer: linkedInDigest.reply.offers[index]!.employer,
         })),
       );
       expect(await jobOfferCount()).toBe(0);
@@ -172,7 +174,7 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
       expect(box).toEqual(
         expect.arrayContaining(
           email.offers.map((offer) =>
-            expect.objectContaining({ jobOfferId: null, profileId: null, toCapture: { title: offer.title, link: offer.link, senderDomain: "linkedin.com" }, arrivalSources: [{ source: "email", at: now }], state: "to_handle" }),
+            expect.objectContaining({ jobOfferId: null, profileId: null, toCapture: { title: offer.title, link: offer.link, senderDomain: "linkedin.com", employer: offer.employer }, arrivalSources: [{ source: "email", at: now }], state: "to_handle" }),
           ),
         ),
       );
@@ -181,6 +183,34 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
       const [again] = await deliver(linkedInDigest.email(address));
       await reading.read(again!);
       expect(await offerBoxOf(database, marie)).toHaveLength(6);
+    });
+
+    it("an « À capturer » link keeps the company its email names (#1257): its employer, else who publishes it, else none", async () => {
+      const [first, second, third] = linkedInDigest.reply.offers;
+      useAi(
+        JSON.stringify({
+          kind: "alerte",
+          offers: [
+            { title: first!.title, employer: "Exemple Conseil", link: first!.link },
+            { title: second!.title, intermediary: "Cabinet Imaginaire", link: second!.link },
+            { title: third!.title, link: third!.link },
+          ],
+        }),
+      );
+      const [id] = await deliver(linkedInDigest.email(address));
+
+      await reading.read(id!);
+
+      expect((await emailOf(id!)).offers.map((offer) => [offer.title, offer.employer])).toEqual([
+        [first!.title, "Exemple Conseil"],
+        [second!.title, "Cabinet Imaginaire"],
+        [third!.title, null],
+      ]);
+      expect(Object.fromEntries((await offerBoxOf(database, marie)).map((entry) => [entry.toCapture!.title, entry.toCapture!.employer]))).toEqual({
+        [first!.title!]: "Exemple Conseil",
+        [second!.title!]: "Cabinet Imaginaire",
+        [third!.title!]: null,
+      });
     });
 
     it("a Cadremploi alert whose text part is only CSS: its 3 offers read from the HTML, shared Job Offers, each under the Profile it matches or « Non classées »", async () => {
@@ -288,7 +318,7 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
 
       expect(await jobOfferCount()).toBe(before);
       const firstIds = (await emailOf(first!)).offers.map((offer) => offer.jobOfferId);
-      expect((await emailOf(second!)).offers).toEqual(firstIds.map((jobOfferId) => ({ disposition: "seen", jobOfferId, profileId: null, matchScore: null, title: null, link: null })));
+      expect((await emailOf(second!)).offers).toEqual(firstIds.map((jobOfferId) => ({ disposition: "seen", jobOfferId, profileId: null, matchScore: null, title: null, link: null, employer: null })));
     });
 
     it("an offer already in one of the Candidate's Applications or Job Searches counts « déjà vue »", async () => {

@@ -108,10 +108,13 @@ function contractTypeOf(words: string | undefined): ContractType | undefined {
   return undefined;
 }
 
+/** The company the email names for an offer: its employer, else the firm recruiting for a client it does not name; null for none. */
+const companyOf = (offer: EmailOffer): string | null => offer.employer ?? offer.intermediary ?? null;
+
 /** A Job Offer's fields from what the email says of an offer: its text is those words, one per line. */
 function detailsOf(offer: EmailOffer): JobOfferDetails {
-  // Who publishes it: the employer, else the firm recruiting for a client it does not name.
-  const by = offer.employer ?? offer.intermediary;
+  // Who publishes it.
+  const by = companyOf(offer);
   const lines = [
     offer.title,
     [by, offer.location].filter(Boolean).join(" – "),
@@ -197,7 +200,7 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
         const lastTry = email.try >= MAX_READING_TRIES;
         type Planned =
           | { disposition: "candidate"; offer: EmailOffer; link: string | null; postedAt: Date | undefined; details: JobOfferDetails; part: ProvenanceRecorder }
-          | { disposition: "to_capture"; title: string; link: string }
+          | { disposition: "to_capture"; title: string; link: string; employer: string | null }
           | { disposition: "too_old" }
           | { disposition: "seen"; jobOfferId: string };
         const planned: Planned[] = [];
@@ -207,7 +210,7 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
           const link = emailOfferLink(offer, text);
           const host = link ? hostOf(link) : offer.link ? hostOf(offer.link) : null;
           if (host && isForbiddenSite(host, forbiddenSites)) {
-            if (link) planned.push({ disposition: "to_capture" as const, title: offer.title, link });
+            if (link) planned.push({ disposition: "to_capture" as const, title: offer.title, link, employer: companyOf(offer) });
             continue;
           }
           const part = run.part();
@@ -239,7 +242,7 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
               // A site that did not answer may on the next try; a refusal, or the last try, is explicitly À capturer:
               // no misleading score, no invented full posting.
               if (!lastTry && isRetryableSourceFailure(error)) throw error;
-              planned.push({ disposition: "to_capture" as const, title: offer.title, link });
+              planned.push({ disposition: "to_capture" as const, title: offer.title, link, employer: companyOf(offer) });
               continue;
             }
           }
@@ -284,7 +287,7 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
           );
           if (!captured.ok) {
             // A source the Job Offers refuse (too long, malformed): the Candidate can still capture it themselves.
-            if (plan.link) recorded.push({ disposition: "to_capture", title: plan.offer.title, link: plan.link });
+            if (plan.link) recorded.push({ disposition: "to_capture", title: plan.offer.title, link: plan.link, employer: companyOf(plan.offer) });
             continue;
           }
           const jobOfferId = captured.jobOffer.id;

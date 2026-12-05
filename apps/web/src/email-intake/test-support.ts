@@ -33,8 +33,8 @@ export async function seedReceivedOfferEmail(database: Pool, email: SeededReceiv
   for (const [position, offer] of offers.entries()) {
     await database.query(
       `INSERT INTO received_offer_email_offer
-         (received_offer_email_id, position, candidate_id, disposition, job_offer_id, profile_id, match_score, title, link)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+         (received_offer_email_id, position, candidate_id, disposition, job_offer_id, profile_id, match_score, title, link, employer)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
       [
         id,
         position,
@@ -45,6 +45,7 @@ export async function seedReceivedOfferEmail(database: Pool, email: SeededReceiv
         offer.disposition === "new" ? offer.matchScore : null,
         offer.disposition === "to_capture" ? offer.title : null,
         offer.disposition === "to_capture" ? offer.link : null,
+        offer.disposition === "to_capture" ? offer.employer : null,
       ],
     );
   }

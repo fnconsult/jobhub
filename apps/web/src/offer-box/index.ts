@@ -13,8 +13,8 @@
  *    whose existence makes the entry « Suivie »; a Capture not followed records nothing.
  *  - `recordToCapture(database, arrival)`: the « À capturer » links of one Received offer email (a Forbidden site's, or a
  *    public source that could not be read: no Job Offer, ADR-0124), one entry per Candidate and link (told apart as Job
- *    Offers are, by `urlKey`), dated by when the email was read, source « Email », no Profile. The same link again adds
- *    nothing; so does one the Exit Page refuses, or whose Job Offer the Candidate already has (in the box or followed).
+ *    Offers are, by `urlKey`), dated by when the email was read, source « Email », no Profile, with the company the email
+ *    names for its offer when it names one (#1257). The same link again adds nothing; so does one the Exit Page refuses, or whose Job Offer the Candidate already has (in the box or followed).
  *    Once that link's Job Offer reaches the box or is followed (`attachToCapture`, which `recordArrivals` and
  *    `applications.save` run), the entry becomes that Job Offer's: its day and decision kept, the new source added, so a
  *    Capture or a Share capture followed makes it « Suivie » with « Extension » or « Partage ». Where that Job Offer had
@@ -91,7 +91,8 @@ export interface ToCaptureArrival {
   /** The domain of the email's sender. */
   senderDomain: string;
   at: Date;
-  links: readonly { title: string; link: string }[];
+  /** Each link, its title and the company of its offer as the email names it (its employer, else who publishes it; #1257). */
+  links: readonly { title: string; link: string; employer?: string | null }[];
 }
 
 /**
@@ -104,6 +105,8 @@ export interface ToCaptureEntry {
   title: string;
   link: string;
   senderDomain: string;
+  /** The company of its offer as its email named it (#1257): its employer, else who publishes it; null when it named none. */
+  employer: string | null;
   /** When its email was read. */
   firstArrivalAt: Date;
   arrivalDay: string;
@@ -186,7 +189,7 @@ export interface ExportedOfferBoxEntry {
   /** Null: « Non classée ». */
   profileId: string | null;
   /** The « À capturer » link it was made for (ADR-0124), kept once its Job Offer is followed; null for any other entry. */
-  toCapture: { title: string; link: string; senderDomain: string } | null;
+  toCapture: { title: string; link: string; senderDomain: string; employer: string | null } | null;
   firstArrivalAt: Date;
   arrivalSources: { source: ArrivalSource; at: Date }[];
   /** « Suivie » while an Application of the Job Offer exists. */
@@ -256,7 +259,9 @@ export async function migrateOfferBox(database: Queryable): Promise<void> {
       ADD COLUMN IF NOT EXISTS capture_key text,
       ADD COLUMN IF NOT EXISTS capture_link text,
       ADD COLUMN IF NOT EXISTS capture_title text,
-      ADD COLUMN IF NOT EXISTS capture_sender_domain text;
+      ADD COLUMN IF NOT EXISTS capture_sender_domain text,
+      -- The company of the link's offer as its email named it (#1257): null when it named none, as for links read before.
+      ADD COLUMN IF NOT EXISTS capture_employer text;
     CREATE UNIQUE INDEX IF NOT EXISTS offer_box_entry_capture_key ON offer_box_entry (candidate_id, capture_key);
     DO $$ BEGIN
       IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'offer_box_entry_job_offer_or_link') THEN
@@ -314,12 +319,12 @@ function captureKeyOf(link: string): string | null {
  * for, unless its Job Offer is already theirs (in the box, or followed). Run by Email intake's reading, in its transaction.
  */
 export async function recordToCapture(database: Queryable, { candidateId, senderDomain, at, links }: ToCaptureArrival): Promise<void> {
-  for (const { title, link } of links) {
+  for (const { title, link, employer } of links) {
     const key = captureKeyOf(link);
     if (!key) continue;
     await database.query(
-      `INSERT INTO offer_box_entry (candidate_id, first_arrival_at, arrival_sources, capture_key, capture_link, capture_title, capture_sender_domain)
-       SELECT $1, $2::timestamptz, jsonb_build_object('email', ${ISO("$2::timestamptz")}), $3, $4, $5, $6
+      `INSERT INTO offer_box_entry (candidate_id, first_arrival_at, arrival_sources, capture_key, capture_link, capture_title, capture_sender_domain, capture_employer)
+       SELECT $1, $2::timestamptz, jsonb_build_object('email', ${ISO("$2::timestamptz")}), $3, $4, $5, $6, $7
         WHERE NOT EXISTS (
           SELECT 1 FROM job_offer o
            WHERE o.url_key = $3 AND ${visibleTo("$1", "o")}
@@ -327,7 +332,7 @@ export async function recordToCapture(database: Queryable, { candidateId, sender
                OR EXISTS (SELECT 1 FROM application a WHERE a.candidate_id = $1 AND a.job_offer_id = o.id))
         )
        ON CONFLICT (candidate_id, capture_key) DO NOTHING`,
-      [candidateId, at, key, link.trim(), title, senderDomain],
+      [candidateId, at, key, link.trim(), title, senderDomain, employer?.trim() || null],
     );
   }
 }
@@ -419,8 +424,8 @@ export async function backfillOfferBox(database: Queryable, now: Date): Promise<
  * it in that time, as `recordToCapture` records them: none the Candidate followed or has in the box. Idempotent.
  */
 async function backfillToCapture(database: Queryable, now: Date): Promise<number> {
-  const { rows } = await database.query<{ candidate_id: string; title: string; link: string; sender_domain: string; at: Date }>(
-    `SELECT f.candidate_id, f.title, f.link, e.sender_domain, coalesce(e.read_at, e.received_at) AS at
+  const { rows } = await database.query<{ candidate_id: string; title: string; link: string; employer: string | null; sender_domain: string; at: Date }>(
+    `SELECT f.candidate_id, f.title, f.link, f.employer, e.sender_domain, coalesce(e.read_at, e.received_at) AS at
        FROM received_offer_email_offer f JOIN received_offer_email e ON e.id = f.received_offer_email_id
       WHERE f.disposition = 'to_capture' AND f.title IS NOT NULL AND f.link IS NOT NULL AND e.candidate_id = f.candidate_id
         AND e.outcome = 'offers_found' AND coalesce(e.read_at, e.received_at) >= $1
@@ -429,7 +434,7 @@ async function backfillToCapture(database: Queryable, now: Date): Promise<number
   );
   const before = await database.query<{ count: number }>(`SELECT count(*)::int AS count FROM offer_box_entry WHERE job_offer_id IS NULL`);
   for (const row of rows) {
-    await recordToCapture(database, { candidateId: row.candidate_id, senderDomain: row.sender_domain, at: row.at, links: [{ title: row.title, link: row.link }] });
+    await recordToCapture(database, { candidateId: row.candidate_id, senderDomain: row.sender_domain, at: row.at, links: [{ title: row.title, link: row.link, employer: row.employer }] });
   }
   const after = await database.query<{ count: number }>(`SELECT count(*)::int AS count FROM offer_box_entry WHERE job_offer_id IS NULL`);
   return after.rows[0]!.count - before.rows[0]!.count;
@@ -466,6 +471,7 @@ interface EntryRow {
   capture_link: string | null;
   capture_title: string | null;
   capture_sender_domain: string | null;
+  capture_employer: string | null;
   profile_id: string | null;
   first_arrival_at: Date;
   arrival_sources: Record<string, string>;
@@ -487,7 +493,7 @@ const sourcesOf = (kept: Record<string, string>) =>
 export async function offerBoxOf(database: Queryable, candidateId: string): Promise<ExportedOfferBoxEntry[]> {
   const { rows } = await database.query<Omit<EntryRow, "state"> & { state: ExportedOfferBoxEntry["state"]; later_until: Date | null }>(
     `SELECT e.job_offer_id, e.profile_id, e.first_arrival_at, e.arrival_sources, e.decided_at, e.dismissal_reason, e.later_until,
-            e.capture_link, e.capture_title, e.capture_sender_domain,
+            e.capture_link, e.capture_title, e.capture_sender_domain, e.capture_employer,
             CASE WHEN a.id IS NOT NULL THEN 'followed' ELSE e.state END AS state
        FROM offer_box_entry e LEFT JOIN application a ON a.candidate_id = e.candidate_id AND a.job_offer_id = e.job_offer_id
       WHERE e.candidate_id = $1 ORDER BY e.first_arrival_at, e.id`,
@@ -496,7 +502,10 @@ export async function offerBoxOf(database: Queryable, candidateId: string): Prom
   return rows.map((row) => ({
     jobOfferId: row.job_offer_id,
     profileId: row.profile_id,
-    toCapture: row.capture_link !== null ? { title: row.capture_title ?? "", link: row.capture_link, senderDomain: row.capture_sender_domain ?? "" } : null,
+    toCapture:
+      row.capture_link !== null
+        ? { title: row.capture_title ?? "", link: row.capture_link, senderDomain: row.capture_sender_domain ?? "", employer: row.capture_employer }
+        : null,
     firstArrivalAt: row.first_arrival_at,
     arrivalSources: sourcesOf(row.arrival_sources),
     state: row.state,
@@ -534,6 +543,7 @@ function toCaptureEntry(row: EntryRow, now: Date, today: string): ToCaptureEntry
     title: row.capture_title ?? "",
     link: row.capture_link ?? "",
     senderDomain: row.capture_sender_domain ?? "",
+    employer: row.capture_employer,
     firstArrivalAt: row.first_arrival_at,
     arrivalDay: PARIS_DAY.format(row.first_arrival_at),
     sources: sourcesOf(row.arrival_sources),
@@ -561,7 +571,8 @@ export function createOfferBox(database: Pool, deps: OfferBoxDeps): OfferBox {
     const [{ rows }, listed] = await Promise.all([
       database.query<EntryRow>(
         `SELECT e.id, e.job_offer_id, e.profile_id, e.first_arrival_at, e.arrival_sources, e.state, e.decided_at, e.dismissal_reason,
-                e.later_until, a.id AS application_id, a.created_at AS followed_at, e.capture_link, e.capture_title, e.capture_sender_domain
+                e.later_until, a.id AS application_id, a.created_at AS followed_at, e.capture_link, e.capture_title, e.capture_sender_domain,
+                e.capture_employer
            FROM offer_box_entry e LEFT JOIN application a ON a.candidate_id = e.candidate_id AND a.job_offer_id = e.job_offer_id
           WHERE e.candidate_id = $1 AND ${filter}
           ORDER BY e.first_arrival_at DESC, e.id`,

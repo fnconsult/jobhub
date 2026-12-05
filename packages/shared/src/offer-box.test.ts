@@ -33,6 +33,7 @@ function link(id: string, overrides: Partial<OfferBoxToCaptureRead> = {}): Offer
     title: `Annonce ${id}`,
     link: `https://www.linkedin.com/jobs/view/${id}/`,
     senderDomain: "linkedin.com",
+    employer: null,
     firstArrivalAt: "2026-11-05T07:00:00.000Z",
     arrivalDay: TODAY,
     sources: [{ source: "email", at: "2026-11-05T07:00:00.000Z" }],

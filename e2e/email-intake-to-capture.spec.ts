@@ -102,6 +102,8 @@ test.describe("« À capturer » links become Offer box entries (#1232, ADR-0124
     const daf = read.toCapture.find((entry) => entry.title === "Directeur administratif et financier")!;
     const controller = read.toCapture.find((entry) => entry.title === "Contrôleur financier")!;
     expect(daf.link).toBe("https://www.linkedin.com/jobs/view/4012345602/");
+    // The company the email names for it (#1257).
+    expect(daf.employer).toBe("Société Fictive");
     expect((await (await page.request.get("/api/offer-box/count")).json()).toHandle).toBe(6);
 
     // The Boîte de réception shows each in « Peu adaptées », « À capturer », with « Ouvrir pour capturer » through the Exit Page.
@@ -112,7 +114,7 @@ test.describe("« À capturer » links become Offer box entries (#1232, ADR-0124
     await expect(lessSuited.getByRole("listitem")).toHaveCount(6);
     const line = lessSuited.getByRole("listitem", { name: "Directeur administratif et financier" });
     await expect(line.getByText(fr.offerBox.toCapture, { exact: true })).toBeVisible();
-    await expect(line).toContainText("reçue de linkedin.com");
+    await expect(line).toContainText("Société Fictive · reçue de linkedin.com");
     await expect(line).toContainText(fr.offerBox.unsorted);
     const open = line.getByRole("link", { name: fr.offerBox.openToCapture });
     const destination = new URL((await open.getAttribute("href"))!, origin);

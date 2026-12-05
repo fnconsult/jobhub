@@ -298,6 +298,7 @@ const toCaptureRead = (entry: ToCaptureEntry): OfferBoxToCaptureRead => ({
   title: entry.title,
   link: entry.link,
   senderDomain: entry.senderDomain,
+  employer: entry.employer,
   firstArrivalAt: iso(entry.firstArrivalAt),
   arrivalDay: entry.arrivalDay,
   sources: entry.sources.map(({ source, at }) => ({ source, at: iso(at) })),

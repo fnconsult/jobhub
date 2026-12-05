@@ -47,6 +47,7 @@ function link(id: string, overrides: Partial<OfferBoxToCaptureRead> = {}): Offer
     title: `Annonce ${id}`,
     link: `https://www.linkedin.com/jobs/view/${id}/`,
     senderDomain: "linkedin.com",
+    employer: null,
     firstArrivalAt: "2026-11-05T07:00:00.000Z",
     arrivalDay: TODAY,
     sources: [{ source: "email", at: "2026-11-05T07:00:00.000Z" }],
@@ -618,6 +619,15 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
       expect(within(line).queryByRole("link", { name: "Lire l'offre" })).toBeNull();
       const chips = within(offerBox()).getByRole("group", { name: "Filtrer par source" });
       expect(within(chips).getByRole("button", { name: "Email, 1 à traiter" })).toBeTruthy();
+    });
+
+    it("show the company its email named at the head of the facts line, as a Job Offer's entry does; none named, the line is unchanged (#1257)", () => {
+      renderInFrench(<OfferBox box={box([], [link("x", { title: "Engagement Director", employer: "Exemple Conseil" }), link("y", { title: "Contrôleur de gestion" })])} />);
+
+      const named = within(offerBox()).getByRole("listitem", { name: "Engagement Director" });
+      expect(named.querySelector(".offer-box-facts")?.textContent).toBe("Exemple Conseil · reçue de linkedin.com le 5 nov.");
+      const unnamed = within(offerBox()).getByRole("listitem", { name: "Contrôleur de gestion" });
+      expect(unnamed.querySelector(".offer-box-facts")?.textContent).toBe("reçue de linkedin.com le 5 nov.");
     });
 
     it("« Ouvrir pour capturer » opens its link through the Exit Page, in a new tab", () => {

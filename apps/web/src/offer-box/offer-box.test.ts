@@ -22,6 +22,7 @@ import {
   recordArrivals,
   recordToCapture,
   type OfferBox,
+  type ToCaptureArrival,
 } from "./index";
 
 const masterCv: MasterCvContent = {
@@ -761,7 +762,7 @@ describe.skipIf(!connectionString)("The Offer box (needs Postgres: DATABASE_URL)
     });
 
     /** A Received offer email read at `at` whose links make no Job Offer. */
-    const emailed = (links: { title: string; link: string }[], options: { candidateId?: string; at?: Date; senderDomain?: string } = {}) =>
+    const emailed = (links: ToCaptureArrival["links"], options: { candidateId?: string; at?: Date; senderDomain?: string } = {}) =>
       recordToCapture(database, { candidateId: options.candidateId ?? marie, senderDomain: options.senderDomain ?? "linkedin.com", at: options.at ?? READ_AT, links });
 
     /** The Job Offer of `url`, as a Capture or a Share capture stores it. */
@@ -787,6 +788,7 @@ describe.skipIf(!connectionString)("The Offer box (needs Postgres: DATABASE_URL)
         title: "DAF H/F",
         link: LINK,
         senderDomain: "linkedin.com",
+        employer: null,
         firstArrivalAt: READ_AT,
         arrivalDay: "2026-11-05",
         sources: [{ source: "email", at: READ_AT }],
@@ -797,6 +799,18 @@ describe.skipIf(!connectionString)("The Offer box (needs Postgres: DATABASE_URL)
       });
       expect(box.toHandle).toBe(2);
       expect(await offersToHandle(database, marie, clock.now)).toBe(2);
+    });
+
+    it("keeps the company its email names (#1257): in the box and in the Data export; the same link from a later email changes nothing", async () => {
+      await emailed([
+        { title: "Engagement Director", link: LINK, employer: "Exemple Conseil" },
+        { title: "Contrôleur de gestion", link: "https://www.linkedin.com/jobs/view/5151/", employer: null },
+      ]);
+      await emailed([{ title: "Engagement Director", link: LINK, employer: "Autre Nom" }], { at: new Date("2026-11-06T08:00:00Z") });
+
+      const byTitle = Object.fromEntries((await toCapture()).map((entry) => [entry.title, entry.employer]));
+      expect(byTitle).toEqual({ "Engagement Director": "Exemple Conseil", "Contrôleur de gestion": null });
+      expect((await offerBoxOf(database, marie)).map((entry) => entry.toCapture?.employer).sort()).toEqual(["Exemple Conseil", null]);
     });
 
     it("the same link from a later email adds nothing, tracking parameters aside; another Candidate's makes their own", async () => {
@@ -954,11 +968,11 @@ describe.skipIf(!connectionString)("The Offer box (needs Postgres: DATABASE_URL)
       await emailed([{ title: "Ancienne", link: "https://careers.example.org/jobs/old" }], { at: new Date("2025-11-01T08:00:00Z") });
 
       expect(await offerBoxOf(database, marie)).toEqual([
-        expect.objectContaining({ jobOfferId: null, toCapture: { title: "Ancienne", link: "https://careers.example.org/jobs/old", senderDomain: "linkedin.com" } }),
+        expect.objectContaining({ jobOfferId: null, toCapture: { title: "Ancienne", link: "https://careers.example.org/jobs/old", senderDomain: "linkedin.com", employer: null } }),
         {
           jobOfferId: null,
           profileId: null,
-          toCapture: { title: "DAF H/F", link: LINK, senderDomain: "linkedin.com" },
+          toCapture: { title: "DAF H/F", link: LINK, senderDomain: "linkedin.com", employer: null },
           firstArrivalAt: READ_AT,
           arrivalSources: [{ source: "email", at: READ_AT }],
           state: "to_handle",
@@ -1084,15 +1098,15 @@ describe.skipIf(!connectionString)("The Offer box (needs Postgres: DATABASE_URL)
         candidateId: marie,
         senderDomain: "linkedin.com",
         receivedAt: new Date(clock.now.getTime() - 40 * DAY),
-        offers: [{ disposition: "to_capture", title: "Trop ancienne", link: "https://www.linkedin.com/jobs/view/1/" }],
+        offers: [{ disposition: "to_capture", title: "Trop ancienne", link: "https://www.linkedin.com/jobs/view/1/", employer: null }],
       });
       await seedReceivedOfferEmail(database, {
         candidateId: marie,
         senderDomain: "linkedin.com",
         receivedAt: twentyDaysAgo,
         offers: [
-          { disposition: "to_capture", title: "DAF H/F", link: "https://www.linkedin.com/jobs/view/2/" },
-          { disposition: "to_capture", title: "Déjà suivie", link: "https://carrieres.example.fr/1" },
+          { disposition: "to_capture", title: "DAF H/F", link: "https://www.linkedin.com/jobs/view/2/", employer: null },
+          { disposition: "to_capture", title: "Déjà suivie", link: "https://carrieres.example.fr/1", employer: null },
         ],
       });
       await seedReceivedOfferEmail(database, {
@@ -1100,8 +1114,8 @@ describe.skipIf(!connectionString)("The Offer box (needs Postgres: DATABASE_URL)
         senderDomain: "indeed.fr",
         receivedAt: tenDaysAgo,
         offers: [
-          { disposition: "to_capture", title: "DAF H/F (relance)", link: "https://www.linkedin.com/jobs/view/2/" },
-          { disposition: "to_capture", title: "Contrôleur", link: "https://fr.indeed.com/viewjob?jk=3" },
+          { disposition: "to_capture", title: "DAF H/F (relance)", link: "https://www.linkedin.com/jobs/view/2/", employer: "Société Fictive" },
+          { disposition: "to_capture", title: "Contrôleur", link: "https://fr.indeed.com/viewjob?jk=3", employer: "Exemple Industrie" },
         ],
       });
 
@@ -1111,9 +1125,10 @@ describe.skipIf(!connectionString)("The Offer box (needs Postgres: DATABASE_URL)
 
       expect(await offerBoxOf(database, marie)).toEqual(once);
       const { toCapture } = await offerBox.read(marie);
-      expect(toCapture.map((entry) => [entry.title, entry.senderDomain, entry.firstArrivalAt, entry.state])).toEqual([
-        ["Contrôleur", "indeed.fr", tenDaysAgo, "to_handle"],
-        ["DAF H/F", "linkedin.com", twentyDaysAgo, "to_handle"],
+      // Each with the company its first email named (#1257): none for the link of an email read without it.
+      expect(toCapture.map((entry) => [entry.title, entry.senderDomain, entry.employer, entry.firstArrivalAt, entry.state])).toEqual([
+        ["Contrôleur", "indeed.fr", "Exemple Industrie", tenDaysAgo, "to_handle"],
+        ["DAF H/F", "linkedin.com", null, twentyDaysAgo, "to_handle"],
       ]);
     });
   });

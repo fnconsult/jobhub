@@ -337,8 +337,8 @@ function Line({ entry, today, showDay, decisions }: { entry: OfferBoxItem; today
 }
 
 /**
- * An « À capturer » entry (ADR-0124): « À capturer », its link's title, the sender's domain and the day its email was read,
- * no Match Score, « Email » and « Non classée », and how to capture it from the app (Share capture, « Partager vers
+ * An « À capturer » entry (ADR-0124): « À capturer », its link's title, the company its email named (#1257, at the head of
+ * the facts as on the web), the sender's domain and the day its email was read, no Match Score, « Email » and « Non classée », and how to capture it from the app (Share capture, « Partager vers
  * Jobbbox »); « Ouvrir pour capturer » opens its link in the browser, then « Écarter » and « Plus tard » (OfferDecision,
  * never « Suivre »).
  */
@@ -347,6 +347,7 @@ function ToCaptureLine({ entry, showDay, decisions }: { entry: OfferBoxToCapture
   const { colors } = useTheme();
   const [openFailed, setOpenFailed] = useState(false);
   const receivedOn = parisDate(`${entry.arrivalDay}T12:00:00Z`, i18n.language);
+  const facts = [entry.employer, t("offerBox.toCaptureFrom", { domain: entry.senderDomain, date: receivedOn })].filter(Boolean).join(" · ");
   const tags = [showDay ? t("offerBox.arrivedOn", { date: receivedOn }) : null, ...entry.sources.map(({ source }) => t(`offerBox.sources.${source}`)), t("offerBox.unsorted")].filter(Boolean);
   const open = () => {
     setOpenFailed(false);
@@ -361,7 +362,7 @@ function ToCaptureLine({ entry, showDay, decisions }: { entry: OfferBoxToCapture
           {t("offerBox.toCapture")}
         </AppText>
         <AppText tone="secondary">{t("offerBox.noScore")}</AppText>
-        <AppText tone="secondary">{t("offerBox.toCaptureFrom", { domain: entry.senderDomain, date: receivedOn })}</AppText>
+        <AppText tone="secondary">{facts}</AppText>
         <AppText variant="meta" tone="secondary">
           {tags.join(" · ")}
         </AppText>

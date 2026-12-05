@@ -105,7 +105,10 @@ test.describe("« Entreprises cibles » on the Profile", () => {
     // The Section shown, in the Work Pane, which its title names (#605).
     const title = fr.profilePage.sections["entreprises-cibles"];
     await expect(workPaneOf(page, title).getByRole("heading", { level: 2, name: title })).toBeVisible();
-    await expect(sectionOf(page).getByRole("img", { name: "France Travail" })).toBeVisible();
+    // Credited by name, its Entity Logo beside it, served by Jobbbox (ADR-0126 point 7: no logo file of its own any more).
+    const credit = sectionOf(page).locator(".france-travail-mark");
+    await expect(credit).toHaveText(/France Travail$/);
+    await expect(credit.locator(".ds-entity-logo")).toBeVisible();
     // Best hiring first.
     await expect(companiesOf(page).getByRole("heading")).toHaveText(["GAMMA CONSEIL", "BETA LOGISTIQUE"]);
     const beta = companyOf(page, "BETA LOGISTIQUE");

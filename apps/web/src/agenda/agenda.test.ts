@@ -106,6 +106,29 @@ describe.skipIf(!connectionString)("Agenda (needs Postgres: DATABASE_URL)", () =
     ]);
   });
 
+  it("gives each Interview its employer's Official domain, for its logo beside its name, as the Candidate reads it (ADR-0126, #1265)", async () => {
+    const asked: Array<{ candidateId: string; offers: Array<{ id: string; employer?: string }> }> = [];
+    const withDomains = createAgenda(database, {
+      employerDomains: async (reader, offers) => {
+        asked.push({ candidateId: reader, offers: [...offers] });
+        return new Map(offers.map((offer) => [offer.id, offer.employer === "Atelier Exemple" ? "atelier-exemple.test" : null]));
+      },
+    });
+    const known = await applicationInInterview(candidateId, "DAF H/F", "Atelier Exemple");
+    const unknown = await applicationInInterview(candidateId, "Contrôleur de gestion", "Globex");
+    await addInterview(candidateId, known, "2026-10-22T14:30");
+    await addInterview(candidateId, unknown, "2026-10-23T09:00");
+
+    const items = (await withDomains.days(candidateId, { period: "upcoming", now: NOW })).flatMap((day) => day.items);
+    expect(items).toMatchObject([
+      { applicationId: known, employer: "Atelier Exemple", employerDomain: "atelier-exemple.test" },
+      { applicationId: unknown, employer: "Globex", employerDomain: null },
+    ]);
+    // Read once for the whole Agenda, for its Candidate.
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatchObject({ candidateId, offers: [{ employer: "Atelier Exemple" }, { employer: "Globex" }] });
+  });
+
   it("shows what the Candidate needs on the day: the Interview's duration, format and place or link", async () => {
     const applicationId = await applicationInInterview(candidateId, "DAF H/F", "Acme Industrie");
     await addInterview(candidateId, applicationId, "2026-10-22T14:30", { durationMinutes: 45, format: "video", place: "https://meet.example.com/abc" });

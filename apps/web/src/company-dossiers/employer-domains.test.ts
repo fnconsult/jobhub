@@ -6,7 +6,7 @@ import { createJobOffers, migrateJobOffers, type JobOffers } from "../job-offers
 import { createProfiles, migrateProfiles } from "../profiles";
 import { createThrowawayDatabase, type ThrowawayDatabase } from "../test-support/throwaway-database";
 import { createCompanyStore } from "./companies";
-import { withEmployerDomains, withListedEmployerDomains } from "./employer-domains";
+import { employerDomainsReader, withEmployerDomains, withListedEmployerDomains } from "./employer-domains";
 import { migrateCompanyDossiers } from "./index";
 import { createOfficialDomains } from "./official-domains";
 
@@ -125,6 +125,20 @@ describe.skipIf(!connectionString)("a Job Offer's employer's domain, read (ADR-0
     const byOffer = new Map(listed.map((application) => [application.jobOffer.id, application.jobOffer.employerDomain]));
     expect(byOffer).toEqual(new Map([[linked.id, "acme.fr"], [named.id, "acme-industrie.fr"], [fed.id, "negoce-sud.example"]]));
     for (const offer of [linked, named, fed]) expect((await jobOffers.get(offer.id, "candidate-1"))!.employerDomain).toBe(byOffer.get(offer.id));
+  });
+
+  it("is read for several Job Offers at once, as a Candidate reads them, for the pages that hold their own rows (the Agenda, the AI Coach's cards, #1265)", async () => {
+    const linked = await captured(posting("Cabinet Recrut", "r1"));
+    const named = await captured(posting("Acme Industrie", "r2"));
+    await domains.keep("siren:552100554", "https://acme.fr", "dossier");
+    await domains.keep("name:acme industrie", "https://acme-industrie.fr", "dossier");
+    await applicationAt("candidate-1", linked.id, "siren:552100554");
+    const read = employerDomainsReader(database);
+
+    const offers = [linked, named, { id: "00000000-0000-0000-0000-000000000000", employer: "Inconnue" }];
+    expect(await read("candidate-1", offers)).toEqual(new Map([[linked.id, "acme.fr"], [named.id, "acme-industrie.fr"]]));
+    expect((await read("candidate-2", offers)).get(linked.id)).toBeNull();
+    expect(await read("candidate-1", [])).toEqual(new Map());
   });
 
   describe("a domain a job board's feed gives", () => {

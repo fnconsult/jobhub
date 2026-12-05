@@ -19,6 +19,8 @@ import { createApplications, type Applications } from "../applications";
 import { BASE_URL, connectionString, signInWithMagicLink, startTestAuth, type TestAuth } from "../auth/test-support";
 import { createBilling } from "../billing";
 import { createCoachConversations, type CoachConversations } from "../coach-conversations";
+import { withEmployerDomains, withListedEmployerDomains } from "../company-dossiers/employer-domains";
+import { createOfficialDomains } from "../company-dossiers/official-domains";
 import { createReceivedOffers } from "../email-intake/received-offers";
 import { createFollowUps } from "../follow-ups";
 import { createHumanCoaches, type HumanCoaches } from "../human-coaches";
@@ -156,8 +158,9 @@ describe.skipIf(!connectionString)("The Candidate's reads over HTTP, the Jobbbox
     await migrateDatabase({ database, baseURL: BASE_URL, secret: "test-secret-test-secret-test-secret-0123", mailer: { send: async () => {} } });
     offers = 0;
     profiles = createProfiles(database);
-    jobOffers = createJobOffers(database);
-    applications = createApplications(database, { jobOffers, profiles });
+    // Each Job Offer with its employer's Official domain, as the app's are (ADR-0126, #1263).
+    jobOffers = withEmployerDomains(createJobOffers(database), database, createOfficialDomains(database));
+    applications = withListedEmployerDomains(createApplications(database, { jobOffers, profiles }), database);
     const actionCards = createActionCards(database);
     const followUps = createFollowUps(database, { actionCards, applications, mailer: { send: async () => {} }, appUrl: BASE_URL, now: () => NOW });
     const billing = createBilling({ database, baseURL: BASE_URL, now: () => NOW });
@@ -225,6 +228,38 @@ describe.skipIf(!connectionString)("The Candidate's reads over HTTP, the Jobbbox
   afterEach(async () => {
     await testAuth.stop();
   }, 60_000);
+
+  describe("the employer's Official domain beside its name, for its logo (ADR-0126, #1263)", () => {
+    it("is in every Job Offer the reads give: an Application and its card, an Offer box entry, a Job Search's", async () => {
+      await createOfficialDomains(database).keep("name:acme industrie", "https://www.acme-industrie.example", "careers_site");
+      const daf = await createProfile(marie);
+      const found = await captureOffer();
+      const followed = await captureOffer("Directeur financier");
+      const searchId = await searched(marie, daf, [found, followed]);
+      const saved = await applications.save(marie, { jobOfferId: followed, profileId: daf });
+      if (!saved.ok) throw new Error("fixture Application refused");
+
+      const application = overHttp(applicationResponseSchema, await reads.application(marie, saved.application.id));
+      expect(application.jobOffer).toMatchObject({ employer: "Acme Industrie", employerDomain: "acme-industrie.example" });
+      const card = overHttp(applicationsResponseSchema, await reads.applications(marie));
+      expect(card.applications[0]).toMatchObject({ employer: "Acme Industrie", employerDomain: "acme-industrie.example" });
+      const box = overHttp(offerBoxResponseSchema, await reads.offerBox(marie));
+      expect(box.entries.map((entry) => entry.jobOffer.employerDomain)).toEqual(["acme-industrie.example", "acme-industrie.example"]);
+      const search = overHttp(jobSearchResponseSchema, await reads.jobSearch(marie, searchId));
+      expect(search.jobOffers.map((offer) => offer.jobOffer.employerDomain)).toEqual(["acme-industrie.example", "acme-industrie.example"]);
+    });
+
+    it("is null when its employer has none, and none from a web app built before it is read as null", async () => {
+      const profileId = await createProfile(marie);
+      const id = await saveApplication(marie, profileId);
+
+      const application = overHttp(applicationResponseSchema, await reads.application(marie, id));
+      expect(application.jobOffer.employerDomain).toBeNull();
+      const { employerDomain: _new, ...before } = application.jobOffer;
+      void _new;
+      expect(overHttp(applicationResponseSchema, { ...application, jobOffer: before }).jobOffer.employerDomain).toBeNull();
+    });
+  });
 
   describe("Mes candidatures", () => {
     it("lists the Applications with their status, Match Score, à traiter and next deadline, as the shared type says", async () => {
@@ -379,7 +414,7 @@ describe.skipIf(!connectionString)("The Candidate's reads over HTTP, the Jobbbox
       const byOffer = new Map(box.entries.map((entry) => [entry.jobOffer.id, entry]));
       expect(byOffer.get(found)).toEqual({
         id: expect.any(String),
-        jobOffer: { id: found, title: "DAF H/F", employer: "Acme Industrie", location: "Lyon", url: "https://carrieres.example.fr/daf/1", postedAt: null, expiredAt: null, contractType: "cdi" },
+        jobOffer: { id: found, title: "DAF H/F", employer: "Acme Industrie", employerDomain: null, location: "Lyon", url: "https://carrieres.example.fr/daf/1", postedAt: null, expiredAt: null, contractType: "cdi" },
         profile: { id: daf, name: "DAF" },
         scoredWith: { id: daf, name: "DAF" },
         matchScore: 100,

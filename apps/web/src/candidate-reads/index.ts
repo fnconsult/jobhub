@@ -244,12 +244,13 @@ const downloads = (applicationId: string, document: ApplicationExportKind): Reco
   return Object.fromEntries(EXPORT_FORMATS.map((format) => [format, at(format)])) as Record<ExportFormat, string>;
 };
 
-type JobOfferFacts = { id: string; title: string; employer?: string; location?: string; source?: { url?: string }; postedAt?: Date; expiredAt?: Date };
+type JobOfferFacts = { id: string; title: string; employer?: string; employerDomain?: string | null; location?: string; source?: { url?: string }; postedAt?: Date; expiredAt?: Date };
 
 const jobOfferLine = (offer: JobOfferFacts): JobOfferLine => ({
   id: offer.id,
   title: offer.title,
   employer: offer.employer ?? null,
+  employerDomain: offer.employerDomain ?? null,
   location: offer.location ?? null,
   url: offer.source?.url ?? null,
   postedAt: isoOrNull(offer.postedAt),
@@ -342,6 +343,7 @@ export function createCandidateReads(deps: CandidateReadsDeps): CandidateReads {
             id: row.id,
             title: row.title,
             employer: row.employer,
+            employerDomain: application.jobOffer.employerDomain ?? null,
             status: row.status,
             matchScore: row.matchScore,
             toHandle: row.toHandle,

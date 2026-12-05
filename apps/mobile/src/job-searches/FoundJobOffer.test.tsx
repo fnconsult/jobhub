@@ -10,7 +10,7 @@ const DAF = { id: "p1", name: "DAF" };
 /** The Offer box entry the Job Search's Job Offer « a » arrived as: its own id, « e-a », not the Job Offer's. */
 const ENTRY: OfferBoxEntryRead = {
   id: "e-a",
-  jobOffer: { id: "a", title: "Offre a", employer: "Acme Industrie", location: "Lyon", url: null, postedAt: null, expiredAt: null, contractType: "cdi" },
+  jobOffer: { id: "a", title: "Offre a", employer: "Acme Industrie", employerDomain: null, location: "Lyon", url: null, postedAt: null, expiredAt: null, contractType: "cdi" },
   profile: DAF,
   scoredWith: DAF,
   matchScore: 86,

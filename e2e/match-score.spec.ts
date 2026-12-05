@@ -82,6 +82,7 @@ test.describe("Job Offers", () => {
       title: "Directeur administratif et financier (H/F)",
       content: `Acme Industrie recrute son DAF (réf. ${tag}).\n\nVous justifiez de 15 ans d'expérience en direction financière.\nPoste basé à Lyon, CDI.`,
       employer: "Acme Industrie",
+      employerDomain: null,
       location: "Lyon",
       contractType: "cdi",
       salary: { min: 100_000, max: 120_000 },
@@ -96,7 +97,7 @@ test.describe("Job Offers", () => {
     const captured = await capture(guest, { source: { name: "Bouche-à-oreille" }, title: "Comptable", content });
 
     const stored = await (await guest.get(`/api/job-offers/${captured.id}`)).json();
-    expect(stored).toEqual({ id: captured.id, source: { name: "Bouche-à-oreille" }, title: "Comptable", content });
+    expect(stored).toEqual({ id: captured.id, source: { name: "Bouche-à-oreille" }, title: "Comptable", content, employerDomain: null });
     await guest.dispose();
   });
 

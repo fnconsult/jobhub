@@ -6,7 +6,7 @@ export function found(id: string, overrides: Partial<FoundJobOffer> = {}): Found
     jobOffer: {
       id,
       title: `Offre ${id}`,
-      employer: "Acme Industrie",
+      employer: "Acme Industrie", employerDomain: null,
       location: "Lyon",
       url: `https://www.example.com/${id}`,
       postedAt: null,

@@ -185,7 +185,7 @@ export interface ApplicationSummary {
   /** When the Candidate saved the Job Offer. */
   createdAt: Date;
   /** `expiredAt` flags an Application on an Expired Job Offer; its status is left to the Candidate. */
-  jobOffer: Pick<JobOffer, "id" | "title" | "employer" | "location" | "expiredAt">;
+  jobOffer: Pick<JobOffer, "id" | "title" | "employer" | "location" | "expiredAt" | "employerDomain">;
   /** `archived`: the Profile is archived, which makes the Application an Archived Application. */
   profile: { id: string; name: string; archived: boolean };
   /** Oldest first. */

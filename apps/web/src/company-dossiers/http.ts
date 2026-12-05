@@ -54,7 +54,7 @@ function dossierRead(dossier: CompanyDossier): CompanyDossierRead {
  * (`@jobhub/shared/reads`, ADR-0076): an absent value null, never left out; its Provenance stays on the web.
  */
 export function companyDossierRead(state: CompanyDossierState): CompanyDossierResponse {
-  if (state.status === "built") return { status: "built", dossier: dossierRead(state.dossier) };
+  if (state.status === "built") return { status: "built", dossier: dossierRead(state.dossier), domain: state.domain ?? null };
   // Being built for another Candidate (ADR-0122): the app says « Recherche en cours » and offers no build (#1221 review).
   if (state.status === "building") return { status: "building" };
   if (state.status === "awaiting_confirmation")

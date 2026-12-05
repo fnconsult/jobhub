@@ -26,6 +26,7 @@ const row = (id: string, toHandle: ApplicationRow["toHandle"], archived = false)
   id,
   title: `Poste ${id}`,
   employer: `Employeur ${id}`,
+  employerDomain: null,
   status: "applied",
   matchScore: null,
   toHandle,

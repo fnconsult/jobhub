@@ -54,7 +54,7 @@ const setWindow = ({ width, height }: { width: number; height: number }) => {
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const link = (name: string | RegExp) => screen.getByRole("link", { name, hidden: true });
 
-const jobOffer = (id: string, title: string, employer: string, location: string) => ({ id, title, employer, location, url: null, postedAt: null, expiredAt: null });
+const jobOffer = (id: string, title: string, employer: string, location: string) => ({ id, title, employer, employerDomain: null, location, url: null, postedAt: null, expiredAt: null });
 
 /** Marie's Application to Aéroline, « Postulée », no Interview yet. */
 const AEROLINE: ApplicationResponse = {
@@ -103,6 +103,7 @@ const ARCHIVED: ApplicationResponse = {
 /** Aéroline's Company Dossier, built from the French company register. */
 const AEROLINE_DOSSIER: CompanyDossierResponse = {
   status: "built",
+  domain: null,
   dossier: {
     source: "french_register",
     reliability: "official",
@@ -550,6 +551,7 @@ describe("An Application's Company Dossier and Enriched Contacts, to read in the
   it("says a dossier from web sources is less reliable, and lists the pages its facts come from", async () => {
     const web: CompanyDossierResponse = {
       status: "built",
+      domain: null,
       dossier: {
         source: "web",
         reliability: "less_reliable",

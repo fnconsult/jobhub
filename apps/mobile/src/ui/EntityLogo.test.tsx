@@ -3,8 +3,8 @@ import { fireEvent, screen } from "@testing-library/react-native";
 import { colorsFor } from "../theme/colors";
 import { renderInApp, setWindow } from "../testing";
 import { WEB_APP_URL } from "../web-app-url";
-import { CappedTextScale } from "./AppText";
-import { EntityLogo, siteEntity } from "./EntityLogo";
+import { AppText, CappedTextScale } from "./AppText";
+import { employerEntity, EntityLogo, LogoLine, siteEntity } from "./EntityLogo";
 
 const LIGHT = colorsFor("light");
 const DARK = colorsFor("dark");
@@ -128,5 +128,32 @@ describe("a site's entity (#1267, as on the web #1269)", () => {
   it("has no logo, only its Monogram, for a shared sending platform or what is no public domain", () => {
     expect(siteEntity("em12.sendgrid.net")).toEqual({ name: "em12.sendgrid.net", domain: null });
     expect(siteEntity("http://192.168.1.10/offre")).toEqual({ name: "http://192.168.1.10/offre", domain: null });
+  });
+});
+
+describe("a Job Offer's employer, and the line that names an entity (#1267)", () => {
+  it("is its employer's name and Official domain; none when it names no employer", () => {
+    expect(employerEntity({ employer: "Aéroline", employerDomain: "aeroline.fr" })).toEqual({ name: "Aéroline", domain: "aeroline.fr" });
+    expect(employerEntity({ employer: "Aéroline" })).toEqual({ name: "Aéroline", domain: null });
+    expect(employerEntity({ employer: null, employerDomain: "aeroline.fr" })).toBeUndefined();
+  });
+
+  it("puts the entity's logo before its words, which wrap beside it; its words alone without an entity", async () => {
+    setWindow({ width: 320, height: 568, fontScale: 3.1 });
+    const line = await renderInApp(
+      <LogoLine entity={{ name: "Aéroline", domain: "aeroline.fr" }}>
+        <AppText>Aéroline · Toulouse</AppText>
+      </LogoLine>,
+    );
+    expect(screen.getByTestId("entity-logo", hidden)).toBeTruthy();
+    expect(styleOf(screen.getByText("Aéroline · Toulouse").parent!)).toMatchObject({ flexShrink: 1 });
+    await line.unmount();
+    await renderInApp(
+      <LogoLine entity={undefined}>
+        <AppText>Toulouse</AppText>
+      </LogoLine>,
+    );
+    expect(screen.queryByTestId("entity-logo", hidden)).toBeNull();
+    expect(screen.getByText("Toulouse")).toBeTruthy();
   });
 });

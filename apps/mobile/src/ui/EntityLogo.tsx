@@ -1,7 +1,7 @@
 import { entityLogoPath, logoDomain, monogramOf } from "@jobhub/shared/entity-logo";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Image, Text, View } from "react-native";
-import { INTER, useTheme } from "../theme/theme";
+import { INTER, space, useTheme } from "../theme/theme";
 import { WEB_APP_URL } from "../web-app-url";
 import { useTextScale } from "./AppText";
 
@@ -35,6 +35,30 @@ const logoUri = (domain: string) => `${WEB_APP_URL}${entityLogoPath(domain, 128)
 export function siteEntity(site: string): Entity {
   const domain = logoDomain(site.slice(site.lastIndexOf("@") + 1));
   return { name: domain ?? site, domain };
+}
+
+/**
+ * A Job Offer's employer as its logo names it (ADR-0126 point 4): its name and its Official domain; none for a Job Offer
+ * that names no employer, which shows no logo.
+ */
+export function employerEntity({ employer, employerDomain }: { employer?: string | null; employerDomain?: string | null }): Entity | undefined {
+  return employer ? { name: employer, domain: employerDomain ?? null } : undefined;
+}
+
+/**
+ * A line naming an external entity, its logo before it (ADR-0126): `children` beside the logo, wrapping beside it at a
+ * large text size. Without `entity`, `children` alone.
+ *
+ *   <LogoLine entity={{ name: "Aéroline", domain: "aeroline.fr" }}><AppText>Aéroline</AppText></LogoLine>
+ */
+export function LogoLine({ entity, size = "sm", children }: { entity: Entity | undefined; size?: EntityLogoSize; children: ReactNode }) {
+  if (!entity) return <>{children}</>;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+      <EntityLogo {...entity} size={size} />
+      <View style={{ flexShrink: 1 }}>{children}</View>
+    </View>
+  );
 }
 
 /**

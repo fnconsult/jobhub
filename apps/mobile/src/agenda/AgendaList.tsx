@@ -10,6 +10,7 @@ import { INTERVIEWS, paths } from "../navigation/pages";
 import { radius, space, TARGET, useTheme } from "../theme/theme";
 import { AppText, CappedTextScale, ROW_MAX_SCALE } from "../ui/AppText";
 import { Control } from "../ui/Control";
+import { employerEntity, LogoLine } from "../ui/EntityLogo";
 import { addToCalendar, type CalendarSheets } from "./add-to-calendar";
 import type {
   Agenda,
@@ -247,8 +248,11 @@ function InterviewRow({
           <AppText weight="semiBold" struck={cancelled}>
             {item.jobTitle}
           </AppText>
+          {/* Its employer's Monogram (ADR-0126, #1267): the Agenda's read gives no Official domain yet. */}
           {item.employer ? (
-            <AppText tone="secondary">{item.employer}</AppText>
+            <LogoLine entity={employerEntity(item)}>
+              <AppText tone="secondary">{item.employer}</AppText>
+            </LogoLine>
           ) : null}
         </View>
       </ItemLink>

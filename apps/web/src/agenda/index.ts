@@ -24,6 +24,7 @@ import { COACHING_DEFAULT_ZONE, coachingDay, coachingDayStart } from "@jobhub/sh
 import type { Pool } from "pg";
 import { frenchDayStart, interviewDayStart, type Interview } from "../applications";
 import { dayAfter, frenchDay } from "./calendar";
+import type { EmployerDomainsReader } from "../company-dossiers/employer-domains";
 import type { RescheduledBy } from "../reschedules";
 import { rescheduleHistories, type Reschedule } from "../reschedules";
 
@@ -146,12 +147,9 @@ export function agendaPeriod(instant: Date, now: Date): AgendaPeriod {
 }
 
 /**
- * Each Job Offer's employer's Official domain as `candidateId` reads it, by Job Offer id (ADR-0126): the reading
- * `company-dossiers/employer-domains` makes for every read of a Job Offer.
+ * `employerDomains`: how the Interviews' employers' Official domains are read (ADR-0126, the reading every read of a Job
+ * Offer makes); without it, they are not (no `employerDomain`).
  */
-export type EmployerDomainsReader = (candidateId: string, offers: readonly { id: string; employer?: string }[]) => Promise<ReadonlyMap<string, string | null>>;
-
-/** `employerDomains`: how the Interviews' employers' domains are read; without it, they are not (no `employerDomain`). */
 export function createAgenda(database: Pool, deps: { employerDomains?: EmployerDomainsReader } = {}): Agenda {
   /** The Candidate's Interviews in `window`, in its order. */
   async function interviews(candidateId: string, window: Window): Promise<AgendaItem[]> {

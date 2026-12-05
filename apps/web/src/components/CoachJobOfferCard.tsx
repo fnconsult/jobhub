@@ -3,6 +3,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { JobOfferCard } from "@/coach/conversation";
 import { buttonClass } from "@/design/button-class";
+import { EntityName } from "@/design/EntityLogo";
 import { Pill } from "@/design/Pill";
 import { routes } from "@/routes";
 import "./CoachJobOfferCard.css";
@@ -25,7 +26,12 @@ export function CoachJobOfferCard({ jobOffer }: { jobOffer: JobOfferCard }) {
           {jobOffer.title}
         </h4>
       </div>
-      {jobOffer.employer ? <p className="coach-job-offer-card__employer">{jobOffer.employer}</p> : null}
+      {/* The employer with its Entity Logo before its name (ADR-0126, #1265). */}
+      {jobOffer.employer ? (
+        <p className="coach-job-offer-card__employer">
+          <EntityName name={jobOffer.employer} domain={jobOffer.employerDomain} size="sm" />
+        </p>
+      ) : null}
       <Pill tone={jobOffer.followed ? "success" : "accent"}>
         {t(jobOffer.followed ? "coachPanel.jobOfferLink.followed" : "coachPanel.jobOfferLink.toProcess")}
       </Pill>

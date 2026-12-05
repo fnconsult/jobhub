@@ -7,6 +7,9 @@ import { connectionString, signInWithMagicLink, startTestAuth, type TestAuth } f
 import { E2E_STATUS_ACTION, e2eCoachActions } from "../coach-actions/e2e-catalog";
 import { defineCoachAction, type CoachAction, type CoachProposal } from "../coach-actions";
 import { migrateCoachConversations } from "../coach-conversations";
+import { migrateCompanyDossiers } from "../company-dossiers";
+import { withEmployerDomains } from "../company-dossiers/employer-domains";
+import { createOfficialDomains } from "../company-dossiers/official-domains";
 import { migrateJobDigests } from "../job-digests";
 import { createJobOffers, migrateJobOffers } from "../job-offers";
 import { migrateJobSearches } from "../job-searches";
@@ -73,8 +76,10 @@ describe.skipIf(!connectionString)("Coach proposals in the thread (#715, needs P
     await migrateActionCards(database);
     await migrateCoachConversations(database);
     await migrateActionCardsInThread(database);
+    await migrateCompanyDossiers(database);
     const profiles = createProfiles(database);
-    const jobOffers = createJobOffers(database);
+    // Each Job Offer read with its employer's Official domain, as the app reads it (ADR-0126, #1265).
+    const jobOffers = withEmployerDomains(createJobOffers(database), database, createOfficialDomains(database));
     applications = createApplications(database, { jobOffers, profiles });
     catalog = e2eCoachActions(applications);
     actionCards = createActionCards(database, coachProposalHandlers(catalog, () => new Date("2026-11-04T17:20:00Z")));
@@ -83,7 +88,11 @@ describe.skipIf(!connectionString)("Coach proposals in the thread (#715, needs P
     paul = await signIn("paul.martin@example.fr");
     const created = await profiles.create(marie, { masterCv, searchCriteria: { targetRole: "DAF", locations: ["Lyon"], contractTypes: ["cdi"] } });
     if (!created.ok) throw new Error("fixture Profile refused");
-    const captured = await jobOffers.capture({ source: { url: "https://www.apec.fr/offre/1" }, title: "DAF H/F", content: "DAF pour un groupe industriel.", employer: "Acme Industrie" });
+    const captured = await jobOffers.capture(
+      { source: { url: "https://www.apec.fr/offre/1" }, title: "DAF H/F", content: "DAF pour un groupe industriel.", employer: "Acme Industrie" },
+      "candidate",
+      { employerUrl: "https://www.acme-industrie.example" },
+    );
     if (!captured.ok) throw new Error("fixture Job Offer refused");
     const saved = await applications.save(marie, { jobOfferId: captured.jobOffer.id, profileId: created.profile.id });
     if (!saved.ok) throw new Error("fixture Application refused");
@@ -96,7 +105,7 @@ describe.skipIf(!connectionString)("Coach proposals in the thread (#715, needs P
     await testAuth.stop();
   });
 
-  it("places a reply's proposal under it as a pending card: what changes, before → after, the object linked", async () => {
+  it("places a reply's proposal under it as a pending card: what changes, before → after, the object linked with its employer's Official domain", async () => {
     const at = await reply();
 
     const placed = await proposals.place(marie, { reply: at, earlier: [] }, [await proposeStatus("interview")]);
@@ -106,7 +115,14 @@ describe.skipIf(!connectionString)("Coach proposals in the thread (#715, needs P
         id: expect.any(String),
         status: "pending",
         change: {
-          target: { kind: "application", id: applicationId, name: "DAF H/F · Acme Industrie", href: `/candidatures/${applicationId}` },
+          // The employer it names, for its Entity Logo beside the name (ADR-0126, #1265): kept as placed, and as read back.
+          target: {
+            kind: "application",
+            id: applicationId,
+            name: "DAF H/F · Acme Industrie",
+            href: `/candidatures/${applicationId}`,
+            employer: { name: "Acme Industrie", domain: "acme-industrie.example" },
+          },
           what: "Statut de la candidature",
           before: "Postulée",
           after: "Entretien",

@@ -224,7 +224,14 @@ export const masterCvEditSchema = z.object({
 });
 
 export const proposedChangeSchema: z.ZodType<ProposedChange> = z.object({
-  target: z.object({ kind: z.enum(PROPOSAL_TARGET_KINDS), id: z.string(), name: z.string(), href: z.string() }),
+  target: z.object({
+    kind: z.enum(PROPOSAL_TARGET_KINDS),
+    id: z.string(),
+    name: z.string(),
+    href: z.string(),
+    // Kept, or the card loses its employer's Entity Logo when it is placed and read back (ADR-0126, #1265).
+    employer: z.object({ name: z.string(), domain: z.string().nullable() }).optional(),
+  }),
   what: z.string(),
   before: z.string(),
   after: z.string(),

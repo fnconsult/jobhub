@@ -29,6 +29,7 @@ import { frenchDateTime, INTERVIEW_NOTE_MAX_LENGTH, INTERVIEW_TIME_ZONE, intervi
 import { readOrigin } from "../origin";
 import { routes } from "../routes";
 import { defineCoachAction, type ApplyProposalResult, type CoachAction, type CoachActionCall, type ProposalField, type ProposedChange, type UndoProposalResult } from "./index";
+import { offerTarget } from "./offer-target";
 
 type Translate = ReturnType<typeof createI18n>["t"];
 
@@ -139,8 +140,6 @@ function fromWallClock(value: string): Date | null {
   return parsed.success ? parsed.data : null;
 }
 
-const applicationName = (application: Pick<Application, "jobOffer">) => [application.jobOffer.title, application.jobOffer.employer].filter(Boolean).join(" · ");
-
 const refused = (changed: Exclude<ApplicationChangeResult, { ok: true }> | { ok: false; error: "not_in_interview" }): Exclude<ApplyProposalResult, { ok: true }> =>
   "errors" in changed ? { ok: false, error: "invalid", errors: changed.errors } : { ok: false, error: changed.error === "not_found" ? "not_found" : "conflict" };
 const undone = (changed: ApplicationChangeResult): UndoProposalResult => (changed.ok ? { ok: true } : { ok: false, error: "error" in changed && changed.error === "not_found" ? "not_found" : "conflict" });
@@ -191,12 +190,9 @@ export function agendaCoachActions(applications: AgendaApplications): CoachActio
     return { application, state, target: targetOf(application) };
   }
 
-  const targetOf = (application: Application): ProposedChange["target"] => ({
-    kind: "application",
-    id: application.id,
-    name: applicationName(application),
-    href: routes.applicationSection(application.id, "entretiens"),
-  });
+  /** The Application, named « title · employer », with its employer for its Entity Logo on the card (ADR-0126, #1265). */
+  const targetOf = (application: Application): ProposedChange["target"] =>
+    offerTarget("application", application.id, application.jobOffer, routes.applicationSection(application.id, "entretiens"));
 
   /** « Annuler » an Interview changed or cancelled: back as it was, from the version applying it left. */
   async function restore(undo: unknown, candidateId: string): Promise<UndoProposalResult> {

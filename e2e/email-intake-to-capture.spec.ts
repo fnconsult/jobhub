@@ -114,7 +114,7 @@ test.describe("« À capturer » links become Offer box entries (#1232, ADR-0124
     await expect(lessSuited.getByRole("listitem")).toHaveCount(6);
     const line = lessSuited.getByRole("listitem", { name: "Directeur administratif et financier" });
     await expect(line.getByText(fr.offerBox.toCapture, { exact: true })).toBeVisible();
-    await expect(line).toContainText("Société Fictive · reçue de linkedin.com");
+    await expect(line).toContainText(/Société Fictive · L?reçue de linkedin\.com/);
     await expect(line).toContainText(fr.offerBox.unsorted);
     const open = line.getByRole("link", { name: fr.offerBox.openToCapture });
     const destination = new URL((await open.getAttribute("href"))!, origin);

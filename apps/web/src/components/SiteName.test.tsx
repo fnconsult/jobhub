@@ -1,0 +1,47 @@
+// @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { fireEvent, render } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { SiteName } from "./SiteName";
+import "@/design/testing";
+
+describe("SiteName (ADR-0126 point 4, #1269)", () => {
+  it("shows the logo of the domain a site is named by, www. removed, beside its name", () => {
+    const { container } = render(<SiteName site="https://www.Welcometothejungle.com/fr/jobs/1">Welcome to the Jungle</SiteName>);
+    expect(container.querySelector("img")!.getAttribute("src")).toBe("/logos/d/welcometothejungle.com.png?s=64");
+    expect(container.querySelector(".site-name")!.textContent).toBe("Welcome to the Jungle");
+  });
+
+  it("is named by its domain when given no name", () => {
+    const { container } = render(<SiteName site="em.cadremploi.fr" />);
+    expect(container.querySelector("img")!.getAttribute("src")).toBe("/logos/d/em.cadremploi.fr.png?s=64");
+    expect(container.textContent).toBe("em.cadremploi.fr");
+  });
+
+  it("shows a Monogram, never a logo, for a shared sending platform or an address that names no site", () => {
+    for (const site of ["bounce.sendgrid.net", "http://10.0.0.1/offre", "intranet"]) {
+      const { container, unmount } = render(<SiteName site={site} />);
+      expect(container.querySelector("img"), site).toBeNull();
+      expect(container.querySelector("[data-monogram]"), site).not.toBeNull();
+      unmount();
+    }
+  });
+
+  it("keeps its fallback (a Provenance site's 🌐) where there is no logo, never a Monogram", () => {
+    const { container } = render(<SiteName site="apec.fr" fallback={<span className="globe">🌐</span>} />);
+    fireEvent.error(container.querySelector("img")!);
+    expect(container.querySelector(".globe")).not.toBeNull();
+    expect(container.querySelector("[data-monogram]")).toBeNull();
+  });
+
+  it("is an xs logo by default, of any size asked", () => {
+    expect(render(<SiteName site="apec.fr" />).container.querySelector<HTMLElement>(".ds-entity-logo")!.dataset.size).toBe("xs");
+    expect(render(<SiteName site="apec.fr" size="sm" />).container.querySelector<HTMLElement>(".ds-entity-logo[data-size='sm']")).not.toBeNull();
+  });
+
+  it("keeps the logo and the name together on one line, a long name wrapping beside it", () => {
+    const css = readFileSync("apps/web/src/components/SiteName.css", "utf8");
+    expect(css).toMatch(/\.site-name \{[^}]*display: inline-flex;/);
+    expect(css).toMatch(/\.site-name \{[^}]*overflow-wrap: anywhere;/);
+  });
+});

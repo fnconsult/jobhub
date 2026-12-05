@@ -6,6 +6,7 @@
  *   const logos = createEntityLogos(database, { queue });
  *   await logos.enqueue("https://www.acme.fr/carrieres"); // "queued" | "not_due" | "ignored"
  *   await logos.logo("acme.fr", 64);                      // { png, etag } | null
+ *   await logos.stored("https://www.acme.fr/offre/1");    // "acme.fr" when a logo is kept for it, else null
  *   await logos.record("acme.fr", { ok: true, png64, png128, sourceUrl }); // the worker's word, or { ok: false }
  *
  * `enqueue` is called when an entity gets a domain, never when a page is viewed. It claims the domain first (`pending`),
@@ -51,6 +52,11 @@ export interface EntityLogos {
   enqueue(hostOrUrl: string): Promise<EnqueueOutcome>;
   /** The logo kept for `domain` (in its kept form) at `size`; none when none is kept. Never queues anything. */
   logo(domain: string, size: LogoSize): Promise<StoredLogo | null>;
+  /**
+   * The domain `hostOrUrl`'s logo is kept under, when one is kept; none otherwise. Never queues anything: what a page
+   * that shows a logo only when there is one asks (the Exit Page, #1269).
+   */
+  stored(hostOrUrl: string): Promise<string | null>;
   /** Records what the worker's fetch of `domain` gave. */
   record(domain: string, outcome: LogoFetchOutcome): Promise<void>;
 }
@@ -97,6 +103,13 @@ export function createEntityLogos(database: Pick<Pool, "query">, options: Entity
       const { rows } = await database.query<{ png: Buffer }>(`SELECT ${column} AS png FROM entity_logo WHERE domain = $1 AND ${column} IS NOT NULL`, [domain]);
       const png = rows[0]?.png;
       return png ? { png, etag: etagOf(png) } : null;
+    },
+
+    async stored(hostOrUrl) {
+      const domain = logoDomain(hostOrUrl);
+      if (!domain) return null;
+      const { rowCount } = await database.query("SELECT 1 FROM entity_logo WHERE domain = $1 AND png_64 IS NOT NULL", [domain]);
+      return rowCount ? domain : null;
     },
 
     async record(domain, outcome) {

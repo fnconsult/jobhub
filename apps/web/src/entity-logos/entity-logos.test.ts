@@ -117,4 +117,15 @@ describe.skipIf(!connectionString)("the logo store (needs Postgres: DATABASE_URL
     await expect(failing.enqueue("acme.fr")).rejects.toThrow("down");
     expect(await logos().enqueue("acme.fr")).toBe("queued");
   });
+
+  it("names the kept domain of a site whose logo is stored, for the Exit Page, and queues nothing (#1269)", async () => {
+    await logos().record("acme.fr", { ok: true, png64: PNG_64, png128: PNG_128, sourceUrl: "https://acme.fr/apple-touch-icon.png" });
+    expect(await logos().stored("https://www.Acme.fr/offres/1")).toBe("acme.fr");
+    expect(await logos().stored("unknown.fr")).toBeNull();
+    await logos().record("none.fr", { ok: false });
+    expect(await logos().stored("https://none.fr/")).toBeNull();
+    expect(await logos().stored("https://em1.sendgrid.net/")).toBeNull();
+    expect(sent).toEqual([]);
+    expect(await row("unknown.fr")).toBeUndefined();
+  });
 });

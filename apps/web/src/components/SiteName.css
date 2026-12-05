@@ -1,0 +1,9 @@
+/* A site's logo beside its name (#1269), on one line: a long name wraps beside the logo, never under it. Beside its
+   component, as the Design System's own CSS is (ADR-0053). */
+.site-name {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

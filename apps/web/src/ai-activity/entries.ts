@@ -177,6 +177,8 @@ export interface EntryCost {
 export interface EntryOffer {
   title: string;
   employer: string | null;
+  /** Its employer's Official domain, for its Entity Logo beside its name (ADR-0126, #1265); absent or null when none. */
+  employerDomain?: string | null;
   /** Where it is, as the Job Offer says (#1051: the first welcome's card on a phone); absent when not known. */
   location?: string | null;
   score: number;

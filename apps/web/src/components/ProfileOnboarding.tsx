@@ -13,6 +13,7 @@ import { useHelpSettings } from "@/coach-help/settings";
 import { useShowInActivity } from "@/components/AiActivity";
 import { useAiActivityLive } from "@/components/AiActivityLive";
 import { CoachBadge, CoachComposer, SendButton, WelcomePanel } from "@/components/CoachBox";
+import { EmployerFacts } from "@/components/EmployerFacts";
 import { CoachConversationPage } from "@/components/CoachConversationPage";
 import { useConversationFirst } from "@/components/conversation-first";
 import { StreamedActionStatus, useStreamedAction } from "@/components/StreamedAction";
@@ -1072,7 +1073,7 @@ function FirstOffersCard({ offers, jobSearchId }: { offers: readonly EntryOffer[
                 {offer.title}
               </Link>
               <span className="first-offers-meta">
-                {[offer.employer, offer.location, t("newProfile.firstWelcome.offers.matchScore", { score: offer.score })].filter(Boolean).join(" · ")}
+                <EmployerFacts employer={offer.employer} domain={offer.employerDomain} facts={[offer.location, t("newProfile.firstWelcome.offers.matchScore", { score: offer.score })]} />
               </span>
             </li>
           ))}

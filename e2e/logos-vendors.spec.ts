@@ -2,14 +2,15 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import pg from "pg";
 import { signInWithMagicLink } from "./support/candidate";
-import { openActivity, toConversation } from "./support/conversation";
+import { openActivity, openPanelView, toConversation } from "./support/conversation";
 import { entityLogosSettled, serveFixtureLogos } from "./support/entity-logos";
 import { newAddress } from "./support/mailbox";
 
 // Issue #1271 (ADR-0126 point 5, the product owner's decision Q1): the vendors' logos everywhere on the Candidate's
 // surfaces but on the sign-in buttons. A Job Search's AI Activity names France Travail and the model that read its
 // offers with their logos; an AI Coach reply's Provenance line names its model with its provider's; the sign-in buttons
-// keep their name alone. Jobbbox serves every logo from its own origin: the logo store never holds a real brand's in the
+// keep their name alone; a Job Digest's page names the vendor each Job Offer came from, as the Job Offer's page does.
+// Jobbbox serves every logo from its own origin: the logo store never holds a real brand's in the
 // tests, so a fixture's file stands in for the vendors' domains (serveFixtureLogos), and the browser asks no third party.
 const fr = JSON.parse(readFileSync("packages/shared/src/i18n/locales/fr.json", "utf8"));
 const origin = process.env.E2E_WEB_ORIGIN!;
@@ -105,6 +106,51 @@ test.describe("the vendors' logos on the Candidate's surfaces (#1271)", () => {
     await expectLogoOf(steps, "mistral.ai");
     // Jobbbox's own rules keep their words, with no logo.
     await expect(steps.getByRole("listitem").filter({ hasText: fr.aiActivity.rules }).locator(".ds-entity-logo")).toHaveCount(0);
+    await entityLogosSettled(page);
+    expect(others).toEqual([]);
+  });
+
+  test("a Job Digest's page names the vendor each Job Offer came from with its logo, as its page does, from Jobbbox alone", async ({ page }) => {
+    const others = thirdPartyRequests(page);
+    await serveFixtureLogos(page, STAND);
+    const email = newAddress("logos-vendors-digest");
+    await signInWithMagicLink(page, email);
+    const [candidate] = await query<{ id: string }>(`SELECT id FROM candidate WHERE email = $1`, [email]);
+    const created = await page.request.post("/api/profiles", { headers: { origin }, data: { masterCv, searchCriteria: { targetRole: "Directrice financière", locations: ["Lyon"] } } });
+    expect(created.status()).toBe(201);
+    const profileId: string = (await created.json()).id;
+    const tag = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const captured = await page.request.post("/api/job-offers", {
+      headers: { origin },
+      data: { source: { url: `https://candidat.francetravail.fr/offres/recherche/detail/${tag}` }, title: "Directrice financière groupe", content: "Directrice financière d'un groupe industriel.", employer: "Groupe Seb", location: "Lyon" },
+    });
+    expect(captured.status(), await captured.text()).toBe(200);
+    const jobOfferId: string = (await captured.json()).id;
+    // What the worker leaves behind, which no public endpoint stores: the Job Digest, and its arrival in the Offer box.
+    const [digest] = await query<{ id: string }>(`INSERT INTO job_digest (candidate_id, profile_id, job_offer_ids, sent_at) VALUES ($1, $2, $3, now()) RETURNING id`, [
+      candidate!.id,
+      profileId,
+      [jobOfferId],
+    ]);
+    await query(
+      `INSERT INTO offer_box_entry (candidate_id, job_offer_id, profile_id, first_arrival_at, arrival_sources)
+       VALUES ($1, $2, $3, now(), jsonb_build_object('job_digest', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')))`,
+      [candidate!.id, jobOfferId, profileId],
+    );
+
+    await page.goto(`/job-digests/${digest!.id}`);
+    const panel = await openPanelView(page, fr.fiche.views.offers);
+    const line = panel.getByRole("listitem", { name: "Directrice financière groupe" });
+    const vendor = line.locator(".offer-box-vendor");
+    await expect(vendor).toContainText(tr(fr.jobSearch.source, { site: "France Travail" }));
+    await expectLogoOf(vendor, "francetravail.fr");
+
+    await entityLogosSettled(page);
+
+    // The Job Offer's own page says its source in its details, with the same logo.
+    await page.goto(`/offres/${jobOfferId}`);
+    const source = page.locator(".job-offer-details dt", { hasText: fr.jobOffer.source }).locator("xpath=following-sibling::dd[1]");
+    await expectLogoOf(source, "francetravail.fr");
     await entityLogosSettled(page);
     expect(others).toEqual([]);
   });

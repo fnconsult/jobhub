@@ -10,7 +10,7 @@ const offer = (url: string) => ({ id: "o1", title: "Responsable logistique", emp
 /** The « Source » detail's value. */
 const sourceOf = (container: HTMLElement) => [...container.querySelectorAll(".job-offer-details > dt")].find((term) => term.textContent === "Source")!.nextElementSibling!;
 
-describe("a Job Offer's source, on its page and in the Work Pane of a Job Search or a Job Digest (ADR-0126 point 5, #1271)", () => {
+describe("a Job Offer's source in its details, on its page and its Application's (ADR-0126 point 5, #1271)", () => {
   it("names the vendor it came from with its Entity Logo, served by Jobbbox", () => {
     const { container } = renderInFrench(<JobOfferView jobOffer={offer("https://candidat.francetravail.fr/offres/recherche/detail/123")} t={t} locale="fr" />);
     const source = sourceOf(container);

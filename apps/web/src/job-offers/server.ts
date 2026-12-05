@@ -2,6 +2,7 @@ import { readOfferFields, type TaskInstructions } from "@jobhub/ai";
 import type { JobOffer } from "@jobhub/shared";
 import { getAi } from "@/ai/server";
 import { sharedPool } from "@/database/pool";
+import { queueEntityLogo } from "@/entity-logos/server";
 import { withApplicationTitles } from "@/applications";
 import { createJobOffers, type JobOffers } from "./index";
 import { recordedReading } from "./summary-reading";
@@ -11,7 +12,8 @@ let asCandidatesRead: JobOffers | undefined;
 
 /** The app's Job Offers module, on the database named by DATABASE_URL, each Job Offer under its own title. */
 export function getSharedJobOffers(): JobOffers {
-  instance ??= createJobOffers(sharedPool());
+  // A saved Job Offer queues its site's logo (#1269).
+  instance ??= createJobOffers(sharedPool(), { queueLogo: queueEntityLogo });
   return instance;
 }
 

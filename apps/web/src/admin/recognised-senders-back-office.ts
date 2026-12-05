@@ -6,6 +6,7 @@
  * transaction. A refused write (invalid, already listed, unknown) records nothing. Entries are targeted by the
  * sender's domain or address and hold its label and whether it is enabled: no Candidate, no email.
  */
+import type { LogoQueue } from "../entity-logos";
 import type { AddRecognisedSenderResult, ListedRecognisedSender, RecognisedSenderList } from "../email-intake/recognised-sender-list";
 import type { BackOffice, BackOfficeActor } from "./back-office";
 
@@ -19,14 +20,21 @@ export interface RecognisedSendersBackOffice {
 
 const recorded = (sender: Pick<ListedRecognisedSender, "label" | "enabled">) => ({ label: sender.label, enabled: sender.enabled });
 
-export function createRecognisedSendersBackOffice(senders: RecognisedSenderList, backOffice: Pick<BackOffice, "record">): RecognisedSendersBackOffice {
+export function createRecognisedSendersBackOffice(
+  senders: RecognisedSenderList,
+  backOffice: Pick<BackOffice, "record">,
+  { queueLogo }: { queueLogo?: LogoQueue } = {},
+): RecognisedSendersBackOffice {
   return {
-    add(actor, input) {
-      return backOffice.record(
+    async add(actor, input) {
+      const added = await backOffice.record(
         actor,
         (within) => senders.add(input, within),
         (added) => (added.ok ? { section: "recognised_senders", target: added.sender.value, action: "added", before: null, after: recorded(added.sender) } : null),
       );
+      // The sender's logo, by its domain (an address's after its « @ »), ADR-0126, #1269.
+      if (added.ok) await queueLogo?.(added.sender.value.slice(added.sender.value.lastIndexOf("@") + 1));
+      return added;
     },
 
     async update(actor, value, changes) {

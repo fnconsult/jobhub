@@ -64,6 +64,15 @@ describe.skipIf(!connectionString)("Job Offers (needs Postgres: DATABASE_URL)", 
     expect(await jobOffers.get(captured.jobOffer.id)).toEqual(captured.jobOffer);
   });
 
+  it("queues the fetch of its site's logo when a Job Offer is saved, by its source URL; none without one (#1269)", async () => {
+    const queued: string[] = [];
+    const withLogos = createJobOffers(throwaway.pool, { queueLogo: async (site) => void queued.push(site) });
+    expect((await withLogos.capture(posting)).ok).toBe(true);
+    expect(queued).toEqual([posting.source.url]);
+    await withLogos.capture({ title: "Comptable", content: "Une offre lue dans un email, sans adresse." });
+    expect(queued).toEqual([posting.source.url]);
+  });
+
   it("names the source after its site when the capture does not, and keeps what the posting leaves out unset", async () => {
     const captured = await jobOffers.capture({ source: { url: "https://www.apec.fr/candidat/offre/123" }, title: "DAF", content: "Poste de DAF." });
 

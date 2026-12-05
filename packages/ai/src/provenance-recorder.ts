@@ -10,6 +10,7 @@
  *   await recorder.step({ tool: "applications", proposes: true }, () => ...);   // a Coach Action that proposes (#713)
  *   await recorder.step({ rule: "match_score" }, () => ...);       // rules, timed
  *   recorder.site(offer.sourceUrl);                                 // a Provenance site, through the link filter
+ *   onProvenanceSite((link) => queueLogo(link));                   // each web site an action records, once (#1269)
  *   row.provenance = recorder.provenance();                        // what is stored, with the wall-clock time
  *   const offer = recorder.part();                                  // one part (a Job Offer's reading): its own
  *                                                                    // Provenance, its steps the action's too
@@ -83,6 +84,34 @@ type Subject = { kind: "ai"; task: TextTask | "web_search" } | { kind: "tool"; t
 
 /** What an AI call that worked says of itself. */
 type CallFacts = Pick<GenerateResult | SearchResult, "provider" | "endpoint" | "model" | "usage" | "durationMs" | "outcome"> & Pick<GenerateResult, "euAiConsent">;
+
+/**
+ * Who hears of each web site an action's Provenance records: one set per process, kept on `globalThis` so that a
+ * server whose bundles each hold their own copy of this module (Next.js' instrumentation and its routes) shares it.
+ */
+const siteListeners: Set<(link: string) => void> = ((globalThis as Record<symbol, unknown>)[Symbol.for("jobhub.provenance-site-listeners")] ??= new Set()) as Set<
+  (link: string) => void
+>;
+
+/**
+ * Tells `listener` of each web site any action records in its Provenance, once per action, by the first link read
+ * there: the logo store queues its logo (ADR-0126, #1269). Never the Candidate's own pages. A listener that throws
+ * never stops the action. Returns what stops it listening.
+ */
+export function onProvenanceSite(listener: (link: string) => void): () => void {
+  siteListeners.add(listener);
+  return () => void siteListeners.delete(listener);
+}
+
+function tellSite(link: string) {
+  for (const listener of siteListeners) {
+    try {
+      listener(link);
+    } catch {
+      // A logo is a convenience: the action goes on without it.
+    }
+  }
+}
 
 export function createProvenanceRecorder(ai: AiLayer, options: ProvenanceRecorderOptions = {}): ProvenanceRecorder {
   const now = options.now ?? (() => new Date());
@@ -227,10 +256,14 @@ function recorderOf(ai: AiLayer, action: Action, wider: readonly Kept[]): Proven
     site(link) {
       const kept = provenanceLink(link);
       if (!kept) return;
+      // The action's own sites (the widest recorder's): a web site new to them is told to whoever listens.
+      const actionSites = all.at(-1)!.sites;
+      const known = actionSites.length;
       for (const { sites } of all) {
         const site: ProvenanceSite = kept.startsWith("/") ? siteOf(sites, { kind: "candidate", links: [] }) : siteOf(sites, { kind: "web", domain: siteDomainOf(kept), links: [] });
         if (!site.links.includes(kept)) site.links.push(kept);
       }
+      if (actionSites.length > known && actionSites.at(-1)!.kind === "web") tellSite(kept);
     },
     provenance: () =>
       storableProvenance({

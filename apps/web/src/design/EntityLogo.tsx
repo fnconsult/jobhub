@@ -1,7 +1,7 @@
 "use client";
 
 import { entityLogoPath, monogramOf } from "@jobhub/shared";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import "./EntityLogo.css";
 
 export type EntityLogoSize = "xs" | "sm" | "md" | "lg" | "xl";
@@ -57,6 +57,21 @@ export function EntityLogo({ name, domain, size }: { name: string; domain?: stri
           {initials}
         </text>
       </svg>
+    </span>
+  );
+}
+
+/**
+ * An external entity's name with its Entity Logo before it (ADR-0126): the logo is never alone. `children`, when given,
+ * is shown in place of the name (a link, a title and the name), the logo still the entity's.
+ *
+ *   <EntityName name="Groupe Sorelis" domain="sorelis.fr" size="sm" />
+ */
+export function EntityName({ name, domain, size, children }: { name: string; domain?: string | null; size: EntityLogoSize; children?: ReactNode }) {
+  return (
+    <span className="ds-entity-name" data-size={size}>
+      <EntityLogo name={name} domain={domain} size={size} />
+      <span className="ds-entity-name__text">{children ?? name}</span>
     </span>
   );
 }

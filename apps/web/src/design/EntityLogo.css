@@ -94,4 +94,19 @@
   .ds-entity-logo[data-monogram="monogram8"] {
     background: var(--color-monogram-8);
   }
+
+  /* An entity's name with its logo before it: on one line with its text, which wraps beside the logo. */
+  .ds-entity-name {
+    display: inline-flex;
+    gap: 0.375em;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    vertical-align: middle;
+  }
+
+  .ds-entity-name__text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
 }

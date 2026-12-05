@@ -126,7 +126,7 @@ function AiActivity() {
 
 /**
  * A reply's Provenance sites (« Sources »), as on the web's AI Activity: each site on the web by its domain, its logo
- * before it, else its 🌐 and never a Monogram (ADR-0126, ADR-0129), and the Candidate's own data.
+ * before it, else its 🌐 and never a Monogram (ADR-0126, #1269), and the Candidate's own data.
  */
 function Sources({ sites }: { sites: readonly ProvenanceSite[] }) {
   const { t } = useTranslation();

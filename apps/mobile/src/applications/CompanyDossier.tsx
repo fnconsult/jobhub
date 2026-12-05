@@ -174,7 +174,7 @@ function Dossier({ dossier, domain }: { dossier: CompanyDossierRead; domain: str
         <>
           <Heading>{t("companyDossier.sourcesTitle")}</Heading>
           {dossier.sources.map((source) => (
-            // A source is a Provenance site: its logo, else its 🌐, never a Monogram (ADR-0129).
+            // A source is a Provenance site: its logo, else its 🌐, never a Monogram (#1269).
             <TextLink key={source} label={source} url={source} entity={siteEntity(source)} fallback={<SiteGlyph />} />
           ))}
         </>

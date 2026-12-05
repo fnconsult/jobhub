@@ -92,7 +92,7 @@ export function EntityLogo({ name, domain, size, fallback }: Entity & { size: En
   const [loaded, setLoaded] = useState<string | null>(null);
   const shown = domain?.trim() && failed !== domain ? domain : null;
   const { initials, colour } = monogramOf(name, domain);
-  // With a fallback (a Provenance site's 🌐, ADR-0129), it shows in the Monogram's place: with no domain, while the logo
+  // With a fallback (a Provenance site's 🌐, #1269), it shows in the Monogram's place: with no domain, while the logo
   // loads (unseen) and when none is stored; the logo, once loaded, alone.
   const waiting = fallback !== undefined && (!shown || loaded !== shown);
 
@@ -140,7 +140,7 @@ export function EntityLogo({ name, domain, size, fallback }: Entity & { size: En
 }
 
 /**
- * A Provenance site's glyph, 🌐, where it has no logo (ADR-0129, the web's SiteGlyph): never a Monogram, which would
+ * A Provenance site's glyph, 🌐, where it has no logo (#1269, the web's SiteGlyph): never a Monogram, which would
  * name a site by guess. Given as an EntityLogo's `fallback`, it is drawn in the logo's tile, hidden as the tile is.
  *
  *   <LogoLine entity={siteEntity("apec.fr")} fallback={<SiteGlyph />}>…</LogoLine>

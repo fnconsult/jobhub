@@ -7,7 +7,7 @@ import { LogoLine, type Entity } from "./EntityLogo";
 /**
  * A link out of the app, `label` in the accent colour: an address on the web in the system's browser, an e-mail
  * (`mailto:`) or a phone number (`tel:`) in the device's own app. `entity`: the site it leads to, its logo before its
- * words (ADR-0126, #1267); `fallback` in its logo's place when it has none (a Provenance site's 🌐, ADR-0129).
+ * words (ADR-0126, #1267); `fallback` in its logo's place when it has none (a Provenance site's 🌐, #1269).
  */
 export function TextLink({ label, url, entity, fallback }: { label: string; url: string; entity?: Entity; fallback?: ReactNode }) {
   const { colors } = useTheme();

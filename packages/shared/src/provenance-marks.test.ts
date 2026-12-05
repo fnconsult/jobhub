@@ -1,19 +1,18 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import en from "./i18n/locales/en.json";
 import fr from "./i18n/locales/fr.json";
-import { markOf, markOfTool, STEP_LABELS, stepLabel } from "./provenance-marks";
-import { toolById, TOOLS, type Tool } from "./tools";
+import { markOf, markOfTool, type ProvenanceMark, STEP_LABELS, stepLabel } from "./provenance-marks";
+import { type LogoEntity, toolById, TOOLS, type Tool } from "./tools";
 
-describe("a Tool's logo", () => {
-  it("is none until its owner allowed it in writing (#318): France Travail's only (#424)", () => {
-    for (const tool of TOOLS as readonly Tool[]) expect(tool.logo, tool.id).toBe(tool.id === "france-travail" ? "/logos/france-travail.svg" : undefined);
+describe("a Tool's logo (ADR-0126, which amends #318)", () => {
+  it("is its Official domain's Entity Logo, which Jobbbox serves: no Tool carries a logo file of its own any more", () => {
+    for (const tool of TOOLS as readonly Tool[]) expect(tool, tool.id).not.toHaveProperty("logo");
+    expect(toolById("france-travail")?.officialDomain).toBe("francetravail.fr");
   });
 
-  it("can only be one of Jobbbox's own assets, never a third-party favicon", () => {
-    expectTypeOf<NonNullable<Tool["logo"]>>().toEqualTypeOf<`/logos/${string}`>();
-    // @ts-expect-error a third-party address
-    const favicon: Tool["logo"] = "https://www.apec.fr/favicon.ico";
-    expect(favicon).toBeDefined();
+  it("can only be a domain, never an address: the browser never loads a third party's favicon", () => {
+    expectTypeOf<Tool["officialDomain"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<NonNullable<ProvenanceMark["entity"]>>().toEqualTypeOf<LogoEntity>();
   });
 });
 
@@ -30,19 +29,25 @@ describe("what AI Activity shows for an element of a Provenance", () => {
     expect(markOf({ kind: "rules", activity: "compute", rule: "match_score", ms: 2, at: "2026-10-23T10:00:00.000Z", outcome: "ok", count: 1 })).toEqual({ glyph: "J" });
   });
 
-  it("is a Tool's name in text, without a logo while it has none", () => {
+  it("is a Tool's name, with the Entity Logo of its Official domain (ADR-0126)", () => {
     const step = { kind: "tool", activity: "search", tool: "fantastic-jobs", ms: 400, at: "2026-10-23T10:00:00.000Z", outcome: "ok", count: 1 } as const;
-    expect(markOf(step)).toEqual({ text: "Fantastic.jobs" });
+    expect(markOf(step)).toEqual({ text: "Fantastic.jobs", entity: { name: "Fantastic.jobs", domain: "fantastic.jobs" } });
+    expect(markOf({ ...step, tool: "france-travail" })).toEqual({ text: "France Travail", entity: { name: "France Travail", domain: "francetravail.fr" } });
   });
 
-  it("is a Tool's logo, with its name, once it has one: France Travail's (#424)", () => {
-    const step = { kind: "tool", activity: "search", tool: "france-travail", ms: 400, at: "2026-10-23T10:00:00.000Z", outcome: "ok", count: 1 } as const;
-    expect(markOf(step)).toEqual({ logo: "/logos/france-travail.svg", text: "France Travail" });
+  it("is a State service's name with its Monogram, never the Marianne (#318 §7)", () => {
+    const step = { kind: "tool", activity: "read", tool: "recherche-entreprises", ms: 400, at: "2026-10-23T10:00:00.000Z", outcome: "ok", count: 1 } as const;
+    expect(markOf(step)).toEqual({ text: "recherche-entreprises.api.gouv.fr", entity: { name: "recherche-entreprises.api.gouv.fr", domain: null } });
   });
 
-  it("is the provider's name in text for an AI step, by the Tool that served it", () => {
+  it("is a Coach Action's group in text, with no Entity Logo: Jobbbox's own code keeps its glyph", () => {
+    const step = { kind: "tool", activity: "act", tool: "applications", ms: 4, at: "2026-10-23T10:00:00.000Z", outcome: "ok", count: 1 } as const;
+    expect(markOf(step)).toEqual({ text: "Candidatures" });
+  });
+
+  it("is the provider's name for an AI step, by the Tool that served it, with its Entity Logo", () => {
     const step = { kind: "ai", activity: "write", task: "writing", provider: "anthropic", endpoint: "bedrock eu-north-1", model: "anthropic.claude-opus-5", ms: 4000, at: "2026-10-23T10:00:00.000Z", outcome: "ok", count: 1 } as const;
-    expect(markOf(step)).toEqual({ text: "Claude (AWS Bedrock)" });
+    expect(markOf(step)).toEqual({ text: "Claude (AWS Bedrock)", entity: { name: "Claude (AWS Bedrock)", domain: "aws.amazon.com" } });
     expect(markOf({ ...step, provider: undefined, endpoint: undefined, model: undefined })).toEqual({});
   });
 });
@@ -50,12 +55,12 @@ describe("what AI Activity shows for an element of a Provenance", () => {
 describe("a Tool credited where its data is shown, as France Travail beside La Bonne Boite's companies (#409)", () => {
   const franceTravail = toolById("france-travail")!;
 
-  it("is its logo, with its name, once its owner allowed one: the same `Tool.logo` AI Activity shows", () => {
-    expect(markOfTool(franceTravail)).toEqual({ logo: "/logos/france-travail.svg", text: "France Travail" });
+  it("is its name with the Entity Logo of its Official domain: the same AI Activity shows", () => {
+    expect(markOfTool(franceTravail)).toEqual({ text: "France Travail", entity: { name: "France Travail", domain: "francetravail.fr" } });
   });
 
-  it("is its name in text while it has none", () => {
-    expect(markOfTool({ ...franceTravail, logo: undefined })).toEqual({ text: "France Travail" });
+  it("is its name with its Monogram where it has no Official domain; nothing for an unknown Tool", () => {
+    expect(markOfTool({ ...franceTravail, officialDomain: null })).toEqual({ text: "France Travail", entity: { name: "France Travail", domain: null } });
     expect(markOfTool(undefined)).toEqual({});
   });
 });

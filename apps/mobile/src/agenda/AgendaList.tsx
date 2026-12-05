@@ -1,3 +1,4 @@
+import { toolEntity } from "@jobhub/shared";
 import { coachingTime } from "@jobhub/shared/coaching-time";
 import { useRouter } from "expo-router";
 import { CalendarPlus } from "lucide-react-native";
@@ -10,7 +11,7 @@ import { INTERVIEWS, paths } from "../navigation/pages";
 import { radius, space, TARGET, useTheme } from "../theme/theme";
 import { AppText, CappedTextScale, ROW_MAX_SCALE } from "../ui/AppText";
 import { Control } from "../ui/Control";
-import { employerEntity, LogoLine } from "../ui/EntityLogo";
+import { EntityName, employerEntity, LogoLine } from "../ui/EntityLogo";
 import { addToCalendar, type CalendarSheets } from "./add-to-calendar";
 import type {
   Agenda,
@@ -21,6 +22,9 @@ import type {
 } from "./agenda-read";
 import { canAddToCalendar } from "./calendar-event";
 import { agendaFormats } from "./french-time";
+
+/** Cal.com, where a label names it, with its Entity Logo (ADR-0126 point 5, #1271). */
+const CAL_COM = toolEntity("cal-com");
 
 type Formats = ReturnType<typeof agendaFormats>;
 
@@ -303,7 +307,12 @@ function CoachingSessionRow({
               {t("agenda.duration", { count: item.durationMinutes })}
             </AppText>
           ) : null}
-          {coachSpaceV2 && item.changedBy === "cal_com" ? <AppText variant="meta">{t("coachingBooking.viaCal")}</AppText> : null}
+          {/* Cal.com, named by the label, with its Entity Logo (ADR-0126 point 5, #1271). */}
+          {coachSpaceV2 && item.changedBy === "cal_com" ? (
+            <EntityName entity={CAL_COM}>
+              <AppText variant="meta">{t("coachingBooking.viaCal")}</AppText>
+            </EntityName>
+          ) : null}
           {item.changedBy === "coach" ? (
             <AppText variant="meta" tone="accent">
               {t("agenda.changedByCoach")}

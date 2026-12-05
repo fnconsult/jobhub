@@ -11,13 +11,18 @@ import { CoachConversationPage } from "@/components/CoachConversationPage";
 import { CoachingSessionDialog } from "@/components/CoachingSessionDialog";
 import { ExternalLink } from "@/components/ExternalLink";
 import { RescheduleHistory } from "@/components/RescheduleHistory";
+import { toolEntity } from "@jobhub/shared";
 import { Card } from "@/design/Card";
+import { EntityName } from "@/design/EntityLogo";
 import { getHumanCoaches } from "@/human-coaches/server";
 import { getRequestLocale, getServerT } from "@/i18n/server";
 import { COACHING_ORDER, ORDER_PARAMS, routes } from "@/routes";
 import "@/components/MenuCards.css";
 import { HelpText } from "@/components/HelpTerm";
 import { coachingSessionOver } from "@jobhub/shared/coaching-time";
+
+/** Cal.com, where a label names it, with its Entity Logo (ADR-0126 point 5, #1271). */
+const CAL_COM = toolEntity("cal-com");
 
 /** Mes coachs humains' Subject: the menu's one conversation per Candidate (ADR-0070). */
 const SUBJECT = { kind: "menu", id: "humanCoaches" } as const;
@@ -134,7 +139,7 @@ export async function LegacyHumanCoachesPage({ searchParams }: { searchParams: P
               <RescheduleHistory reschedules={paid.reschedules} coachName={paid.coach.name} dateTime={changedAt} t={t} />
               <div className="actions">
                 <ExternalLink className="button button-primary" href={paid.coach.bookingUrl}>
-                  {t("humanCoaches.pickSlot", { name: paid.coach.name })}
+                  <EntityName entity={CAL_COM}>{t("humanCoaches.pickSlot", { name: paid.coach.name })}</EntityName>
                 </ExternalLink>
                 <CoachingSessionDialog session={{ id: paid.id, scheduledAt: "", durationMinutes: null, videoLink: null, note: null }} withName={paid.coach.name} />
               </div>

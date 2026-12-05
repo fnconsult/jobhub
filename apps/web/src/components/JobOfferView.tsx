@@ -1,9 +1,10 @@
-import type { JobOffer } from "@jobhub/shared";
+import { jobOfferVendor, type JobOffer } from "@jobhub/shared";
 import { ExternalLink } from "@/components/ExternalLink";
 import { SkillTags } from "@/components/SkillTags";
 import type { getServerT } from "@/i18n/server";
 import { jobOfferSalary } from "@/job-offers/at-a-glance";
 import { contentBlocks } from "@/job-offers/content-blocks";
+import { EntityName } from "@/design/EntityLogo";
 import { Note } from "@/design/Note";
 
 type T = Awaited<ReturnType<typeof getServerT>>;
@@ -66,6 +67,8 @@ export function JobOfferTiles({ jobOffer, t, locale }: { jobOffer: JobOffer; t: 
 export function JobOfferView({ jobOffer, t, locale, details = true }: { jobOffer: JobOffer; t: T; locale: string; details?: boolean }) {
   const salaryText = jobOfferSalary(jobOffer, t, locale);
   const site = jobOfferSite(jobOffer);
+  // The vendor it came from, with its Entity Logo (ADR-0126 point 5, #1271); none for any other site.
+  const vendor = jobOfferVendor(jobOffer.source.url);
   return (
     <>
       {details ? (
@@ -87,13 +90,15 @@ export function JobOfferView({ jobOffer, t, locale, details = true }: { jobOffer
             ) : null}
             {site ? (
               <Detail term={t("jobOffer.source")}>
-                {jobOffer.source.url ? (
-                  <ExternalLink href={jobOffer.source.url}>
-                    {t("jobOffer.sourceLink", { site })}
-                  </ExternalLink>
-                ) : (
-                  site
-                )}
+                <EntityName entity={vendor}>
+                  {jobOffer.source.url ? (
+                    <ExternalLink href={jobOffer.source.url}>
+                      {t("jobOffer.sourceLink", { site })}
+                    </ExternalLink>
+                  ) : (
+                    site
+                  )}
+                </EntityName>
               </Detail>
             ) : null}
           </dl>

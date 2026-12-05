@@ -1,4 +1,4 @@
-import type { JobOffer, MatchScore } from "@jobhub/shared";
+import { jobOfferVendor, type JobOffer, type MatchScore } from "@jobhub/shared";
 import type { TFunction } from "i18next";
 import Link from "next/link";
 import { SaveSearchResultButton } from "@/components/JobSearchControls";
@@ -6,6 +6,7 @@ import { jobOfferSalary, jobOfferSite } from "@/components/JobOfferView";
 import { MatchScoreWhy } from "@/components/MatchScoreWhy";
 import { matchScoreFigure, matchScoreInWords, matchScoreReasons, matchScoreWhyInWords } from "@/components/job-search-words";
 import { buttonClass } from "@/design/button-class";
+import { EntityName } from "@/design/EntityLogo";
 import { Pill } from "@/design/Pill";
 import { Ring } from "@/design/Ring";
 import { routes } from "@/routes";
@@ -87,6 +88,8 @@ function JobOfferCard({
   // The same Job Offer can be found for two Profiles shown on one page: one id each.
   const titleId = `search-result-${profileId}-${jobOffer.id}`;
   const site = jobOfferSite(jobOffer);
+  // An offer a job board's API gave (France Travail, APEC, an ATS): its vendor, named with its Entity Logo (ADR-0126, #1271).
+  const vendor = jobOfferVendor(jobOffer.source.url);
   const postedOn = jobOffer.postedAt
     ? t("jobSearch.postedOn", { date: new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "Europe/Paris" }).format(new Date(jobOffer.postedAt)) })
     : null;
@@ -96,7 +99,7 @@ function JobOfferCard({
     ["salary", jobOfferSalary(jobOffer, t, locale)],
     // The freshness rule (#116): an undated Job Offer is labelled so, never left without a word.
     ["posted", postedOn ?? <span className="date-unknown">{t("jobOffer.dateUnknown")}</span>],
-    ["source", site ? t("jobSearch.source", { site }) : null],
+    ["source", vendor ? <EntityName entity={vendor}>{t("jobSearch.source", { site: vendor.name })}</EntityName> : site ? t("jobSearch.source", { site }) : null],
   ];
   const pills = [
     jobOffer.contractType ? t(`cvReview.contractTypes.${jobOffer.contractType}`) : null,

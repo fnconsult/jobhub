@@ -24,7 +24,9 @@ test.describe("Destinataires des données (#338)", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(fr.recipientList.title);
     await expect(page.getByText(/^Dernière modification le \d{1,2} \S+ \d{4}$/)).toBeVisible();
 
-    const names = await page.getByRole("heading", { level: 2 }).evaluateAll((all) => all.map((heading) => heading.firstChild?.textContent));
+    // Each name beside its Entity Logo (ADR-0126, #1271), which is decorative: the name is the text after it.
+    const names = await page.getByRole("heading", { level: 2 }).evaluateAll((all) => all.map((heading) => heading.querySelector(".ds-entity-name")?.lastChild?.textContent));
+    await expect(page.getByRole("heading", { level: 2 }).first().locator(".ds-entity-logo")).toHaveAttribute("aria-hidden", "true");
     expect(names.slice(0, 2)).toEqual(["Hostinger", "Scaleway"]);
     expect(names).toEqual(expect.arrayContaining(["Mistral AI", "Perplexity", "Stripe", "Google"]));
     // No Claude key on the suite's server: Claude cannot be called, so it is not a recipient; nor GitHub, which receives no personal data.

@@ -19,6 +19,7 @@ import type { JobQueue } from "../job-queue/server";
 import { logoDomain } from "./domain";
 
 export { logoDomain, servedLogoDomain } from "./domain";
+export { enqueueToolLogos, type ToolLogosOutcome } from "./tool-logos";
 
 /** The worker's queue. Data: { domain }, in its kept form (`logoDomain`). */
 export const ENTITY_LOGO_FETCH_QUEUE = "entity-logo-fetch";

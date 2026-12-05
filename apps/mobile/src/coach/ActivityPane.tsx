@@ -1,11 +1,11 @@
-import { contextBar, formatTokens, type ProvenanceSite } from "@jobhub/shared";
+import { contextBar, formatTokens, modelEntity, provenanceLine, type ProvenanceSite } from "@jobhub/shared";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { radius, space, useTheme } from "../theme/theme";
 import { AppText } from "../ui/AppText";
 import { Control } from "../ui/Control";
-import { LogoLine, SiteGlyph, siteEntity } from "../ui/EntityLogo";
+import { EntityName, LogoLine, SiteGlyph, siteEntity } from "../ui/EntityLogo";
 import { useConfirmClear } from "./ClearConversation";
 import type { Live } from "./coach-reply";
 import { usePageConversation } from "./page-conversation";
@@ -82,7 +82,10 @@ export function useLiveReply(): { words: string; stopLabel: string; stop: () => 
 const liveWords = (t: TFunction, live: Live) =>
   `${t("aiActivity.kinds.coach_reply")} · ${live.step ? t(`aiActivity.steps.${live.step.label}`) : t("aiActivity.live.starting")}`;
 
-/** AI Activity (#314, #333): the AI Coach's reply on its way, then each reply given on this page, its models and tokens. */
+/**
+ * AI Activity (#314, #333): the AI Coach's reply on its way, then each reply given on this page, its models and tokens,
+ * then the Tools it used, each with its provider's or vendor's Entity Logo (ADR-0126, #1271).
+ */
 function AiActivity() {
   const { t, i18n } = useTranslation();
   const page = usePageConversation();
@@ -104,17 +107,25 @@ function AiActivity() {
         const models = (reply.provenance?.steps ?? []).flatMap((step) =>
           step.kind === "ai"
             ? [
-                `${step.model ?? t("aiActivity.modelNotRecorded")} · ${t("aiActivity.tokens", { tokens: formatTokens(step.tokens ? step.tokens.input + step.tokens.output : 0, language) })}`,
+                {
+                  words: `${step.model ?? t("aiActivity.modelNotRecorded")} · ${t("aiActivity.tokens", { tokens: formatTokens(step.tokens ? step.tokens.input + step.tokens.output : 0, language) })}`,
+                  // Its provider, whose Entity Logo stands beside it (ADR-0126 point 4, #1271).
+                  entity: step.model ? modelEntity(step.model, step.provider) : undefined,
+                },
               ]
             : [],
         );
+        // The Tools it used, each once, its sources' vendors (Tavily, France Travail…), as the web's Provenance line names them.
+        const tools = provenanceLine(reply.provenance ?? null).tools.flatMap((tool) => (tool.text ? [{ words: tool.text, entity: tool.entity }] : []));
         return (
           <View key={index} style={{ gap: space[1] }}>
             <AppText>{`${t("aiActivity.kinds.coach_reply")} · ${time.format(new Date(reply.at))}`}</AppText>
-            {models.map((model, at) => (
-              <AppText key={at} variant="meta" tone="secondary">
-                {model}
-              </AppText>
+            {[...models, ...tools].map((named, at) => (
+              <EntityName key={at} entity={named.entity}>
+                <AppText variant="meta" tone="secondary">
+                  {named.words}
+                </AppText>
+              </EntityName>
             ))}
             <Sources sites={reply.provenance?.sites ?? []} />
           </View>

@@ -1,25 +1,25 @@
 /**
- * What AI Activity shows for each element of a Provenance (#318, #320): a Tool's logo only where its owner
- * allowed it in writing (`Tool.logo`), else its name in text; Jobbbox's own glyphs for the rest. Never a
- * third-party favicon.
+ * What AI Activity shows for each element of a Provenance (#318, #320): a Tool's name, beside the Entity Logo of its
+ * Official domain, which Jobbbox serves (ADR-0126, which amends #318: no written permission needed, never a third-party
+ * favicon); Jobbbox's own glyphs for the rest.
  *
  *   markOf(site)   👤 the Candidate's data, 🌐 a site (its domain in text)
- *   markOf(step)   « J » Jobbbox's rules; a Tool's or AI provider's logo or name
- *   markOfTool(t)  a Tool's logo or name, wherever its data is credited (France Travail beside La Bonne Boite's
- *                  Target Companies, #409): one `Tool.logo`, so a logo allowed once shows everywhere
+ *   markOf(step)   « J » Jobbbox's rules; a Tool's or AI provider's name, with its Entity Logo
+ *   markOfTool(t)  a Tool's name and Entity Logo, wherever its data is credited (France Travail beside La Bonne Boite's
+ *                  Target Companies, #409): one `officialDomain`, so its logo shows everywhere
  *
  * And what a step is called while it runs (#328), beside its Activity's glyph: `stepLabel(step)`, worded by
  * `aiActivity.steps.<label>` in every interface language.
  */
 import { ACTIVITIES, type ProvenanceSite, type ProvenanceStep, type StartedStep } from "./provenance";
-import { toolById, toolOfUsage, type Tool } from "./tools";
+import { entityOfTool, toolById, toolOfUsage, type LogoEntity, type Tool } from "./tools";
 
 /** Jobbbox's own glyphs. */
 export const PROVENANCE_GLYPHS = { candidate: "👤", site: "🌐", rules: "J" } as const;
 
 export interface ProvenanceMark {
-  /** A Tool's logo, allowed by its owner. */
-  logo?: Tool["logo"];
+  /** The entity whose Entity Logo stands beside the text: a Tool's (its Monogram where it has no Official domain). */
+  entity?: LogoEntity;
   glyph?: (typeof PROVENANCE_GLYPHS)[keyof typeof PROVENANCE_GLYPHS];
   /** A proper name or a domain, shown as it is. */
   text?: string;
@@ -41,10 +41,14 @@ export function markOf(element: ProvenanceSite | ProvenanceStep): ProvenanceMark
   }
 }
 
-/** A Tool's logo (with its name) once its owner allowed one, else its name in text; nothing for an unknown Tool. */
+/**
+ * A Tool's name, with its Entity Logo (ADR-0126 point 5); a Coach Action's group without one, as Jobbbox's own code;
+ * nothing for an unknown Tool.
+ */
 export function markOfTool(tool: Tool | undefined): ProvenanceMark {
   if (!tool) return {};
-  return tool.logo ? { logo: tool.logo, text: tool.name } : { text: tool.name };
+  const entity = entityOfTool(tool);
+  return entity ? { text: tool.name, entity } : { text: tool.name };
 }
 
 /** What a running step is called: its Activity, a Guardrail's check, or a Coach Action's proposal. */

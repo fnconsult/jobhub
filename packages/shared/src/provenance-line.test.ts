@@ -32,8 +32,8 @@ describe("the Provenance line under an AI Coach reply (#327)", () => {
     expect(line).toEqual({
       recorded: true,
       models: [
-        { name: "Claude Opus 5", where: { fr: "AWS Bedrock · UE (Stockholm)", en: "AWS Bedrock · EU (Stockholm)" }, euAiConsent: false, outsideEu: false },
-        { name: "Mistral Small", where: { fr: "Mistral AI · UE", en: "Mistral AI · EU" }, euAiConsent: false, outsideEu: false },
+        { name: "Claude Opus 5", entity: { name: "Anthropic", domain: "anthropic.com" }, where: { fr: "AWS Bedrock · UE (Stockholm)", en: "AWS Bedrock · EU (Stockholm)" }, euAiConsent: false, outsideEu: false },
+        { name: "Mistral Small", entity: { name: "Mistral AI", domain: "mistral.ai" }, where: { fr: "Mistral AI · UE", en: "Mistral AI · EU" }, euAiConsent: false, outsideEu: false },
       ],
       tokens: 2625,
       ms: 6400,
@@ -45,13 +45,13 @@ describe("the Provenance line under an AI Coach reply (#327)", () => {
   it("shows Mistral with the « consentement IA UE » chip when the reply went to the EU AI Consent route", () => {
     const line = provenanceLine(provenance([ai({ provider: "mistral", endpoint: "api.eu.mistral.ai", model: "mistral-large-latest", euAiConsent: true })]));
 
-    expect(line.models).toEqual([{ name: "Mistral Large", where: { fr: "Mistral AI · UE", en: "Mistral AI · EU" }, euAiConsent: true, outsideEu: false }]);
+    expect(line.models).toEqual([{ name: "Mistral Large", entity: { name: "Mistral AI", domain: "mistral.ai" }, where: { fr: "Mistral AI · UE", en: "Mistral AI · EU" }, euAiConsent: true, outsideEu: false }]);
   });
 
   it("says « hors UE » of a model that ran outside the EU", () => {
     const line = provenanceLine(provenance([ai({ endpoint: "api.anthropic.com", model: "claude-opus-5-5" })]));
 
-    expect(line.models).toEqual([{ name: "Claude Opus 5.5", where: { fr: "API Anthropic · hors UE", en: "Anthropic API · outside the EU" }, euAiConsent: false, outsideEu: true }]);
+    expect(line.models).toEqual([{ name: "Claude Opus 5.5", entity: { name: "Anthropic", domain: "anthropic.com" }, where: { fr: "API Anthropic · hors UE", en: "Anthropic API · outside the EU" }, euAiConsent: false, outsideEu: true }]);
   });
 
   it("names its Tools and its Provenance sites, the Candidate's own data among them", () => {
@@ -67,7 +67,7 @@ describe("the Provenance line under an AI Coach reply (#327)", () => {
       ),
     );
 
-    expect(line.tools).toEqual([{ text: "Sites d'emploi" }]);
+    expect(line.tools).toEqual([{ text: "Sites d'emploi", entity: { name: "Sites d'emploi", domain: null } }]);
     expect(line.sites).toEqual([
       { kind: "web", domain: "careers.acme.fr", links: ["https://careers.acme.fr/jobs/42"] },
       { kind: "candidate", links: ["/profils/4b1c"] },

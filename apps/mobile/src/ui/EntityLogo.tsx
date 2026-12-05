@@ -1,4 +1,4 @@
-import { PROVENANCE_GLYPHS } from "@jobhub/shared";
+import { PROVENANCE_GLYPHS, type LogoEntity } from "@jobhub/shared";
 import { entityLogoPath, logoDomain, monogramOf } from "@jobhub/shared/entity-logo";
 import { useState, type ReactNode } from "react";
 import { Image, Text, View } from "react-native";
@@ -80,13 +80,13 @@ export function LogoLine({
  * both themes, the logo Jobbbox serves for its Official domain (`/logos/d/<domain>.png?s=128`, on the platform the build
  * points at, cached by the system); with no domain, or when none is stored (a 404) or it fails to load, its Monogram:
  * the name's initials on a colour drawn from its domain, else its name. Its size in points grows with the system's text
- * size as the text beside it does (ADR-0076), up to twice.
+ * size as the text beside it does (ADR-0076), up to twice; `size` is one of the five, or a number of points (#1271).
  *
  *   <EntityLogo name="Groupe Sorelis" domain="sorelis.fr" size="md" /> Groupe Sorelis
  */
-export function EntityLogo({ name, domain, size, fallback }: Entity & { size: EntityLogoSize; fallback?: ReactNode }) {
+export function EntityLogo({ name, domain, size, fallback }: Entity & { size: EntityLogoSize | number; fallback?: ReactNode }) {
   const { colors } = useTheme();
-  const side = Math.round(POINTS[size] * useTextScale(LOGO_MAX_SCALE));
+  const side = Math.round((typeof size === "number" ? size : POINTS[size]) * useTextScale(LOGO_MAX_SCALE));
   // The domain whose logo failed, and the one whose logo loaded: another domain is tried again.
   const [failed, setFailed] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<string | null>(null);
@@ -128,6 +128,7 @@ export function EntityLogo({ name, domain, size, fallback }: Entity & { size: En
       ) : waiting ? null : (
         // Drawn at the tile's size, which already follows the text size: two initials take 40 % of its side, one half.
         <Text
+          testID="entity-logo-initials"
           allowFontScaling={false}
           numberOfLines={1}
           style={{ fontFamily: INTER.semiBold, fontSize: Math.round(side * (initials.length > 1 ? 0.4 : 0.5)), color: colors.onMonogram, textAlign: "center" }}
@@ -150,5 +151,22 @@ export function SiteGlyph() {
     <Text testID="site-glyph" allowFontScaling={false} style={{ textAlign: "center" }}>
       {PROVENANCE_GLYPHS.site}
     </Text>
+  );
+}
+
+/**
+ * An entity's name with its Entity Logo before it, the web's `EntityName`'s twin (ADR-0126 point 5, #1271): a Tool, a
+ * model's provider, a Job Offer's vendor. The words (`children`) wrap beside it; with no entity (Jobbbox's own code), the
+ * words alone.
+ *
+ *   <EntityName entity={toolEntity("kaspr")}><AppText variant="meta">Source : Kaspr</AppText></EntityName>
+ */
+export function EntityName({ entity, size = 16, children }: { entity: LogoEntity | null | undefined; size?: EntityLogoSize | number; children: ReactNode }) {
+  if (!entity) return <>{children}</>;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
+      <EntityLogo name={entity.name} domain={entity.domain} size={size} />
+      <View style={{ flexShrink: 1 }}>{children}</View>
+    </View>
   );
 }

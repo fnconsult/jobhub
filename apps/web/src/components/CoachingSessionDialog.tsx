@@ -3,12 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { toolEntity } from "@jobhub/shared";
 import { buttonClass } from "@/design/button-class";
+import { EntityName } from "@/design/EntityLogo";
 import { Drawer } from "@/design/Drawer";
 import { Field, Textarea, TextInput } from "@/design/Field";
 import { Note } from "@/design/Note";
 import type { SessionEditor } from "@/human-coaches";
 import type { FieldError } from "@/validation";
+
+/** Cal.com, where a label names it, with its Entity Logo (ADR-0126 point 5, #1271). */
+const CAL_COM = toolEntity("cal-com");
 
 /** A Coaching Session's date and where it takes place, as its form starts from. */
 export interface CoachingSessionFields {
@@ -194,7 +199,9 @@ function CoachingSessionForm({
       {useCal ? (
         <Note tone="warn" role="alert">
           <p>{t("coachingBooking.useCal")}</p>
-          <a href={editor === "coach" ? "https://app.cal.com/bookings" : `/coachs/seances/${session.id}/reserver`}>{t("coachingBooking.manage")}</a>
+          <a href={editor === "coach" ? "https://app.cal.com/bookings" : `/coachs/seances/${session.id}/reserver`}>{/* Cal.com, named by the label, with its Entity Logo (ADR-0126 point 5, #1271). */}
+            <EntityName entity={CAL_COM}>{t("coachingBooking.manage")}</EntityName>
+          </a>
         </Note>
       ) : null}
       <Field id={`${id}-date`} label={t("coachingSession.date")} error={dateError?.text}>

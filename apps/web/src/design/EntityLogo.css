@@ -94,4 +94,12 @@
   .ds-entity-logo[data-monogram="monogram8"] {
     background: var(--color-monogram-8);
   }
+
+  /* An entity's name with its Entity Logo before it: in a line of text, the tile centred on the text. */
+  .ds-entity-name {
+    display: inline-flex;
+    gap: 0.375em;
+    align-items: center;
+    vertical-align: bottom;
+  }
 }

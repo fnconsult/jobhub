@@ -38,6 +38,8 @@ export interface FantasticJobsOffer {
   url: string;
   /** The posting, its Posting date (`postedAt`) the one Fantastic.jobs states. */
   details: JobOfferDetails;
+  /** Its organisation's URL, when the job states one (`organization_url`): perhaps its Official domain (#1263). */
+  employerUrl?: string;
 }
 
 export type FantasticJobsSearch =

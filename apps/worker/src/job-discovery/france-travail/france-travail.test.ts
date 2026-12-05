@@ -108,6 +108,7 @@ describe("France Travail search", () => {
             requiredExperienceYears: 10,
             postedAt: new Date("2026-10-10T09:12:00.000Z"),
           },
+          employerUrl: "https://www.industries-du-rhone.example",
         },
         {
           url: "https://candidat.francetravail.fr/offres/recherche/detail/201EFGH",
@@ -123,6 +124,18 @@ describe("France Travail search", () => {
       ],
     });
   });
+  it("gives the company URL an offer states (entreprise.url) as its feed gives it, and none that is not a web address (#1263)", async () => {
+    const answer = JSON.parse(SEARCH_ANSWER) as { resultats: Record<string, unknown>[] };
+    const [first, second] = answer.resultats;
+    second!.entreprise = { nom: "NEGOCE SUD", url: "javascript:alert(1)" };
+    const { franceTravail } = setup({ search: { body: JSON.stringify({ resultats: [first, second] }) } });
+
+    const result = await franceTravail.search(criteria, { max: 30, now: NOW });
+
+    if (!result.ok) throw new Error(result.detail);
+    expect(result.offers.map((offer) => offer.employerUrl)).toEqual(["https://www.industries-du-rhone.example", undefined]);
+  });
+
   it("searches by the title's keywords when it names no ROME job, and all of France for a place it does not know", async () => {
     const { api, franceTravail } = setup();
 

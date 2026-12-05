@@ -1309,6 +1309,22 @@ export function entityOfTool(tool: Tool | undefined): LogoEntity | null {
 }
 
 /**
+ * The entity of the Tool `id` names, where a label names it (ADR-0126 point 5): « via Cal.com », « Reversement Stripe »,
+ * an Enriched Contact's provider. None for an unknown Tool or Jobbbox's own code.
+ *
+ *   toolEntity("stripe")   { name: "Stripe", domain: "stripe.com" }
+ */
+export const toolEntity = (id: string): LogoEntity | null => entityOfTool(toolById(id));
+
+/**
+ * The vendor of a Job Offer, by the address it was captured from (`source.url`): the Tool whose Official domain it is
+ * on (France Travail, APEC, an ATS), wherever its source is shown, web and app (#1271). None for any other site.
+ *
+ *   jobOfferVendor("https://candidat.francetravail.fr/offres/1")   { name: "France Travail", domain: "francetravail.fr" }
+ */
+export const jobOfferVendor = (url: string | null | undefined): LogoEntity | null => (url ? entityOfTool(toolOfSite(url)) : null);
+
+/**
  * The Tool whose Official domain `url`'s host is, or is under (`candidat.francetravail.fr` is France Travail's): the
  * source of a Job Offer it gave. None for any other site, or what is not an address.
  */

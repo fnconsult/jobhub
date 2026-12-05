@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOSTS, recipientList, toolLogoDomains, toolOfSite, TOOLS, type Tool, entityOfTool } from "./tools";
+import { HOSTS, recipientList, toolLogoDomains, toolOfSite, TOOLS, type Tool, entityOfTool, jobOfferVendor, toolEntity } from "./tools";
 
 /** A domain as the logo store keeps it (ADR-0126): lower case, no scheme, no path, no `www.`. */
 const DOMAIN = /^(?!www\.)[a-z0-9-]+(\.[a-z0-9-]+)+$/;
@@ -94,6 +94,21 @@ describe("the entity a Tool shows the Entity Logo of, beside its name (ADR-0126 
     expect(toolOfSite("https://notfrancetravail.fr/x")).toBeUndefined();
     expect(toolOfSite("https://www.welcometothejungle.com/fr/jobs/1")).toBeUndefined();
     expect(toolOfSite("not a url")).toBeUndefined();
+  });
+
+  it("is a Job Offer's vendor, wherever its source is shown (Job Search, Job Digest, the Offer box, web and app)", () => {
+    expect(jobOfferVendor("https://candidat.francetravail.fr/offres/recherche/detail/123")).toEqual({ name: "France Travail", domain: "francetravail.fr" });
+    expect(jobOfferVendor("https://www.welcometothejungle.com/fr/jobs/1")).toBeNull();
+    expect(jobOfferVendor(null)).toBeNull();
+    expect(jobOfferVendor(undefined)).toBeNull();
+  });
+
+  it("is found by a Tool's id where a label names it: Stripe, Cal.com, a contact-data provider", () => {
+    expect(toolEntity("stripe")).toEqual({ name: "Stripe", domain: "stripe.com" });
+    expect(toolEntity("cal-com")).toEqual({ name: "Cal.com", domain: "cal.com" });
+    expect(toolEntity("lusha")).toEqual({ name: "Lusha", domain: "lusha.com" });
+    expect(toolEntity("applications")).toBeNull();
+    expect(toolEntity("nobody")).toBeNull();
   });
 });
 

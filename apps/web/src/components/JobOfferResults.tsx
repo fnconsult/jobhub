@@ -1,4 +1,4 @@
-import { entityOfTool, toolOfSite, type JobOffer, type MatchScore } from "@jobhub/shared";
+import { jobOfferVendor, type JobOffer, type MatchScore } from "@jobhub/shared";
 import type { TFunction } from "i18next";
 import Link from "next/link";
 import { SaveSearchResultButton } from "@/components/JobSearchControls";
@@ -89,7 +89,7 @@ function JobOfferCard({
   const titleId = `search-result-${profileId}-${jobOffer.id}`;
   const site = jobOfferSite(jobOffer);
   // An offer a job board's API gave (France Travail, APEC, an ATS): its vendor, named with its Entity Logo (ADR-0126, #1271).
-  const vendor = jobOffer.source.url ? entityOfTool(toolOfSite(jobOffer.source.url)) : null;
+  const vendor = jobOfferVendor(jobOffer.source.url);
   const postedOn = jobOffer.postedAt
     ? t("jobSearch.postedOn", { date: new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "Europe/Paris" }).format(new Date(jobOffer.postedAt)) })
     : null;

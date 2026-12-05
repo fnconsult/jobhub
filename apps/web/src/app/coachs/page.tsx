@@ -16,7 +16,9 @@ import { getCoachingTimeZones } from "@/coaching-time/server";
 import type { Metadata } from "next";
 import { coachSpaceV2On } from "@/coach-space-v2/server";
 import { LegacyHumanCoachesPage } from "./LegacyHumanCoachesPage";
+import { toolEntity } from "@jobhub/shared";
 import { buttonClass } from "@/design/button-class";
+import { EntityName } from "@/design/EntityLogo";
 import Link from "next/link";
 const CANCELLATIONS = "/coachs/annulations";
 import { redirect } from "next/navigation";
@@ -37,6 +39,9 @@ import { getRequestLocale, getServerT } from "@/i18n/server";
 import { COACHING_ORDER, ORDER_PARAMS, routes } from "@/routes";
 import "@/components/MenuCards.css";
 import { HelpText } from "@/components/HelpTerm";
+
+/** Cal.com, where a label names it, with its Entity Logo (ADR-0126 point 5, #1271). */
+const CAL_COM = toolEntity("cal-com");
 export async function generateMetadata(): Promise<Metadata> {
     const t = await getServerT();
     return { title: `${t("humanCoaches.title")} · ${t("app.name")}` };
@@ -138,7 +143,7 @@ export default async function HumanCoachesPage({ searchParams }: {
                 {coachingSessionOver(paid, now) ? null : (
                 <CancellationWindow at={cancellationOn ? paid.scheduledAt.toISOString() : null}>
                   {calPaths[paid.id] ? (<Link className={buttonClass()} href={calPaths[paid.id]!}>
-                      {t("coachingBooking.manage")}
+                      <EntityName entity={CAL_COM}>{t("coachingBooking.manage")}</EntityName>
                     </Link>) : null}
                   <CoachingSessionDialog coachSpaceV2 withVideoLink={meetings === null} session={{
                 id: paid.id,
@@ -157,9 +162,9 @@ export default async function HumanCoachesPage({ searchParams }: {
               <div className="actions">
                 {pendingCancellations.has(paid.id) ? (<p>{t("coachingCancellation.open")}</p>) : (<>
                     {calPaths[paid.id] ? (<Link className={buttonClass({ variant: "primary" })} href={calPaths[paid.id]!}>
-                        {t("humanCoaches.pickSlot", { name: paid.coach.name })}
+                        <EntityName entity={CAL_COM}>{t("humanCoaches.pickSlot", { name: paid.coach.name })}</EntityName>
                       </Link>) : (<ExternalLink className={buttonClass({ variant: "primary" })} href={paid.coach.bookingUrl}>
-                        {t("humanCoaches.pickSlot", { name: paid.coach.name })}
+                        <EntityName entity={CAL_COM}>{t("humanCoaches.pickSlot", { name: paid.coach.name })}</EntityName>
                       </ExternalLink>)}
                     <CoachingSessionDialog coachSpaceV2 withVideoLink={meetings === null} session={{ id: paid.id, scheduledAt: "", durationMinutes: paid.durationMinutes, videoLink: paid.videoLink, note: paid.note }} withName={paid.coach.name}/>
                   </>)}

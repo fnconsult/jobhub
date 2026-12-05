@@ -1,8 +1,8 @@
-import { entityLogoPath, monogramOf } from "@jobhub/shared";
-import { useState } from "react";
+import { entityLogoPath, monogramOf, type LogoEntity } from "@jobhub/shared";
+import { useState, type ReactNode } from "react";
 import { Image, Text, useWindowDimensions, View } from "react-native";
 import { webAddress } from "../navigation/links";
-import { INTER, useTheme } from "../theme/theme";
+import { INTER, space, useTheme } from "../theme/theme";
 
 /** Props outside the JSX: none of it is text a person reads. */
 const P = { hidden: "no-hide-descendants", contain: "contain" } as const;
@@ -50,6 +50,22 @@ export function EntityLogo({ name, domain, size }: { name: string; domain?: stri
           {initials}
         </Text>
       )}
+    </View>
+  );
+}
+
+/**
+ * An entity's name with its Entity Logo before it, the web's `EntityName`'s twin (ADR-0126 point 5): a Tool, a model's
+ * provider, a Job Offer's vendor. The words (`children`) wrap beside it; with no entity (Jobbbox's own code), the words alone.
+ *
+ *   <EntityName entity={toolEntity("kaspr")}><AppText variant="meta">Source : Kaspr</AppText></EntityName>
+ */
+export function EntityName({ entity, size = 16, children }: { entity: LogoEntity | null | undefined; size?: number; children: ReactNode }) {
+  if (!entity) return <>{children}</>;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space[1] }}>
+      <EntityLogo name={entity.name} domain={entity.domain} size={size} />
+      <View style={{ flexShrink: 1 }}>{children}</View>
     </View>
   );
 }

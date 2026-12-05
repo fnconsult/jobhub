@@ -4,7 +4,7 @@ import type { EnrichedContactsResponse } from "@jobhub/shared/reads";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { entityOfTool, toolById } from "@jobhub/shared";
+import { toolEntity } from "@jobhub/shared";
 import type { UpgradePrompt as Prompt } from "@/billing/upgrade-prompt";
 import { EntityLogo } from "@/design/EntityLogo";
 import { UpgradePrompt, upgradePromptIn } from "./UpgradePrompt";
@@ -275,6 +275,6 @@ export function EnrichedContactsPanel({ url, initial, hasDossier, locale }: { ur
 
 /** The Entity Logo of the provider an Enriched Contact's details came from (a Tool of the catalogue: Lusha, Kaspr, Apollo). */
 function ProviderLogo({ provider }: { provider: string }) {
-  const entity = entityOfTool(toolById(provider));
+  const entity = toolEntity(provider);
   return entity ? <EntityLogo name={entity.name} domain={entity.domain} size="xs" /> : null;
 }

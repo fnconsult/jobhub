@@ -104,4 +104,14 @@ describe("Activité, beside a Coach Conversation (ADR-0070)", () => {
     const logo = screen.getByTestId("entity-logo-image", { includeHiddenElements: true });
     expect(logo.props.source).toEqual({ uri: webAddress("/logos/d/mistral.ai.png?s=128") });
   });
+
+  it("shows each Tool a reply used, its sources' vendors, with their Entity Logo (ADR-0126 point 5, #1271)", async () => {
+    await renderPage();
+    await ask("Bonjour");
+    const searched = { ...PROVENANCE, steps: [{ kind: "tool", activity: "web_search", tool: "tavily", ms: 900, at: "2026-11-05T10:00:00.000Z", outcome: "ok", count: 1 }, ...PROVENANCE.steps] };
+    await act(async () => web.reply("Bonjour !", { provenance: searched }));
+    expect(await screen.findByText("Tavily")).toBeOnTheScreen();
+    const logos = screen.getAllByTestId("entity-logo-image", { includeHiddenElements: true }).map((logo) => logo.props.source.uri);
+    expect(logos).toContain(webAddress("/logos/d/tavily.com.png?s=128"));
+  });
 });

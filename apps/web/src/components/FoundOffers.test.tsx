@@ -61,4 +61,17 @@ describe("« Offres trouvées » as Recherches d'offres shows them", () => {
     expect(screen.getByRole("link", { name: "Offre x" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Aujourd'hui" })).toBeNull();
   });
+
+  it("names the vendor a Job Offer came from with its Entity Logo, served by Jobbbox (ADR-0126 point 5, #1271)", () => {
+    const fromFranceTravail = entry("a", 90, { jobOffer: { ...entry("a", 90).jobOffer, url: "https://candidat.francetravail.fr/offres/recherche/detail/123" } });
+    const fromItsSite = entry("b", 80, { jobOffer: { ...entry("b", 80).jobOffer, url: "https://www.welcometothejungle.com/fr/jobs/1" } });
+    renderInFrench(<FoundOffers box={box([fromFranceTravail, fromItsSite])} of={{ kind: "job_digest", id: "d1" }} />);
+
+    const vendor = within(screen.getByRole("listitem", { name: "Offre a" })).getByText("Source : France Travail");
+    expect(vendor.closest(".offer-box-vendor")!.querySelector("img")!.getAttribute("src")).toBe("/logos/d/francetravail.fr.png?s=64");
+    // Another site is no vendor of the catalogue: no logo, no third party's.
+    const other = screen.getByRole("listitem", { name: "Offre b" });
+    expect(other.querySelector(".offer-box-vendor")).toBeNull();
+    expect(other.querySelector("img")).toBeNull();
+  });
 });

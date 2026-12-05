@@ -256,6 +256,7 @@ describe.skipIf(!connectionString)("The Candidate's reads over HTTP, the Jobbbox
       const application = overHttp(applicationResponseSchema, await reads.application(marie, id));
       expect(application.jobOffer.employerDomain).toBeNull();
       const { employerDomain: _new, ...before } = application.jobOffer;
+      void _new;
       expect(overHttp(applicationResponseSchema, { ...application, jobOffer: before }).jobOffer.employerDomain).toBeNull();
     });
   });

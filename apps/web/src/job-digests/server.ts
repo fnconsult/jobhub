@@ -4,6 +4,7 @@ import { getAuth, getCurrentCandidate, getMailer, signInRedirect } from "@/auth/
 import { getBilling } from "@/billing/server";
 import { sharedPool } from "@/database/pool";
 import { getReceivedOffers } from "@/email-intake/server";
+import { getEntityLogos } from "@/entity-logos/server";
 import { getJobOffers } from "@/job-offers/server";
 import { getPlatformSettingsResolver } from "@/platform-settings/server";
 import { getProfiles } from "@/profiles/server";
@@ -24,6 +25,7 @@ export function getJobDigests(): JobDigests {
     billing: getBilling(),
     receivedOffers: getReceivedOffers(),
     mailer: getMailer(),
+    logos: getEntityLogos(),
     baseURL: String(getAuth().options.baseURL),
     // The Platform Settings in use (Back Office, env, default), read at each delivery.
     config: () => jobDigestsConfigFromEnv(getPlatformSettingsResolver().current().env),

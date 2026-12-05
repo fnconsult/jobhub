@@ -295,6 +295,8 @@ const jobs = createJobs({
     // The Job Offers Email intake gave each Profile join its Job Digest (#447).
     receivedOffers: createReceivedOffers(database),
     mailer,
+    // The employers' logos stored when the email is sent, drawn left of their offers (ADR-0126, #1276).
+    logos: entityLogos,
     push: pushNotifications,
     baseURL,
     config: () => jobDigestsConfigFromEnv(settingsEnv()),

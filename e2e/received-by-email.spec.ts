@@ -175,10 +175,12 @@ test("a Candidate with Received offer emails finds each offer in the Boîte de r
   const ignored = page.getByRole("region", { name: "4 mails ignorés cette semaine" });
   const reasons = ignored.getByRole("list", { name: "Mails ignorés cette semaine" }).getByRole("listitem");
   await expect(reasons).toHaveCount(4);
-  await expect(reasons.filter({ hasText: "Autre : jobijoba.com" })).toHaveCount(1);
-  await expect(reasons.filter({ hasText: "Expéditeur non reconnu : inconnu.example" })).toHaveCount(1);
-  await expect(reasons.filter({ hasText: "Échec : welcometothejungle.com" })).toHaveCount(1);
-  await expect(reasons.filter({ hasText: "Écarté par un garde-fou : piege.example" })).toHaveCount(1);
+  // Each domain beside its sender's logo, or its Monogram (one initial) when none is kept (#1269).
+  const reason = (label: string, domain: string) => reasons.filter({ hasText: new RegExp(`${label} : [A-Z]?${domain.replace(/\./g, "\\.")}`) });
+  await expect(reason("Autre", "jobijoba.com")).toHaveCount(1);
+  await expect(reason("Expéditeur non reconnu", "inconnu.example")).toHaveCount(1);
+  await expect(reason("Échec", "welcometothejungle.com")).toHaveCount(1);
+  await expect(reason("Écarté par un garde-fou", "piege.example")).toHaveCount(1);
   await expect(ignored.getByText("paul-only.example")).toHaveCount(0);
   // Never an offer, never an email's content.
   await expect(page.getByText(`DAF groupe industriel ${tag}`)).toHaveCount(0);

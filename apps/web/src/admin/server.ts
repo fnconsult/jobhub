@@ -30,6 +30,7 @@ import { createRecognisedSendersBackOffice, type RecognisedSendersBackOffice } f
 import { createSearchSitesBackOffice, type SearchSitesBackOffice } from "./search-sites-back-office";
 import { createSignalementsBackOffice, type SignalementsBackOffice } from "./signalements-back-office";
 import { createUnansweredQuestionsBackOffice, type UnansweredQuestionsBackOffice } from "./unanswered-questions-back-office";
+import { queueEntityLogo } from "@/entity-logos/server";
 import { getSignalements } from "@/signalements/server";
 import { getUnansweredQuestions } from "@/unanswered-questions/server";
 
@@ -63,13 +64,13 @@ export function getAdministrators(): Administrators {
 
 /** The Search sites' Back Office writes, each recorded in the Back Office Audit. */
 export function getSearchSitesBackOffice(): SearchSitesBackOffice {
-  searchSitesBackOffice ??= createSearchSitesBackOffice(getSearchSites(), getBackOffice());
+  searchSitesBackOffice ??= createSearchSitesBackOffice(getSearchSites(), getBackOffice(), { queueLogo: queueEntityLogo });
   return searchSitesBackOffice;
 }
 
 /** The platform's Recognised senders' Back Office writes, on the Email intake sheet, each recorded in the Back Office Audit (#448). */
 export function getRecognisedSendersBackOffice(): RecognisedSendersBackOffice {
-  recognisedSendersBackOffice ??= createRecognisedSendersBackOffice(getRecognisedSenderList(), getBackOffice());
+  recognisedSendersBackOffice ??= createRecognisedSendersBackOffice(getRecognisedSenderList(), getBackOffice(), { queueLogo: queueEntityLogo });
   return recognisedSendersBackOffice;
 }
 

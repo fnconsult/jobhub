@@ -62,6 +62,24 @@ export interface EntityLogos {
   record(domain: string, outcome: LogoFetchOutcome): Promise<void>;
 }
 
+/**
+ * What a module that gives an entity its domain is handed (a Job Offer saved, a site added in Paramètres, #1269): it
+ * queues the fetch of the logo of the site named, when one is due. It never throws (a failure is logged), so saving
+ * the entity never fails for its logo.
+ */
+export type LogoQueue = (hostOrUrl: string) => Promise<void>;
+
+/** The LogoQueue of `logos`, its failures given to `log`. */
+export function logoQueue(logos: Pick<EntityLogos, "enqueue">, log: (message: string, error: unknown) => void = console.warn): LogoQueue {
+  return async (hostOrUrl) => {
+    try {
+      await logos.enqueue(hostOrUrl);
+    } catch (error) {
+      log(`[entity-logos] the fetch of ${hostOrUrl}'s logo could not be queued`, error);
+    }
+  };
+}
+
 export interface EntityLogosOptions {
   queue: JobQueue;
   now?: () => Date;

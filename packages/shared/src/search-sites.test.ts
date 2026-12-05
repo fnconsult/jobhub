@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isForbiddenSite, jobDiscoveryDomain, jobSitePattern } from "./search-sites";
+import { isForbiddenSite, jobDiscoveryDomain, jobSitePattern, jobSitePatternDomain } from "./search-sites";
 
 describe("a Job discovery site's domain", () => {
   it.each([
@@ -44,4 +44,19 @@ describe("a Job Site's match pattern", () => {
       expect(jobSitePattern(input)).toBeNull();
     },
   );
+});
+
+describe("the site a Job Site's match pattern names, for its logo (#1269)", () => {
+  it.each([
+    ["https://*.linkedin.com/*", "linkedin.com"],
+    ["https://www.apec.fr/*", "www.apec.fr"],
+    ["https://jobs.lever.co/*", "jobs.lever.co"],
+    ["https://job-boards.eu.greenhouse.io/*", "job-boards.eu.greenhouse.io"],
+  ])("reads %s as %s", (pattern, domain) => {
+    expect(jobSitePatternDomain(pattern)).toBe(domain);
+  });
+
+  it("is empty for what is no pattern", () => {
+    expect(jobSitePatternDomain("<all_urls>")).toBe("");
+  });
 });

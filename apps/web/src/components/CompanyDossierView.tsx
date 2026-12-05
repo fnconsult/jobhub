@@ -1,5 +1,6 @@
 import type { CompanyDossierState } from "@/company-dossiers";
 import { ExternalLink } from "@/components/ExternalLink";
+import { SiteGlyph, SiteName } from "@/components/SiteName";
 import type { getServerT } from "@/i18n/server";
 import { BuildCompanyDossierButton, ConfirmEmployerForm } from "./CompanyDossierControls";
 import { DossierBuildingNotice } from "./DossierBuildingNotice";
@@ -198,9 +199,10 @@ function Dossier(props: { applicationId: string | null; buildUrl: string; state:
           <ul className="dossier-sources">
             {dossier.sources.map((source) => (
               <li key={source}>
-                <ExternalLink href={source}>
-                  {source}
-                </ExternalLink>
+                {/* The site's logo, else its 🌐, as a Provenance site's (#1269). */}
+                <SiteName site={source} fallback={<SiteGlyph />}>
+                  <ExternalLink href={source}>{source}</ExternalLink>
+                </SiteName>
               </li>
             ))}
           </ul>

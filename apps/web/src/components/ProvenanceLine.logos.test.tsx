@@ -23,7 +23,9 @@ describe("the Provenance line under an AI Coach reply, with its providers' logos
   it("shows the model with its provider's Entity Logo and each Tool with its vendor's, all served by Jobbbox", () => {
     const { container } = renderInFrench(<ProvenanceLine provenance={reply} at={at} />);
     const line = container.querySelector(".provenance-line")!;
-    expect([...line.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(["/logos/d/anthropic.com.png?s=64", "/logos/d/tavily.com.png?s=64"]);
+    expect([...line.querySelectorAll(".ds-entity-name img")].map((img) => img.getAttribute("src"))).toEqual(["/logos/d/anthropic.com.png?s=64", "/logos/d/tavily.com.png?s=64"]);
+    // The Provenance site keeps its own logo (#1269, ADR-0129), apart from the providers'.
+    expect([...line.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toContain("/logos/d/airbus.com.png?s=64");
     expect(line.textContent).toContain("Claude Opus 5");
     expect(line.textContent).toContain("Tavily");
   });

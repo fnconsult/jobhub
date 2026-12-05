@@ -34,7 +34,7 @@ describe("where the Tools' logos are queued (#1271)", () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
   it("is the worker's start, and `npm run logos:fetch -- --tools` fetches them now", () => {
-    expect(read("../../../worker/src/main.ts")).toMatch(/enqueueToolLogos\(createEntityLogos\(database, \{ queue: workerQueue \}\)\)/);
+    expect(read("../../../worker/src/main.ts")).toMatch(/enqueueToolLogos\(entityLogos\)/);
     const script = read("../../../worker/scripts/fetch-logo.ts");
     expect(script).toContain('args.includes("--tools")');
     expect(script).toContain("toolLogoDomains()");

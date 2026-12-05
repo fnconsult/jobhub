@@ -5,9 +5,11 @@
  * writes with the Administrator making them: each runs through the Back Office's
  * `record`, so the change and its entry share one transaction. A refused write
  * (invalid, already listed, forbidden, unknown) records nothing. Entries hold the
- * enabled state and, for the extension's Job Sites, their posting pages: no secret.
+ * enabled state and, for the extension's Job Sites, their posting pages: no secret. A site added queues its logo
+ * (`queueLogo`, ADR-0126, #1269).
  */
-import type { JobDiscoverySite, JobDiscoverySource } from "@jobhub/shared";
+import { jobSitePatternDomain, type JobDiscoverySite, type JobDiscoverySource } from "@jobhub/shared";
+import type { LogoQueue } from "../entity-logos";
 import type { AddJobDiscoverySiteResult, AddJobSiteResult, JobSite, RemoveJobSiteResult, SearchSites } from "../search-sites";
 import type { BackOffice, BackOfficeActor, BackOfficeChange } from "./back-office";
 
@@ -25,7 +27,7 @@ export interface SearchSitesBackOffice {
 const recordedJobSite = (site: Pick<JobSite, "postingPages" | "enabled">) => ({ postingPages: site.postingPages, enabled: site.enabled });
 const recordedDiscoverySite = (site: Pick<JobDiscoverySite, "enabled">) => ({ enabled: site.enabled });
 
-export function createSearchSitesBackOffice(searchSites: SearchSites, backOffice: Pick<BackOffice, "record">): SearchSitesBackOffice {
+export function createSearchSitesBackOffice(searchSites: SearchSites, backOffice: Pick<BackOffice, "record">, { queueLogo }: { queueLogo?: LogoQueue } = {}): SearchSitesBackOffice {
   const sourceChange = (source: JobDiscoverySource, before: boolean, after: boolean): BackOfficeChange => ({
     section: "job_discovery_sources",
     target: source,
@@ -44,13 +46,15 @@ export function createSearchSitesBackOffice(searchSites: SearchSites, backOffice
       return set !== null;
     },
 
-    addJobDiscoverySite(actor, input) {
-      return backOffice.record(
+    async addJobDiscoverySite(actor, input) {
+      const added = await backOffice.record(
         actor,
         (within) => searchSites.addJobDiscoverySite(input, within),
         (added) =>
           added.ok ? { section: "job_discovery_sites", target: added.site.domain, action: "added", before: null, after: recordedDiscoverySite(added.site) } : null,
       );
+      if (added.ok) await queueLogo?.(added.site.domain);
+      return added;
     },
 
     async setJobDiscoverySiteEnabled(actor, domain, enabled) {
@@ -74,12 +78,14 @@ export function createSearchSitesBackOffice(searchSites: SearchSites, backOffice
       return removed !== null;
     },
 
-    addJobSite(actor, input) {
-      return backOffice.record(
+    async addJobSite(actor, input) {
+      const added = await backOffice.record(
         actor,
         (within) => searchSites.addJobSite(input, within),
         (added) => (added.ok ? { section: "job_sites", target: added.site.pattern, action: "added", before: null, after: recordedJobSite(added.site) } : null),
       );
+      if (added.ok) await queueLogo?.(jobSitePatternDomain(added.site.pattern));
+      return added;
     },
 
     async setJobSiteEnabled(actor, pattern, enabled) {

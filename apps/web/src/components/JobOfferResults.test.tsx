@@ -59,7 +59,9 @@ describe("Job Offers found for a Profile", () => {
     renderInFrench(<JobOfferResults results={[{ jobOffer: found, matchScore, applicationId: null }]} profileId="p1" t={t} locale="fr" />);
     const list = screen.getByRole("list", { name: "Offres trouvées" });
     expect(list.textContent).toContain("Source : www.welcometothejungle.com");
-    expect(list.querySelector(".ds-entity-logo")).toBeNull();
+    // The site's own logo (#1269), never a vendor's: no Entity Name, no Monogram.
+    expect([...list.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(["/logos/d/welcometothejungle.com.png?s=64"]);
+    expect(list.querySelector(".ds-entity-name")).toBeNull();
   });
 });
 

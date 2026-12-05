@@ -29,6 +29,14 @@ describe("Mon compte › Réception par email: how forwarding fared this week (A
     expect(screen.queryByRole("note")).toBeNull();
   });
 
+  it("shows each sender's logo beside its domain, inside its sentence (#1269)", () => {
+    const week: EmailIntakeWeek = { ignored: [{ reason: "other", senderDomain: "alertes.jobijoba.com", receivedAt: thursday }], tooBroad: null };
+    renderInFrench(<EmailIntakeStanding week={week} switchedOn t={t} locale="fr" />);
+    const site = screen.getByText("alertes.jobijoba.com", { selector: ".site-name" });
+    expect(site.querySelector("img")!.getAttribute("src")).toBe("/logos/d/alertes.jobijoba.com.png?s=64");
+    expect(site.parentElement!.textContent).toBe("Autre : alertes.jobijoba.com, le 5 novembre 2026");
+  });
+
   it("says « Filtre trop large » with the day and count, leading to the forwarding wizard", () => {
     renderInFrench(<EmailIntakeStanding week={{ ignored: [], tooBroad: { day: "2026-11-02", count: 23 } }} switchedOn t={t} locale="fr" />);
     const notice = screen.getByRole("note", { name: "Filtre trop large" });

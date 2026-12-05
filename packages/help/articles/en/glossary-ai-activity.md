@@ -30,7 +30,7 @@ The cost is never given in euros:
 - for a coach reply, its calls and the tokens sent (for example 4 calls · 21.4k tokens sent), all its AI calls added up. Tokens are a technical measure, never counted against your quotas. An older reply kept its last call only: it says so (« last call only »);
 - what Jobbbox's rules, or you, do without AI says « No AI ».
 
-In a row's detail, « Sources: » names each site it read once; a click on a site shows the pages read, which open in a new tab. AI activity never shows an internal setting. « Learn more » leads to the « AI in Jobbbox » section of the privacy policy.
+In a row's detail, « Sources: » names each site it read once, with its logo when Jobbbox has one, otherwise 🌐; a click on a site shows the pages read, which open in a new tab. AI activity never shows an internal setting. « Learn more » leads to the « AI in Jobbbox » section of the privacy policy.
 
 Each outside service the activity names, an AI provider, a web search or a source of offers such as France Travail, shows with its logo, beside its name; a model, with its provider's logo. Jobbbox keeps these logos and sends them to you itself: your browser never contacts the service's site. A service with no known logo, such as the State's, shows its initials on a coloured tile.
 

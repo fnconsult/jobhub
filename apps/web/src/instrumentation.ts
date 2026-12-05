@@ -6,6 +6,7 @@
  * (ADR-0020, ADR-0033, #209).
  * Then ties the paid Plans still without a Stripe product to the products of their env
  * Prices (#206); billing tries again when it first needs one if Stripe cannot be reached now.
+ * And each web site an AI action records in its Provenance queues its logo (ADR-0126, #1269).
  */
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
@@ -16,6 +17,8 @@ export async function register(): Promise<void> {
   await startPlatformSettings();
   const { startSignInProviders } = await import("@/sign-in-providers/server");
   await startSignInProviders();
+  const [{ onProvenanceSite }, { queueEntityLogo }] = await Promise.all([import("@jobhub/ai"), import("@/entity-logos/server")]);
+  onProvenanceSite((link) => void queueEntityLogo(link));
   try {
     const { getBilling } = await import("@/billing/server");
     await getBilling().linkPlansToEnvPrices();

@@ -17,8 +17,10 @@ describe("a Job Offer's source in its details, on its page and its Application's
     expect(source.querySelector("img")!.getAttribute("src")).toBe("/logos/d/francetravail.fr.png?s=64");
   });
 
-  it("shows no logo for another site, never a third party's", () => {
+  it("shows another site with its own logo (#1269), never a vendor's", () => {
     const { container } = renderInFrench(<JobOfferView jobOffer={offer("https://www.welcometothejungle.com/fr/jobs/1")} t={t} locale="fr" />);
-    expect(sourceOf(container).querySelector("img")).toBeNull();
+    const source = sourceOf(container);
+    expect([...source.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(["/logos/d/welcometothejungle.com.png?s=64"]);
+    expect(source.querySelector(".ds-entity-name")).toBeNull();
   });
 });

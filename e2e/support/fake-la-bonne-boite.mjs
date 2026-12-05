@@ -24,6 +24,12 @@ const beta = { siret: process.env.E2E_TC_BETA_SIRET ?? "22222222200022", name: `
 const soleTrader = { siret: process.env.E2E_TC_SOLE_SIRET ?? "33333333300033", name: `JEANNE DUPONTCIBLE ${tag}` };
 const DAY = 24 * 60 * 60 * 1000;
 
+// Official domain (#1263), when E2E_TC_ALPHA_OWN_SITE is set: the web search shows ALPHACIBLE's careers section on its own domain,
+// not its Greenhouse board.
+const alphaOwnSite = process.env.E2E_TC_ALPHA_OWN_SITE === "1";
+export const ALPHA_OWN_HOST = `www.alphacible-${tag}.fr`;
+const ALPHA_OWN_POSTING = `https://${ALPHA_OWN_HOST}/carrieres/directeur-administratif-et-financier`;
+
 export const ALPHA_BOARD = `alphacible-${tag}`;
 export const BETA_BOARD = `betacible-${tag}`;
 export const ALPHA_POSTING = `https://job-boards.greenhouse.io/${ALPHA_BOARD}/jobs/3001`;
@@ -99,7 +105,11 @@ function serve(request, url, body) {
     return json(url.searchParams.get("nom")?.toLowerCase() === "lyon" ? [{ code: "69123", nom: "Lyon" }] : []);
   }
   if (url.origin === "https://api.perplexity.ai" && body.includes(alpha.name)) {
-    return json({ id: "pplx_e2e_target", results: [{ title: "Directeur administratif et financier", url: ALPHA_POSTING, snippet: "", date: null, last_updated: null }] });
+    return json({ id: "pplx_e2e_target", results: [{ title: "Directeur administratif et financier", url: alphaOwnSite ? ALPHA_OWN_POSTING : ALPHA_POSTING, snippet: "", date: null, last_updated: null }] });
+  }
+  if (alphaOwnSite && url.hostname === ALPHA_OWN_HOST) {
+    if (url.pathname === "/robots.txt") return new Response("", { status: 404 });
+    return new Response(`<!doctype html><html lang="fr"><head><title>Directeur administratif et financier</title></head><body><h1>Directeur administratif et financier</h1><p>ALPHACIBLE (réf. ${tag}) recrute son directeur administratif et financier à Lyon.</p></body></html>`, { headers: { "content-type": "text/html" } });
   }
   if (url.hostname === "boards-api.greenhouse.io" || url.hostname === "api.lever.co") {
     if (url.pathname === "/robots.txt") return new Response("", { status: 404 });

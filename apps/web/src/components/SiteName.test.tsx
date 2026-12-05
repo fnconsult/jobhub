@@ -28,6 +28,12 @@ describe("SiteName (ADR-0126 point 4, #1269)", () => {
     expect(container.textContent).toBe("em.cadremploi.fr");
   });
 
+  it("names a sender given by its address by the address's domain", () => {
+    const { container } = render(<SiteName site="alertes@cadremploi.fr" />);
+    expect(container.querySelector("img")!.getAttribute("src")).toBe("/logos/d/cadremploi.fr.png?s=64");
+    expect(container.textContent).toBe("alertes@cadremploi.fr");
+  });
+
   it("shows a Monogram, never a logo, for a shared sending platform or an address that names no site", () => {
     for (const site of ["bounce.sendgrid.net", "http://10.0.0.1/offre", "intranet"]) {
       const { container, unmount } = render(<SiteName site={site} />);

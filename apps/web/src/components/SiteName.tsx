@@ -13,8 +13,8 @@ import "./SiteName.css";
  *   <SiteName site="alertes.apec.fr" />                                        // its logo, « alertes.apec.fr »
  *   <SiteName site={domain} fallback={<SiteGlyph />} />                         // a Provenance site: its logo, else 🌐
  *
- * `site` is a host or an address; `name`, the site's name its Monogram is drawn from (« Indeed » in « Source : Indeed »);
- * what shows beside the logo is `children`, else `name`, else the site's domain.
+ * `site` is a host, a web address or an email address (a sender's, by its domain); `name`, the site's name its Monogram is drawn from (« Indeed » in « Source : Indeed »);
+ * what shows beside the logo is `children`, else `name`, else `site` as given.
  */
 export function SiteName({
   site,
@@ -29,12 +29,12 @@ export function SiteName({
   fallback?: ReactNode;
   children?: ReactNode;
 }) {
-  const domain = logoDomain(site);
+  const domain = logoDomain(site.slice(site.lastIndexOf("@") + 1));
   const named = name?.trim() || domain || site;
   return (
     <span className="site-name">
       <EntityLogo name={named} domain={domain} size={size} fallback={fallback} />
-      {children ?? named}
+      {children ?? (name?.trim() || site)}
     </span>
   );
 }

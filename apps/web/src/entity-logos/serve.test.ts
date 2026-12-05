@@ -18,6 +18,10 @@ function store() {
       asked.push(`enqueue ${domain}`);
       return "queued";
     },
+    async stored(domain) {
+      asked.push(`stored ${domain}`);
+      return null;
+    },
     async record(domain) {
       asked.push(`record ${domain}`);
     },

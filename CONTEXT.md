@@ -77,6 +77,14 @@ What an Entity Logo shows with no logo (ADR-0126, #1261): the first letter or fi
 The `entity_logo` table (ADR-0126, ADR-0127): per **logo domain** (lower case, no `www.`, a valid public DNS name of at most 253 characters), two square PNGs (64 and 128 px) read from the entity's own site by the worker job `entity-logo-fetch` (Tool `entity-logos`, « Logos des sites »). Served at `/logos/d/<domain>.png` from the table only. Fetched again 90 days after a success and 30 days after a failure, one fetch at a time per domain; a failed refetch keeps the logo. A shared sending platform and Jobbbox's own domains get none.
 _Avoid_: Logo cache, favicon store
 
+**Site name**:
+A site shown with its logo beside the domain it is named by (`www.` removed): `SiteName` (ADR-0129). A host, a web address or an email address is read for its domain. With no logo stored it shows a Monogram, except a **Provenance site**, which keeps its 🌐 (a Provenance site never gets a Monogram). On the Exit Page the logo shows only when one is already stored.
+_Avoid_: Site badge
+
+**Logo queue**:
+How a logo gets fetched (ADR-0129): the domain is queued for the worker's `entity-logo-fetch` when Jobbbox records a site (a Job Offer saved, an action recording a web site in its Provenance, a Job discovery site, Job Site or Recognised sender added by a Back Office user), and for every site Paramètres lists when the worker starts, each only when due. Never when a page is viewed, never for a site a Candidate adds for themselves, and a failed queuing never fails the save.
+_Avoid_: Logo job, prefetch
+
 **Official domain**:
 The domain an Entity Logo is read from: for a company, from its shared Company Dossier's website, its own Careers site or a job board feed's company URL, in that order, or set by an Administrator, never guessed from its name; for a site, the domain it is named by (`www.` removed; a shared sending platform has none); for a Tool, `officialDomain` in the catalogue (none for the State's services).
 _Avoid_: Website (alone), company URL

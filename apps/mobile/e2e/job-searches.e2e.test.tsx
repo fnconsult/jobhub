@@ -204,7 +204,7 @@ describe("Recherches d'offres (#692)", () => {
 describe("the Boîte de réception by a deep link (#1231, ADR-0124)", () => {
   const entry = (id: string, source: "email" | "job_search") => ({
     id,
-    jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: "Acme Industrie", location: "Lyon", url: null, postedAt: null, expiredAt: null, contractType: "cdi" as const },
+    jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: "Acme Industrie", employerDomain: null, location: "Lyon", url: null, postedAt: null, expiredAt: null, contractType: "cdi" as const },
     profile: { id: "p1", name: "DAF" },
     scoredWith: { id: "p1", name: "DAF" },
     matchScore: 70,

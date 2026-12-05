@@ -6,7 +6,7 @@ import { createJobOffers, migrateJobOffers, type JobOffers } from "../job-offers
 import { createProfiles, migrateProfiles } from "../profiles";
 import { createThrowawayDatabase, type ThrowawayDatabase } from "../test-support/throwaway-database";
 import { createCompanyStore } from "./companies";
-import { withEmployerDomains } from "./employer-domains";
+import { withEmployerDomains, withListedEmployerDomains } from "./employer-domains";
 import { migrateCompanyDossiers } from "./index";
 import { createOfficialDomains } from "./official-domains";
 
@@ -107,6 +107,24 @@ describe.skipIf(!connectionString)("a Job Offer's employer's domain, read (ADR-0
 
     expect(await jobOffers.get(offer.id)).toMatchObject({ employerDomain: null });
     expect(await jobOffers.get("00000000-0000-0000-0000-000000000000")).toBeNull();
+  });
+
+  it("is given to each Application its Candidate lists, in one read, as `get` gives it", async () => {
+    const linked = await captured(posting("Cabinet Recrut", "l1"));
+    const named = await captured(posting("Acme Industrie", "l2"));
+    const fed = await captured(posting(undefined, "l3"), "https://negoce-sud.example");
+    await domains.keep("siren:552100554", "https://acme.fr", "dossier");
+    await domains.keep("name:acme industrie", "https://acme-industrie.fr", "dossier");
+    await applicationAt("candidate-1", linked.id, "siren:552100554");
+    const applications = createApplications(database, { jobOffers, profiles: createProfiles(database) });
+    const profileId = (await applications.list("candidate-1"))[0]!.profile.id;
+    for (const offer of [named, fed]) await applications.save("candidate-1", { jobOfferId: offer.id, profileId });
+
+    const listed = await withListedEmployerDomains(applications, database).list("candidate-1");
+
+    const byOffer = new Map(listed.map((application) => [application.jobOffer.id, application.jobOffer.employerDomain]));
+    expect(byOffer).toEqual(new Map([[linked.id, "acme.fr"], [named.id, "acme-industrie.fr"], [fed.id, "negoce-sud.example"]]));
+    for (const offer of [linked, named, fed]) expect((await jobOffers.get(offer.id, "candidate-1"))!.employerDomain).toBe(byOffer.get(offer.id));
   });
 
   describe("a domain a job board's feed gives", () => {

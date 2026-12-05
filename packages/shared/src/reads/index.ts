@@ -42,6 +42,8 @@ export const applicationRowSchema = z.object({
   id: z.string(),
   title: z.string(),
   employer: z.string().nullable(),
+  /** Its employer's Official domain, for its Entity Logo (ADR-0126, #1263); added without a new API Version: none from a web app built before. */
+  employerDomain: z.string().nullable().default(null),
   status: z.enum(APPLICATION_STATUSES),
   matchScore,
   toHandle: z.enum(TO_HANDLE_KINDS).nullable(),
@@ -76,11 +78,15 @@ export const interviewSchema = z.object({
 });
 export type InterviewRead = z.infer<typeof interviewSchema>;
 
-/** A Job Offer as a card names it: the full one is `GET /api/job-offers/:id`. */
+/**
+ * A Job Offer as a card names it: the full one is `GET /api/job-offers/:id`. `employerDomain`: its employer's Official
+ * domain, for its Entity Logo beside its name (ADR-0126, #1263); added without a new API Version: none from a web app built before.
+ */
 export const jobOfferLineSchema = z.object({
   id: z.string(),
   title: z.string(),
   employer: z.string().nullable(),
+  employerDomain: z.string().nullable().default(null),
   location: z.string().nullable(),
   url: z.string().nullable(),
   postedAt: instant.nullable(),

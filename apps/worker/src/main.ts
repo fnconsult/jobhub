@@ -80,6 +80,8 @@ import { workerClients } from "./provider-secrets";
 import { createTargetCompanySearch } from "./target-company-search";
 import { createEntityLogoFetch } from "./entity-logo-fetch";
 import { createEntityLogos } from "@jobhub/web/entity-logos";
+import { createOfficialDomains } from "@jobhub/web/official-domains";
+import { withEmployerDomains } from "@jobhub/web/employer-domains";
 import { workerPostgresUsageLog } from "./ai-usage-log";
 
 const connectionString = process.env.DATABASE_URL;
@@ -113,7 +115,22 @@ webSearchAlertThresholdFromEnv(settingsEnv());
 const profiles = createProfiles(database);
 // The task Playbooks at the version this environment serves (JOBHUB_TARGET): Job discovery's, and Email intake's reading.
 const taskPlaybooks = taskPlaybooksReader(database, process.env);
-const jobOffers = createJobOffers(database);
+// The Job Digest schedule queues jobs on the runner, which starts once the jobs exist.
+const started: { runner?: JobRunner } = {};
+/** The runner's queue, once it has started: the Job Digest schedule's, the Push notifications' events, the logos' fetches. */
+const workerQueue = {
+  send: async (name: string, data: object) => {
+    if (!started.runner) throw new Error("the job runner has not started yet");
+    await started.runner.enqueue(name, data);
+  },
+};
+// Entity Logos (ADR-0126): each domain's icon, read from its own site under robots.txt, kept in the logo store. The web
+// app queues the fetches, and so does the worker when Job discovery gives a company its Official domain (#1263).
+const entityLogos = createEntityLogos(database, { queue: workerQueue });
+// The companies' Official domains (#1263): a feed's company URL, a Careers site found; each new one has its logo queued.
+const officialDomains = createOfficialDomains(database, { enqueue: (domain) => entityLogos.enqueue(domain) });
+// Each Job Offer read with its employer's Official domain; a feed's company URL kept as its company's.
+const jobOffers = withEmployerDomains(createJobOffers(database), database, officialDomains);
 const searchSites = createSearchSites(database);
 // The Sectors', Subsectors' and Domains' labels (#236): refreshed monthly, read by each Job discovery run.
 const referenceData = createReferenceData(database, { externalApis: createPostgresExternalApiLog(database) });
@@ -144,7 +161,7 @@ const worker = workerClients({
   // The web searches name the Sectors wanted by their labels.
   industries: () => referenceData.read(),
   // Each Profile's Target Companies (#406): La Bonne Boite's and the Candidate's own, how many a run visits and how often.
-  targetCompanies: createTargetCompanies(database),
+  targetCompanies: createTargetCompanies(database, { officialDomains }),
   targetCompanySettings: () => targetCompanySettingsFromEnv(settingsEnv()),
   // The task Playbooks at the version this environment serves (JOBHUB_TARGET), as the web app reads them.
   taskPlaybooks,
@@ -183,15 +200,6 @@ const stripeBilling = () => {
 const secretCipher = secretCipherFromEnv(process.env);
 const exchanges = createExchanges(database, { cipher: () => secretCipher });
 const digestApplications = createApplications(database, { jobOffers, profiles });
-// The Job Digest schedule queues jobs on the runner, which starts once the jobs exist.
-const started: { runner?: JobRunner } = {};
-/** The runner's queue, once it has started: the Job Digest schedule's, and the Push notifications' events. */
-const workerQueue = {
-  send: async (name: string, data: object) => {
-    if (!started.runner) throw new Error("the job runner has not started yet");
-    await started.runner.enqueue(name, data);
-  },
-};
 // Push notifications (#698, ADR-0076): sent directly to APNs and FCM with their Provider Secrets as they stand at each
 // send (the .p8 and the service account, Back Office over env), each call recorded under its Tool. The worker's own
 // events (results, Job Digests, Appointment Reminders, Follow-ups due) queue theirs on its runner (#699). Each one
@@ -235,7 +243,7 @@ const cancellations = () =>
 // « Rechercher des entreprises » (#1214): La Bonne Boite for the Domains, the company register for the Sectors, both free.
 const targetCompanySearch = createTargetCompanySearch({
   profiles,
-  store: createTargetCompanies(database),
+  store: createTargetCompanies(database, { officialDomains }),
   // Only `finish` is used here: the web app queues the searches.
   searches: createTargetCompanySearches(database, { profiles, queue: { send: async () => {} } }),
   laBonneBoite: worker.laBonneBoite,
@@ -244,9 +252,8 @@ const targetCompanySearch = createTargetCompanySearch({
   domainJobs: (domains) => referenceData.domainJobs(domains),
   industries: () => referenceData.read(),
 });
-// Entity Logos (ADR-0126): each domain's icon, read from its own site under robots.txt, kept in the logo store. Only
-// `record` is used here: the web app queues the fetches.
-const entityLogoFetch = createEntityLogoFetch({ store: createEntityLogos(database, { queue: { send: async () => {} } }), externalApis });
+// Each logo fetched is recorded in the logo store (ADR-0126).
+const entityLogoFetch = createEntityLogoFetch({ store: entityLogos, externalApis });
 const jobs = createJobs({
   targetCompanySearch,
   entityLogoFetch,

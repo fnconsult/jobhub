@@ -1,7 +1,7 @@
 import { getExternalApiLog } from "@/ai-usage/server";
 import { getApplications } from "@/applications/server";
 import { createFrenchRegister } from "@/company-dossiers/french-register";
-import { getOfficialDomains } from "@/company-dossiers/server";
+import { getOfficialDomains } from "@/company-dossiers/official-domains-server";
 import { sharedPool } from "@/database/pool";
 import { getJobOffers } from "@/job-offers/server";
 import { getJobQueue } from "@/job-queue/server";

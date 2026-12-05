@@ -30,7 +30,8 @@
 import type { Pool } from "pg";
 import type { Applications } from "../applications";
 import { offerTitleFor, visibleTo, type JobOffers } from "../job-offers";
-import { companyKeyOf } from "../company-dossiers/companies";
+import { companyKeyOf, migrateCompanies } from "../company-dossiers/companies";
+import { companyDomainSql, createOfficialDomains, type OfficialDomains } from "../company-dossiers/official-domains";
 import { nameKey, sirenIn } from "../company-dossiers/company-names";
 import type { CompanyRegister } from "../company-dossiers/french-register";
 import { migrateTargetCompanySearches } from "./search";
@@ -77,6 +78,8 @@ export interface TargetCompany {
    * list): its name never goes to a web search (ADR-0007), so Job discovery no longer picks it; null: never said.
    */
   notACompanyAt: Date | null;
+  /** Its company's Official domain (ADR-0126, #1263), for its Entity Logo beside its name; null when it has none. */
+  domain: string | null;
 }
 
 /** A headcount band: from `min` to `max` employees; `max` null for « `min` and more ». */
@@ -214,6 +217,8 @@ export interface TargetCompaniesOptions {
   /** Where a Spontaneous Application's Job Offer and Application are made. Default: none, so none is prepared. */
   jobOffers?: Pick<JobOffers, "capture">;
   applications?: Pick<Applications, "save">;
+  /** The companies' Official domains: a Careers site on a company's own domain gives its domain (#1263). Default: kept, no logo queued. */
+  officialDomains?: OfficialDomains;
   now?: () => Date;
 }
 
@@ -266,12 +271,15 @@ interface Row {
   added_at: Date;
   last_visited_at: Date | null;
   not_a_company_at: Date | null;
+  domain: string | null;
 }
 
 /** A Target Company row as the Profile's page reads it: with the Spontaneous Application the Candidate still has. */
 type ShownRow = Row & { spontaneous_application_id: string | null };
 
 const COLUMNS = "id, company_key, name, origin, search_source, hiring_score, city, activity, headcount_min, headcount_max, added_at, last_visited_at, not_a_company_at";
+/** Its company's Official domain, the Target Company's table being `table` in the query. */
+const DOMAIN = (table: string) => `${companyDomainSql(`${table}.company_key`)} AS domain`;
 
 const companyOf = (row: Row): TargetCompany => ({
   id: row.id,
@@ -286,6 +294,7 @@ const companyOf = (row: Row): TargetCompany => ({
   addedAt: row.added_at,
   lastVisitedAt: row.last_visited_at,
   notACompanyAt: row.not_a_company_at,
+  domain: row.domain,
 });
 
 /** A headcount band as stored: whole non-negative figures, `max` not below `min`; none when its source gave none that reads. */
@@ -299,6 +308,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function createTargetCompanies(database: Pick<Pool, "query" | "connect">, options: TargetCompaniesOptions = {}): TargetCompanies {
   const now = options.now ?? (() => new Date());
+  const officialDomains = options.officialDomains ?? createOfficialDomains(database);
 
   /** Whether `profileId` is one of the Candidate's Profiles. */
   const owns = async (candidateId: string, profileId: string) =>
@@ -343,7 +353,7 @@ export function createTargetCompanies(database: Pick<Pool, "query" | "connect">,
    */
   async function shown(profileId: string, id?: string): Promise<ShownRow[]> {
     const { rows } = await database.query<ShownRow>(
-      `SELECT ${COLUMNS.split(", ").map((column) => `t.${column}`).join(", ")}, a.id AS spontaneous_application_id
+      `SELECT ${COLUMNS.split(", ").map((column) => `t.${column}`).join(", ")}, ${DOMAIN("t")}, a.id AS spontaneous_application_id
          FROM target_company t
          LEFT JOIN application a ON a.id = t.spontaneous_application_id AND a.candidate_id = t.candidate_id
         WHERE t.profile_id = $1 AND t.set_aside_at IS NULL AND t.not_a_company_at IS NULL AND ($2::uuid IS NULL OR t.id = $2::uuid)
@@ -423,7 +433,7 @@ export function createTargetCompanies(database: Pick<Pool, "query" | "connect">,
 
     async list(profileId) {
       if (!UUID.test(profileId)) return [];
-      const { rows } = await database.query<Row>(`SELECT ${COLUMNS} FROM target_company WHERE profile_id = $1 AND set_aside_at IS NULL`, [profileId]);
+      const { rows } = await database.query<Row>(`SELECT ${COLUMNS}, ${DOMAIN("target_company")} FROM target_company WHERE profile_id = $1 AND set_aside_at IS NULL`, [profileId]);
       return rows.map(companyOf);
     },
 
@@ -519,6 +529,8 @@ export function createTargetCompanies(database: Pick<Pool, "query" | "connect">,
          ON CONFLICT (company_key) DO UPDATE SET url = EXCLUDED.url, found_at = EXCLUDED.found_at`,
         [companyKey, url, at],
       );
+      // On the company's own domain, it is its Official domain; on an ATS platform, it is the platform's (#1263).
+      await officialDomains.keep(companyKey, url, "careers_site");
     },
 
     resolve,
@@ -533,7 +545,7 @@ export function createTargetCompanies(database: Pick<Pool, "query" | "connect">,
          VALUES ($1, $2, $3, $4, 'candidate', $5)
          ON CONFLICT (profile_id, company_key) DO UPDATE SET origin = 'candidate', search_source = NULL, hiring_score = NULL
            WHERE target_company.origin IN ('la_bonne_boite', 'search') AND target_company.set_aside_at IS NULL
-         RETURNING ${COLUMNS}`,
+         RETURNING ${COLUMNS}, ${DOMAIN("target_company")}`,
         [profileId, candidateId, company.key, company.name, now()],
       );
       return rows[0] ? { ok: true, company: companyOf(rows[0]) } : { ok: false, error: "exists" };
@@ -552,6 +564,8 @@ export function createTargetCompanies(database: Pick<Pool, "query" | "connect">,
 
 /** Creates or upgrades the Target Company tables. Run after the Profile table. Safe to run repeatedly. */
 export async function migrateTargetCompanies(database: Pick<Pool, "query">): Promise<void> {
+  // The shared companies (ADR-0122), whose Official domain a Target Company reads (#1263).
+  await migrateCompanies(database);
   await database.query(`
     CREATE TABLE IF NOT EXISTS target_company (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

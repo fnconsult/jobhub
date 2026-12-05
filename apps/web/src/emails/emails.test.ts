@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
+import { monogramOf } from "@jobhub/shared";
 import { designTokens } from "@jobhub/shared/design";
 import { describe, expect, it } from "vitest";
-import { EMAIL_LOGO_PATH, EMAIL_LOGO_SIZE, emailLogoUrl, renderEmail, withSenderAddress, type Email } from "./index";
+import { EMAIL_LOGO_PATH, EMAIL_LOGO_SIZE, emailEntityLogoUrl, emailLogoUrl, renderEmail, withSenderAddress, type Email, type EmailCard } from "./index";
 import { mailClientLint } from "./mail-client-lint";
 
 const digest: Email = {
@@ -142,6 +143,68 @@ describe("renderEmail: the HTML part", () => {
     const action = { action: { label: "Go", url: "https://x" } };
     expect(() => renderEmail({ ...digest, body: [action, action] })).toThrow(/one primary button/);
     expect(() => renderEmail({ ...digest, body: [{ action: { label: "Go", url: "javascript:alert(1)" } }] })).toThrow(/http/);
+  });
+});
+
+describe("renderEmail: a card's Entity Logo (ADR-0126, #1276)", () => {
+  const card = (logo: EmailCard["logo"]): Email => ({ ...digest, body: [{ card: { title: "DAF H/F", subtitle: "Acme Industrie, Lyon", url: "https://app.jobbbox.fr/offres/1", logo } }] });
+  const images = (html: string) => [...html.matchAll(/<img\b[^>]*>/g)].map(([image]) => image);
+  const entityImages = (html: string) => images(html).filter((image) => image.includes("/logos/d/"));
+
+  it("draws the logo Jobbbox serves for the domain left of the title, 24 px on a white tile, decorative", () => {
+    const { html } = renderEmail(card({ name: "Acme Industrie", domain: "acme.fr", stored: true }));
+    const [logo] = entityImages(html);
+    expect(logo).toBe(`<img src="${emailEntityLogoUrl("acme.fr")}" width="24" height="24" alt="" role="presentation" style="display:block;width:24px;height:24px;border:0;outline:none">`);
+    expect(html.indexOf(logo!)).toBeLessThan(html.indexOf(">DAF H/F</a>"));
+    expect(html).toMatch(new RegExp(`<td [^>]*background-color:${designTokens.color.logoTile.light}[^>]*>${logo!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</td>`));
+    expect(mailClientLint(html)).toEqual([]);
+  });
+
+  it("serves it from Jobbbox's own site, the same address for every recipient: nothing names the Candidate, the email or the sending", () => {
+    expect(emailEntityLogoUrl("acme.fr", { APP_URL: "https://staging.jobbbox.ai" })).toBe("https://staging.jobbbox.ai/logos/d/acme.fr.png?s=64");
+    expect(emailEntityLogoUrl("acme.fr", {})).toBe("https://jobbbox.ai/logos/d/acme.fr.png?s=64");
+    const forMimi = renderEmail({ ...card({ name: "Acme Industrie", domain: "acme.fr", stored: true }), greetingName: "Mimi", footer: { reason: "r", link: { label: "x", url: "https://x/?token=mimi" } } });
+    const forJo = renderEmail({ ...card({ name: "Acme Industrie", domain: "acme.fr", stored: true }), greetingName: "Jo", footer: { reason: "r", link: { label: "x", url: "https://x/?token=jo" } } });
+    expect(entityImages(forMimi.html)).toEqual(entityImages(forJo.html));
+    const src = new URL(/src="([^"]+)"/.exec(entityImages(forMimi.html)[0]!)![1]!.replace(/&amp;/g, "&"));
+    expect([...src.searchParams.keys()]).toEqual(["s"]);
+    expect(src.pathname).toBe("/logos/d/acme.fr.png");
+  });
+
+  it("draws the Monogram in HTML, no image, for an entity with no domain: its initials on its colour", () => {
+    const { html } = renderEmail(card({ name: "Acme Industrie" }));
+    const { initials, colour } = monogramOf("Acme Industrie");
+    expect(entityImages(html)).toEqual([]);
+    expect(images(html)).toHaveLength(1);
+    expect(html).toMatch(new RegExp(`<td [^>]*class="jb-${colour}"[^>]*background-color:${designTokens.color[colour].light}[^>]*color:${designTokens.color.onMonogram.light}[^>]*>${initials}</td>`));
+    expect(mailClientLint(html)).toEqual([]);
+  });
+
+  it("draws no image for a domain with no logo stored when the email is rendered: its Monogram, its colour drawn from the domain", () => {
+    const { html } = renderEmail(card({ name: "Acme Industrie", domain: "acme.fr", stored: false }));
+    expect(entityImages(html)).toEqual([]);
+    expect(html).not.toContain("acme.fr");
+    const { initials, colour } = monogramOf("Acme Industrie", "acme.fr");
+    expect(html).toMatch(new RegExp(`class="jb-${colour}"[^>]*>${initials}</td>`));
+  });
+
+  it("gives the Monogram its dark colours where the client follows prefers-color-scheme", () => {
+    const { html } = renderEmail(card({ name: "Acme Industrie" }));
+    const { colour } = monogramOf("Acme Industrie");
+    expect(html).toContain(`.jb-${colour}{background-color:${designTokens.color[colour].dark} !important;color:${designTokens.color.onMonogram.dark} !important}`);
+  });
+
+  it("draws only the name's letters as initials, and leaves the text part as it was", () => {
+    expect(renderEmail(card({ name: "<b> & co" })).html).toMatch(/class="jb-monogram\d"[^>]*>BC<\/td>/);
+    const without = renderEmail(card(undefined)).text;
+    expect(renderEmail(card({ name: "Acme Industrie", domain: "acme.fr", stored: true })).text).toBe(without);
+    expect(renderEmail(card({ name: "Acme Industrie" })).text).toBe(without);
+  });
+
+  it("leaves a card without one as it was: no tile beside its title", () => {
+    const { html } = renderEmail(card(undefined));
+    expect(html).not.toMatch(/class="jb-monogram\d"/);
+    expect(entityImages(html)).toEqual([]);
   });
 });
 

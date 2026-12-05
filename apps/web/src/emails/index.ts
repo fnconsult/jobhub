@@ -10,11 +10,18 @@
  * the light and on the dark background; `alt="Jobbbox"`, and the name beside it in bold text, hidden from screen readers
  * so it is read once, stays when a client blocks images.
  *
+ * A card may carry an Entity Logo left of its title (ADR-0126, #1276): the logo Jobbbox serves for the entity's Official
+ * domain (`/logos/d/<domain>.png?s=64`, 24 px on a white tile, decorative: the title names it), only when the caller says
+ * one is stored when the email is rendered, so no image is ever broken; else its Monogram, in HTML: its initials on its
+ * colour, no image. The address is the same for every recipient: the layout builds it from the domain alone, so nothing
+ * in it can name a Candidate, an email or a sending (no open tracking).
+ *
  * Every email: a header (the logo: its symbol, then the name « Jobbbox »), a body (its title, greeting, text, cards and at most one
  * primary button, then the signature; the greeting names the Candidate by their Preferred Name when the email gives it,
  * « Bonjour Mimi, », else « Bonjour, », #921), a footer (why the email came, its unsubscribe or settings link, and the
  * sender's address, which the mailer writes in with `withSenderAddress`).
  */
+import { entityLogoPath, monogramOf, MONOGRAM_COLOURS } from "@jobhub/shared";
 import { designTokens } from "@jobhub/shared/design";
 import { createI18n, type Locale } from "@jobhub/shared/i18n";
 import { EMAIL_LOGO, EMAIL_LOGO_SIZE } from "../brand/files";
@@ -32,6 +39,24 @@ export function emailLogoUrl(env: Record<string, string | undefined> = process.e
   return new URL(EMAIL_LOGO_PATH, env.APP_URL?.trim() || PRODUCTION_ORIGIN).href;
 }
 
+/**
+ * An Entity Logo's address in an email (ADR-0126, #1276): on the site that sends it (APP_URL), else on Production's, at
+ * 64 px. Built from the domain alone: the same for every recipient.
+ */
+export function emailEntityLogoUrl(domain: string, env: Record<string, string | undefined> = process.env): string {
+  return new URL(entityLogoPath(domain, 64), env.APP_URL?.trim() || PRODUCTION_ORIGIN).href;
+}
+
+/** The external entity a card names (ADR-0126): its Entity Logo is drawn left of the card's title. */
+export interface EmailEntity {
+  /** Its name, which the card says: the Monogram's initials. */
+  name: string;
+  /** Its Official domain, in its kept form: its logo's address, and its Monogram's colour. */
+  domain?: string | null;
+  /** Whether a logo is stored for `domain` when the email is rendered: only then is it drawn, else the Monogram. */
+  stored?: boolean;
+}
+
 /** A link: its words and an http(s) URL. */
 export interface EmailLink {
   label: string;
@@ -47,6 +72,8 @@ export interface EmailCard {
   details?: string[];
   /** Where the title leads. */
   url?: string;
+  /** The entity it names (an employer, a source site): its Entity Logo left of the title, in the HTML only. */
+  logo?: EmailEntity;
 }
 
 /**
@@ -141,20 +168,45 @@ function darkStyle(): string {
     [".jb-meta", `color:${dark("meta")} !important`],
     [".jb-footer", `background-color:${dark("surface")} !important;border-color:${dark("border")} !important`],
     [".jb-accent", `background-color:${dark("accent")} !important;color:${dark("onAccent")} !important`],
+    ...MONOGRAM_COLOURS.map((colour) => [`.jb-${colour}`, `background-color:${dark(colour)} !important;color:${dark("onMonogram")} !important`]),
   ];
   const block = (prefix: string) => rules.map(([selector, declarations]) => `${prefix}${selector}{${declarations}}`).join("\n");
   return `:root{color-scheme:light dark;supported-color-schemes:light dark}\n@media (prefers-color-scheme: dark){\n${block("")}\n}\n${block("[data-ogsc] ")}`;
 }
 
+/** An Entity Logo's side, in px, as the web's `md` EntityLogo: the logo's size in the email. */
+const ENTITY_LOGO_SIZE = 24;
+
+/**
+ * An entity's tile (ADR-0126): its logo on a white tile when one is stored for its domain, else its Monogram, its
+ * initials on its colour. One cell, bordered like the web's EntityLogo, hidden from screen readers: the title names it.
+ */
+function entityTile({ name, domain, stored }: EmailEntity): string {
+  const tile = { width: ENTITY_LOGO_SIZE, height: ENTITY_LOGO_SIZE, border: `1px solid ${light("border")}`, borderRadius: ENTITY_LOGO_SIZE / 4 };
+  if (domain && stored) {
+    const image = `<img src="${escape(emailEntityLogoUrl(domain))}" width="${ENTITY_LOGO_SIZE}" height="${ENTITY_LOGO_SIZE}" alt="" role="presentation" style="${css({ display: "block", width: ENTITY_LOGO_SIZE, height: ENTITY_LOGO_SIZE, border: "0", outline: "none" })}">`;
+    return `<td aria-hidden="true" width="${ENTITY_LOGO_SIZE}" height="${ENTITY_LOGO_SIZE}" bgcolor="${light("logoTile")}" style="${css({ ...tile, backgroundColor: light("logoTile"), lineHeight: "0" })}">${image}</td>`;
+  }
+  const { initials, colour } = monogramOf(name, domain);
+  const monogram = { ...tile, backgroundColor: light(colour), color: light("onMonogram"), ...font, fontSize: initials.length > 1 ? 10 : 12, fontWeight: "600", lineHeight: `${ENTITY_LOGO_SIZE}px`, textAlign: "center" };
+  return `<td aria-hidden="true" width="${ENTITY_LOGO_SIZE}" height="${ENTITY_LOGO_SIZE}" align="center" valign="middle" class="jb-${colour}" bgcolor="${light(colour)}" style="${css(monogram)}">${escape(initials)}</td>`;
+}
+
+/** `content` with the entity's tile on its left, top-aligned with the title: a table, as mail clients lay out. */
+function besideEntity(entity: EmailEntity, content: string): string {
+  return `<table ${TABLE} width="100%"><tr><td width="${ENTITY_LOGO_SIZE + 2}" valign="top" style="${css({ width: ENTITY_LOGO_SIZE + 2, paddingRight: 12, paddingTop: 1 })}"><table ${TABLE}><tr>${entityTile(entity)}</tr></table></td><td valign="top">${content}</td></tr></table>`;
+}
+
 function cards(list: EmailCard[]): string {
-  const rows = list.map(({ title, subtitle, details = [], url }, index) => {
+  const rows = list.map(({ title, subtitle, details = [], url, logo }, index) => {
     const name = url
       ? `<a href="${escape(url)}" class="jb-text" style="${css({ color: light("text"), fontWeight: "600", textDecoration: "none" })}">${escape(title)}</a>`
       : `<strong class="jb-text" style="${css({ color: light("text"), fontWeight: "600" })}">${escape(title)}</strong>`;
     const meta = [subtitle, ...details].filter((line): line is string => Boolean(line));
     const metaLine = meta.length ? `<span class="jb-meta" style="${css({ display: "block", marginTop: 2, ...metaText })}">${escape(meta.join(" · "))}</span>` : "";
     const border = index > 0 ? { borderTop: `1px solid ${light("border")}` } : {};
-    return `<tr><td class="jb-line" style="${css({ padding: `${confort.rowPadding}px 16px`, ...border, ...font, fontSize: confort.fontSize.body, lineHeight: String(confort.lineHeight), color: light("text") })}">${name}${metaLine}</td></tr>`;
+    const content = logo ? besideEntity(logo, `${name}${metaLine}`) : `${name}${metaLine}`;
+    return `<tr><td class="jb-line" style="${css({ padding: `${confort.rowPadding}px 16px`, ...border, ...font, fontSize: confort.fontSize.body, lineHeight: String(confort.lineHeight), color: light("text") })}">${content}</td></tr>`;
   });
   return `<table ${TABLE} width="100%" class="jb-list" style="${css({ margin: "0 0 16px", borderCollapse: "separate", backgroundColor: light("surface"), border: `1px solid ${light("border")}`, borderRadius: radius.card })}">${rows.join("")}</table>`;
 }

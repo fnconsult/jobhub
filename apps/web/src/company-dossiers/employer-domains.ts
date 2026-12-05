@@ -6,6 +6,7 @@
  *   await jobOffers.get(id, candidateId); // { ...jobOffer, employerDomain: "acme.fr" | null }
  *   await jobOffers.capture(input, "candidate", { employerUrl }); // a feed's company URL: its company's domain too
  *   await withListedEmployerDomains(applications, database).list(candidateId); // each Application's Job Offer, the same
+ *   await employerDomainsOf(database, [{ id, employer }], candidateId); // Map { id => "acme.fr" | null }, for an email
  *
  * Read, never stored with the Job Offer: the Official domain of the company its employer is matched to (the company the
  * reader's Application is linked to, their confirmed employer's; else the company of its employer's name, `name:<nameKey>`,
@@ -20,8 +21,9 @@ import { companyDomainSql, type OfficialDomains } from "./official-domains";
 
 /**
  * Each Job Offer's employer's domain, for `candidateId` (null: anyone), in one read: by Job Offer id, none for an unknown one.
+ * Also what an email naming a Job Offer's employer reads its Entity Logo from (the Appointment Reminder, #1276).
  */
-async function employerDomainsOf(database: Pick<Pool, "query">, offers: readonly { id: string; employer?: string }[], candidateId: string | null): Promise<Map<string, string | null>> {
+export async function employerDomainsOf(database: Pick<Pool, "query">, offers: readonly { id: string; employer?: string }[], candidateId: string | null): Promise<Map<string, string | null>> {
   if (offers.length === 0) return new Map();
   const { rows } = await database.query<{ id: string; linked_key: string | null; linked: string | null; named: string | null; fed: string | null }>(
     `SELECT o.id,

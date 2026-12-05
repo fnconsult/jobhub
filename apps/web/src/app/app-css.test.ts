@@ -34,7 +34,6 @@ const METADATA_SIZE_SELECTORS = [
   ".signalement-tip", // a hint
   ".signalement-meta",
   ".cv-card-meta", // a Master CV card's version line and the full editor's hint (#468)
-  ".cv-job-mark", // a job's employer initials, hidden from screen readers: a mark, not text (#468)
   ".ai-activity-summary",
   ".ai-activity-meta",
   ".activity-entry-sub, .activity-entry-time", // an Activité entry's result, cost and time, under its title (#808)

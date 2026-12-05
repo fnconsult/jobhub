@@ -7,6 +7,7 @@ import { useEffect, useReducer, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { isDirty, nextDraft, saveRequest, startDraft, type CvDocumentFields } from "@/profiles/master-cv-draft";
 import { buttonClass } from "@/design/button-class";
+import { EntityLogo } from "@/design/EntityLogo";
 import { routes } from "@/routes";
 import { HelpText } from "./HelpTerm";
 import { GrowingTextarea } from "./InlineEdit";
@@ -18,15 +19,6 @@ const skillsOf = (text: string) =>
     .split("\n")
     .map((skill) => skill.trim())
     .filter(Boolean);
-
-/** A job's mark: the first letters of its employer's first two words (« Groupe Sorelis » → « GS »). */
-const initialsOf = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0]!.toUpperCase())
-    .join("");
 
 /**
  * A Profile's Master CV as a document on the Profile page, in cards (#468): its summary with its version, its
@@ -116,9 +108,8 @@ export function MasterCvDocument(props: { profileId: string; version: number; sa
             const name = [job.title, job.employer].filter(Boolean).join(" · ");
             return (
               <div className="job cv-job" key={index}>
-                <span className="cv-job-mark" aria-hidden>
-                  {initialsOf(job.employer || job.title)}
-                </span>
+                {/* The employer's Monogram, never its logo: a Master CV's employers are the Candidate's data (ADR-0126). */}
+                <EntityLogo name={job.employer || job.title} size="lg" />
                 <div className="job-head">
                   <strong>{name}</strong>
                   <span>{[job.period, job.location].filter(Boolean).join(" · ")}</span>

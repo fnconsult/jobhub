@@ -122,6 +122,13 @@ test.describe("the Application page", () => {
     await offerSection(page).getByRole("button", { name: fr.conversationFirst.close, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/candidatures/${id}$`));
 
+    // The employer's Monogram heads the card, beside the job's title (ADR-0126): no domain yet, so no logo.
+    const mark = card.locator(".fiche-object-head .ds-entity-logo");
+    await expect(mark).toHaveText("GF");
+    await expect(mark).toHaveAttribute("aria-hidden", "true");
+    await expect(mark).toHaveAttribute("data-monogram", /^monogram[1-8]$/);
+    await expect(mark.locator("img")).toHaveCount(0);
+
     // Properties, on the Fiche's card: a label beside each value.
     const propList = card.locator("dl.props");
     const props = propList.getByRole("definition");

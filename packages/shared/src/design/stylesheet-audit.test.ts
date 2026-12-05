@@ -89,6 +89,7 @@ describe("auditComponentStylesheet (#462)", () => {
       @layer components {
         .ds-button { font-size: var(--font-size-meta); color: var(--color-on-accent); background: var(--color-accent); }
         .ds-toast { color: var(--color-on-inverse); background: var(--color-inverse); }
+        .ds-entity-logo[data-monogram] { color: var(--color-on-monogram); background: var(--color-monogram-3); }
         .ds-title { font-size: var(--font-size-h1); }
         .ds-label { font-size: inherit; color: inherit; }
       }

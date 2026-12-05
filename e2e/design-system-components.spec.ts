@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { fontFloorOf, renderedTexts } from "./support/accessibility";
+import { serveFixtureLogos } from "./support/entity-logos";
 
 // Issue #462 (ADR-0053): the Design System's components, every one on the components' test page, checked by axe in
 // both Densities, with their overlays open, and driven from the keyboard in a real browser.
@@ -59,6 +60,35 @@ test.describe("Design System components (#462)", () => {
       await expectNoAxeViolations(page, ".ds-toast-region");
     });
   }
+
+  test("EntityLogo shows a fixture's logo at its five sizes, each beside its name, and its Monogram when none is stored (ADR-0126)", async ({ page }) => {
+    await serveFixtureLogos(page);
+    await openTestPage(page, "confort");
+    const section = page.getByRole("region", { name: g.entityLogos });
+    const sizes = { xs: 16, sm: 20, md: 24, lg: 32, xl: 40 };
+    for (const [size, px] of Object.entries(sizes)) {
+      const row = section.getByRole("group", { name: g.entityLogoSize.replace("{{size}}", size) });
+      await row.scrollIntoViewIfNeeded();
+      const image = row.locator("img.ds-entity-logo__image");
+      await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
+      for (const tile of await row.locator(".ds-entity-logo").all()) {
+        const box = (await tile.boundingBox())!;
+        expect([Math.round(box.width), Math.round(box.height)], `the ${size} tile`).toEqual([px, px]);
+      }
+      // On its fixed light tile, the same in both themes.
+      expect(await image.evaluate((img) => getComputedStyle(img.parentElement!).backgroundColor)).toBe("rgb(255, 255, 255)");
+      await expect(row.locator(".ds-entity-logo[data-monogram]")).toHaveText(["GS", "L"]);
+    }
+
+    // No logo stored for the domain: Jobbbox answers 404, and the tile shows the Monogram.
+    await page.unrouteAll();
+    await page.route(/\/logos\/d\//, (route) => route.fulfill({ status: 404 }));
+    await openTestPage(page, "confort");
+    await section.scrollIntoViewIfNeeded();
+    await expect(section.locator("img")).toHaveCount(0);
+    await expect(section.locator(".ds-entity-logo[data-monogram]").first()).toHaveText("AE");
+    await expect(section.locator(".ds-entity-logo[data-monogram]")).toHaveCount(15);
+  });
 
   test("Tabs and the segmented control move with the arrow keys", async ({ page }) => {
     await openTestPage(page, "confort");

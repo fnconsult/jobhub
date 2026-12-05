@@ -1,0 +1,97 @@
+@layer base, components;
+
+/*
+ * An Entity Logo (ADR-0126): a square tile in rem, so it follows the Text Size. A logo sits on a fixed light tile in
+ * both themes, most logos being drawn for white; a Monogram fills the tile with its colour, its initials drawn in an SVG
+ * that scales with the tile.
+ */
+@layer components {
+  .ds-entity-logo {
+    --entity-logo-size: 1.5rem;
+
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    box-sizing: border-box;
+    width: var(--entity-logo-size);
+    height: var(--entity-logo-size);
+    overflow: hidden;
+    vertical-align: middle;
+    background: var(--color-logo-tile);
+    border: 1px solid var(--color-border);
+    border-radius: calc(var(--entity-logo-size) / 4);
+  }
+
+  .ds-entity-logo[data-size="xs"] {
+    --entity-logo-size: 1rem;
+  }
+
+  .ds-entity-logo[data-size="sm"] {
+    --entity-logo-size: 1.25rem;
+  }
+
+  .ds-entity-logo[data-size="md"] {
+    --entity-logo-size: 1.5rem;
+  }
+
+  .ds-entity-logo[data-size="lg"] {
+    --entity-logo-size: 2rem;
+  }
+
+  .ds-entity-logo[data-size="xl"] {
+    --entity-logo-size: 2.5rem;
+  }
+
+  .ds-entity-logo__image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .ds-entity-logo__monogram {
+    display: block;
+    width: 100%;
+    height: 100%;
+    font-family: var(--font-sans);
+    font-weight: 600;
+    fill: currentcolor;
+  }
+
+  .ds-entity-logo[data-monogram] {
+    color: var(--color-on-monogram);
+    border-color: transparent;
+  }
+
+  .ds-entity-logo[data-monogram="monogram1"] {
+    background: var(--color-monogram-1);
+  }
+
+  .ds-entity-logo[data-monogram="monogram2"] {
+    background: var(--color-monogram-2);
+  }
+
+  .ds-entity-logo[data-monogram="monogram3"] {
+    background: var(--color-monogram-3);
+  }
+
+  .ds-entity-logo[data-monogram="monogram4"] {
+    background: var(--color-monogram-4);
+  }
+
+  .ds-entity-logo[data-monogram="monogram5"] {
+    background: var(--color-monogram-5);
+  }
+
+  .ds-entity-logo[data-monogram="monogram6"] {
+    background: var(--color-monogram-6);
+  }
+
+  .ds-entity-logo[data-monogram="monogram7"] {
+    background: var(--color-monogram-7);
+  }
+
+  .ds-entity-logo[data-monogram="monogram8"] {
+    background: var(--color-monogram-8);
+  }
+}

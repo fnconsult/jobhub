@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { signInWithMagicLink } from "./support/candidate";
 import { newAddress } from "./support/mailbox";
+import { entityLogosSettled, serveFixtureLogos } from "./support/entity-logos";
 import { comparesScreenshots, SCREENSHOT_WIDTHS } from "./support/screenshots";
 
 // Issue #463 (ADR-0053): the Design System page, under Plateforme. Every Back Office Role reads it, no Candidate does;
@@ -135,6 +136,8 @@ test.describe("Design System page's screenshots (#463)", () => {
   test.beforeAll(async ({ browser }) => {
     session = await browser.newContext({ baseURL: origin, locale: "en-US" });
     await signInWithMagicLink(await session.newPage(), SCREENS_SUPER_ADMIN);
+    // The gallery's Entity Logo with a logo: a fixture's, from the tests (ADR-0126).
+    await serveFixtureLogos(session);
   });
   test.afterAll(async () => {
     await session.close();
@@ -158,6 +161,7 @@ test.describe("Design System page's screenshots (#463)", () => {
             // The window as tall as the page, so the whole content is drawn at once, with nothing to scroll into view.
             await page.setViewportSize({ width, height: await page.evaluate(() => document.documentElement.scrollHeight) });
             await settled(page);
+            await entityLogosSettled(page);
             await expect(preview(page)).toHaveScreenshot(`design-system-${theme}-${density}-${name}.png`);
           }
         }

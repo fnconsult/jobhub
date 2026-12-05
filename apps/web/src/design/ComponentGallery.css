@@ -28,6 +28,17 @@
     align-items: center;
   }
 
+  /* An Entity Logo beside its name, the size it is shown at before them (ADR-0126). */
+  .ds-gallery__size {
+    min-width: 2ch;
+  }
+
+  .ds-gallery__entity {
+    display: inline-flex;
+    gap: var(--space-2);
+    align-items: center;
+  }
+
   .ds-gallery__grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));

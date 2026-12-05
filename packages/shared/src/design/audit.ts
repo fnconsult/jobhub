@@ -1,4 +1,4 @@
-import type { Density, DesignTokens, Theme } from "./tokens";
+import { MONOGRAM_COLOURS, type Density, type DesignTokens, type Theme } from "./tokens";
 
 /** The smallest body and metadata text of each Density, in px at the « standard » text size, the default (ADR-0009 and its amendments). */
 export const DENSITY_FLOORS: Record<Density, { body: number; meta: number }> = {
@@ -62,7 +62,7 @@ export function contrastRatio(foreground: string, background: string): number {
 /**
  * Checks design tokens against ADR-0009 and ADR-0053, in the light and the dark theme: AA contrast for every text
  * colour on every surface, onAccent on the accent at rest and on hover and on danger, onInverse on the inverse surface (a
- * Toast), 3:1 for the graphics; and in each Density,
+ * Toast), onMonogram on each Monogram colour (ADR-0126), 3:1 for the graphics; and in each Density,
  * no type size below its body floor nor metadata below its metadata floor (Confort 16 / 13px, Compact 14 / 12.5px),
  * and no text-size setting that takes Confort body text under 16px, but « small », the Candidate's own choice, never
  * under 12px; and no Compact text under 12px at any Text Size. Returns an empty list when the tokens comply.
@@ -86,6 +86,8 @@ export function auditDesignTokens(tokens: DesignTokens): AccessibilityViolation[
     // A solid danger button's label, and a Toast's text on the inverse surface (#462).
     requireContrast("onAccent", "danger", AA_TEXT_CONTRAST);
     requireContrast("onInverse", "inverse", AA_TEXT_CONTRAST);
+    // A Monogram's initials on each of its colours (ADR-0126).
+    for (const monogram of MONOGRAM_COLOURS) requireContrast("onMonogram", monogram, AA_TEXT_CONTRAST);
     for (const graphic of GRAPHICS[theme]) requireContrast(graphic, "background", AA_NON_TEXT_CONTRAST);
   }
 

@@ -10,6 +10,7 @@ import { ObjectConversation } from "@/components/ObjectConversation";
 import { JobOfferSummary } from "@/components/JobOfferSummary";
 import { ExpiredJobOfferNotice, JobOfferTiles, JobOfferView, jobOfferSite } from "@/components/JobOfferView";
 import { matchScoreFigure, matchScoreInWords } from "@/components/job-search-words";
+import { EntityLogo } from "@/design/EntityLogo";
 import { Note } from "@/design/Note";
 import { Pill } from "@/design/Pill";
 import { FOLLOW_UP_CARD } from "@/follow-ups";
@@ -115,11 +116,9 @@ function ApplicationCard({ data }: { data: ApplicationPageData }) {
   const facts = [jobOffer.employer, jobOffer.location].filter(Boolean).join(" · ");
   return (
     <div className="application-card">
-      {/* As in the prototype (#586): the employer's initial, the job and where, the Match Score at the right. */}
+      {/* As in the prototype (#586): the employer's Entity Logo (its Monogram until it has a domain, ADR-0126), the job and where. */}
       <div className="fiche-object-head">
-        <span className="fiche-object-mark" aria-hidden="true">
-          {(jobOffer.employer ?? jobOffer.title).trim().charAt(0).toUpperCase()}
-        </span>
+        <EntityLogo name={jobOffer.employer?.trim() || jobOffer.title} size="lg" />
         <div className="fiche-object-name">
           <p className="fiche-object-title">{jobOffer.title}</p>
           {facts ? <p className="application-card__facts">{facts}</p> : null}

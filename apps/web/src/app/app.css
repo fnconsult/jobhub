@@ -1587,18 +1587,6 @@ button.coach-panel-badge:hover {
   border-bottom: 1px solid var(--color-border);
 }
 
-.fiche-object-mark {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  font-weight: 600;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
 .fiche-object-name {
   min-width: 0;
 }
@@ -5372,19 +5360,6 @@ textarea.title-edit {
 
 .cv-job > .inline-edit {
   grid-column: 1 / -1;
-}
-
-.cv-job-mark {
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  font-size: var(--font-size-meta);
-  font-weight: 600;
-  color: var(--color-text-meta);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
 }
 
 /* The Master CV's edits wait in a bar stuck to the bottom of the page: what is not saved, then its buttons. */

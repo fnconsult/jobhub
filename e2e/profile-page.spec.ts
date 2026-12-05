@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { entityInitials } from "@jobhub/shared";
 import { expect, test, type Page } from "@playwright/test";
 import { fontFloorOf, fromCatalogue, renderedTexts } from "./support/accessibility";
 import { signInWithMagicLink } from "./support/candidate";
@@ -456,6 +457,8 @@ async function expectOnTheFloor(page: Page) {
           // The Master CV's skills, as tags over their field (#468).
           ...masterCv.skills,
           ...masterCv.experience.flatMap((job) => [`${job.title} · ${job.employer}`, `${job.period} · ${job.location}`]),
+          // Each job's employer Monogram, its initials (ADR-0126).
+          ...masterCv.experience.map((job) => entityInitials(job.employer || job.title)),
           "Directrice administrative et financière",
           fr.profileSwitcher.current.replace("{{name}}", "Directrice administrative et financière"),
           // The places, as chips, and the places suggested.

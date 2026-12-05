@@ -3,7 +3,7 @@ kind: glossary
 audience: candidate
 topic: utiliser
 title: AI activity
-synonyms: [ai activity, activity, right now, running elsewhere, nothing is running, history, today, follows, led to, see in the conversation, in activity, panel, activity icon, no ai, last call only, counted in your consumption, models, model, tokens, sources, tools, what the ai did, stop, running, provenance]
+synonyms: [logo, logos, ai activity, activity, right now, running elsewhere, nothing is running, history, today, follows, led to, see in the conversation, in activity, panel, activity icon, no ai, last call only, counted in your consumption, models, model, tokens, sources, tools, what the ai did, stop, running, provenance]
 ---
 AI activity shows what AI, the coach and you did on the open page. Its icon, the first of the icons at the top right of the page, opens the page panel on « Activity » and closes it again; Escape, on the icon, closes it too. From top to bottom: the conversation's context, « Right now », the history, then, on an object's page (a profile, a job search, an application…), its three latest results, with « See all ».
 
@@ -31,5 +31,7 @@ The cost is never given in euros:
 - what Jobbbox's rules, or you, do without AI says « No AI ».
 
 In a row's detail, « Sources: » names each site it read once; a click on a site shows the pages read, which open in a new tab. AI activity never shows an internal setting. « Learn more » leads to the « AI in Jobbbox » section of the privacy policy.
+
+Each outside service the activity names, an AI provider, a web search or a source of offers such as France Travail, shows with its logo, beside its name; a model, with its provider's logo. Jobbbox keeps these logos and sends them to you itself: your browser never contacts the service's site. A service with no known logo, such as the State's, shows its initials on a coloured tile.
 
 On a phone, the top bar keeps icons only. On the home page and the menus, « Activity » is the icon shown; on an object's page, « Fiche » is, and « Activity » is under « … », at the top right, with the panel's other views. While an AI action runs, « Activity » takes the shown icon's place, with its stop icon, then goes back under « … » once it ends.

@@ -1,4 +1,4 @@
-import { matchScoreFigure, matchScoreInWords, matchScoreReasons, matchScoreReliabilityHint, matchScoreWhyInWords, type CriterionStatus } from "@jobhub/shared";
+import { jobOfferVendor, matchScoreFigure, matchScoreInWords, matchScoreReasons, matchScoreReliabilityHint, matchScoreWhyInWords, type CriterionStatus } from "@jobhub/shared";
 import { matchScoreOfDetail, type FoundJobOffer, type OfferBoxEntryState } from "@jobhub/shared/reads";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -12,6 +12,7 @@ import { useWorkPane } from "../shell/Shell";
 import { radius, space, useTheme } from "../theme/theme";
 import { AppText, CappedTextScale, ROW_MAX_SCALE } from "../ui/AppText";
 import { Control } from "../ui/Control";
+import { EntityName } from "../ui/EntityLogo";
 import { ObjectRow } from "../ui/ObjectRow";
 
 type Named = { id: string; name: string };
@@ -50,12 +51,30 @@ export function FoundJobOffers({ jobOffers, profile, share }: { jobOffers: reado
                 .filter(Boolean)
                   .join(" · ")}
               </AppText>
+              <JobOfferVendor url={jobOffer.url} />
             </View>
             </CappedTextScale>
           </View>
         );
       })}
     </View>
+  );
+}
+
+/**
+ * « Source : France Travail »: the vendor a Job Offer came from (a job board's API, an ATS), with its Entity Logo, as the
+ * web's Offer box line and Job Offer page say it (ADR-0126 point 5, #1271); nothing for any other site.
+ */
+function JobOfferVendor({ url }: { url: string | null }) {
+  const { t } = useTranslation();
+  const vendor = jobOfferVendor(url);
+  if (!vendor) return null;
+  return (
+    <EntityName entity={vendor}>
+      <AppText variant="meta" tone="secondary">
+        {t("jobSearch.source", { site: vendor.name })}
+      </AppText>
+    </EntityName>
   );
 }
 
@@ -78,6 +97,7 @@ export function FoundJobOfferPane({ found, profile }: { found: FoundJobOffer; pr
   return (
     <View style={{ gap: space[4] }}>
       {facts ? <AppText tone="secondary">{facts}</AppText> : null}
+      <JobOfferVendor url={jobOffer.url} />
       {jobOffer.expiredAt ? (
         <AppText tone="warn">{t("jobOffer.expired", { date: new Intl.DateTimeFormat(i18n.language, { dateStyle: "long", timeZone: "Europe/Paris" }).format(new Date(jobOffer.expiredAt)) })}</AppText>
       ) : null}

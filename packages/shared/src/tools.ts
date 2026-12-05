@@ -105,10 +105,14 @@ export interface Tool {
   /** What the residency depends on, when it does. */
   residencyNote?: Translated;
   /**
-   * Its logo, one of the web app's own assets, shown by AI Activity: set only once its owner allowed it in writing
-   * (#318). None by default: AI Activity then names the Tool in text. Never a third-party favicon.
+   * Its vendor's Official domain (ADR-0126 point 4, #1271): its logo is fetched from there by the worker, kept in the logo
+   * store and served by Jobbbox (`/logos/d/<domain>.png`), never loaded from a third party. The Candidate's surfaces and
+   * the Back Office show it beside the Tool's name, everywhere but on the sign-in buttons (ADR-0126 point 5, which amends
+   * #318's « no logo without written permission »). `null`, with a comment saying why, for a Tool with no vendor of its
+   * own: the State's services (never the Marianne or the State's block, #318 §7), Jobbbox's own code, a Tool of many
+   * sites. It then shows its Monogram, or its glyph.
    */
-  logo?: `/logos/${string}`;
+  officialDomain: string | null;
   /**
    * What the Recipient list says of it (ADR-0064, #338), set for every Tool that receives personal data but one that
    * runs on Jobbbox's own servers (`hostedBy`).
@@ -149,7 +153,7 @@ export type TransferSafeguard = (typeof TRANSFER_SAFEGUARDS)[number];
 
 /**
  * A recipient's public facts (ADR-0064), from `docs/research/issue-522.md` (#522): its public name (the provider and the
- * model family, never a model version; a text name, no logo), what it is for in plain words, what it is sent, the
+ * model family, never a model version; its logo beside it is its Official domain's, ADR-0126), what it is for in plain words, what it is sent, the
  * entity Jobbbox contracts with, where it processes the data and what a transfer outside the EU rests on.
  */
 export interface RecipientFacts {
@@ -229,6 +233,8 @@ export const TRANSFER_SAFEGUARD_TEXT: Record<TransferSafeguard, Translated> = {
 /** Where Jobbbox itself runs: a recipient of everything it stores, listed whatever the Tools switched on. */
 export interface Host {
   id: string;
+  /** Its Official domain (ADR-0126): the Recipient list shows its logo. */
+  officialDomain: string;
   residency: ToolResidency;
   recipient: RecipientFacts;
 }
@@ -237,6 +243,7 @@ export interface Host {
 export const HOSTS = [
   {
     id: "hostinger",
+    officialDomain: "hostinger.com",
     residency: "eu",
     recipient: {
       name: "Hostinger",
@@ -254,6 +261,7 @@ export const HOSTS = [
     // The Help Centre's Explainer Videos (ADR-0066, #568): a bucket in fr-par served at media.jobbbox.ai, which sees the
     // address of whoever displays a video's poster or plays it. An EU host: a minor change under ADR-0064.
     id: "scaleway",
+    officialDomain: "scaleway.com",
     residency: "eu",
     recipient: {
       name: "Scaleway",
@@ -330,6 +338,8 @@ const localRoute = <Id extends string, Group extends LocalRouteGroup>(id: Id, gr
   ({
     id,
     name,
+    // Jobbbox's own code (ADR-0077): no vendor; a Coach Action keeps its glyph, the toolbox.
+    officialDomain: null,
     purpose: {
       fr: `Coach Actions ${what.fr} : le coach IA lit ou propose, par le code de Jobbbox (sans appel d'IA), pour le candidat de la session seulement ; chaque proposition attend que le candidat l'applique.`,
       en: `Coach Actions ${what.en}: the AI Coach reads or proposes, through Jobbbox's own code (no AI call), for the session's Candidate only; each proposal waits for the Candidate to apply it.`,
@@ -387,6 +397,7 @@ export const TOOLS = [
   {
     id: "anthropic",
     name: "Claude (Anthropic API)",
+    officialDomain: "anthropic.com",
     purpose: {
       fr: "Modèle d'IA par l'API directe d'Anthropic : tâches sans données personnelles d'abord, chaque appel expurgé.",
       en: "AI model through Anthropic's direct API: tasks without personal data first, every call redacted.",
@@ -418,6 +429,7 @@ export const TOOLS = [
   {
     id: "anthropic-bedrock",
     name: "Claude (AWS Bedrock)",
+    officialDomain: "aws.amazon.com",
     purpose: {
       fr: "Modèle d'IA Claude hébergé par AWS Bedrock, préféré pour les tâches avec données personnelles.",
       en: "Claude AI model hosted on AWS Bedrock, preferred for tasks with personal data.",
@@ -447,6 +459,7 @@ export const TOOLS = [
   {
     id: "anthropic-vertex",
     name: "Claude (Google Vertex AI)",
+    officialDomain: "cloud.google.com",
     purpose: {
       fr: "Modèle d'IA Claude hébergé par Google Vertex AI, quand ANTHROPIC_ENDPOINT=vertex.",
       en: "Claude AI model hosted on Google Vertex AI, when ANTHROPIC_ENDPOINT=vertex.",
@@ -476,6 +489,7 @@ export const TOOLS = [
   {
     id: "mistral",
     name: "Mistral AI",
+    officialDomain: "mistral.ai",
     purpose: {
       fr: "Modèle d'IA hébergé dans l'UE : route d'identité des candidats ayant donné leur consentement IA UE, et toute tâche qui lui est confiée.",
       en: "AI model hosted in the EU: the identity route of Candidates with EU AI consent, and any task routed to it.",
@@ -508,6 +522,7 @@ export const TOOLS = [
   {
     id: "openai",
     name: "OpenAI",
+    officialDomain: "openai.com",
     purpose: {
       fr: "Modèle d'IA, pour les tâches qui lui sont confiées et les agents de playbook.",
       en: "AI model, for the tasks routed to it and Playbook Agents.",
@@ -540,6 +555,7 @@ export const TOOLS = [
   {
     id: "perplexity",
     name: "Perplexity",
+    officialDomain: "perplexity.ai",
     purpose: WEB_SEARCH_PURPOSE,
     category: "web_search",
     module: "packages/ai/src/providers/perplexity.ts",
@@ -566,6 +582,7 @@ export const TOOLS = [
   {
     id: "brave",
     name: "Brave Search",
+    officialDomain: "brave.com",
     purpose: WEB_SEARCH_PURPOSE,
     category: "web_search",
     module: "packages/ai/src/providers/brave.ts",
@@ -588,6 +605,7 @@ export const TOOLS = [
   {
     id: "tavily",
     name: "Tavily",
+    officialDomain: "tavily.com",
     purpose: WEB_SEARCH_PURPOSE,
     category: "web_search",
     module: "packages/ai/src/providers/tavily.ts",
@@ -619,6 +637,7 @@ export const TOOLS = [
   {
     id: "france-travail",
     name: "France Travail",
+    officialDomain: "francetravail.fr",
     purpose: {
       fr: "API de France Travail pour la recherche d'offres : ses offres d'emploi, les entreprises cibles de La Bonne Boite et les codes ROME de ROMEO. Ne reçoit que le métier et le lieu des critères de recherche.",
       en: "France Travail's APIs for Job discovery: its job offers, La Bonne Boite's Target Companies and ROMEO's ROME codes. Receives only the Search Criteria's job and place.",
@@ -641,12 +660,11 @@ export const TOOLS = [
       safeguards: ["none_needed"],
     },
     residencyNote: { fr: "Service public français ; ne reçoit que le métier et le lieu des critères de recherche.", en: "French public service; receives only the Search Criteria's job and place." },
-    // La Bonne Boite's terms ask for it where its companies are shown (#409); the owner's OK and its source are on #424.
-    logo: "/logos/france-travail.svg",
   },
   {
     id: "fantastic-jobs",
     name: "Fantastic.jobs",
+    officialDomain: "fantastic.jobs",
     purpose: {
       fr: "API des offres publiées sur les ATS des employeurs (active-ats) : la recherche d'offres. Ne reçoit que les critères de recherche.",
       en: "API of the postings on employers' ATS (active-ats): Job discovery. Receives only Search Criteria.",
@@ -678,6 +696,7 @@ export const TOOLS = [
   {
     id: "greenhouse",
     name: "Greenhouse",
+    officialDomain: "greenhouse.com",
     purpose: ATS_PURPOSE("Greenhouse"),
     category: "job_discovery",
     module: ATS_MODULE,
@@ -690,6 +709,7 @@ export const TOOLS = [
   {
     id: "lever",
     name: "Lever",
+    officialDomain: "lever.co",
     purpose: ATS_PURPOSE("Lever"),
     category: "job_discovery",
     module: ATS_MODULE,
@@ -702,6 +722,7 @@ export const TOOLS = [
   {
     id: "ashby",
     name: "Ashby",
+    officialDomain: "ashbyhq.com",
     purpose: ATS_PURPOSE("Ashby"),
     category: "job_discovery",
     module: ATS_MODULE,
@@ -714,6 +735,7 @@ export const TOOLS = [
   {
     id: "apec",
     name: "APEC",
+    officialDomain: "apec.fr",
     purpose: {
       fr: "Pages d'offres de l'APEC, lues quand la recherche d'offres en trouve une.",
       en: "APEC's offer pages, read when Job discovery finds one.",
@@ -730,6 +752,8 @@ export const TOOLS = [
   {
     id: "job-site",
     name: "Sites d'emploi",
+    // Many sites, each named by its own domain with its own logo (#1269): no one vendor's.
+    officialDomain: null,
     purpose: {
       fr: "Pages des autres sites d'emploi et d'entreprise : lues par la recherche d'offres et par la vérification des offres suivies. Seul le domaine du site est enregistré, jamais l'adresse de la page.",
       en: "Pages of other job and company sites: read by Job discovery and by the source re-check. Only the site's domain is recorded, never the page's address.",
@@ -747,6 +771,8 @@ export const TOOLS = [
   {
     id: "recherche-entreprises",
     name: "recherche-entreprises.api.gouv.fr",
+    // The State's: never the Marianne or the State's block (#318 §7). Its Monogram.
+    officialDomain: null,
     purpose: {
       fr: "Registre public des entreprises françaises : identité légale d'un employeur pour son dossier entreprise, et entreprises d'un secteur dans un département pour « Rechercher des entreprises ».",
       en: "Public register of French companies: an employer's legal identity for its Company Dossier, and the companies of a sector in a département for « Search for companies ».",
@@ -766,6 +792,7 @@ export const TOOLS = [
   {
     id: "lusha",
     name: "Lusha",
+    officialDomain: "lusha.com",
     purpose: ENRICHMENT_PURPOSE,
     category: "contact_enrichment",
     module: `${ENRICHMENT_MODULE}/lusha.ts`,
@@ -788,6 +815,7 @@ export const TOOLS = [
   {
     id: "kaspr",
     name: "Kaspr",
+    officialDomain: "kaspr.io",
     purpose: ENRICHMENT_PURPOSE,
     category: "contact_enrichment",
     module: `${ENRICHMENT_MODULE}/kaspr.ts`,
@@ -813,6 +841,7 @@ export const TOOLS = [
   {
     id: "apollo",
     name: "Apollo",
+    officialDomain: "apollo.io",
     purpose: ENRICHMENT_PURPOSE,
     category: "contact_enrichment",
     module: `${ENRICHMENT_MODULE}/apollo.ts`,
@@ -833,12 +862,14 @@ export const TOOLS = [
     },
   },
   {
-    id:"cal-com",name:"Cal.com",purpose:{fr:"Disponibilités et réservation des séances payées dans l’équipe Jobbbox.",en:"Availability and booking of paid sessions within the Jobbbox team."},category:"scheduling",module:"apps/web/src/coaching-booking",runsIn:"web",keys:["CAL_COM_API_KEY","CAL_COM_WEBHOOK_SECRET"],settings:[{name:"CAL_COM_TEAM_ID",required:true},{name:"CAL_COM_REMINDERS_DISABLED",enabledWhen:["true"]}],usage:{table:"external_api_usage",provider:"cal_com"},residency:"outside_eu",receivesPersonalData:true,
+    id:"cal-com",name:"Cal.com",
+    officialDomain: "cal.com",purpose:{fr:"Disponibilités et réservation des séances payées dans l’équipe Jobbbox.",en:"Availability and booking of paid sessions within the Jobbbox team."},category:"scheduling",module:"apps/web/src/coaching-booking",runsIn:"web",keys:["CAL_COM_API_KEY","CAL_COM_WEBHOOK_SECRET"],settings:[{name:"CAL_COM_TEAM_ID",required:true},{name:"CAL_COM_REMINDERS_DISABLED",enabledWhen:["true"]}],usage:{table:"external_api_usage",provider:"cal_com"},residency:"outside_eu",receivesPersonalData:true,
     recipient:{name:"Cal.com",purpose:{fr:"Réserve votre séance payée et synchronise l’agenda du coach connecté chez Cal.com.",en:"Books your paid session and synchronizes the coach’s calendar connected at Cal.com."},data:["coaching_booking"],entity:"Cal.com, Inc.",place:{fr:"Hors UE : États-Unis.",en:"Outside the EU: United States."},safeguards:["scc"]},
   },
   {
     id: "stripe",
     name: "Stripe",
+    officialDomain: "stripe.com",
     purpose: {
       fr: "Paiements et abonnements : paiement, portail client, prix, codes promo et webhooks.",
       en: "Payments and subscriptions: checkout, customer portal, prices, coupons and webhooks.",
@@ -870,6 +901,7 @@ export const TOOLS = [
   {
     id: "brevo-api",
     name: "Brevo (API)",
+    officialDomain: "brevo.com",
     purpose: {
       fr: "Envoi des e-mails transactionnels par l'API de Brevo : liens de connexion, relances, Job Digests, alertes.",
       en: "Transactional emails through Brevo's API: sign-in links, Follow-ups, Job Digests, alerts.",
@@ -887,6 +919,7 @@ export const TOOLS = [
   {
     id: "brevo-smtp",
     name: "Brevo (SMTP)",
+    officialDomain: "brevo.com",
     purpose: {
       fr: "Envoi des e-mails transactionnels par le relais SMTP de Brevo, sans clé d'API.",
       en: "Transactional emails through Brevo's SMTP relay, without an API key.",
@@ -908,6 +941,8 @@ export const TOOLS = [
     // tab of Paramètres (#448).
     id: "email-intake",
     name: "MTA Jobbbox (Haraka)",
+    // Jobbbox's own inbound address: no vendor.
+    officialDomain: null,
     purpose: {
       fr: "Réception par email : reçoit les mails d'offres que les candidats transfèrent à leur adresse de transfert ; seul leur texte est lu.",
       en: "Email intake: receives the offer emails Candidates forward to their Forwarding address; only their text is read.",
@@ -925,6 +960,7 @@ export const TOOLS = [
   {
     id: "google",
     name: "Google",
+    officialDomain: "google.com",
     purpose: SIGN_IN_PURPOSE("Google"),
     category: "sign_in",
     module: SIGN_IN_MODULE,
@@ -939,6 +975,7 @@ export const TOOLS = [
   {
     id: "apple",
     name: "Apple",
+    officialDomain: "apple.com",
     purpose: SIGN_IN_PURPOSE("Apple"),
     category: "sign_in",
     module: SIGN_IN_MODULE,
@@ -953,6 +990,7 @@ export const TOOLS = [
   {
     id: "microsoft",
     name: "Microsoft",
+    officialDomain: "microsoft.com",
     purpose: SIGN_IN_PURPOSE("Microsoft"),
     category: "sign_in",
     module: SIGN_IN_MODULE,
@@ -967,6 +1005,8 @@ export const TOOLS = [
   {
     id: "oidc",
     name: "OpenID Connect",
+    // Any OpenID Connect provider an Administrator sets up: no one vendor's.
+    officialDomain: null,
     purpose: {
       fr: "Connexion par un fournisseur OpenID Connect configuré dans Connexion (Okta, Entra ID…).",
       en: "Sign-in through an OpenID Connect provider configured in Connexion (Okta, Entra ID…).",
@@ -997,6 +1037,8 @@ export const TOOLS = [
     // second steps tried, each with its outcome, so the failures are counted in Outils; never the code nor who tried.
     id: "two-step-verification",
     name: "Vérification en deux étapes",
+    // Jobbbox's own code: no vendor.
+    officialDomain: null,
     purpose: {
       fr: "Vérification en deux étapes : vérifie, dans Jobbbox, le code d'une application d'authentification ou un code de secours. Chaque essai est compté, jamais le code.",
       en: "Two-step verification: checks, within Jobbbox, an authenticator app's code or a backup code. Each attempt is counted, never the code.",
@@ -1012,6 +1054,8 @@ export const TOOLS = [
   {
     id: "geo-api-gouv",
     name: "geo.api.gouv.fr",
+    // The State's: never the Marianne or the State's block (#318 §7). Its Monogram.
+    officialDomain: null,
     purpose: {
       fr: "Découpage administratif de l'État (communes, départements, régions) : suggère les lieux des critères de recherche pendant la saisie, et donne la commune autour de laquelle La Bonne Boite cherche les entreprises cibles, et son département pour le registre des entreprises.",
       en: "The French state's administrative divisions (communes, départements, régions): suggests the places of the Search Criteria while typing, and gives the commune La Bonne Boite looks for Target Companies around, and its département for the company register.",
@@ -1028,6 +1072,8 @@ export const TOOLS = [
   {
     id: "insee-naf",
     name: "INSEE (rdf.insee.fr)",
+    // The State's: never the Marianne or the State's block (#318 §7). Its Monogram.
+    officialDomain: null,
     purpose: {
       fr: "Nomenclature NAF rév. 2 de l'INSEE : les libellés des secteurs et sous-secteurs des critères de recherche, mis en cache et rafraîchis chaque mois.",
       en: "INSEE's NAF rév. 2 nomenclature: the labels of the Search Criteria's Sectors and Subsectors, cached and refreshed monthly.",
@@ -1045,6 +1091,7 @@ export const TOOLS = [
     // Push notifications (#698, ADR-0076): sent by the worker directly to Apple's service, never through Expo's.
     id: "apns",
     name: "Apple Push Notification service (APNs)",
+    officialDomain: "developer.apple.com",
     purpose: {
       fr: "Envoi des notifications de l'app Jobbbox sur iPhone et iPad : le jeton de l'appareil et un texte qui ne nomme jamais une entreprise, un poste ni une personne.",
       en: "The Jobbbox app's notifications on iPhone and iPad: the device's token and a text that never names a company, a job or a person.",
@@ -1069,6 +1116,7 @@ export const TOOLS = [
   {
     id: "fcm",
     name: "Firebase Cloud Messaging (FCM)",
+    officialDomain: "firebase.google.com",
     purpose: {
       fr: "Envoi des notifications de l'app Jobbbox sur Android : le jeton de l'appareil et un texte qui ne nomme jamais une entreprise, un poste ni une personne.",
       en: "The Jobbbox app's notifications on Android: the device's token and a text that never names a company, a job or a person.",
@@ -1093,6 +1141,8 @@ export const TOOLS = [
   {
     id: "rome-open-data",
     name: "ROME open data (France Travail)",
+    // The State's: never the Marianne or the State's block (#318 §7). Its Monogram.
+    officialDomain: null,
     purpose: {
       fr: "Données ouvertes du ROME 4.0 de France Travail : les libellés des domaines professionnels des critères de recherche, mis en cache et rafraîchis chaque mois.",
       en: "France Travail's ROME 4.0 open data: the labels of the Search Criteria's professional Domains, cached and refreshed monthly.",
@@ -1110,6 +1160,8 @@ export const TOOLS = [
     // ADR-0126: each external entity's logo, fetched by the worker from its own site, kept in the logo store, served by Jobbbox.
     id: "entity-logos",
     name: "Logos des sites",
+    // Jobbbox's own worker: no vendor.
+    officialDomain: null,
     purpose: {
       fr: "Icône du site d'une entreprise, d'un site d'emploi ou d'un fournisseur, lue sur ce site par le worker et gardée par Jobbbox, qui l'affiche à côté de son nom. Seul le domaine du site est enregistré, jamais l'adresse de l'icône.",
       en: "The icon of a company's, a job site's or a vendor's site, read on that site by the worker and kept by Jobbbox, which shows it beside its name. Only the site's domain is recorded, never the icon's address.",
@@ -1129,6 +1181,7 @@ export const TOOLS = [
   {
     id: "github",
     name: "GitHub",
+    officialDomain: "github.com",
     purpose: {
       fr: "API de GitHub, lue avec un jeton en lecture seule : la page Livraison et son e-mail quotidien (tickets, pull requests et déploiements de Jobbbox), et « Prêt à clore » des signalements. Un second jeton, qui ne peut qu'écrire des issues, publie l'issue ou le commentaire que propose le tri des signalements, après l'anonymisation et un garde-fou : jamais un texte de candidat.",
       en: "GitHub's API, read with a read-only token: the Livraison page and its daily email (Jobbbox's tickets, pull requests and deployments), and Signalements' « Prêt à clore ». A second token, which may only write issues, publishes the issue or comment Signalement triage proposes, after redaction and a guardrail: never a Candidate's text.",
@@ -1187,6 +1240,8 @@ export function isRecipientOutsideEu(tool: Tool): boolean {
 export interface ListedRecipient {
   id: string;
   kind: "host" | "tool";
+  /** Its Official domain, whose Entity Logo the list shows beside its name (ADR-0126 amends ADR-0064); none, its Monogram. */
+  domain: string | null;
   /** `unknown` counts as outside the EU (ADR-0007, ADR-0064). */
   residency: ToolResidency;
   facts: RecipientFacts;
@@ -1198,10 +1253,10 @@ export interface ListedRecipient {
  * Host's.
  */
 export function recipientList(switchedOn: (tool: Tool) => boolean): ListedRecipient[] {
-  const hosts = (HOSTS as readonly Host[]).map((host): ListedRecipient => ({ id: host.id, kind: "host", residency: host.residency, facts: host.recipient }));
+  const hosts = (HOSTS as readonly Host[]).map((host): ListedRecipient => ({ id: host.id, kind: "host", domain: host.officialDomain, residency: host.residency, facts: host.recipient }));
   const tools = (TOOLS as readonly Tool[])
     .filter((tool) => tool.receivesPersonalData && tool.recipient && switchedOn(tool))
-    .map((tool): ListedRecipient => ({ id: tool.id, kind: "tool", residency: tool.residency, facts: tool.recipient! }));
+    .map((tool): ListedRecipient => ({ id: tool.id, kind: "tool", domain: tool.officialDomain, residency: tool.residency, facts: tool.recipient! }));
   // Two Tools of one recipient (Brevo's API and its SMTP relay) are listed once, as the first.
   const named = new Set<string>();
   return [...hosts, ...tools].filter((recipient) => !named.has(recipient.facts.name) && named.add(recipient.facts.name));
@@ -1235,6 +1290,61 @@ export function toolOfUsage(call: RecordedCall): Tool | undefined {
     if (!usage || usage.table !== "ai_usage" || usage.provider !== call.provider) return false;
     return usage.endpoint === undefined || call.endpoint.startsWith(usage.endpoint);
   });
+}
+
+/** An entity as its Entity Logo is shown beside its name (ADR-0126): its name, and its Official domain, none for its Monogram. */
+export interface LogoEntity {
+  name: string;
+  domain: string | null;
+}
+
+/**
+ * The entity a Tool shows the Entity Logo of, beside its name (ADR-0126 point 5): its name and its Official domain, its
+ * Monogram where it has none. None for Jobbbox's own Coach Actions (`local_routes`), which keep their glyph, and for an
+ * unknown Tool.
+ */
+export function entityOfTool(tool: Tool | undefined): LogoEntity | null {
+  if (!tool || tool.category === "local_routes") return null;
+  return { name: tool.name, domain: tool.officialDomain };
+}
+
+/**
+ * The entity of the Tool `id` names, where a label names it (ADR-0126 point 5): « via Cal.com », « Reversement Stripe »,
+ * an Enriched Contact's provider. None for an unknown Tool or Jobbbox's own code.
+ *
+ *   toolEntity("stripe")   { name: "Stripe", domain: "stripe.com" }
+ */
+export const toolEntity = (id: string): LogoEntity | null => entityOfTool(toolById(id));
+
+/**
+ * The vendor of a Job Offer, by the address it was captured from (`source.url`): the Tool whose Official domain it is
+ * on (France Travail, APEC, an ATS), wherever its source is shown, web and app (#1271). None for any other site.
+ *
+ *   jobOfferVendor("https://candidat.francetravail.fr/offres/1")   { name: "France Travail", domain: "francetravail.fr" }
+ */
+export const jobOfferVendor = (url: string | null | undefined): LogoEntity | null => (url ? entityOfTool(toolOfSite(url)) : null);
+
+/**
+ * The Tool whose Official domain `url`'s host is, or is under (`candidat.francetravail.fr` is France Travail's): the
+ * source of a Job Offer it gave. None for any other site, or what is not an address.
+ */
+export function toolOfSite(url: string): Tool | undefined {
+  let host: string;
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return undefined;
+  }
+  return (TOOLS as readonly Tool[]).find((tool) => tool.officialDomain && (host === tool.officialDomain || host.endsWith(`.${tool.officialDomain}`)));
+}
+
+/**
+ * Every Official domain of the catalogue, each once: the Tools' and the Hosts'. The worker queues their logos when it
+ * starts, and `npm run logos:fetch -- --tools` fetches them now (ADR-0126 point 3: « a Tool in the catalogue »).
+ */
+export function toolLogoDomains(): string[] {
+  const domains = [...(TOOLS as readonly Tool[]).map((tool) => tool.officialDomain), ...(HOSTS as readonly Host[]).map((host) => host.officialDomain)];
+  return [...new Set(domains.filter((domain): domain is string => Boolean(domain)))];
 }
 
 /** All keys exposed by the Tool’s setup and inventory, including capability-specific secrets. */

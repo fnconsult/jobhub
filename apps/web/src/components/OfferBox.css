@@ -580,6 +580,12 @@
   overflow-wrap: anywhere;
 }
 
+/* The vendor a Job Offer came from, its Entity Logo before its name (#1271). */
+.offer-box-vendor {
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
 .offer-box--found .offer-box-source {
   white-space: normal;
 }

@@ -1,6 +1,8 @@
+import { toolEntity } from "@jobhub/shared";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { buttonClass } from "@/design/button-class";
+import { EntityName } from "@/design/EntityLogo";
 import { Logo } from "@/design/Logo";
 import { Pill, Status } from "@/design/Pill";
 import { getServerT, getUrlLocale } from "@/i18n/server";
@@ -10,6 +12,9 @@ import { coachSpaceV2On } from "@/coach-space-v2/server";
 import { LandingAudience, LandingDoors } from "./LandingAudience";
 import { LandingStory } from "./LandingStory";
 import "./Landing.css";
+
+/** Stripe, where a label names it, with its Entity Logo (ADR-0126 point 5, #1271). */
+const STRIPE = toolEntity("stripe");
 
 const STEPS = ["request", "profile", "sessions", "earnings"] as const;
 const QUESTIONS = ["who", "price", "paid", "reviews", "where"] as const;
@@ -177,7 +182,10 @@ async function EarningsScreen() {
           <i className="landing-amount" data-strong="" />
         </div>
         <div className="landing-row">
-          <span>{t("landing.coachPath.screens.earnings.payout")}</span>
+          {/* Stripe, named by the label, with its Entity Logo (ADR-0126 point 5, #1271). */}
+          <span>
+            <EntityName entity={STRIPE}>{t("landing.coachPath.screens.earnings.payout")}</EntityName>
+          </span>
           <Status>{t("landing.coachPath.screens.earnings.scheduled")}</Status>
         </div>
       </div>

@@ -79,7 +79,7 @@ import { createJobs, LEGAL_TEXT_NOTICES, NOUVEAUTES_EMAILS, PROVIDER_SECRETS_REE
 import { workerClients } from "./provider-secrets";
 import { createTargetCompanySearch } from "./target-company-search";
 import { createEntityLogoFetch } from "./entity-logo-fetch";
-import { createEntityLogos } from "@jobhub/web/entity-logos";
+import { createEntityLogos, enqueueToolLogos } from "@jobhub/web/entity-logos";
 import { createOfficialDomains } from "@jobhub/web/official-domains";
 import { withEmployerDomains } from "@jobhub/web/employer-domains";
 import { workerPostgresUsageLog } from "./ai-usage-log";
@@ -407,6 +407,11 @@ await runner.enqueue("coach-contracts.notices");
 await runner.enqueue(NOUVEAUTES_EMAILS);
 // Each deploy starts the worker: the Signalements whose fix it carries become « Prêt à clore » now (#1141).
 await runner.enqueue(SIGNALEMENTS_READY_TO_CLOSE);
+// The Tools' logos (ADR-0126 point 3, #1271): each Official domain of the catalogue, queued when due (a restart queues
+// only what is due), so a vendor's logo is in the logo store before a Candidate's page names it.
+void enqueueToolLogos(createEntityLogos(database, { queue: workerQueue }))
+  .then((outcome) => console.info(`[worker] Tools' logos: ${outcome.queued} queued, ${outcome.not_due} not due, ${outcome.failed} failed`))
+  .catch((error) => console.error("[worker] Tools' logos", error));
 console.info(`[worker] running ${Object.keys(jobs).length} job(s)`);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

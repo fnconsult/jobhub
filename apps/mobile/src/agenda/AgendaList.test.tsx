@@ -5,6 +5,7 @@ import { renderRouter } from "expo-router/testing-library";
 import { Linking, Text } from "react-native";
 import { AppProviders } from "../app-providers";
 import { CoachSpaceV2Context } from "../navigation/human-coach";
+import { webAddress } from "../navigation/links";
 import { METRICS, setWindow } from "../testing";
 import { ROW_MAX_SCALE } from "../ui/AppText";
 import { fakeNetwork, memoryStorage } from "../offline/testing";
@@ -134,6 +135,9 @@ describe("the Agenda, as a list", () => {
     const row = screen.getByRole("link", { name: /Claire Martin/ });
     expect(within(row).getByText(/America\/Montreal.*Europe\/Paris/)).toBeOnTheScreen();
     expect(within(row).getByText("via Cal.com")).toBeOnTheScreen();
+    // Cal.com, named by the label, with its Entity Logo from Jobbbox's own origin (ADR-0126 point 5, #1271).
+    const logo = within(row).getByTestId("entity-logo-image", { includeHiddenElements: true });
+    expect(logo.props.source).toEqual({ uri: webAddress("/logos/d/cal.com.png?s=128") });
   });
 
   it("« Espace coach v2 » off: shows neither the zone nor « via Cal.com », even if the read carried them", async () => {

@@ -14,7 +14,7 @@
  * Each model's time and each Tool's are its calls' durations summed; the Total's time is wall-clock, each element's start to end summed.
  * A time of 0 is one not kept (a Coach reply saved before Provenance), so not known (null).
  */
-import { describeModel, markOf, residencyOf, whereItRan, type Activity, type Provenance, type ProvenanceSite, type ReplyCost, type Translated } from "@jobhub/shared";
+import { describeModel, markOf, modelEntity, residencyOf, whereItRan, type Activity, type LogoEntity, type Provenance, type ProvenanceSite, type ReplyCost, type Translated } from "@jobhub/shared";
 
 /** What a page shows that AI may have produced, each the content a Provenance is kept with. */
 export const ELEMENT_KINDS = ["job_offer", "coach_reply", "job_search", "job_digest", "tailored_cv", "tailored_documents", "company_dossier", "action_card", "ats_score", "master_cv"] as const;
@@ -27,6 +27,8 @@ export interface ActivityModel {
   ids: string[];
   /** Where it ran, e.g. « AWS Bedrock · UE (Stockholm) »; null when the endpoint was not kept. */
   where: Translated | null;
+  /** Its provider, whose Entity Logo stands beside its name (ADR-0126 point 4); absent for an unknown model. */
+  entity?: LogoEntity;
   /** It went to the identity route under the Candidate's EU AI Consent: « consentement IA UE ». */
   euAiConsent: boolean;
   /** It ran outside the EU: « hors UE ». */
@@ -40,8 +42,8 @@ export interface ActivityModel {
 export interface ActivityTool {
   /** The Tool's name; null for Jobbbox's own rules (« J »). */
   name: string | null;
-  /** Its logo, only where its owner allowed it in writing. */
-  logo?: string;
+  /** Its vendor, whose Entity Logo stands beside its name (ADR-0126 point 5); absent for Jobbbox's rules and Coach Actions. */
+  entity?: LogoEntity;
   /** Its calls' durations summed; null when not kept. */
   ms: number | null;
 }
@@ -123,6 +125,9 @@ export function addSite(sites: ProvenanceSite[], site: ProvenanceSite): void {
  */
 export const byRulesOnly = (served: NonNullable<ActivityElement["served"]>): boolean => served.models.length === 0 && served.tools.some((tool) => tool.name === null);
 
+/** `{ entity }` when there is one, nothing otherwise: an element crosses to the browser without empty keys. */
+export const withEntity = (entity: LogoEntity | undefined): { entity?: LogoEntity } => (entity ? { entity } : {});
+
 const DONE: ElementEnd = { state: "done" };
 
 /**
@@ -171,6 +176,7 @@ export function activityElement(
       if (!step.model) continue;
       addModel(models, {
         name: describeModel(step.model, step.provider).name,
+        ...withEntity(modelEntity(step.model, step.provider)),
         ids: [step.model],
         where: step.endpoint ? whereItRan(step.endpoint) : null,
         euAiConsent: step.euAiConsent === true,
@@ -182,7 +188,7 @@ export function activityElement(
     }
     const mark = markOf(step);
     if (step.kind === "tool" && !mark.text) continue;
-    addTool(tools, { name: step.kind === "rules" ? null : mark.text!, ...(mark.logo ? { logo: mark.logo } : {}), ms: known(step.ms) });
+    addTool(tools, { name: step.kind === "rules" ? null : mark.text!, ...withEntity(mark.entity), ms: known(step.ms) });
   }
   for (const site of provenance.sites) addSite(sites, site);
   return { kind, ...named, at: provenance.startedAt, end, served: { models, tools, sites, tokens, ms: known(provenance.wallMs) } };

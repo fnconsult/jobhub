@@ -4,10 +4,15 @@ import { requireCoachSpace } from "@/coach-space/server";
 import { requireAssociation } from "@/coach-associations/server";
 import { buttonClass } from "@/design/button-class";
 import { Card } from "@/design/Card";
+import { EntityName } from "@/design/EntityLogo";
+import { toolEntity } from "@jobhub/shared";
 import { getServerT } from "@/i18n/server";
 import { sharedPool } from "@/database/pool";
 import { getCoachingConnect } from "./server";
 import { connectLegalReady } from "./legal";
+
+/** Stripe, where a label names it, with its Entity Logo (ADR-0126 point 5, #1271). */
+const STRIPE = toolEntity("stripe");
 const SELLER = "sellerId",
   OPERATION = "operation",
   ONBOARD = "onboard",
@@ -48,11 +53,12 @@ export async function ConnectOnboarding({ sellerId }: { sellerId: string | null 
       <form className="actions" action={openConnect}>
         <input type="hidden" name={SELLER} value={sellerId} />
         <button className={buttonClass({ variant: "primary" })} type="submit" name={OPERATION} value={ONBOARD}>
-          {t(seller?.accountId ? "coachConnect.complete" : "coachConnect.start")}
+          {/* Stripe, named by the label, with its Entity Logo (ADR-0126 point 5, #1271). */}
+          <EntityName entity={STRIPE}>{t(seller?.accountId ? "coachConnect.complete" : "coachConnect.start")}</EntityName>
         </button>
         {seller?.accountId ? (
           <button className={buttonClass()} type="submit" name={OPERATION} value={DASHBOARD}>
-            {t("coachConnect.dashboard")}
+            <EntityName entity={STRIPE}>{t("coachConnect.dashboard")}</EntityName>
           </button>
         ) : null}
       </form>

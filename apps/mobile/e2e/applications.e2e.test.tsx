@@ -525,6 +525,68 @@ describe("An Application's other Sections, to read in the Work Pane", () => {
   });
 });
 
+describe("An Application's employer and sites, each with its logo (ADR-0126, #1267)", () => {
+  const hidden = { includeHiddenElements: true } as const;
+  const logoUris = () => screen.queryAllByTestId("entity-logo-image", hidden).map((image) => image.props.source.uri);
+  /** Aéroline, its Official domain known, its dossier built from the web with its sources. */
+  const withDomain: ApplicationResponse = { ...AEROLINE, jobOffer: { ...AEROLINE.jobOffer, employerDomain: "aeroline.fr" } };
+
+  it("puts its employer's logo on the Fiche's card in place of its initial, and its site's beside « Voir l'offre sur »", async () => {
+    await launch(`/candidatures/${AEROLINE.id}`, [{ application: withDomain }]);
+    await userEvent.setup().press(button("Fiche"));
+    await screen.findByText("Statut");
+    expect(logoUris()).toEqual(["https://jobbbox.ai/logos/d/aeroline.fr.png?s=128", "https://jobbbox.ai/logos/d/welcometothejungle.com.png?s=128"]);
+    expect(screen.getByRole("button", { name: "Voir l'offre sur welcometothejungle.com" })).toBeOnTheScreen();
+  });
+
+  it("names the employer of L'offre with its logo, and keeps the Monogram of one with no Official domain", async () => {
+    await launch(`/candidatures/${RHONE.id}/offre`, [{ application: RHONE }]);
+    expect(await screen.findByText("Rhône Distribution")).toBeOnTheScreen();
+    expect(screen.getByText("RD", hidden)).toBeTruthy();
+    expect(logoUris()).toEqual([]);
+  });
+
+  it("heads a built Company Dossier with its company's logo, and its website and sources with theirs", async () => {
+    const dossier: CompanyDossierResponse = {
+      status: "built",
+      domain: "rhone-distribution.fr",
+      dossier: {
+        source: "web",
+        reliability: "less_reliable",
+        employer: "Rhône Distribution",
+        builtAt: "2026-11-02T09:00:00.000Z",
+        country: "France",
+        address: null,
+        industry: "Logistique",
+        headcount: null,
+        revenue: null,
+        website: "https://www.rhone-distribution.fr",
+        sources: ["https://www.societe.example/rhone-distribution"],
+        suggestedContactRoles: ["hr_manager"],
+        news: [],
+        newsSearched: true,
+      },
+    };
+    await launch(`/candidatures/${RHONE.id}/dossier`, [{ application: RHONE, companyDossier: dossier }]);
+    expect(await screen.findByText("Sources web, fiabilité moindre.")).toBeOnTheScreen();
+    expect(logoUris()).toEqual([
+      "https://jobbbox.ai/logos/d/rhone-distribution.fr.png?s=128",
+      "https://jobbbox.ai/logos/d/rhone-distribution.fr.png?s=128",
+      "https://jobbbox.ai/logos/d/societe.example.png?s=128",
+    ]);
+  });
+
+  it("names the agency and the Presumed Employer of a dossier awaiting confirmation with their Monograms", async () => {
+    await launch(`/candidatures/${RHONE.id}/dossier`, [
+      { application: RHONE, companyDossier: { status: "awaiting_confirmation", presumedEmployer: "Groupe Sorelis", presumedEmployerDescription: null, agency: "Talents Conseil" } },
+    ]);
+    expect(await screen.findByText("Cette offre est publiée par un cabinet de recrutement (Talents Conseil).")).toBeOnTheScreen();
+    expect(screen.getByText("L'employeur réel est peut-être : Groupe Sorelis.")).toBeOnTheScreen();
+    expect(screen.getByText("TC", hidden)).toBeTruthy();
+    expect(screen.getByText("GS", hidden)).toBeTruthy();
+  });
+});
+
 describe("An Application's Company Dossier and Enriched Contacts, to read in the Work Pane", () => {
   it("opens the Dossier entreprise as the web app built it: the register's facts, its figures, the roles to contact, its news", async () => {
     const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);

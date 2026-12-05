@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { auditDesignTokens, CHART_SERIES, contrastRatio, designTokens, type DesignTokens } from "./index";
+import { auditDesignTokens, CHART_SERIES, contrastRatio, designTokens, MONOGRAM_COLOURS, type DesignTokens } from "./index";
 
 describe("contrastRatio", () => {
   it("matches WCAG reference values", () => {
@@ -68,6 +68,15 @@ describe("auditDesignTokens (ADR-0009 accessibility floor, ADR-0053)", () => {
     );
   });
 
+  it("holds the initials of a monogram to 4.5:1 on each of its eight colours, in both themes (ADR-0126)", () => {
+    expect(auditDesignTokens(withColor("monogram5", "light", "#f08080"))).toContainEqual(
+      expect.objectContaining({ rule: "contrast", token: "onMonogram", theme: "light", detail: expect.stringContaining("onMonogram on monogram5") }),
+    );
+    expect(auditDesignTokens(withColor("monogram8", "dark", "#2f3a55"))).toContainEqual(
+      expect.objectContaining({ rule: "contrast", token: "onMonogram", theme: "dark", detail: expect.stringContaining("onMonogram on monogram8") }),
+    );
+  });
+
   it("flags Confort body text below 16px", () => {
     const shrunk = withDensity("confort", { fontSize: { ...designTokens.density.confort.fontSize, body: 14 } });
     expect(auditDesignTokens(shrunk)).toContainEqual(expect.objectContaining({ rule: "min-body-size", token: "body", density: "confort" }));
@@ -124,5 +133,17 @@ describe("the six chart series (#801, ADR-0091): one categorical palette, valida
 
   it("holds chart2 to 3:1, now the orange: the pink is chart5's, two pinks in one palette would not be told apart", () => {
     expect(auditDesignTokens(withColor("chart2", "light", "#f4b9a4"))).toContainEqual(expect.objectContaining({ rule: "contrast", token: "chart2", theme: "light" }));
+  });
+});
+
+describe("the monogram colours (ADR-0126): eight, under initials that read at AA in both themes", () => {
+  it("are monogram1 to monogram8, each with its light and dark value, and the logo's tile is white in both themes", () => {
+    expect(MONOGRAM_COLOURS).toHaveLength(8);
+    for (const token of MONOGRAM_COLOURS) {
+      for (const theme of ["light", "dark"] as const) expect(contrastRatio(designTokens.color.onMonogram[theme], designTokens.color[token][theme])).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(new Set(MONOGRAM_COLOURS.map((token) => designTokens.color[token].light)).size).toBe(8);
+    expect(new Set(MONOGRAM_COLOURS.map((token) => designTokens.color[token].dark)).size).toBe(8);
+    expect(designTokens.color.logoTile).toEqual({ light: "#ffffff", dark: "#ffffff" });
   });
 });

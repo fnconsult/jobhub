@@ -49,6 +49,20 @@ export const designTokens = {
     chart5: themed("#e87ba4", "#d55181"),
     chart6: themed("#008300", "#008300"),
     chartFill: themed("rgb(106 120 238 / 18%)", "rgb(141 155 255 / 22%)"),
+    // An Entity Logo (ADR-0126): the light tile a logo sits on, white in both themes since most logos are drawn for a
+    // white background; and its Monogram, the name's initials in onMonogram on one of eight colours (MONOGRAM_COLOURS)
+    // picked by a hash of the name. onMonogram reads at AA (4.5:1) on each, in both themes: white on deep colours in
+    // the light theme, near black on soft ones in the dark.
+    logoTile: themed("#ffffff", "#ffffff"),
+    monogram1: themed("#4b5bd6", "#a3adff"),
+    monogram2: themed("#0f7a74", "#6fd3c9"),
+    monogram3: themed("#2f7a3a", "#8fd69a"),
+    monogram4: themed("#9a5b00", "#f2c25c"),
+    monogram5: themed("#b23a3a", "#ff9c9c"),
+    monogram6: themed("#b03a78", "#f59ac6"),
+    monogram7: themed("#7a4cc2", "#c4a6ff"),
+    monogram8: themed("#2f6a9e", "#8cc4f2"),
+    onMonogram: themed("#ffffff", "#10101a"),
     // A Toast: the text colour as a surface, and the text on it (#462).
     inverse: themed("#1b1b26", "#ececf3"),
     onInverse: themed("#ffffff", "#121219"),
@@ -115,6 +129,18 @@ export const designTokens = {
 
 /** The chart series in their fixed order: a chart's first series takes chart1, its second chart2, and so on, never cycled. */
 export const CHART_SERIES = ["chart1", "chart2", "chart3", "chart4", "chart5", "chart6"] as const satisfies readonly (keyof typeof designTokens.color)[];
+
+/** The Monogram's colours (ADR-0126), in a fixed order: a name's hash picks one (`monogramOf` in `entity-logo.ts`). */
+export const MONOGRAM_COLOURS = [
+  "monogram1",
+  "monogram2",
+  "monogram3",
+  "monogram4",
+  "monogram5",
+  "monogram6",
+  "monogram7",
+  "monogram8",
+] as const satisfies readonly (keyof typeof designTokens.color)[];
 
 /**
  * Old token names, kept as aliases of the new ones until the components ticket removes them (#461):

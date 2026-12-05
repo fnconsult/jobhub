@@ -8,6 +8,7 @@
     "./api-version": "./src/api-version.ts",
     "./extension-test-build": "./src/extension-test-build.ts",
     "./logo": "./src/logo.ts",
+    "./entity-logo": "./src/entity-logo.ts",
     "./i18n": "./src/i18n/index.ts",
     "./design": "./src/design/index.ts",
     "./design/tokens": "./src/design/tokens.ts",

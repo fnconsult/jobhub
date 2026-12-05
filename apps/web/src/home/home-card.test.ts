@@ -18,6 +18,7 @@ const AGENDA: AgendaResponse = {
           applicationId: "a-1",
           jobTitle: "Responsable qualité",
           employer: "Aéroline",
+          employerDomain: "aeroline.test",
           scheduledAt: "2026-11-12T14:00:00.000Z",
           durationMinutes: 45,
           format: null,
@@ -58,7 +59,7 @@ describe("the web home page's card (#983), as the app's (#979)", () => {
       kind: "today",
       lines: [
         { kind: "offersToHandle", count: 3 },
-        { kind: "interview", scheduledAt: "2026-11-12T14:00:00.000Z", applicationId: "a-1", jobTitle: "Responsable qualité", employer: "Aéroline" },
+        { kind: "interview", scheduledAt: "2026-11-12T14:00:00.000Z", applicationId: "a-1", jobTitle: "Responsable qualité", employer: "Aéroline", employerDomain: "aeroline.test" },
         { kind: "resume", conversationId: "c-1", title: "Préparer mon pitch", lastMessageAt: "2026-11-11T10:00:00.000Z" },
       ],
     });

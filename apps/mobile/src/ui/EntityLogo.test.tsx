@@ -4,7 +4,7 @@ import { colorsFor } from "../theme/colors";
 import { renderInApp, setWindow } from "../testing";
 import { WEB_APP_URL } from "../web-app-url";
 import { AppText, CappedTextScale } from "./AppText";
-import { employerEntity, EntityLogo, LogoLine, siteEntity } from "./EntityLogo";
+import { employerEntity, EntityLogo, LogoLine, SiteGlyph, siteEntity } from "./EntityLogo";
 
 const LIGHT = colorsFor("light");
 const DARK = colorsFor("dark");
@@ -118,7 +118,42 @@ describe("EntityLogo in the app (ADR-0126, #1267)", () => {
   });
 });
 
+describe("a Provenance site's logo: its logo, else its 🌐, never a Monogram (ADR-0129)", () => {
+  const glyph = () => screen.queryByTestId("site-glyph", hidden);
+
+  it("shows its 🌐 while its logo loads, unseen, then the logo alone on its light tile", async () => {
+    await renderInApp(<EntityLogo name="apec.fr" domain="apec.fr" size="xs" fallback={<SiteGlyph />} />);
+    expect(glyph()).toHaveTextContent("🌐");
+    expect(styleOf(image()!)).toMatchObject({ opacity: 0 });
+    expect(styleOf(tile())).toMatchObject({ backgroundColor: "transparent" });
+    await fireEvent(image()!, "load");
+    expect(glyph()).toBeNull();
+    expect(styleOf(image()!).opacity).toBeUndefined();
+    expect(styleOf(tile())).toMatchObject({ backgroundColor: LIGHT.logoTile });
+  });
+
+  it("keeps its 🌐 when no logo is stored (a 404), and with no domain: no initials, no Monogram colour", async () => {
+    const stored = await renderInApp(<EntityLogo name="apec.fr" domain="apec.fr" size="xs" fallback={<SiteGlyph />} />);
+    await fireEvent(image()!, "error");
+    expect(image()).toBeNull();
+    expect(glyph()).toHaveTextContent("🌐");
+    expect(screen.queryByText("A", hidden)).toBeNull();
+    expect(styleOf(tile())).toMatchObject({ backgroundColor: "transparent" });
+    await stored.unmount();
+
+    await renderInApp(<EntityLogo name="192.168.1.10" domain={null} size="xs" fallback={<SiteGlyph />} />);
+    expect(image()).toBeNull();
+    expect(glyph()).toHaveTextContent("🌐");
+    expect(screen.queryByText("1", hidden)).toBeNull();
+  });
+});
+
 describe("a site's entity (#1267, as on the web #1269)", () => {
+  it("reads a web address by its host, even with an @ in its path or query", () => {
+    expect(siteEntity("https://www.indeed.fr/viewjob?contact=rh@acme.example")).toEqual({ name: "indeed.fr", domain: "indeed.fr" });
+    expect(siteEntity("https://medium.com/@acme/post")).toEqual({ name: "medium.com", domain: "medium.com" });
+  });
+
   it("is the domain it is named by, www. removed, from a host, a web address or an email address", () => {
     expect(siteEntity("https://www.indeed.fr/viewjob?jk=1")).toEqual({ name: "indeed.fr", domain: "indeed.fr" });
     expect(siteEntity("alertes.apec.fr")).toEqual({ name: "alertes.apec.fr", domain: "alertes.apec.fr" });

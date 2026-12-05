@@ -5,7 +5,7 @@ import { View } from "react-native";
 import { radius, space, useTheme } from "../theme/theme";
 import { AppText } from "../ui/AppText";
 import { Control } from "../ui/Control";
-import { LogoLine, siteEntity } from "../ui/EntityLogo";
+import { LogoLine, SiteGlyph, siteEntity } from "../ui/EntityLogo";
 import { useConfirmClear } from "./ClearConversation";
 import type { Live } from "./coach-reply";
 import { usePageConversation } from "./page-conversation";
@@ -126,7 +126,7 @@ function AiActivity() {
 
 /**
  * A reply's Provenance sites (« Sources »), as on the web's AI Activity: each site on the web by its domain, its logo
- * before it (ADR-0126, #1267, the web's #1269), and the Candidate's own data.
+ * before it, else its 🌐 and never a Monogram (ADR-0126, ADR-0129), and the Candidate's own data.
  */
 function Sources({ sites }: { sites: readonly ProvenanceSite[] }) {
   const { t } = useTranslation();
@@ -136,9 +136,9 @@ function Sources({ sites }: { sites: readonly ProvenanceSite[] }) {
       <AppText variant="meta" tone="secondary">
         {t("aiActivity.history.sources")}
       </AppText>
-      {sites.map((site) =>
+      {sites.map((site, index) =>
         site.kind === "web" ? (
-          <LogoLine key={site.domain} entity={siteEntity(site.domain)} size="xs">
+          <LogoLine key={`${index}:${site.domain}`} entity={siteEntity(site.domain)} size="xs" fallback={<SiteGlyph />}>
             <AppText variant="meta" tone="secondary">
               {site.domain}
             </AppText>

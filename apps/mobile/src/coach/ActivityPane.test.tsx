@@ -109,4 +109,16 @@ describe("Activité, beside a Coach Conversation (ADR-0070)", () => {
     const logos = screen.getAllByTestId("entity-logo-image", { includeHiddenElements: true }).map((image) => image.props.source.uri);
     expect(logos).toEqual(["https://jobbbox.ai/logos/d/apec.fr.png?s=128"]);
   });
+
+  it("keeps a site's 🌐 where it has no logo, never a Monogram (ADR-0129)", async () => {
+    await renderPage();
+    await ask("Bonjour");
+    const sites = [{ kind: "web", domain: "apec.fr", links: [] }];
+    await act(async () => web.reply("Bonjour !", { provenance: { ...PROVENANCE, sites } }));
+    await screen.findByText("Sources :");
+    const image = screen.getByTestId("entity-logo-image", { includeHiddenElements: true });
+    await act(async () => image.props.onError());
+    expect(screen.getByTestId("site-glyph", { includeHiddenElements: true })).toHaveTextContent("🌐");
+    expect(screen.queryByText("A", { includeHiddenElements: true })).toBeNull();
+  });
 });

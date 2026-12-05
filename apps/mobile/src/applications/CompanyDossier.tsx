@@ -6,7 +6,7 @@ import { useCompanyDossier } from "../api/reads";
 import { ReadState } from "../screens/ReadState";
 import { radius, space, useTheme } from "../theme/theme";
 import { AppText } from "../ui/AppText";
-import { LogoLine, siteEntity } from "../ui/EntityLogo";
+import { LogoLine, SiteGlyph, siteEntity } from "../ui/EntityLogo";
 import { TextLink } from "../ui/TextLink";
 import { applicationFormats, type ApplicationFormats } from "./application-formats";
 import { Property } from "./Property";
@@ -174,7 +174,8 @@ function Dossier({ dossier, domain }: { dossier: CompanyDossierRead; domain: str
         <>
           <Heading>{t("companyDossier.sourcesTitle")}</Heading>
           {dossier.sources.map((source) => (
-            <TextLink key={source} label={source} url={source} entity={siteEntity(source)} />
+            // A source is a Provenance site: its logo, else its 🌐, never a Monogram (ADR-0129).
+            <TextLink key={source} label={source} url={source} entity={siteEntity(source)} fallback={<SiteGlyph />} />
           ))}
         </>
       ) : null}

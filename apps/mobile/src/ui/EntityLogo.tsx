@@ -1,3 +1,4 @@
+import { PROVENANCE_GLYPHS } from "@jobhub/shared";
 import { entityLogoPath, logoDomain, monogramOf } from "@jobhub/shared/entity-logo";
 import { useState, type ReactNode } from "react";
 import { Image, Text, View } from "react-native";
@@ -33,7 +34,9 @@ const logoUri = (domain: string) => `${WEB_APP_URL}${entityLogoPath(domain, 128)
  *   siteEntity("offres@hellowork.com")                // { name: "hellowork.com", domain: "hellowork.com" }
  */
 export function siteEntity(site: string): Entity {
-  const domain = logoDomain(site.slice(site.lastIndexOf("@") + 1));
+  // An email address is named by its domain; a web address keeps an `@` in its path or query (`/@acme`, `?rh@acme.fr`).
+  const host = /^https?:\/\//i.test(site.trim()) ? site : site.slice(site.lastIndexOf("@") + 1);
+  const domain = logoDomain(host);
   return { name: domain ?? site, domain };
 }
 
@@ -51,11 +54,21 @@ export function employerEntity({ employer, employerDomain }: { employer?: string
  *
  *   <LogoLine entity={{ name: "Aéroline", domain: "aeroline.fr" }}><AppText>Aéroline</AppText></LogoLine>
  */
-export function LogoLine({ entity, size = "sm", children }: { entity: Entity | undefined; size?: EntityLogoSize; children: ReactNode }) {
+export function LogoLine({
+  entity,
+  size = "sm",
+  fallback,
+  children,
+}: {
+  entity: Entity | undefined;
+  size?: EntityLogoSize;
+  fallback?: ReactNode;
+  children: ReactNode;
+}) {
   if (!entity) return <>{children}</>;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
-      <EntityLogo {...entity} size={size} />
+      <EntityLogo {...entity} size={size} fallback={fallback} />
       <View style={{ flexShrink: 1 }}>{children}</View>
     </View>
   );
@@ -71,13 +84,17 @@ export function LogoLine({ entity, size = "sm", children }: { entity: Entity | u
  *
  *   <EntityLogo name="Groupe Sorelis" domain="sorelis.fr" size="md" /> Groupe Sorelis
  */
-export function EntityLogo({ name, domain, size }: Entity & { size: EntityLogoSize }) {
+export function EntityLogo({ name, domain, size, fallback }: Entity & { size: EntityLogoSize; fallback?: ReactNode }) {
   const { colors } = useTheme();
   const side = Math.round(POINTS[size] * useTextScale(LOGO_MAX_SCALE));
-  // The domain whose logo failed: another domain is tried again.
+  // The domain whose logo failed, and the one whose logo loaded: another domain is tried again.
   const [failed, setFailed] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<string | null>(null);
   const shown = domain?.trim() && failed !== domain ? domain : null;
   const { initials, colour } = monogramOf(name, domain);
+  // With a fallback (a Provenance site's 🌐, ADR-0129), it shows in the Monogram's place: with no domain, while the logo
+  // loads (unseen) and when none is stored; the logo, once loaded, alone.
+  const waiting = fallback !== undefined && (!shown || loaded !== shown);
 
   return (
     <View
@@ -94,19 +111,21 @@ export function EntityLogo({ name, domain, size }: Entity & { size: EntityLogoSi
         overflow: "hidden",
         borderRadius: side / 4,
         borderWidth: 1,
-        borderColor: shown ? colors.border : "transparent",
-        backgroundColor: shown ? colors.logoTile : colors[colour],
+        borderColor: shown && !waiting ? colors.border : "transparent",
+        backgroundColor: waiting ? "transparent" : shown ? colors.logoTile : colors[colour],
       }}
     >
+      {waiting ? fallback : null}
       {shown ? (
         <Image
           testID="entity-logo-image"
           source={{ uri: logoUri(shown), cache: NATIVE.cache }}
           resizeMode={NATIVE.contain}
+          onLoad={() => setLoaded(shown)}
           onError={() => setFailed(shown)}
-          style={{ width: "100%", height: "100%" }}
+          style={waiting ? { position: "absolute", width: "100%", height: "100%", opacity: 0 } : { width: "100%", height: "100%" }}
         />
-      ) : (
+      ) : waiting ? null : (
         // Drawn at the tile's size, which already follows the text size: two initials take 40 % of its side, one half.
         <Text
           allowFontScaling={false}
@@ -117,5 +136,19 @@ export function EntityLogo({ name, domain, size }: Entity & { size: EntityLogoSi
         </Text>
       )}
     </View>
+  );
+}
+
+/**
+ * A Provenance site's glyph, 🌐, where it has no logo (ADR-0129, the web's SiteGlyph): never a Monogram, which would
+ * name a site by guess. Given as an EntityLogo's `fallback`, it is drawn in the logo's tile, hidden as the tile is.
+ *
+ *   <LogoLine entity={siteEntity("apec.fr")} fallback={<SiteGlyph />}>…</LogoLine>
+ */
+export function SiteGlyph() {
+  return (
+    <Text testID="site-glyph" allowFontScaling={false} style={{ textAlign: "center" }}>
+      {PROVENANCE_GLYPHS.site}
+    </Text>
   );
 }

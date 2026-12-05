@@ -124,6 +124,7 @@ test.describe("Candidate accounts database (npm run db:migrate)", () => {
         "contact_objection", // issue #1219: the people who objected (GDPR art. 21), never found or revealed again
         "discovery_run", // issue #404: the figures of a Job discovery run, with no Candidate
         "discovery_run_detail", // issue #404: what ties a run to its Candidate, kept 30 days
+        "entity_logo", // issue #1262 (ADR-0126): a logo per domain, no Candidate data
         "eu_ai_consent", // issue #121: the Candidate's dated EU AI consent
         "eval_case", // issue #231: a Coaching Playbook's Eval Cases, fictional, in each environment
         "eval_run", // issue #231: each Eval Run, with the text of the cases it played

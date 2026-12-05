@@ -76,6 +76,7 @@ import { taskRun, type TaskPlaybookReader } from "../task-playbooks";
 import { fieldErrors, type FieldError } from "../validation";
 import { createCompanyStore, employerKeyOf, migrateCompanies, sirenOfKey, splitProvenance } from "./companies";
 import { nameKey, sirenIn } from "./company-names";
+import { createOfficialDomains, type OfficialDomains } from "./official-domains";
 import { CompanyRegisterUnavailable, type CompanyRegister, type FinancialYear, type RegisteredCompany } from "./french-register";
 import { SUGGESTED_CONTACT_ROLES, type SuggestedContactRole } from "@jobhub/shared/reads";
 
@@ -160,7 +161,11 @@ export type CompanyDossierState =
    * `outdated`: built more than DOSSIER_FRESH_DAYS ago, or without its Company News: shown with its date and « Mettre à
    * jour ». `building`: it is being built again meanwhile (« Recherche en cours »). Both absent: false.
    */
-  | { status: "built"; dossier: CompanyDossier; provenance?: Provenance | null; outdated?: boolean; building?: boolean };
+  /**
+   * `domain`: its company's Official domain (ADR-0126, #1263), the website of a dossier from the web or another source's;
+   * null (or absent) when it has none.
+   */
+  | { status: "built"; dossier: CompanyDossier; provenance?: Provenance | null; outdated?: boolean; building?: boolean; domain?: string | null };
 
 /** The employer the Candidate named is not a company: a sole trader (a private person), or a SIREN the register does not list. */
 export interface NotACompany {
@@ -513,6 +518,7 @@ export function createCompanyDossiers(
     now = () => new Date(),
     taskPlaybooks,
     spontaneousApplications,
+    officialDomains = createOfficialDomains(database),
   }: {
     applications: Pick<Applications, "get">;
     /**
@@ -525,6 +531,11 @@ export function createCompanyDossiers(
     now?: () => Date;
     /** The "company-facts-search" and "company-news-search" task Playbooks' served versions (ADR-0026); without it, their built-in text. */
     taskPlaybooks?: TaskPlaybookReader;
+    /**
+     * The companies' Official domains (ADR-0126, #1263): a dossier from the web gives its website, its logo then queued.
+     * Default: kept, nothing queued.
+     */
+    officialDomains?: OfficialDomains;
   },
 ): CompanyDossiers {
   const companies = createCompanyStore(database);
@@ -547,19 +558,25 @@ export function createCompanyDossiers(
     return !!shared && !isOutdated(dossierFrom(shared.dossier as unknown as StoredDossier, "", shared.builtAt));
   }
 
-  const builtState = (dossier: CompanyDossier, provenance: Provenance | null, building: boolean): CompanyDossierState => ({
+  const builtState = (dossier: CompanyDossier, provenance: Provenance | null, building: boolean, domain: string | null): CompanyDossierState => ({
     status: "built",
     dossier,
     provenance,
     outdated: isOutdated(dossier),
     building,
+    domain,
   });
+
+  /** The website of a dossier from the web, as its company's Official domain (#1263): its logo is queued when it is new. */
+  const keepWebsite = async (key: string, dossier: CompanyDossier) => {
+    if (dossier.source === "web" && dossier.website) await officialDomains.keep(key, dossier.website, "dossier");
+  };
 
   /** The company's shared dossier under `employer`, its name for the reader: `not_built`, `building` or `built`. */
   async function companyState(key: string, employer: string): Promise<CompanyDossierState> {
     const canonical = await companies.canonical(key);
-    const [shared, building] = await Promise.all([companies.dossierOf(canonical), companies.building(canonical, now())]);
-    if (shared) return builtState(dossierFrom(shared.dossier as unknown as StoredDossier, employer, shared.builtAt), readProvenance(shared.provenance), building);
+    const [shared, building, domain] = await Promise.all([companies.dossierOf(canonical), companies.building(canonical, now()), officialDomains.of(canonical)]);
+    if (shared) return builtState(dossierFrom(shared.dossier as unknown as StoredDossier, employer, shared.builtAt), readProvenance(shared.provenance), building, domain?.domain ?? null);
     return building ? { status: "building" } : { status: "not_built" };
   }
 
@@ -575,7 +592,7 @@ export function createCompanyDossiers(
     // A dossier kept by the Application before ADR-0122, not yet taken over.
     if (row && !row.company_key && row.dossier) {
       const dossier = dossierFrom(row.dossier, row.dossier.employer, new Date(row.dossier.builtAt));
-      return builtState(dossier, readProvenance(row.provenance), false);
+      return builtState(dossier, readProvenance(row.provenance), false, null);
     }
     // A Spontaneous Application (#409) is no posting, so no agency's: it reads its Target Company's dossier before any build.
     const key = row?.company_key ?? (!row ? ((await spontaneousCompanyOf(application.id))?.companyKey ?? null) : null);
@@ -752,6 +769,7 @@ export function createCompanyDossiers(
           await companies.keep(client, kept, name, { ...stored(dossier), employer: name }, recorder.provenance(), dossier.builtAt);
           if (kept !== key) await companies.merge(key, kept, client);
         });
+        await keepWebsite(kept, dossier);
         await link?.(kept);
       };
       const built = await dossierFor(candidateId, employer, recorder, signal, sirenOfKey(key), hold, keepFacts);
@@ -777,6 +795,7 @@ export function createCompanyDossiers(
         if (kept !== key) await companies.merge(key, kept, client);
         if (kept !== key0 && key0 !== key) await companies.merge(key0, kept, client);
       });
+      await keepWebsite(kept, dossier);
       return { key: kept, building: false };
     } finally {
       for (const each of held) await companies.endBuild(each, startedAt);

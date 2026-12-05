@@ -73,7 +73,16 @@ describe("a Company Dossier, as its GET answers the app (ADR-0076, #691)", () =>
         news,
         newsSearched: true,
       },
+      domain: null,
     });
+  });
+
+  it("answers its company's Official domain beside its name, for its logo (ADR-0126, #1263)", () => {
+    const dossier = { source: "web", reliability: "less_reliable", employer: "Globex", builtAt, sources: [], suggestedContactRoles: [], news: [], newsSearched: true } as const;
+    expect(overHttp({ status: "built", dossier, domain: "globex.de" })).toMatchObject({ dossier: { employer: "Globex" }, domain: "globex.de" });
+    // A web app built before #1263 answers none.
+    const before = { status: "built", dossier: { ...dossier, builtAt: builtAt.toISOString(), country: null, address: null, industry: null, headcount: null, revenue: null, website: null } };
+    expect(companyDossierResponseSchema.parse(before)).toMatchObject({ domain: null });
   });
 
   it("answers a web dossier with its sources, its absent facts as null", () => {

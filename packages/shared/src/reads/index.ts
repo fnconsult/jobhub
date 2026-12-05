@@ -599,7 +599,8 @@ export const companyDossierResponseSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("employer_unknown") }),
   z.object({ status: z.literal("awaiting_confirmation"), presumedEmployer: z.string().nullable(), presumedEmployerDescription: z.string().nullable(), agency: z.string().nullable(),
   }),
-  z.object({ status: z.literal("built"), dossier: companyDossierSchema }),
+  /** `domain`: its company's Official domain, for its Entity Logo (ADR-0126, #1263); added without a new API Version: none from a web app built before. */
+  z.object({ status: z.literal("built"), dossier: companyDossierSchema, domain: z.string().nullable().default(null) }),
 ]);
 export type CompanyDossierResponse = z.infer<typeof companyDossierResponseSchema>;
 

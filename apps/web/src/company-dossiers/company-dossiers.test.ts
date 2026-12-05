@@ -12,6 +12,7 @@ import { createTargetCompanies, migrateTargetCompanies } from "../target-compani
 import { servedTasks, taskAgent } from "../task-playbooks/test-support";
 import { CompanyRegisterUnavailable, type CompanyRegister, type RegisteredCompany } from "./french-register";
 import { createCompanyDossiers, dossierSites, migrateCompanyDossiers, type CompanyDossiers } from "./index";
+import { createOfficialDomains } from "./official-domains";
 
 const masterCv: MasterCvContent = {
   fullName: "Marie Dupont",
@@ -102,6 +103,8 @@ describe.skipIf(!connectionString)("Company Dossiers (needs Postgres: DATABASE_U
   /** What the Company News search answers, or an error it fails with; its queries are kept apart from the company search's. */
   let newsAnswer: string | Error;
   let newsQueries: string[];
+  /** The domains whose logo was queued (ADR-0126, #1263). */
+  let queuedLogos: string[];
 
   async function signIn(email: string) {
     const cookie = await signInWithMagicLink(testAuth, email);
@@ -157,7 +160,9 @@ describe.skipIf(!connectionString)("Company Dossiers (needs Postgres: DATABASE_U
     };
     usage = createMemoryUsageLog();
     ai = createAiLayer({ providers: [mistral, perplexity], routes: { offer_analysis: "mistral", web_search: "perplexity" }, usage });
-    dossiers = createCompanyDossiers(database, { applications, register, ai });
+    queuedLogos = [];
+    const officialDomains = createOfficialDomains(database, { enqueue: async (domain) => void queuedLogos.push(domain) });
+    dossiers = createCompanyDossiers(database, { applications, register, ai, officialDomains });
     candidateId = await signIn("marie.dupont@example.fr");
     otherCandidateId = await signIn("paul.martin@example.fr");
     const created = await profiles.create(candidateId, { masterCv, searchCriteria: { targetRole: "DAF", locations: ["Lyon"] } });
@@ -506,6 +511,7 @@ describe.skipIf(!connectionString)("Company Dossiers (needs Postgres: DATABASE_U
             news: [],
             newsSearched: true,
           },
+          domain: "acme-robotics.example",
           provenance: expect.objectContaining({ v: 1 }),
         },
       });
@@ -1076,6 +1082,56 @@ describe.skipIf(!connectionString)("Company Dossiers (needs Postgres: DATABASE_U
     });
   });
 
+  describe("the company's Official domain (ADR-0126, #1263)", () => {
+    const db = () => testAuth.auth.options.database as Pool;
+    const company = async (key: string) => (await db().query(`SELECT domain, domain_source FROM company WHERE company_key = $1`, [key])).rows[0];
+
+    it("keeps the website of a dossier from the web as its company's domain, queues its logo, and shows it with the dossier", async () => {
+      register.companies = [];
+      webAnswer = JSON.stringify({ country: "Allemagne", website: "https://www.acme-robotics.example/de" });
+
+      const result = await dossiers.build(candidateId, await applicationFor({ employer: "Acme Robotics GmbH" }));
+
+      expect(result).toMatchObject({ ok: true, state: { status: "built", domain: "acme-robotics.example" } });
+      expect(await company("name:acme robotics gmbh")).toEqual({ domain: "acme-robotics.example", domain_source: "dossier" });
+      expect(queuedLogos).toEqual(["acme-robotics.example"]);
+      expect(await dossiers.ofCompany({ companyKey: "name:acme robotics gmbh", name: "Acme Robotics" })).toMatchObject({ status: "built", domain: "acme-robotics.example" });
+    });
+
+    it("keeps no domain from a website on a job board, and none for a dossier from the register, which names no website", async () => {
+      register.companies = [];
+      webAnswer = JSON.stringify({ website: "https://www.linkedin.com/company/leaky-consulting" });
+      expect(await dossiers.build(candidateId, await applicationFor({ employer: "Leaky Consulting Ltd" }))).toMatchObject({ ok: true, state: { status: "built", domain: null } });
+      register.companies = [acme];
+      expect(await dossiers.build(candidateId, await applicationFor({ employer: "Acme Industrie" }))).toMatchObject({ ok: true, state: { status: "built", domain: null } });
+
+      expect(queuedLogos).toEqual([]);
+      expect((await db().query(`SELECT count(*)::int AS n FROM company WHERE domain IS NOT NULL`)).rows[0].n).toBe(0);
+    });
+
+    it("shows the domain another source gave the company with its dossier from the register", async () => {
+      await createOfficialDomains(db()).keep("siren:552100554", "https://carrieres.acme-industrie.fr", "careers_site");
+
+      const result = await dossiers.build(candidateId, await applicationFor({ employer: "Acme Industrie" }));
+
+      expect(result).toMatchObject({ ok: true, state: { status: "built", dossier: { siren: "552100554" }, domain: "carrieres.acme-industrie.fr" } });
+    });
+
+    it("follows the company known by name into its SIREN: its dossier's domain goes with it", async () => {
+      register.companies = [];
+      webAnswer = JSON.stringify({ website: "acme-industrie.fr" });
+      const byName = await applicationFor({ employer: "Acme Industrie" });
+      await dossiers.build(candidateId, byName);
+      await db().query(`UPDATE company_dossier_shared SET built_at = built_at - interval '91 days'`);
+      register.companies = [acme];
+
+      await dossiers.build(candidateId, byName);
+
+      expect(await company("siren:552100554")).toEqual({ domain: "acme-industrie.fr", domain_source: "dossier" });
+      expect(await dossiers.get(candidateId, byName)).toMatchObject({ status: "built", dossier: { siren: "552100554" }, domain: "acme-industrie.fr" });
+    });
+  });
+
   describe("shared by every Candidate, kept by company (ADR-0122, #1218)", () => {
     const db = () => testAuth.auth.options.database as Pool;
     const counted = async (owner: string) => (await consumptionOf(db(), owner)).filter((row) => row.tool === "companyDossier").reduce((sum, row) => sum + row.count, 0);
@@ -1138,6 +1194,9 @@ describe.skipIf(!connectionString)("Company Dossiers (needs Postgres: DATABASE_U
       expect(state).toMatchObject({ ok: true, state: { dossier: { employer: "Acme Industrie" } } });
       const stored = await db().query(`SELECT * FROM company_dossier_shared`);
       expect(JSON.stringify(stored.rows)).not.toMatch(new RegExp(`${candidateId}|${mine}|offer_analysis|Acme Industrie SAS`));
+      // Nor does the company itself (its Official domain included, #1263).
+      const companies = await db().query(`SELECT * FROM company`);
+      expect(JSON.stringify(companies.rows)).not.toMatch(new RegExp(`${candidateId}|${otherCandidateId}|${mine}|${theirs}|Acme Industrie SAS|marie|paul`, "i"));
       // Their own reading of their offer, then the shared build's register and news searches.
       expect(state).toMatchObject({ ok: true, state: { provenance: { steps: [{ task: "offer_analysis" }, { tool: "recherche-entreprises" }, { task: "web_search" }] } } });
     });

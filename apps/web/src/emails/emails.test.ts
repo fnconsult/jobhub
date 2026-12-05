@@ -191,7 +191,7 @@ describe("renderEmail: a card's Entity Logo (ADR-0126, #1276)", () => {
   it("gives the Monogram its dark colours where the client follows prefers-color-scheme", () => {
     const { html } = renderEmail(card({ name: "Acme Industrie" }));
     const { colour } = monogramOf("Acme Industrie");
-    expect(html).toContain(`.jb-${colour}{background-color:${designTokens.color[colour].dark} !important;color:${designTokens.color.onMonogram.dark} !important}`);
+    expect(html).toContain(`.jb-${colour}{background-color:${designTokens.color[colour].dark} !important;color:${designTokens.color.onMonogram.dark} !important;border-color:${designTokens.color.border.dark} !important}`);
   });
 
   it("draws only the name's letters as initials, and leaves the text part as it was", () => {

@@ -168,7 +168,7 @@ function darkStyle(): string {
     [".jb-meta", `color:${dark("meta")} !important`],
     [".jb-footer", `background-color:${dark("surface")} !important;border-color:${dark("border")} !important`],
     [".jb-accent", `background-color:${dark("accent")} !important;color:${dark("onAccent")} !important`],
-    ...MONOGRAM_COLOURS.map((colour) => [`.jb-${colour}`, `background-color:${dark(colour)} !important;color:${dark("onMonogram")} !important`]),
+    ...MONOGRAM_COLOURS.map((colour) => [`.jb-${colour}`, `background-color:${dark(colour)} !important;color:${dark("onMonogram")} !important;border-color:${dark("border")} !important`]),
   ];
   const block = (prefix: string) => rules.map(([selector, declarations]) => `${prefix}${selector}{${declarations}}`).join("\n");
   return `:root{color-scheme:light dark;supported-color-schemes:light dark}\n@media (prefers-color-scheme: dark){\n${block("")}\n}\n${block("[data-ogsc] ")}`;
@@ -185,7 +185,7 @@ function entityTile({ name, domain, stored }: EmailEntity): string {
   const tile = { width: ENTITY_LOGO_SIZE, height: ENTITY_LOGO_SIZE, border: `1px solid ${light("border")}`, borderRadius: ENTITY_LOGO_SIZE / 4 };
   if (domain && stored) {
     const image = `<img src="${escape(emailEntityLogoUrl(domain))}" width="${ENTITY_LOGO_SIZE}" height="${ENTITY_LOGO_SIZE}" alt="" role="presentation" style="${css({ display: "block", width: ENTITY_LOGO_SIZE, height: ENTITY_LOGO_SIZE, border: "0", outline: "none" })}">`;
-    return `<td aria-hidden="true" width="${ENTITY_LOGO_SIZE}" height="${ENTITY_LOGO_SIZE}" bgcolor="${light("logoTile")}" style="${css({ ...tile, backgroundColor: light("logoTile"), lineHeight: "0" })}">${image}</td>`;
+    return `<td aria-hidden="true" width="${ENTITY_LOGO_SIZE}" height="${ENTITY_LOGO_SIZE}" class="jb-line" bgcolor="${light("logoTile")}" style="${css({ ...tile, backgroundColor: light("logoTile"), lineHeight: "0" })}">${image}</td>`;
   }
   const { initials, colour } = monogramOf(name, domain);
   const monogram = { ...tile, backgroundColor: light(colour), color: light("onMonogram"), ...font, fontSize: initials.length > 1 ? 10 : 12, fontWeight: "600", lineHeight: `${ENTITY_LOGO_SIZE}px`, textAlign: "center" };

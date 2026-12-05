@@ -1,0 +1,15 @@
+import { describe, expect, it } from "vitest";
+import { fixtureLogoFile } from "./entity-logos";
+
+describe("the tests' fixture logos (ADR-0126)", () => {
+  it("answer the address of a fixture's domain, at either size", () => {
+    expect(fixtureLogoFile("http://localhost:3000/logos/d/atelier-exemple.test.png?s=64")).toBe("e2e/public/logos/d/atelier-exemple.test.png");
+    expect(fixtureLogoFile("http://localhost:3000/logos/d/atelier-exemple.test.png?s=128")).toBe("e2e/public/logos/d/atelier-exemple.test.png");
+  });
+
+  it("leave any other logo to the app, and never read outside their folder", () => {
+    expect(fixtureLogoFile("http://localhost:3000/logos/d/sorelis.fr.png?s=64")).toBeNull();
+    expect(fixtureLogoFile("http://localhost:3000/logos/d/..%2F..%2Fpackage.json.png")).toBeNull();
+    expect(fixtureLogoFile("http://localhost:3000/brand/logo.png")).toBeNull();
+  });
+});

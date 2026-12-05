@@ -9,6 +9,7 @@ import { Card, Stat, Stats, type Trend } from "./Card";
 import { ConfirmDialog } from "./Dialog";
 import { Drawer } from "./Drawer";
 import { EmptyState } from "./EmptyState";
+import { EntityLogo, type EntityLogoSize } from "./EntityLogo";
 import { Checkbox, Field, KeyValueRow, Radio, SegmentedControl, Select, Switch, Textarea, TextInput } from "./Field";
 import { Note } from "./Note";
 import { PageHeader } from "./PageHeader";
@@ -35,6 +36,8 @@ const PROVIDERS = {
 
 const KEY_TONE = { connected: "success", keyMissing: "warn", testFailed: "danger" } as const;
 
+const ENTITY_LOGO_SIZES: EntityLogoSize[] = ["xs", "sm", "md", "lg", "xl"];
+
 /** The Stepper's three states, on the onboarding's own steps (#1001): one done, one under way, one to come. */
 const GALLERY_STEPS = [
   { id: "stepRead", status: "done", detail: "stepReadDetail" },
@@ -60,6 +63,13 @@ const SAMPLE = {
   matchScore: { label: "Match Score", value: 82 },
   atsScore: { label: "ATS Score", value: 64 },
   toastHref: "/candidatures",
+  // Fictional entities (ADR-0126): a logo is a fixture on a reserved domain (RFC 2606), served by the tests, never a
+  // real brand's; the others show their Monogram.
+  entities: [
+    { name: "Atelier Exemple", domain: "atelier-exemple.test" },
+    { name: "Groupe Sorelis", domain: null },
+    { name: "Ferlac", domain: null },
+  ],
   helpHref: "#ds-empty",
 } as const;
 
@@ -205,6 +215,22 @@ function Gallery({ head }: { head?: ReactNode }) {
           <Pill tone="danger">{t("designSystem.gallery.refused")}</Pill>
           <Pill>{t("designSystem.gallery.draft")}</Pill>
         </div>
+      </section>
+
+      <section className="ds-gallery__section" aria-labelledby="ds-entity-logos">
+        <h2 id="ds-entity-logos">{t("designSystem.gallery.entityLogos")}</h2>
+        <p>{t("designSystem.gallery.entityLogosText")}</p>
+        {ENTITY_LOGO_SIZES.map((size) => (
+          <div key={size} className="ds-gallery__row" role="group" aria-label={t("designSystem.gallery.entityLogoSize", { size })}>
+            <span className="ds-gallery__size">{size}</span>
+            {SAMPLE.entities.map((entity) => (
+              <span key={entity.name} className="ds-gallery__entity">
+                <EntityLogo name={entity.name} domain={entity.domain} size={size} />
+                {entity.name}
+              </span>
+            ))}
+          </div>
+        ))}
       </section>
 
       <section className="ds-gallery__section" aria-labelledby="ds-stepper">

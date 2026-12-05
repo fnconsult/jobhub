@@ -1,82 +1,82 @@
 {
   "app-store-iphone-6.9/1-accueil.png": {
     "source": "maestro/captures/iphone-se/light/accueil.png",
-    "sha256": "a4d5762182532332c81a958e168fa73cbf980dae9b978f42c83e76030f4a58b3"
+    "sha256": "d271cfd28e14dbd23fbb70fc74d3957e832f68e7fffc0e42f066d0fc5ce194b7"
   },
   "app-store-iphone-6.9/2-candidatures.png": {
     "source": "maestro/captures/iphone-se/light/candidatures.png",
-    "sha256": "605276909eddfbec8dd286bc4c466c75852794b88b38b492ea2e5ba96204021a"
+    "sha256": "9b69360d1fcb3153f553ebad0860cb5b1066d5e25f70d9c89db8fc4cb19ddbfd"
   },
   "app-store-iphone-6.9/3-fiche.png": {
     "source": "maestro/captures/iphone-se/light/fiche.png",
-    "sha256": "37e139c003f20a217959309844c25f112621030be47f23a857f5c0ee6f481871"
+    "sha256": "f26f7d5df6165c677103ec938f8e0a389a39f00f87c311414fdc30c6771809b9"
   },
   "app-store-iphone-6.9/4-recherches.png": {
     "source": "maestro/captures/iphone-se/light/recherches.png",
-    "sha256": "304175e582c04a16a1f999e1996d641bcebfe5d21e096dce033ca2a0842d0fea"
+    "sha256": "a3cdc7c1dd981312681323646b70ac1022c58f4b1a8ad8aacb295c0537c98629"
   },
   "app-store-iphone-6.9/5-agenda.png": {
     "source": "maestro/captures/iphone-se/light/agenda.png",
-    "sha256": "2949d9ae9760c28cb97a1bec7d0faac99cdeffec245b924ae33929239253b829"
+    "sha256": "2e99d4507dbeaf87bfa198a492d07e53c6cc6c06b4e9c15b14fa3e05b2acbbc3"
   },
   "app-store-ipad-13/1-accueil.png": {
     "source": "maestro/captures/ipad-landscape/light/accueil.png",
-    "sha256": "d5e19052bfb8489f770f21a45de59ce61f06de27201fd49154c937fd37d8d1db"
+    "sha256": "f38bda914ddb1a6bb364b156e861cfd5e02085619bf4ef7c6059ea3f9bba9193"
   },
   "app-store-ipad-13/2-candidatures.png": {
     "source": "maestro/captures/ipad-landscape/light/candidatures.png",
-    "sha256": "d21d816b863890341eda71633d0baf9f8e0bb061987384d2547cd440069ec2ab"
+    "sha256": "10d71fe5d78960d4ca188cae2bc7afd007d5495c44295ce136c152490ee4a276"
   },
   "app-store-ipad-13/3-fiche.png": {
     "source": "maestro/captures/ipad-landscape/light/fiche.png",
-    "sha256": "cec594837569f6b557df5452374d0c23c103312dae58d929f9468152759ada05"
+    "sha256": "c6d2244689b996f23fb1fb727a8289eb5f5e6fdd0e5d33dd201bc8594b52422f"
   },
   "app-store-ipad-13/4-recherches.png": {
     "source": "maestro/captures/ipad-landscape/light/recherches.png",
-    "sha256": "d50ee8e2c1276a61e3ff61f8955df6beed0dde941e4a78cd1d6c7f0f65250935"
+    "sha256": "f95a1e821b8fa4d10c522d00f132a242a62fcd2cb7def87ba3c61735accb778b"
   },
   "app-store-ipad-13/5-agenda.png": {
     "source": "maestro/captures/ipad-landscape/light/agenda.png",
-    "sha256": "efc5328c2aa070af0697b62199a50efea58b410352ed532d793cb318064d6d5a"
+    "sha256": "4223b7d05571024504673f937bb3688c2978a5befe923479a9127178f2312787"
   },
   "google-play-phone/1-accueil.png": {
     "source": "maestro/captures/foldable-folded/light/accueil.png",
-    "sha256": "c435c52e33483c40fa621c77779058367b219f40ac081cb047dc35b49fa4c1b2"
+    "sha256": "10e3d3a7b03922998cfe4f07951dc4d8c3a4cd608d0047db8060fa04848b3526"
   },
   "google-play-phone/2-candidatures.png": {
     "source": "maestro/captures/foldable-folded/light/candidatures.png",
-    "sha256": "f1e4cc55efdfc14327289dfa3adba315dda02ecbab64fd40e404629c7a81b316"
+    "sha256": "d01bd5ac4c63307f004c72b7366d3d6319d537711ead682b5a8ebff294a2d489"
   },
   "google-play-phone/3-fiche.png": {
     "source": "maestro/captures/foldable-folded/light/fiche.png",
-    "sha256": "0d31484b65d8c0eef0cec8cc9930a67ae064d76394d6754f377096e58a81aa4f"
+    "sha256": "7af8157d30b81a9e8a6ad8789e013ac194e466b0ff01fec1ec001afec472d0b7"
   },
   "google-play-phone/4-recherches.png": {
     "source": "maestro/captures/foldable-folded/light/recherches.png",
-    "sha256": "ea38eb242f22503725e279ff8cc52b14910cf7eb9e72f963694188640c3869b9"
+    "sha256": "7228eff623673f56b94c0a7988d642b5fa21ec60d3e21fd434e0f1ca77e1a069"
   },
   "google-play-phone/5-agenda.png": {
     "source": "maestro/captures/foldable-folded/light/agenda.png",
-    "sha256": "3727e5aafb5ef202eb8006c880ed113689aa43ee75c4139543ae09e70be48fed"
+    "sha256": "a5d47838c2313defad707555ff7d7e3868fc5da73a2905a6e168609c1c687e1a"
   },
   "google-play-tablet/1-accueil.png": {
     "source": "maestro/captures/android-tablet/light/accueil.png",
-    "sha256": "4232188df58daadf7b5cb84c259c777aa26b6dfc05a39b718e0a5e598ab7a707"
+    "sha256": "4a9b6ab2ecdee9b98ece5a7da903a2159f1f9af4d6076148106ccd912c921ea2"
   },
   "google-play-tablet/2-candidatures.png": {
     "source": "maestro/captures/android-tablet/light/candidatures.png",
-    "sha256": "c50e2fff8f51778f6b0155593fd7573420349255a0ff71dccd355e65c9c88d50"
+    "sha256": "0871747c88d95ba57018171c80c7398f987e80bb99cc6d3207cecb96bf9a720c"
   },
   "google-play-tablet/3-fiche.png": {
     "source": "maestro/captures/android-tablet/light/fiche.png",
-    "sha256": "0528480518ee2ae292af1dfc12ce1318317ccb8b5c1d7e2cb8a7fe72b629df16"
+    "sha256": "b12e175fef6359244de4cdb09a9c05429a40dcd9264531667dd80717059d39a1"
   },
   "google-play-tablet/4-recherches.png": {
     "source": "maestro/captures/android-tablet/light/recherches.png",
-    "sha256": "20d2d823938f631271ef3a5323822957f1337f74522d3eb8095cbee250b48a03"
+    "sha256": "888b1f38794d5951750fa11e11777a0fbfedd6057e1dc9be9bbda1482fcec3e2"
   },
   "google-play-tablet/5-agenda.png": {
     "source": "maestro/captures/android-tablet/light/agenda.png",
-    "sha256": "8d255466209c00715f6223439879e10e46fcd87c3ae9cc087809bff6aee0ae51"
+    "sha256": "4189f46b6783df4ee8be1eec9ce75d2a541f95972f78eae223bb66a03bec5cf1"
   }
 }

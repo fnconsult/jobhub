@@ -48,11 +48,12 @@ function sizeInPx(value: string): number | null {
   return match[2]!.toLowerCase() === "px" ? amount : amount * designTokens.rootFontSize;
 }
 
-/** The audited text colours, and the old names that alias one of them. */
+/** The audited text colours, and the old names that alias one of them; onAccent, onInverse and onMonogram on their own surfaces. */
 const TEXT_COLOR_TOKENS: string[] = [
   ...TEXT_COLORS,
   "onAccent",
   "onInverse",
+  "onMonogram",
   ...Object.entries(legacyColorAliases)
     .filter(([, name]) => (TEXT_COLORS as string[]).includes(name))
     .map(([old]) => old),

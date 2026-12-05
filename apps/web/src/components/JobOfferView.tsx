@@ -1,4 +1,5 @@
 import { jobOfferVendor, type JobOffer } from "@jobhub/shared";
+import type { ReactNode } from "react";
 import { ExternalLink } from "@/components/ExternalLink";
 import { SkillTags } from "@/components/SkillTags";
 import type { getServerT } from "@/i18n/server";
@@ -24,9 +25,10 @@ export function jobOfferSite({ source }: Pick<JobOffer, "source">): string | nul
  */
 export function JobOfferTiles({ jobOffer, t, locale }: { jobOffer: JobOffer; t: T; locale: string }) {
   const salaryText = jobOfferSalary(jobOffer, t, locale);
-  const tiles: [string, string][] = [];
+  const tiles: [string, ReactNode][] = [];
   if (salaryText) tiles.push([t("jobOffer.salary"), salaryText]);
-  if (jobOffer.employer) tiles.push([t("jobOffer.employer"), jobOffer.employer]);
+  // The employer with its Entity Logo, large: the head of the Job Offer (ADR-0126, #1265).
+  if (jobOffer.employer?.trim()) tiles.push([t("jobOffer.employer"), <EntityName entity={{ name: jobOffer.employer.trim(), domain: jobOffer.employerDomain ?? null }} size="lg" />]);
   if (jobOffer.sector) tiles.push([t("jobOffer.sector"), [jobOffer.sector, jobOffer.subsector].filter(Boolean).join(" · ")]);
   if (jobOffer.location) tiles.push([t("jobOffer.location"), jobOffer.location]);
   if (jobOffer.contractType) tiles.push([t("jobOffer.contractType"), t(`cvReview.contractTypes.${jobOffer.contractType}`)]);
@@ -75,7 +77,11 @@ export function JobOfferView({ jobOffer, t, locale, details = true }: { jobOffer
         <section aria-labelledby="job-offer-details">
           <h2 id="job-offer-details">{t("jobOffer.details")}</h2>
           <dl className="job-offer-details">
-            {jobOffer.employer ? <Detail term={t("jobOffer.employer")}>{jobOffer.employer}</Detail> : null}
+            {jobOffer.employer?.trim() ? (
+              <Detail term={t("jobOffer.employer")}>
+                <EntityName entity={{ name: jobOffer.employer.trim(), domain: jobOffer.employerDomain ?? null }} size="sm" />
+              </Detail>
+            ) : null}
             {jobOffer.location ? <Detail term={t("jobOffer.location")}>{jobOffer.location}</Detail> : null}
             {jobOffer.contractType ? <Detail term={t("jobOffer.contractType")}>{t(`cvReview.contractTypes.${jobOffer.contractType}`)}</Detail> : null}
             {jobOffer.remoteWork ? <Detail term={t("jobOffer.remoteWork")}>{t(`cvReview.remoteWorkOptions.${jobOffer.remoteWork}`)}</Detail> : null}

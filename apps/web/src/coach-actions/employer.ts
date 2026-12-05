@@ -30,6 +30,7 @@ import type { Profiles } from "../profiles";
 import { routes } from "../routes";
 import { defineCoachAction, type ApplyProposalResult, type CoachAction, type CoachActionCall, type CoachActionResult, type ProposedChange } from "./index";
 import type { WeeklyQuotaUse } from "./quota";
+import { offerTarget } from "./offer-target";
 
 type Translate = ReturnType<typeof createI18n>["t"];
 
@@ -66,7 +67,6 @@ class EmployerActionFailed extends Error {
   override name = "EmployerActionFailed";
 }
 
-const nameOf = (application: Application) => [application.jobOffer.title, application.jobOffer.employer].filter(Boolean).join(" · ");
 const longDate = (language: "fr" | "en", date: Date) => new Intl.DateTimeFormat(language === "en" ? "en-GB" : "fr-FR", { dateStyle: "long", timeZone: "Europe/Paris" }).format(date);
 const folded = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
 
@@ -103,12 +103,8 @@ export function employerCoachActions(sources: EmployerActionSources): CoachActio
   /** The Application the call is about: the one named, else the one In view; undefined when there is neither. */
   const applicationIdOf = (named: string | undefined, call: CoachActionCall) => named ?? (call.inView?.kind === "application" ? call.inView.id : undefined);
 
-  const targetOf = (application: Application, section: "dossier" | "contacts"): ProposedChange["target"] => ({
-    kind: "application",
-    id: application.id,
-    name: nameOf(application),
-    href: routes.applicationSection(application.id, section),
-  });
+  const targetOf = (application: Application, section: "dossier" | "contacts"): ProposedChange["target"] =>
+    offerTarget("application", application.id, application.jobOffer, routes.applicationSection(application.id, section));
 
   /** What « Appliquer » gets back from the Enriched Contacts module, as a card's outcome. */
   const contactsApplied = (result: Awaited<ReturnType<EnrichedContacts["find"]>>, language: "fr" | "en"): ApplyProposalResult => {

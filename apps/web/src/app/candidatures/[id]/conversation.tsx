@@ -116,9 +116,9 @@ function ApplicationCard({ data }: { data: ApplicationPageData }) {
   const facts = [jobOffer.employer, jobOffer.location].filter(Boolean).join(" · ");
   return (
     <div className="application-card">
-      {/* As in the prototype (#586): the employer's Entity Logo (its Monogram until it has a domain, ADR-0126), the job and where. */}
+      {/* As in the prototype (#586): the employer's Entity Logo (its Official domain's, else its Monogram, ADR-0126, #1265), the job and where. */}
       <div className="fiche-object-head">
-        <EntityLogo name={jobOffer.employer?.trim() || jobOffer.title} size="lg" />
+        <EntityLogo name={jobOffer.employer?.trim() || jobOffer.title} domain={jobOffer.employer?.trim() ? jobOffer.employerDomain : null} size="lg" />
         <div className="fiche-object-name">
           <p className="fiche-object-title">{jobOffer.title}</p>
           {facts ? <p className="application-card__facts">{facts}</p> : null}

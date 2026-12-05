@@ -31,6 +31,7 @@ import type { SendKind, Sends } from "../sends";
 import type { TailoredDocuments } from "../tailored-documents";
 import { MAX_DRAFT_LENGTH, MAX_SUBJECT_LENGTH } from "../tailored-documents/kinds";
 import { defineCoachAction, type ApplyProposalResult, type CoachAction, type CoachActionCall, type CoachActionResult, type ProposedChange } from "./index";
+import { offerTarget } from "./offer-target";
 
 export const SEND_ACTION = "propose_send";
 
@@ -70,7 +71,6 @@ const NOTHING: Record<"follow_up" | "outreach_message" | "exchange_reply" | "no_
   no_account: "L'envoi n'est pas disponible pour ce compte : dis-le en une phrase.",
 };
 
-const nameOf = (application: Application) => [application.jobOffer.title, application.jobOffer.employer].filter(Boolean).join(" · ");
 
 /** « Claire M. »: the first name and the initial of the last, as a card names a person; the address with no name. */
 export function shortName(to: { email: string; name?: string }): string {
@@ -203,7 +203,7 @@ export function sendCoachActions(sources: SendActionSources): CoachAction[] {
       const page = routes.applicationSection(application.id, document === "follow_up" ? "propositions" : document === "outreach_message" ? "documents" : "echanges");
       const shownSubject = subject ?? found.subject;
       const change: ProposedChange = {
-        target: { kind: "application", id: application.id, name: nameOf(application), href: page },
+        target: offerTarget("application", application.id, application.jobOffer, page),
         what: t("coachProposals.send.what", { to: shortName(found.to) }),
         before: shownSubject,
         after: body,

@@ -13,6 +13,7 @@ const interview: InterviewAgendaItem = {
   applicationId: "a1",
   jobTitle: "Responsable qualité",
   employer: "Aéroline",
+  employerDomain: null,
   scheduledAt: "2026-10-22T12:30:00.000Z",
   durationMinutes: 45,
   format: "video",

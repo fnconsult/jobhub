@@ -35,6 +35,7 @@ import type { TailoredDocumentVersions } from "../tailored-documents/versions";
 import { cvEditRefusal } from "./cv-edits";
 import { defineCoachAction, masterCvEditSchema, type ApplyProposalResult, type CoachAction, type CoachActionCall, type CoachActionResult, type ProposedChange, type UndoProposalResult } from "./index";
 import { fitted } from "./reads";
+import { offerName, offerTarget } from "./offer-target";
 
 export const TAILORED_CV_ACTIONS = {
   read: "read_tailored_cv",
@@ -62,7 +63,7 @@ const WHICH_APPLICATION: CoachActionResult = {
 const NO_TAILORED_CV = "Cette candidature n'a pas encore de CV adapté, ni enregistré ni en relecture : propose de le préparer avec propose_tailored_cv.";
 const NO_PROPOSAL = "Aucune proposition de CV adapté n'est en relecture : ses questions n'existent pas. Pour en préparer une, propose propose_tailored_cv.";
 
-const nameOf = (application: Application) => [application.jobOffer.title, application.jobOffer.employer].filter(Boolean).join(" · ");
+const nameOf = (application: Application) => offerName(application.jobOffer);
 
 /**
  * The version a card keeps of the proposal under review: its revision cut to 16 characters. The revision is an md5, which
@@ -188,7 +189,7 @@ export function tailoredCvCoachActions(sources: TailoredCvActionSources): CoachA
       const { t } = createI18n(call.language);
       const page = routes.applicationResult(application.id, "tailored_cv");
       const change: ProposedChange = {
-        target: { kind: "application", id: application.id, name: nameOf(application), href: page },
+        target: offerTarget("application", application.id, application.jobOffer, page),
         what: t("tailoredCv.tailored"),
         before: base.base === "saved" ? t("coachProposals.tailoredCvChanges.saved", { version: base.version }) : t("coachProposals.tailoredCvChanges.proposal"),
         after: t("coachProposals.masterCv.changes", { count: review.changes.length }),
@@ -283,7 +284,7 @@ export function tailoredCvCoachActions(sources: TailoredCvActionSources): CoachA
       const { t } = createI18n(call.language);
       const page = routes.applicationResult(application.id, "tailored_cv");
       const change: ProposedChange = {
-        target: { kind: "application", id: application.id, name: nameOf(application), href: page },
+        target: offerTarget("application", application.id, application.jobOffer, page),
         what: t("coachProposals.tailoredCvAnswers.what"),
         before: answersLine(
           asked.map((each) => proposal.questions.find((question) => question.requirement === each.requirement)!),

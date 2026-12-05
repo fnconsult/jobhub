@@ -754,6 +754,30 @@ describe.skipIf(!connectionString)("Coach Conversations (needs Postgres: DATABAS
     expect((await conversations.open(marie, sent.conversation.id))?.messages[1]).toEqual({ from: "coach", text: "J'ai lu cette offre.", jobOffer: { ...card, followed: true }, provenance: PROVENANCE, at: expect.any(String), sent: null });
   });
 
+  it("gives the Job Offer card its employer's Official domain, as the Candidate reads it, for its logo (ADR-0126, #1265)", async () => {
+    const asked: string[] = [];
+    conversations = createCoachConversations(database, {
+      coach: { reply: async () => coachReply(1) },
+      profiles: createProfiles(database),
+      employerDomains: async (reader, offers) => {
+        asked.push(reader);
+        return new Map(offers.map((offer) => [offer.id, offer.employer === "Groupe Seb" ? "groupe-seb.test" : null]));
+      },
+      now: () => now,
+    });
+    const captured = await createJobOffers(database).capture({ source: { url: "https://carrieres.example.fr/daf" }, title: "DAF H/F", content: "Groupe Seb recrute son DAF.", employer: "Groupe Seb" });
+    if (!captured.ok) throw new Error("not captured");
+    coachReply = () => ({ ok: true, reply: "J'ai lu cette offre.", outcome: "replied", cost: null, provenance: PROVENANCE, playbooks: [], consultations: [], jobOffer: captured.jobOffer });
+
+    const sent = await conversations.send(marie, { message: "https://carrieres.example.fr/daf" });
+    if (!sent.ok) throw new Error("refused");
+
+    const card = { id: captured.jobOffer.id, title: "DAF H/F", employer: "Groupe Seb", employerDomain: "groupe-seb.test", followed: false };
+    expect(sent.jobOffer).toEqual(card);
+    expect((await conversations.open(marie, sent.conversation.id))?.messages[1]).toMatchObject({ jobOffer: card });
+    expect(asked.every((reader) => reader === marie)).toBe(true);
+  });
+
   it("brings the Job Offer of a reply's Job Offer card to the Candidate's Offer box, with the conversation's Profile (ADR-0090)", async () => {
     const jobOffers = createJobOffers(database);
     const captured = await jobOffers.capture({ source: { url: "https://carrieres.example.fr/daf" }, title: "DAF H/F", content: "Groupe Seb recrute son DAF.", employer: "Groupe Seb" });

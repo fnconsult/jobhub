@@ -38,7 +38,9 @@ describe("« Offres trouvées » as Recherches d'offres shows them", () => {
     const today = screen.getByRole("region", { name: "Aujourd'hui" });
     const line = within(today).getByRole("listitem", { name: "Offre a" });
     expect(within(line).getByRole("img", { name: /100/ })).toBeTruthy();
-    expect(within(line).getByText("nLighten · Paris")).toBeTruthy();
+    // The employer with its Entity Logo before its name (ADR-0126, #1265): its Monogram, no domain being known.
+    expect(line.querySelector(".offer-box-facts")!.textContent).toMatch(/nLighten · Paris$/);
+    expect(line.querySelector(".offer-box-facts .ds-entity-name__text")!.textContent).toBe("nLighten");
     for (const action of [/^Suivre/, /^Écarter/, /^Plus tard/]) expect(within(line).getByRole("button", { name: action })).toBeTruthy();
     // « Lire l'offre » and the title open the Job Offer in the Work Pane, on the Job Digest's page.
     expect(within(line).getByRole("link", { name: "Lire l'offre" }).getAttribute("href")).toBe("/job-digests/d1/offres/offer-a");

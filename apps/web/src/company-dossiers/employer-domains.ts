@@ -43,6 +43,18 @@ export async function employerDomainsOf(database: Pick<Pool, "query">, offers: r
   return new Map(rows.map((row) => [row.id, (row.linked_key ? row.linked : row.named) ?? row.fed]));
 }
 
+/**
+ * Reads each Job Offer's employer's domain as `candidateId` reads it, in one read, by Job Offer id (none for an unknown
+ * one): for the pages that read their Job Offers in rows of their own (the Agenda's Interviews, the AI Coach's Job Offer
+ * cards), the same domain `get` gives.
+ */
+export function employerDomainsReader(database: Pick<Pool, "query">): EmployerDomainsReader {
+  return (candidateId, offers) => employerDomainsOf(database, offers, candidateId);
+}
+
+/** Each Job Offer's employer's Official domain as `candidateId` reads it, by Job Offer id (none for an unknown one). */
+export type EmployerDomainsReader = (candidateId: string, offers: readonly { id: string; employer?: string }[]) => Promise<ReadonlyMap<string, string | null>>;
+
 /** `offer` with its employer's domain, for `candidateId`. */
 async function withDomain<O extends { id: string; employer?: string }>(database: Pick<Pool, "query">, offer: O, candidateId: string | null) {
   return { ...offer, employerDomain: (await employerDomainsOf(database, [offer], candidateId)).get(offer.id) ?? null };

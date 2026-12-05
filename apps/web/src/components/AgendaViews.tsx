@@ -561,7 +561,12 @@ function InterviewItem({ item, scope, past, formats, t }: { item: InterviewAgend
             {t(item.cancelledAt ? "agendaChanges.cancelledInterview" : "agenda.interview")}
           </span>
           <span className="agenda-item-title">{item.jobTitle}</span>
-          {item.employer ? <span className="agenda-item-employer">{item.employer}</span> : null}
+          {/* The employer with its Entity Logo before its name (ADR-0126, #1265). */}
+          {item.employer ? (
+            <span className="agenda-item-employer">
+              <EntityName entity={{ name: item.employer, domain: item.employerDomain ?? null }} size="sm" />
+            </span>
+          ) : null}
         </span>
       </Link>
       {item.cancelledAt ? <p className="cancelled-on">{t("agendaChanges.cancelledOn", { date: formats.day.format(item.cancelledAt) })}</p> : null}

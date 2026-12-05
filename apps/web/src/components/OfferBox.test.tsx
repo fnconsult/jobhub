@@ -166,6 +166,25 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
     expect(within(line).getByRole("link", { name: "Lire l'offre" }).getAttribute("href")).toBe("/recherches?offre=offer-a");
   });
 
+  it("shows the employer's logo beside its name, served by Jobbbox and loaded lazily, or its Monogram with no domain (ADR-0126, #1265)", () => {
+    const known = entry("a", { jobOffer: { ...entry("a").jobOffer, employer: "Atelier Exemple", employerDomain: "atelier-exemple.test" } });
+    renderInFrench(<OfferBox box={box([known, earlier("b", 60)])} />);
+
+    const withDomain = within(offerBox()).getByRole("listitem", { name: "Offre a" });
+    const employer = withDomain.querySelector(".offer-box-facts .ds-entity-name")!;
+    expect(employer.querySelector(".ds-entity-name__text")!.textContent).toBe("Atelier Exemple");
+    const logo = employer.querySelector<HTMLElement>(".ds-entity-logo")!;
+    expect(logo.dataset.size).toBe("sm");
+    const img = logo.querySelector("img")!;
+    expect(img.getAttribute("src")).toBe("/logos/d/atelier-exemple.test.png?s=64");
+    expect(img.getAttribute("loading")).toBe("lazy");
+    expect(withDomain.querySelector(".offer-box-facts")!.textContent).toMatch(/Atelier Exemple · Lyon · CDI$/);
+
+    const without = within(offerBox()).getByRole("listitem", { name: "Offre b" });
+    expect(without.querySelector(".offer-box-facts .ds-entity-logo")!.getAttribute("data-monogram")).toMatch(/^monogram[1-8]$/);
+    expect(without.querySelector(".offer-box-facts img")).toBeNull();
+  });
+
   it("« Suivre » saves the Job Offer as an Application with the entry's Profile, then the page refreshes into « Suivie »", async () => {
     const fetch = vi.fn(async () => Response.json({ id: "app-a" }, { status: 201 }));
     vi.stubGlobal("fetch", fetch);

@@ -16,6 +16,7 @@ import { useHydrated } from "@/design/hydrated";
 import { Pill } from "@/design/Pill";
 import { ToastProvider, useToast, type ToastMessage } from "@/design/Toast";
 import { routes } from "@/routes";
+import { EmployerFacts } from "@/components/EmployerFacts";
 import "./OfferBox.css";
 
 /**
@@ -552,7 +553,7 @@ function JobOfferLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; tod
   const tier = importanceTier(entry.matchScore);
   const age = postingAge({ postedAt: jobOffer.postedAt, firstArrivalAt: entry.firstArrivalAt }, today);
   const arrivedOn = parisDate(`${entry.arrivalDay}T12:00:00Z`, i18n.language);
-  const facts = [jobOffer.employer, jobOffer.location, jobOffer.contractType ? t(`cvReview.contractTypes.${jobOffer.contractType}`) : null].filter((fact): fact is string => Boolean(fact));
+  const facts = [jobOffer.location, jobOffer.contractType ? t(`cvReview.contractTypes.${jobOffer.contractType}`) : null];
   const posted = age.postedDaysAgo === null ? null : age.postedDaysAgo === 0 ? t("offerBox.postedToday") : t("offerBox.postedAgo", { count: age.postedDaysAgo });
   const titleId = useId();
   const offerHref = useContext(OfferHref);
@@ -568,7 +569,12 @@ function JobOfferLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; tod
         <Link href={offerHref(jobOffer.id)}>{jobOffer.title}</Link>
         <StatePill entry={entry} />
       </p>
-      {facts.length > 0 ? <p className="offer-box-facts">{facts.join(" · ")}</p> : null}
+      {jobOffer.employer?.trim() || facts.some(Boolean) ? (
+        <p className="offer-box-facts">
+          {/* The employer's logo, lazily: only the entries in view load theirs (ADR-0126, #1265). */}
+          <EmployerFacts employer={jobOffer.employer} domain={jobOffer.employerDomain} facts={facts} />
+        </p>
+      ) : null}
       <p className="offer-box-tags">
         {showDay ? <span className="offer-box-arrived">{t("offerBox.arrivedOn", { date: arrivedOn })}</span> : null}
         {entry.sources.map(({ source }) => (

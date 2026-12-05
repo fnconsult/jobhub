@@ -67,6 +67,7 @@ import type { Pool } from "pg";
 import * as z from "zod";
 import { COACH_FOCUS_KINDS, type Coach, type CoachMessageCost, type CoachReply, type PlaybookConsultation, type PlaybookUsed } from "../coach";
 import { contextBar, MAX_MESSAGE_LENGTH, recentConversation, type CoachMessage, type ContextUpgrade, type ConversationContext, type ContextSplit, type ReplyCost, type JobOfferCard } from "../coach/conversation";
+import type { EmployerDomainsReader } from "../company-dossiers/employer-domains";
 import type { GuardrailLanguage } from "../guardrails";
 import { readTypedRedirect, type TypedRedirect } from "../coach-actions/redirects";
 import type { CoachProposalCard, CoachProposals } from "../coach-proposals";
@@ -232,6 +233,11 @@ export interface CoachConversationsDeps {
   proposals?: Pick<CoachProposals, "place" | "ofReplies">;
   /** When messages are sent. Default: the system clock. */
   now?: () => Date;
+  /**
+   * How the Job Offer cards' employers' Official domains are read, as the Candidate reads them, for their logos (ADR-0126,
+   * #1265). Without it, a card has no `employerDomain`.
+   */
+  employerDomains?: EmployerDomainsReader;
   /**
    * Whether « Espace coach v2 » (ADR-0107) is on, read at each call. Off, the Candidate sees no Session Report: no
    * conversation about a Coaching Session, no Human Coach's message, as before the Human Coach epic. Without it, on.
@@ -542,6 +548,12 @@ export function createCoachConversations(database: Pool, deps: CoachConversation
       [conversationId, limit, candidateId],
     );
     if (!reportsShown()) rows = rows.filter((row) => !row.humanCoach);
+    // Each card with its employer's domain, read once for the page (ADR-0126, #1265); the AI Coach is never given a card.
+    if (!forCoach) {
+      const cards = await withEmployerDomains(candidateId, rows.flatMap((row) => (row.jobOffer ? [row.jobOffer] : [])));
+      const byId = new Map(cards.map((card) => [card.id, card]));
+      rows = rows.map((row) => (row.jobOffer ? { ...row, jobOffer: byId.get(row.jobOffer.id) ?? row.jobOffer } : row));
+    }
     const replies = rows.filter((row) => row.from === "coach").map((row) => String(row.seq));
     const cards = !forCoach && deps.proposals && replies.length > 0 ? await deps.proposals.ofReplies(candidateId, replies) : new Map<string, CoachProposalCard[]>();
     const provenances = new Map(rows.filter((row) => row.from === "coach").map((row) => [row, savedReplyProvenance(row)] as const));
@@ -620,7 +632,15 @@ export function createCoachConversations(database: Pool, deps: CoachConversation
   /** The Job Offer card of a reply's Job Offer, as the Candidate sees it now. */
   async function cardOf(candidateId: string, jobOffer: Pick<JobOffer, "id" | "title" | "employer">): Promise<JobOfferCard> {
     const { rows } = await database.query(`SELECT 1 FROM application WHERE candidate_id = $1 AND job_offer_id = $2`, [candidateId, jobOffer.id]);
-    return { id: jobOffer.id, title: jobOffer.title, ...(jobOffer.employer ? { employer: jobOffer.employer } : {}), followed: rows.length > 0 };
+    const [card] = await withEmployerDomains(candidateId, [{ id: jobOffer.id, title: jobOffer.title, ...(jobOffer.employer ? { employer: jobOffer.employer } : {}), followed: rows.length > 0 }]);
+    return card!;
+  }
+
+  /** The Job Offer cards, each with its employer's Official domain as the Candidate reads it, when it can be read (ADR-0126, #1265). */
+  async function withEmployerDomains(candidateId: string, cards: JobOfferCard[]): Promise<JobOfferCard[]> {
+    if (!deps.employerDomains || cards.length === 0) return cards;
+    const domains = await deps.employerDomains(candidateId, cards);
+    return cards.map((card) => ({ ...card, employerDomain: domains.get(card.id) ?? null }));
   }
 
   /**

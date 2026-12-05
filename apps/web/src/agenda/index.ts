@@ -24,6 +24,7 @@ import { COACHING_DEFAULT_ZONE, coachingDay, coachingDayStart } from "@jobhub/sh
 import type { Pool } from "pg";
 import { frenchDayStart, interviewDayStart, type Interview } from "../applications";
 import { dayAfter, frenchDay } from "./calendar";
+import type { EmployerDomainsReader } from "../company-dossiers/employer-domains";
 import type { RescheduledBy } from "../reschedules";
 import { rescheduleHistories, type Reschedule } from "../reschedules";
 
@@ -37,6 +38,8 @@ export interface InterviewAgendaItem extends Pick<Interview, "scheduledAt" | "du
   jobTitle: string;
   /** The Job Offer's company, when it says. */
   employer?: string;
+  /** Its employer's Official domain, for its Entity Logo beside its name (ADR-0126, #1265): null when none; absent when not read. */
+  employerDomain?: string | null;
   /** What the Candidate noted about it, e.g. "avec la DRH", when they did. */
   note?: string;
   /** When the Candidate cancelled it: a Cancelled Agenda Item stays on the Agenda, struck through. */
@@ -143,7 +146,11 @@ export function agendaPeriod(instant: Date, now: Date): AgendaPeriod {
   return instant.getTime() < interviewDayStart(now).getTime() ? "past" : "upcoming";
 }
 
-export function createAgenda(database: Pool): Agenda {
+/**
+ * `employerDomains`: how the Interviews' employers' Official domains are read (ADR-0126, the reading every read of a Job
+ * Offer makes); without it, they are not (no `employerDomain`).
+ */
+export function createAgenda(database: Pool, deps: { employerDomains?: EmployerDomainsReader } = {}): Agenda {
   /** The Candidate's Interviews in `window`, in its order. */
   async function interviews(candidateId: string, window: Window): Promise<AgendaItem[]> {
     const condition = windowCondition("i", window);
@@ -156,11 +163,13 @@ export function createAgenda(database: Pool): Agenda {
       place: string;
       note: string;
       application_id: string;
+      job_offer_id: string;
       title: string;
       employer: string | null;
       cancelled_at: Date | null;
     }>(
-      `SELECT i.id, i.scheduled_at, i.duration_minutes, i.format, i.place, i.note, i.cancelled_at, a.id AS application_id, COALESCE(a.job_title, o.title) AS title, o.employer
+      `SELECT i.id, i.scheduled_at, i.duration_minutes, i.format, i.place, i.note, i.cancelled_at, a.id AS application_id, o.id AS job_offer_id,
+              COALESCE(a.job_title, o.title) AS title, o.employer
          FROM interview i
          JOIN application a ON a.id = i.application_id
          JOIN job_offer o ON o.id = a.job_offer_id
@@ -168,11 +177,19 @@ export function createAgenda(database: Pool): Agenda {
         ORDER BY i.scheduled_at ${order}, i.created_at ${order}`,
       [candidateId, ...condition.values],
     );
-    const histories = await rescheduleHistories(
-      database,
-      "interview",
-      rows.map((row) => row.id),
-    );
+    const [histories, domains] = await Promise.all([
+      rescheduleHistories(
+        database,
+        "interview",
+        rows.map((row) => row.id),
+      ),
+      deps.employerDomains && rows.length > 0
+        ? deps.employerDomains(
+            candidateId,
+            rows.map((row) => ({ id: row.job_offer_id, ...(row.employer ? { employer: row.employer } : {}) })),
+          )
+        : null,
+    ]);
     return rows.map((row) => ({
       kind: "interview",
       id: row.id,
@@ -183,6 +200,7 @@ export function createAgenda(database: Pool): Agenda {
       applicationId: row.application_id,
       jobTitle: row.title,
       ...(row.employer ? { employer: row.employer } : {}),
+      ...(domains ? { employerDomain: domains.get(row.job_offer_id) ?? null } : {}),
       ...(row.note ? { note: row.note } : {}),
       ...(row.cancelled_at ? { cancelledAt: row.cancelled_at } : {}),
       reschedules: histories.get(row.id)!,

@@ -43,14 +43,18 @@ const abandon = (applicationId: string): FollowUpNotice => ({ applicationId, job
 describe("Mes candidatures as its menu conversation's card and its Sidebar objects (#604)", () => {
   it("lists each Application with its status, its Match Score and whether it is à traiter, latest saved first", () => {
     const menu = applicationsMenu({
-      applications: [application("a1", { title: "DAF H/F", employer: "Acme", status: "applied" }), application("a2", { title: "Contrôleur de gestion" })],
+      applications: [
+        application("a1", { title: "DAF H/F", employer: "Acme", status: "applied", jobOffer: { id: "offer-a1", title: "DAF H/F", employer: "Acme", employerDomain: "acme.test" } }),
+        application("a2", { title: "Contrôleur de gestion" }),
+      ],
       notices: [followUp("a1")],
       matchScores: new Map([["a1", score(85)], ["a2", score(0, false)]]),
     });
 
+    // Each with its employer's Official domain, for its logo beside its name (ADR-0126, #1265).
     expect(menu.rows).toEqual([
-      { id: "a1", title: "DAF H/F", employer: "Acme", status: "applied", matchScore: 85, toHandle: "follow_up", expired: false, reportedByYou: false },
-      { id: "a2", title: "Contrôleur de gestion", employer: null, status: "to_apply", matchScore: null, toHandle: null, expired: false, reportedByYou: false },
+      { id: "a1", title: "DAF H/F", employer: "Acme", employerDomain: "acme.test", status: "applied", matchScore: 85, toHandle: "follow_up", expired: false, reportedByYou: false },
+      { id: "a2", title: "Contrôleur de gestion", employer: null, employerDomain: null, status: "to_apply", matchScore: null, toHandle: null, expired: false, reportedByYou: false },
     ]);
     expect(menu.toHandle).toBe(1);
   });

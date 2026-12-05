@@ -272,7 +272,7 @@ describe("creating a Profile is a conversation with the AI Coach (ADR-0070)", ()
       turns = [];
       searches = 0;
       found = [
-        { id: "o1", title: "DAF", employer: "Groupe Ferlac", content: "Directrice financière à Lyon.", location: "Lyon", contractType: "cdi" },
+        { id: "o1", title: "DAF", employer: "Groupe Ferlac", employerDomain: "ferlac.test", content: "Directrice financière à Lyon.", location: "Lyon", contractType: "cdi" },
         { id: "o2", title: "DAF", content: "Directrice financière à Lyon.", location: "Lyon", contractType: "cdd" },
       ];
       vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
@@ -542,6 +542,11 @@ describe("creating a Profile is a conversation with the AI Coach (ADR-0070)", ()
         // Title, employer, place and Match Score, in words: nothing by colour alone.
         expect(within(offers[0]!).getByRole("link", { name: "DAF" }).getAttribute("href")).toBe("/recherches/s1/offres/o1");
         expect(offers[0]!.textContent).toMatch(/^DAFGroupe Ferlac · Lyon · Match Score \d+\/100$/);
+        // The employer's logo beside its name, small (ADR-0126, #1265).
+        const logo = offers[0]!.querySelector<HTMLElement>(".first-offers-meta .ds-entity-logo")!;
+        expect(logo.dataset.size).toBe("sm");
+        expect(logo.querySelector("img")!.getAttribute("src")).toBe("/logos/d/ferlac.test.png?s=64");
+        expect(offers[1]!.querySelector(".ds-entity-logo")).toBeNull();
         expect(offers[1]!.textContent).toMatch(/^DAFLyon · Match Score \d+\/100$/);
         expect(within(shown).getByRole("link", { name: "Voir toutes les offres" }).getAttribute("href")).toBe("/recherches/s1");
         // Said once, by the page, and not again by the thread as it changes.

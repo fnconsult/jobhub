@@ -7,6 +7,7 @@ import { DocumentVersions, type DocumentVersionView } from "@/components/Documen
 import { JobOfferView } from "@/components/JobOfferView";
 import { MasterCvView } from "@/components/MasterCvView";
 import { MatchScoreView } from "@/components/MatchScoreView";
+import { EntityName } from "@/design/EntityLogo";
 import { REVIEWED_DOCUMENTS, type CoachedApplication } from "@/human-coaches";
 import { getHumanCoaches, requireHumanCoach } from "@/human-coaches/server";
 import { getRequestLocale, getServerT } from "@/i18n/server";
@@ -77,7 +78,12 @@ export default async function CoachedApplicationPage({ params, searchParams }: P
         <Link href={routes.coachSpaceCandidate(candidateId)}>{t("coachSpace.backToCandidate")}</Link>
       </p>
       <h1>{application.jobOffer.title}</h1>
-      {application.jobOffer.employer ? <p className="lead">{application.jobOffer.employer}</p> : null}
+      {/* The employer with its Entity Logo, the head of the Application (ADR-0126, #1265). */}
+      {application.jobOffer.employer?.trim() ? (
+        <p className="lead">
+          <EntityName entity={{ name: application.jobOffer.employer.trim(), domain: application.jobOffer.employerDomain ?? null }} size="lg" />
+        </p>
+      ) : null}
       <p>{t("coachSpace.status", { status: t(`applicationStatuses.${application.status}`) })}</p>
       <p className="notice">{t("coachSpace.readOnly")}</p>
 

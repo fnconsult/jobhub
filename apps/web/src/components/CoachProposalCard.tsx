@@ -13,6 +13,7 @@ import { LiveActionStatus, useLiveAction } from "@/components/LiveAction";
 import { InWorkPane } from "@/components/WorkPane";
 import { useWorkPane, type AddressedKind } from "@/components/work-pane";
 import { buttonClass } from "@/design/button-class";
+import { EntityName } from "@/design/EntityLogo";
 import { Field, Select, TextInput, Textarea } from "@/design/Field";
 import "@/design/Card.css";
 import "./CoachProposalCard.css";
@@ -253,7 +254,7 @@ export function CoachProposalCard({ card, onChange, openOnArrival = false }: { c
         <h4 className="ds-card__title coach-proposal-card__title" id={titleId} tabIndex={-1}>
           {change.what}
           {" · "}
-          {change.target.href ? <Link href={change.target.href}>{objectName}</Link> : objectName}
+          <ObjectName target={change.target} name={objectName} />
         </h4>
       </div>
       {sending ? (
@@ -501,5 +502,20 @@ function ProposalInput({ field, value, onChange }: { field: ProposalField; value
         <TextInput name={field.name} value={value} onChange={(event) => onChange(event.target.value)} />
       )}
     </Field>
+  );
+}
+
+/**
+ * The object a card changes, in its title: a link to it, with its employer's Entity Logo before it when it is an
+ * Application's or a Job Offer's (ADR-0126, #1265); none on a card made before.
+ */
+function ObjectName({ target, name }: { target: Card["change"]["target"]; name: string }) {
+  const named = target.href ? <Link href={target.href}>{name}</Link> : name;
+  return target.employer ? (
+    <EntityName entity={{ name: target.employer.name, domain: target.employer.domain }} size="sm">
+      {named}
+    </EntityName>
+  ) : (
+    named
   );
 }

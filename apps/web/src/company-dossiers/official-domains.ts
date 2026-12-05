@@ -6,10 +6,18 @@
  *   officialDomainIn("https://jobs.lever.co/acme");     // null: a job board's or an ATS's domain, not the company's
  *   replacesDomain("feed", "dossier");                  // true: the more reliable source wins
  *
+ *   const domains = createOfficialDomains(database, { enqueue: enqueueEntityLogo });
+ *   await domains.keep("siren:552100554", "https://www.acme.fr", "dossier"); // "acme.fr" when it became the company's
+ *   await domains.of("name:acme industrie");            // { domain, source }, its merge into its SIREN followed; or null
+ *
  * The sources, most reliable first: an Administrator (`admin`), the website of its shared Company Dossier (`dossier`),
  * its Careers site when on its own domain (`careers_site`), the company URL a job board's feed gives for one of its Job
- * Offers (`feed`). A source replaces a domain from a less reliable one, or its own earlier word.
+ * Offers (`feed`). A source replaces a domain from a less reliable one, or its own earlier word. A name key keeps it
+ * under the SIREN it was merged into; merged, a name's domain goes to its SIREN when more reliable than the SIREN's.
+ * Each domain that becomes a company's has its logo queued (`enqueue`), never when one is read. Nothing here names a
+ * Candidate: the domain is the company's, in no Data export.
  */
+import type { Pool, PoolClient } from "pg";
 import { logoDomain } from "../entity-logos/domain";
 
 /** Where a company's Official domain came from, least reliable first. */
@@ -84,4 +92,80 @@ const rank = (source: DomainSource) => DOMAIN_SOURCES.indexOf(source);
 /** Whether a domain from `next` replaces one kept from `kept` (none: nothing kept): the same source or a more reliable one. */
 export function replacesDomain(kept: DomainSource | null, next: DomainSource): boolean {
   return kept === null || rank(next) >= rank(kept);
+}
+
+/** SQL: the rank of the source in `column` (1 for `feed` … 4 for `admin`), null for none. */
+export const domainRankSql = (column: string) => `array_position(ARRAY[${DOMAIN_SOURCES.map((source) => `'${source}'`).join(", ")}]::text[], ${column})`;
+
+/** SQL: the Official domain of the company `keyColumn` names, its merge into its SIREN followed; null when none. */
+export const companyDomainSql = (keyColumn: string) =>
+  `(SELECT COALESCE(m.domain, c.domain) FROM company c LEFT JOIN company m ON m.company_key = c.merged_into WHERE c.company_key = ${keyColumn})`;
+
+/**
+ * SQL for a merge (./companies): the company `$1` names goes into `$2`, its domain with it when `$2` has none or a less
+ * reliable one.
+ */
+export const MERGE_DOMAIN_SQL = `
+  UPDATE company t SET domain = f.domain, domain_source = f.domain_source
+    FROM company f
+   WHERE t.company_key = $2 AND f.company_key = $1 AND f.domain IS NOT NULL
+     AND (t.domain IS NULL OR ${domainRankSql("f.domain_source")} > ${domainRankSql("t.domain_source")})`;
+
+type Queryable = Pick<Pool | PoolClient, "query">;
+
+export interface OfficialDomains {
+  /**
+   * Keeps the domain `url` gives as the company's (its merge into its SIREN followed), from `source`, unless a more
+   * reliable source gave it one: the domain when it became the company's (its logo then queued), else null (the same
+   * domain, a less reliable source, or none on a job board or an ATS).
+   */
+  keep(companyKey: string, url: string, source: DomainSource, within?: Queryable): Promise<string | null>;
+  /** The company's Official domain and its source, its merge into its SIREN followed; null when it has none. */
+  of(companyKey: string): Promise<{ domain: string; source: DomainSource } | null>;
+}
+
+export interface OfficialDomainsOptions {
+  /** Queues the fetch of a domain's logo (enqueueEntityLogo). Default: nothing queued. Its failure is logged, never thrown. */
+  enqueue?: (domain: string) => Promise<unknown>;
+  log?: (line: string) => void;
+}
+
+export function createOfficialDomains(database: Queryable, options: OfficialDomainsOptions = {}): OfficialDomains {
+  const log = options.log ?? ((line) => console.warn(line));
+
+  async function canonical(key: string, within: Queryable): Promise<string> {
+    const { rows } = await within.query<{ merged_into: string | null }>("SELECT merged_into FROM company WHERE company_key = $1", [key]);
+    return rows[0]?.merged_into ?? key;
+  }
+
+  return {
+    async keep(companyKey, url, source, within = database) {
+      const domain = officialDomainIn(url);
+      if (!domain) return null;
+      const key = await canonical(companyKey, within);
+      const { rows } = await within.query<{ domain: string | null; domain_source: DomainSource | null }>("SELECT domain, domain_source FROM company WHERE company_key = $1", [key]);
+      const kept = rows[0];
+      if (kept?.domain && !replacesDomain(kept.domain_source, source)) return null;
+      // Written only if no more reliable source wrote one meanwhile.
+      const { rowCount } = await within.query(
+        `INSERT INTO company (company_key, siren, domain, domain_source, updated_at) VALUES ($1, $2, $3, $4, now())
+         ON CONFLICT (company_key) DO UPDATE SET domain = EXCLUDED.domain, domain_source = EXCLUDED.domain_source, updated_at = now()
+           WHERE company.domain IS NULL OR ${domainRankSql("company.domain_source")} <= ${domainRankSql("EXCLUDED.domain_source")}`,
+        [key, /^siren:(\d{9})$/.exec(key)?.[1] ?? null, domain, source],
+      );
+      if (!rowCount || kept?.domain === domain) return null;
+      await options.enqueue?.(domain).catch((error: unknown) => log(`[official-domains] logo of ${domain} not queued: ${String(error)}`));
+      return domain;
+    },
+
+    async of(companyKey) {
+      const { rows } = await database.query<{ domain: string; domain_source: DomainSource }>(
+        `SELECT COALESCE(m.domain, c.domain) AS domain, CASE WHEN m.domain IS NOT NULL THEN m.domain_source ELSE c.domain_source END AS domain_source
+           FROM company c LEFT JOIN company m ON m.company_key = c.merged_into
+          WHERE c.company_key = $1 AND COALESCE(m.domain, c.domain) IS NOT NULL`,
+        [companyKey],
+      );
+      return rows[0] ? { domain: rows[0].domain, source: rows[0].domain_source } : null;
+    },
+  };
 }

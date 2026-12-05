@@ -270,10 +270,10 @@ test.describe("The Official domain from a Job Search (#1263)", () => {
           } else {
             expect(sites.map((site) => site.url), output()).toEqual([`https://job-boards.greenhouse.io/alphacible-${runTag}`]);
             expect(urls.some((url) => url.includes("boards-api.greenhouse.io"))).toBe(true);
-            // The ATS' domain is the platform's: no company has it, no logo is queued for it.
+            // The ATS' domain is the platform's: no company has it, and the company gives it no logo. (job-boards.greenhouse.io,
+            // a built-in Job Site of Paramètres, has its own logo queued when the worker starts, #1269: not this company's.)
             expect(await companyOf(`siren:${alpha.siren}`)).toBeUndefined();
             expect(await query("SELECT 1 FROM company WHERE domain LIKE '%greenhouse%' OR domain LIKE '%lever%'")).toEqual([]);
-            expect(await logoRow("job-boards.greenhouse.io")).toBeUndefined();
             expect(await logoRow("greenhouse.io")).toBeUndefined();
           }
         },

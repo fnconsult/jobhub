@@ -118,14 +118,17 @@ describe.skipIf(!connectionString)("the logo store (needs Postgres: DATABASE_URL
     expect(await logos().enqueue("acme.fr")).toBe("queued");
   });
 
-  it("names the kept domain of a site whose logo is stored, for the Exit Page, and queues nothing (#1269)", async () => {
-    await logos().record("acme.fr", { ok: true, png64: PNG_64, png128: PNG_128, sourceUrl: "https://acme.fr/apple-touch-icon.png" });
-    expect(await logos().stored("https://www.Acme.fr/offres/1")).toBe("acme.fr");
-    expect(await logos().stored("unknown.fr")).toBeNull();
-    await logos().record("none.fr", { ok: false });
-    expect(await logos().stored("https://none.fr/")).toBeNull();
-    expect(await logos().stored("https://em1.sendgrid.net/")).toBeNull();
+  it("says which domains have a logo stored, the one a fetch under way keeps included, and queues nothing (#1276)", async () => {
+    await logos().record("acme.fr", { ok: true, png64: PNG_64, png128: PNG_128, sourceUrl: "https://acme.fr/favicon.ico" });
+    await logos().record("refetched.fr", { ok: true, png64: PNG_64, png128: PNG_128, sourceUrl: "https://refetched.fr/favicon.ico" });
+    later(REFETCH_AFTER_MS);
+    await logos().enqueue("refetched.fr");
+    await logos().record("nothing.fr", { ok: false });
+    await logos().enqueue("pending.fr");
+    sent = [];
+
+    expect(await logos().stored(["acme.fr", "refetched.fr", "nothing.fr", "pending.fr", "unknown.fr", "acme.fr"])).toEqual(new Set(["acme.fr", "refetched.fr"]));
+    expect(await logos().stored([])).toEqual(new Set());
     expect(sent).toEqual([]);
-    expect(await row("unknown.fr")).toBeUndefined();
   });
 });

@@ -31,8 +31,10 @@ export function sampleEmails(language: Locale): Record<EmailName, RenderedEmail>
         profileName: "Directrice administrative et financière",
         count: 12,
         offers: [
-          { title: "DAF H/F", employer: "Acme Industrie", location: "Lyon", postedAt: new Date("2026-10-20T08:00:00Z"), score: 92, partial: false, url: `${APP_URL}/offres/offer-1?profil=profile-1` },
-          { title: "Responsable financier", employer: "Cabinet Lumière", location: null, postedAt: null, score: 64, partial: true, url: `${APP_URL}/offres/offer-2?profil=profile-1` },
+          // Its employer's logo is stored: drawn left of its title (#1276).
+          { title: "DAF H/F", employer: "Acme Industrie", employerDomain: "acme-industrie.example", employerLogo: true, location: "Lyon", postedAt: new Date("2026-10-20T08:00:00Z"), score: 92, partial: false, url: `${APP_URL}/offres/offer-1?profil=profile-1` },
+          // Its employer has a domain but no logo stored: its Monogram.
+          { title: "Responsable financier", employer: "Cabinet Lumière", employerDomain: "cabinet-lumiere.example", employerLogo: false, location: null, postedAt: null, score: 64, partial: true, url: `${APP_URL}/offres/offer-2?profil=profile-1` },
         ],
         digestUrl: `${APP_URL}/job-digests/digest-1`,
         toHandle: 5,
@@ -46,7 +48,8 @@ export function sampleEmails(language: Locale): Record<EmailName, RenderedEmail>
     appointmentReminder: appointmentReminderEmail(
       {
         items: [
-          { table: "interview", scheduledAt: new Date("2026-10-21T07:00:00Z"), durationMinutes: 60, note: null, title: "DAF H/F", employer: "Acme Industrie", format: "on_site", place: "12 rue de la République, Lyon" },
+          // Its employer's logo is stored: drawn left of its title (#1276).
+          { table: "interview", scheduledAt: new Date("2026-10-21T07:00:00Z"), durationMinutes: 60, note: null, title: "DAF H/F", employer: "Acme Industrie", employerDomain: "acme-industrie.example", employerLogo: true, format: "on_site", place: "12 rue de la République, Lyon" },
           { table: "coaching_session", scheduledAt: new Date("2026-10-21T12:30:00Z"), durationMinutes: 45, note: "Préparer les questions", coach: "Sophie Martin", videoLink: "https://meet.example/abc" },
         ],
         agendaUrl: `${APP_URL}/agenda?vue=liste`,

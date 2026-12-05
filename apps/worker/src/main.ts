@@ -300,13 +300,16 @@ const jobs = createJobs({
     // The Job Offers Email intake gave each Profile join its Job Digest (#447).
     receivedOffers: createReceivedOffers(database),
     mailer,
+    // The employers' logos stored when the email is sent, drawn left of their offers (ADR-0126, #1276).
+    logos: entityLogos,
     push: pushNotifications,
     baseURL,
     config: () => jobDigestsConfigFromEnv(settingsEnv()),
   }),
   // The email the day before each Agenda Item, in the Candidate's Interface Language; links to the web app.
   // Its Push notification too, under its own switch.
-  appointmentReminders: createAppointmentReminders(database, { mailer, baseURL, push: pushNotifications, coachSpaceV2 }),
+  // The employers' logos stored when the email is sent, drawn left of their Interviews (ADR-0126, #1276).
+  appointmentReminders: createAppointmentReminders(database, { mailer, baseURL, push: pushNotifications, coachSpaceV2, logos: entityLogos }),
   pushNotifications,
   // « Prêt à clore » (#1141): the Signalements' issues, read with GITHUB_STATUS_TOKEN, against the commit this deployment serves.
   signalementsReadyToClose: {

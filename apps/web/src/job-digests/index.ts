@@ -72,6 +72,7 @@ import type { Applications } from "../applications";
 import type { Mailer } from "../auth";
 import type { PushNotifier } from "../push-notifications";
 import type { Billing, PlanName } from "../billing";
+import type { EntityLogos } from "../entity-logos";
 import type { ReceivedOffers } from "../email-intake/received-offers";
 import { visibleTo, type JobOffers } from "../job-offers";
 import { dismissedJobOffers, migrateOfferBox, offersToHandle, recordArrivals } from "../offer-box";
@@ -217,6 +218,11 @@ export interface JobDigestsDeps {
   /** The Job Offers Email intake gave the Profile (#447): in its Job Digest like the stored ones. */
   receivedOffers: Pick<ReceivedOffers, "givenTo">;
   mailer: Mailer;
+  /**
+   * The logo store (ADR-0126, #1276): which employers' logos are stored when the email is sent, drawn left of their
+   * offers; the others show their Monogram. Without it, Monograms only.
+   */
+  logos?: Pick<EntityLogos, "stored">;
   /** Where a Job Digest's Push notification is queued (#699). Without it, none. */
   push?: PushNotifier;
   /** Public origin of the web app; the email's links point here. */
@@ -490,6 +496,16 @@ export function createJobDigests(database: Pool, deps: JobDigestsDeps): JobDiges
     return results.map((result) => ({ ...result, applicationId: saved.get(result.jobOffer.id) ?? null }));
   }
 
+  /**
+   * The employers' domains, of `offers`, whose logo is stored now: only those are drawn, so none is broken (#1276). A
+   * logo is a decoration: when the store cannot say, none, and the email shows Monograms.
+   */
+  async function storedLogos(offers: JobOffer[]): Promise<Set<string>> {
+    const domains = [...new Set(offers.flatMap(({ employer, employerDomain }) => (employer && employerDomain ? [employerDomain] : [])))];
+    if (!deps.logos || domains.length === 0) return new Set();
+    return deps.logos.stored(domains).catch(() => new Set<string>());
+  }
+
   async function email(candidateId: string, digest: JobDigest, token: string): Promise<void> {
     const { rows } = await database.query<{ email: string; interfaceLanguage: string | null; preferredName: string | null }>(
       `SELECT email, "interfaceLanguage", preferred_name AS "preferredName" FROM candidate WHERE id = $1`,
@@ -498,13 +514,17 @@ export function createJobDigests(database: Pool, deps: JobDigestsDeps): JobDiges
     const candidate = rows[0];
     if (!candidate) return;
     const language: Locale = isSupportedLocale(candidate.interfaceLanguage) ? candidate.interfaceLanguage : DEFAULT_LOCALE;
+    const results = digest.results.slice(0, EMAIL_MAX_RESULTS);
+    const stored = await storedLogos(results.map(({ jobOffer }) => jobOffer));
     const email = jobDigestEmail(
       {
         profileName: digest.profile.name,
         count: digest.results.length,
-        offers: digest.results.slice(0, EMAIL_MAX_RESULTS).map(({ jobOffer, matchScore }) => ({
+        offers: results.map(({ jobOffer, matchScore }) => ({
           title: jobOffer.title,
           employer: jobOffer.employer,
+          employerDomain: jobOffer.employerDomain,
+          employerLogo: Boolean(jobOffer.employerDomain && stored.has(jobOffer.employerDomain)),
           location: jobOffer.location,
           postedAt: jobOffer.postedAt,
           score: matchScore.score,

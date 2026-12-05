@@ -4,6 +4,7 @@ import { inRoleShell } from "@/components/ErrorPage";
 import { ExitCountdown } from "@/components/ExitCountdown";
 import { EntityLogo } from "@/design/EntityLogo";
 import { ErrorView } from "@/design/ErrorView";
+import { logoDomain } from "@/entity-logos";
 import { getEntityLogos } from "@/entity-logos/server";
 import { EXIT_PARAMETER, exitDestination, exitSite, type ExitShell } from "@/external-links";
 import { getServerT } from "@/i18n/server";
@@ -30,8 +31,7 @@ export async function ExitPage({ shell, searchParams }: { shell: ExitShell; sear
   const t = await getServerT();
   const site = exitSite(destination);
   const url = destination.toString();
-  // A logo store that cannot answer leaves the site without its logo, never the person without the page.
-  const logo = await getEntityLogos().stored(destination.hostname).catch(() => null);
+  const logo = await storedLogo(destination.hostname);
   return inRoleShell(shell, (home) => (
     <ErrorView code={EXIT} title={t("errorPage.exit.title")} actions={<ExitCountdown url={url} site={site} home={home} />}>
       <p>{t("errorPage.exit.message")}</p>
@@ -44,4 +44,18 @@ export async function ExitPage({ shell, searchParams }: { shell: ExitShell; sear
       </p>
     </ErrorView>
   ));
+}
+
+/**
+ * The domain the destination's logo is kept under, when one is stored now; null otherwise. Never queues anything. A logo
+ * store that cannot answer (even one that throws before answering) leaves the site without its logo, never the person
+ * without the page.
+ */
+async function storedLogo(hostname: string): Promise<string | null> {
+  try {
+    const domain = logoDomain(hostname);
+    return domain && (await getEntityLogos().stored([domain])).has(domain) ? domain : null;
+  } catch {
+    return null;
+  }
 }

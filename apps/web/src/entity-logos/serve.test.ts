@@ -18,9 +18,9 @@ function store() {
       asked.push(`enqueue ${domain}`);
       return "queued";
     },
-    async stored(domain) {
-      asked.push(`stored ${domain}`);
-      return null;
+    async stored(domains) {
+      asked.push(`stored ${domains.join(" ")}`);
+      return new Set(domains.filter((domain) => domain === "acme.fr"));
     },
     async record(domain) {
       asked.push(`record ${domain}`);

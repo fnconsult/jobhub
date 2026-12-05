@@ -45,6 +45,8 @@ for (const name of EMAILS) {
       await page.emulateMedia({ colorScheme });
       // The logo's PNG (#988), as the site hosting it serves it: no network in the test.
       await page.route("**/brand/email-logo@2x.png", (route) => route.fulfill({ path: "apps/web/public/brand/email-logo@2x.png", contentType: "image/png" }));
+      // An employer's Entity Logo (#1276), as /logos/d/<domain>.png serves a stored one: a fixture's.
+      await page.route("**/logos/d/*.png?s=64", (route) => route.fulfill({ path: "e2e/public/logos/d/atelier-exemple.test.png", contentType: "image/png" }));
       await page.setContent(emails[name]!);
       await page.addStyleTag({ content: inter });
       await page.evaluate(async () => {
@@ -52,6 +54,8 @@ for (const name of EMAILS) {
         await Promise.all([...document.images].map((image) => image.decode()));
       });
       await expect(page.getByRole("img", { name: "Jobbbox" })).toBeVisible();
+      // Every image loaded: an Entity Logo is drawn only when one is stored, so none is ever broken.
+      expect(await page.evaluate(() => [...document.images].filter((image) => image.naturalWidth === 0).map((image) => image.src))).toEqual([]);
 
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       if (comparesEmailScreenshots()) {

@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { writtenDay } from "@/public-pages/days";
 import { CONTACT_ARTICLE, localePath } from "@/public-pages/public-shell";
 import { routes } from "@/routes";
+import { EntityName } from "./EntityLogo";
 import { LegalLayout, type LegalPage } from "./LegalTextView";
 import "./LegalTextView.css";
 
@@ -16,7 +17,8 @@ const PAGE: LegalPage = "destinataires";
 const RESIDENCY_SHOWN = { eu: "eu", outside_eu: "outside_eu", unknown: "outside_eu" } as const;
 
 /**
- * The Recipient list on Légal (ADR-0064, #338): « Destinataires des données », each recipient with what it is for, what
+ * The Recipient list on Légal (ADR-0064, #338): « Destinataires des données », each recipient with its Entity Logo
+ * (ADR-0126) and what it is for, what
  * it is sent, the entity Jobbbox contracts with, where it processes the data (a residency not established is shown
  * outside the EU) and what a transfer rests on; and the day the list last changed (`changedOn`, a Paris day).
  */
@@ -40,7 +42,8 @@ export function RecipientListView({ recipients, changedOn }: { recipients: reado
       {recipients.map((recipient) => (
         <section key={recipient.id} className="ds-recipient" aria-labelledby={`destinataire-${recipient.id}`}>
           <h2 id={`destinataire-${recipient.id}`}>
-            {recipient.facts.name}
+            {/* Its Entity Logo beside its name (ADR-0126, which amends ADR-0064's « text names, no logos »). */}
+            <EntityName entity={{ name: recipient.facts.name, domain: recipient.domain }} size="md" />
             <span className="ds-recipient__residency" data-residency={RESIDENCY_SHOWN[recipient.residency]}>
               {t(`recipientList.residency.${recipient.residency}`)}
             </span>

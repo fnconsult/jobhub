@@ -21,6 +21,14 @@ describe("RecipientListView — « Destinataires des données » on Légal (ADR-
     expect(screen.getByRole("link", { name: "Nous contacter" }).getAttribute("href")).toBe("/aide/decouvrir/faq-contact-us");
   });
 
+  it("shows each recipient's Entity Logo beside its name, served by Jobbbox (ADR-0126 amends ADR-0064, #1271)", () => {
+    renderInFrench(<RecipientListView recipients={recipients} changedOn="2026-11-04" />);
+    const logos = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.querySelector("img")?.getAttribute("src"));
+    expect(logos).toEqual(["hostinger.com", "scaleway.com", "anthropic.com", "mistral.ai", "perplexity.ai", "stripe.com", "brevo.com"].map((domain) => `/logos/d/${domain}.png?s=64`));
+    // Decorative: the heading's name is its text alone.
+    expect(screen.getByRole("heading", { level: 2, name: /^Stripe/ })).toBeTruthy();
+  });
+
   it("names each recipient, Hostinger first, with what it is for, what it receives, its entity, its place and its safeguard", () => {
     renderInFrench(<RecipientListView recipients={recipients} changedOn="2026-11-04" />);
     expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.firstChild?.textContent)).toEqual(["Hostinger", "Scaleway", "Claude (Anthropic)", "Mistral AI", "Perplexity", "Stripe", "Brevo"]);

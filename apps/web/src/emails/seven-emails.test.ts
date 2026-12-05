@@ -183,3 +183,11 @@ describe("the Job Digest sample's employer logos (#1276)", () => {
     expect(html).toMatch(/class="jb-monogram\d"[^>]*>CL<\/td>/);
   });
 });
+
+describe("the Appointment Reminder sample's employer logo (#1276)", () => {
+  it.each(SUPPORTED_LOCALES)("shows, in %s, its Interview's employer's stored logo, and no tile for its Coaching Session", (language) => {
+    const { html } = sampleEmails(language).appointmentReminder;
+    expect([...html.matchAll(/<img\b[^>]*\/logos\/d\/[^>]*>/g)].map(([image]) => /src="([^"]+)"/.exec(image)![1])).toEqual(["https://jobbbox.ai/logos/d/acme-industrie.example.png?s=64"]);
+    expect(html).not.toMatch(/class="jb-monogram\d"/);
+  });
+});

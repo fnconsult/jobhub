@@ -48,7 +48,8 @@ export function sampleEmails(language: Locale): Record<EmailName, RenderedEmail>
     appointmentReminder: appointmentReminderEmail(
       {
         items: [
-          { table: "interview", scheduledAt: new Date("2026-10-21T07:00:00Z"), durationMinutes: 60, note: null, title: "DAF H/F", employer: "Acme Industrie", format: "on_site", place: "12 rue de la République, Lyon" },
+          // Its employer's logo is stored: drawn left of its title (#1276).
+          { table: "interview", scheduledAt: new Date("2026-10-21T07:00:00Z"), durationMinutes: 60, note: null, title: "DAF H/F", employer: "Acme Industrie", employerDomain: "acme-industrie.example", employerLogo: true, format: "on_site", place: "12 rue de la République, Lyon" },
           { table: "coaching_session", scheduledAt: new Date("2026-10-21T12:30:00Z"), durationMinutes: 45, note: "Préparer les questions", coach: "Sophie Martin", videoLink: "https://meet.example/abc" },
         ],
         agendaUrl: `${APP_URL}/agenda?vue=liste`,

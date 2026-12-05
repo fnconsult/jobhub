@@ -772,7 +772,7 @@ _Added by #338, from `docs/research/issue-498.md` § 4, item 11._
 | Purpose | Send Jobbbox's service emails: magic links, Job Digests, reminders, notices, confirmations. |
 | Legal basis | That of the processing each email serves; the Nouveautés email has its own entry. |
 | People concerned | Candidates, Human Coaches, Administrators. |
-| Data | Email address, the Preferred Name of the Candidate it is for, which greets them (« Bonjour Mimi, »; « Bonjour, » without one, #921), the email's content. |
+| Data | Email address, the Preferred Name of the Candidate it is for, which greets them (« Bonjour Mimi, »; « Bonjour, » without one, #921), the email's content. The Appointment Reminder draws each Interview's employer's logo (ADR-0126, #1276) as the Job Digest does: an image loaded from Jobbbox's own site (`/logos/d/<domain>.png?s=64`, « Entity logos »), only when one is stored when it is sent, at the same address for every recipient, with no identifier of the Candidate, the email or the sending, so no open tracking; else its Monogram, drawn in HTML. |
 | Source | The processing that sends it. |
 | Processors | Brevo SAS (France), by its API or SMTP relay: hosting at OVH (France) and Google Cloud (Belgium), CDN Cloudflare (United States and EU), support by group companies in the United States (DPF and SCC) and India (SCC) (`docs/research/issue-522.md`). Its residency is counted as not established in the catalog: outside the EU. Open and click tracking must be off on the account. |
 | Storage | Not kept by Jobbbox; Brevo's logs per its DPA. |

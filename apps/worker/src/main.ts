@@ -303,7 +303,8 @@ const jobs = createJobs({
   }),
   // The email the day before each Agenda Item, in the Candidate's Interface Language; links to the web app.
   // Its Push notification too, under its own switch.
-  appointmentReminders: createAppointmentReminders(database, { mailer, baseURL, push: pushNotifications, coachSpaceV2 }),
+  // The employers' logos stored when the email is sent, drawn left of their Interviews (ADR-0126, #1276).
+  appointmentReminders: createAppointmentReminders(database, { mailer, baseURL, push: pushNotifications, coachSpaceV2, logos: entityLogos }),
   pushNotifications,
   // « Prêt à clore » (#1141): the Signalements' issues, read with GITHUB_STATUS_TOKEN, against the commit this deployment serves.
   signalementsReadyToClose: {

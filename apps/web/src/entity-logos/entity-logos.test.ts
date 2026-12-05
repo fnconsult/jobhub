@@ -117,4 +117,18 @@ describe.skipIf(!connectionString)("the logo store (needs Postgres: DATABASE_URL
     await expect(failing.enqueue("acme.fr")).rejects.toThrow("down");
     expect(await logos().enqueue("acme.fr")).toBe("queued");
   });
+
+  it("says which domains have a logo stored, the one a fetch under way keeps included, and queues nothing (#1276)", async () => {
+    await logos().record("acme.fr", { ok: true, png64: PNG_64, png128: PNG_128, sourceUrl: "https://acme.fr/favicon.ico" });
+    await logos().record("refetched.fr", { ok: true, png64: PNG_64, png128: PNG_128, sourceUrl: "https://refetched.fr/favicon.ico" });
+    later(REFETCH_AFTER_MS);
+    await logos().enqueue("refetched.fr");
+    await logos().record("nothing.fr", { ok: false });
+    await logos().enqueue("pending.fr");
+    sent = [];
+
+    expect(await logos().stored(["acme.fr", "refetched.fr", "nothing.fr", "pending.fr", "unknown.fr", "acme.fr"])).toEqual(new Set(["acme.fr", "refetched.fr"]));
+    expect(await logos().stored([])).toEqual(new Set());
+    expect(sent).toEqual([]);
+  });
 });

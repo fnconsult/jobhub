@@ -1,5 +1,5 @@
 import type { AiTask } from "@jobhub/ai";
-import { AI_CALL_FAILURE_REASONS, OUTCOMES, type Outcome } from "@jobhub/shared";
+import { AI_CALL_FAILURE_REASONS, aiProviderEntity, OUTCOMES, type Outcome } from "@jobhub/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireBackOffice } from "@/admin/server";
@@ -8,6 +8,7 @@ import { AI_TASKS, aiMessageLogFilter, LIST_LIMIT, type ContextMeasure } from "@
 import { getAiMessageLogs } from "@/ai-usage/server";
 import { BackOfficeLayout } from "@/components/BackOfficeLayout";
 import { buttonClass } from "@/design/button-class";
+import { EntityName } from "@/design/EntityLogo";
 import { Field, Select, TextInput } from "@/design/Field";
 import { Note } from "@/design/Note";
 import { Status, type StatusTone } from "@/design/Pill";
@@ -72,7 +73,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * call ended and why; opening a log writes the view to the Back Office Audit. A call that wrote an AI Coach reply shows the
  * reply's estimate of its context against the provider's count of its first Turn, with the gap (ADR-0078, #731), to correct
  * the estimate by provider and model; and, on each of the reply's calls, the whole reply: its calls' input in all against the
- * estimate, the gap, the cached share, its Tool rounds and Tools (#790).
+ * estimate, the gap, the cached share, its Tool rounds and Tools (#790). Its provider shows its Entity Logo (#1268).
  */
 export default async function AiMessagesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const { access } = await requireBackOffice("aiMessages");
@@ -163,7 +164,7 @@ export default async function AiMessagesPage({ searchParams }: { searchParams: P
               columns={[
                 { header: t("admin.aiMessages.at"), rowHeader: true, cell: (log) => <time dateTime={log.at.toISOString()}>{at.format(log.at)}</time> },
                 { header: t("admin.aiMessages.task"), cell: (log) => (AI_TASKS.includes(log.task) ? t(`admin.aiUsage.tasks.${log.task as Task}`) : log.task) },
-                { header: t("admin.aiMessages.provider"), cell: (log) => (log.provider ? `${log.provider} ${log.model ?? ""}` : t("admin.aiMessages.noProvider")) },
+                { header: t("admin.aiMessages.provider"), cell: (log) => (log.provider ? <EntityName entity={aiProviderEntity(log.provider)}>{`${log.provider} ${log.model ?? ""}`}</EntityName> : t("admin.aiMessages.noProvider")) },
                 // For no Candidate: a Guest's call, or a test's (an Eval Run's, a route's test call, #926).
                 { header: t("admin.aiMessages.candidate"), cell: (log) => log.candidate?.email ?? t(log.test ? "admin.aiMessages.test" : "admin.aiMessages.guest") },
                 { header: t("admin.aiUsage.surface"), cell: (log) => t(`admin.aiUsage.surfaces.${log.surface ?? "unknown"}`) },

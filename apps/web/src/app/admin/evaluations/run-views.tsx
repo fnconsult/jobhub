@@ -1,4 +1,6 @@
+import { aiProviderEntity } from "@jobhub/shared";
 import Link from "next/link";
+import { EntityName } from "@/design/EntityLogo";
 import { Table, type Column } from "@/design/Table";
 import type { EvalRun } from "@/evals";
 import { getRequestLocale, getServerT } from "@/i18n/server";
@@ -31,6 +33,15 @@ export function agentText(t: T, agent: { provider: string; model: string | null;
   });
 }
 
+/** An Eval Run's Playbook Agent, after its provider's Entity Logo (#1268), and whether it was the one saved or one tried. */
+export function AgentName({ t, agent, asSaved }: { t: T; agent: Parameters<typeof agentText>[1]; asSaved: boolean }) {
+  return (
+    <EntityName entity={aiProviderEntity(agent.provider)}>
+      {`${agentText(t, agent)} (${t(asSaved ? "admin.evals.runs.asSaved" : "admin.evals.runs.tried")})`}
+    </EntityName>
+  );
+}
+
 /** Eval Runs, newest first: when, on what (a Playbook Version's, with its Playbook Agent), score, cost, response time and who started it. */
 export async function EvalRunsTable({ runs, caption }: { runs: EvalRun[]; caption: string }) {
   const locale = await getRequestLocale();
@@ -46,7 +57,7 @@ export async function EvalRunsTable({ runs, caption }: { runs: EvalRun[]; captio
           {
             header: t("admin.evals.runs.agent"),
             cell: (run: EvalRun) =>
-              run.subject.kind === "coaching_playbook" ? `${agentText(t, run.subject.agent)} (${t(run.subject.asSaved ? "admin.evals.runs.asSaved" : "admin.evals.runs.tried")})` : null,
+              run.subject.kind === "coaching_playbook" ? <AgentName t={t} agent={run.subject.agent} asSaved={run.subject.asSaved} /> : null,
           },
         ]
       : []),

@@ -6,7 +6,7 @@ title: Outils
 synonyms: [outils, tools, routes locales, coach actions, outil externe, service tiers, état, appels, échecs, coût, résidence, hors UE, fiche d'un outil, derniers appels, raison]
 route: /admin/outils
 ---
-Outils liste chaque outil externe que Jobbbox appelle, depuis l'app web et le worker, rangé par catégorie : à quoi il sert (« Usage »), qui l'appelle (« Appelé par »), où il traite les données (« Données traitées » : « Dans l'UE », « Hors UE » ou « Non établi »), son « État », ses « Clés », ses « Appels (30 j) », ses « Échecs » et son « Coût (30 j) ». Ni le contenu des appels ni les clés ne sont affichés.
+Outils liste chaque outil externe que Jobbbox appelle, depuis l'app web et le worker, rangé par catégorie : à quoi il sert (« Usage »), qui l'appelle (« Appelé par »), où il traite les données (« Données traitées » : « Dans l'UE », « Hors UE » ou « Non établi »), son « État », ses « Clés », ses « Appels (30 j) », ses « Échecs » et son « Coût (30 j) ». Ni le contenu des appels ni les clés ne sont affichés. Chaque outil est précédé du logo de son fournisseur, que Jobbbox garde et sert depuis sa propre adresse ; un outil sans site officiel, comme « Logos des sites » ou le registre des entreprises de l'État, montre ses initiales, et les « Routes locales », le code de Jobbbox, aucun logo.
 
 L'« État » dit si l'outil peut être appelé : « Configuré », « Sans clé », « Clé manquante », « Paramètre manquant », « Désactivé », « Non configuré » ou « En attente d'accès ». Le badge « env » signale un réglage venu de l'environnement qui diffère de la valeur par défaut du code.
 

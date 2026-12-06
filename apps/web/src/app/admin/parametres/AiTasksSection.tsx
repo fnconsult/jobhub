@@ -33,7 +33,7 @@ function runsOn(ctx: Ctx, provider: ProviderId, model: string | null): string {
   return `${providerName(provider)} · ${model ?? ctx.t("admin.platformSettings.aiTasks.providerDefault")}`;
 }
 
-/** An « Exécuté par » cell: what a task or a Playbook Agent runs on, after its provider's Entity Logo (#1268). */
+/** A « Fournisseur · modèle » cell: what a task or a Playbook Agent runs on, after its provider's Entity Logo (#1268). */
 function RunsOnCell({ ctx, provider, model }: { ctx: Ctx; provider: ProviderId; model: string | null }) {
   return <EntityName entity={aiProviderEntity(provider)}>{runsOn(ctx, provider, model)}</EntityName>;
 }

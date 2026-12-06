@@ -4,6 +4,7 @@ import { useId, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { formatDuration, formatTimeOfDay, formatTokens, provenanceLine, type Provenance, type ProvenanceSite } from "@jobhub/shared";
 import { ExternalLink } from "@/components/ExternalLink";
+import { SiteGlyph, SiteName } from "@/components/SiteName";
 import { EntityName } from "@/design/EntityLogo";
 
 type Language = "fr" | "en";
@@ -87,14 +88,17 @@ export function ProvenanceLine({ provenance, at }: { provenance: Provenance | nu
   );
 }
 
-/** A Provenance site: its domain (or « Vos données ») and the pages read, each opened in a new tab without a referrer. */
+/**
+ * A Provenance site: its domain, with its logo, else 🌐 (#1269), or « Vos données », and the pages read, each opened in
+ * a new tab without a referrer.
+ */
 function SiteLinks({ site }: { site: ProvenanceSite }) {
   const { t } = useTranslation();
-  const name = site.kind === "web" ? site.domain : t("provenanceLine.yourData");
-  if (site.links.length === 0) return <span>{name}</span>;
+  const name = site.kind === "web" ? <SiteName site={site.domain} fallback={<SiteGlyph />} /> : <span>{t("provenanceLine.yourData")}</span>;
+  if (site.links.length === 0) return name;
   return (
     <>
-      <span>{name}</span>
+      {name}
       {site.links.map((link) => (
         <ExternalLink key={link} href={link}>
           {site.kind === "web" ? link.replace(/^https?:\/\//, "") : link}

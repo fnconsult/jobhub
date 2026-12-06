@@ -231,7 +231,8 @@ test.describe("the Back Office's pilot pages in the Design System (#465)", () =>
             if ("leftOut" in shot) await leaveOut(page, shot.leftOut);
             if (!sheet) await page.setViewportSize({ width, height: await page.evaluate(() => document.documentElement.scrollHeight) });
             await settled(page);
-            await expect(target).toHaveScreenshot(`${themedName(`${shot.name}-${name}`, theme)}.png`, { mask: shot.mask().map((selector) => page.locator(selector)) });
+            // Soft: a screen that changes on purpose shows every width and theme that differs in one run, not the first only.
+            await expect.soft(target).toHaveScreenshot(`${themedName(`${shot.name}-${name}`, theme)}.png`, { mask: shot.mask().map((selector) => page.locator(selector)) });
           }
         }
         await showInTheme(page, "light");

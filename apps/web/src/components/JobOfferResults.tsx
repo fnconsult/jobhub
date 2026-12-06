@@ -4,6 +4,7 @@ import Link from "next/link";
 import { SaveSearchResultButton } from "@/components/JobSearchControls";
 import { jobOfferSalary, jobOfferSite } from "@/components/JobOfferView";
 import { MatchScoreWhy } from "@/components/MatchScoreWhy";
+import { SiteName } from "@/components/SiteName";
 import { matchScoreFigure, matchScoreInWords, matchScoreReasons, matchScoreWhyInWords } from "@/components/job-search-words";
 import { buttonClass } from "@/design/button-class";
 import { EntityName } from "@/design/EntityLogo";
@@ -99,7 +100,15 @@ function JobOfferCard({
     ["salary", jobOfferSalary(jobOffer, t, locale)],
     // The freshness rule (#116): an undated Job Offer is labelled so, never left without a word.
     ["posted", postedOn ?? <span className="date-unknown">{t("jobOffer.dateUnknown")}</span>],
-    ["source", vendor ? <EntityName entity={vendor}>{t("jobSearch.source", { site: vendor.name })}</EntityName> : site ? t("jobSearch.source", { site }) : null],
+    // A job board's API gives its vendor's Entity Logo (#1271); any other site, the site's logo beside its name (#1269).
+    [
+      "source",
+      vendor ? (
+        <EntityName entity={vendor}>{t("jobSearch.source", { site: vendor.name })}</EntityName>
+      ) : site ? (
+        <SiteName site={jobOffer.source.url ?? site} name={site}>{t("jobSearch.source", { site })}</SiteName>
+      ) : null,
+    ],
   ];
   const pills = [
     jobOffer.contractType ? t(`cvReview.contractTypes.${jobOffer.contractType}`) : null,

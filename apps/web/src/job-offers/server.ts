@@ -2,6 +2,7 @@ import { readOfferFields, type TaskInstructions } from "@jobhub/ai";
 import type { JobOffer } from "@jobhub/shared";
 import { getAi } from "@/ai/server";
 import { sharedPool } from "@/database/pool";
+import { queueEntityLogo } from "@/entity-logos/server";
 import { withApplicationTitles } from "@/applications";
 import { withEmployerDomains } from "@/company-dossiers/employer-domains";
 import { getOfficialDomains } from "@/company-dossiers/official-domains-server";
@@ -16,7 +17,12 @@ let asCandidatesRead: JobOffers | undefined;
  * employer's Official domain (ADR-0126, #1263).
  */
 export function getSharedJobOffers(): JobOffers {
-  instance ??= withEmployerDomains(createJobOffers(sharedPool()), sharedPool(), getOfficialDomains());
+  // A saved Job Offer queues its site's logo (#1269); each one read with its employer's Official domain (#1263).
+  instance ??= withEmployerDomains(
+    createJobOffers(sharedPool(), { queueLogo: queueEntityLogo }),
+    sharedPool(),
+    getOfficialDomains(),
+  );
   return instance;
 }
 

@@ -4,6 +4,7 @@ import type { ActivityTabId } from "@/admin/activity";
 import { requireBackOffice } from "@/admin/server";
 import { BackOfficeLayout } from "@/components/BackOfficeLayout";
 import { PageIntro } from "@/components/PageIntro";
+import { SiteName } from "@/components/SiteName";
 import { buttonClass } from "@/design/button-class";
 import { Field, Select, TextInput } from "@/design/Field";
 import { Note } from "@/design/Note";
@@ -70,12 +71,22 @@ export default async function ExtensionEventsPage({ searchParams }: { searchPara
       place ? t(`admin.extensionEvents.places.${place}`) : null,
       route ? t("admin.extensionEvents.routeStatus", { route, status: httpStatus === 0 ? t("admin.extensionEvents.network") : (httpStatus ?? "") }) : null,
       browser,
-      pageDomain,
     ].filter((detail): detail is string => Boolean(detail));
+    // The page's domain last, with its site's logo (#1269).
     return (
       <>
         <code>{code}</code>
-        {details.length ? <div className="activity-meta">{details.join(" · ")}</div> : null}
+        {details.length || pageDomain ? (
+          <div className="activity-meta">
+            {details.join(" · ")}
+            {pageDomain ? (
+              <>
+                {details.length ? " · " : null}
+                <SiteName site={pageDomain} />
+              </>
+            ) : null}
+          </div>
+        ) : null}
       </>
     );
   };

@@ -34,6 +34,17 @@ describe.skipIf(!connectionString)("the Search sites' Back Office writes and the
 
   const entries = async () => (await backOffice.journal()).reverse().map(({ section, target, action, before, after }) => ({ section, target, action, before, after }));
 
+  it("adding a Job discovery site or a Job Site queues its site's logo; a refused one queues nothing (#1269)", async () => {
+    const queued: string[] = [];
+    const queuing = createSearchSitesBackOffice(searchSites, backOffice, { queueLogo: async (site) => void queued.push(site) });
+    await queuing.addJobDiscoverySite(claire, "https://www.jobsdesante.fr/offres");
+    await queuing.addJobDiscoverySite(claire, "jobsdesante.fr");
+    await queuing.addJobDiscoverySite(claire, "linkedin.com");
+    await queuing.addJobSite(claire, { pattern: "*.taleez.fr" });
+    await queuing.addJobSite(claire, { pattern: "<all_urls>" });
+    expect(queued).toEqual(["jobsdesante.fr", "taleez.fr"]);
+  });
+
   it("switching a Job discovery source records its state before and after; an unknown source records nothing", async () => {
     expect(await changes.setJobDiscoverySourceEnabled(claire, "web_search", false)).toBe(true);
     expect(await changes.setJobDiscoverySourceEnabled(claire, "monster", false)).toBe(false);

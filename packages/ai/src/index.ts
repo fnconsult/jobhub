@@ -64,7 +64,7 @@ export { createPerplexityProvider } from "./providers/perplexity";
 export { createBraveProvider } from "./providers/brave";
 export { createTavilyProvider } from "./providers/tavily";
 export { activityOf, FEATURE_STEPS, TOOL_STEPS } from "./activity";
-export { createProvenanceRecorder } from "./provenance-recorder";
+export { createProvenanceRecorder, onProvenanceSite } from "./provenance-recorder";
 export type { ProvenanceRecorder, ProvenanceRecorderOptions } from "./provenance-recorder";
 export type { FeatureStep, StepSubject, StepTool } from "./activity";
 export { readJobPage, readOfferFields } from "./job-offer-reading";

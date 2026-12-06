@@ -1,6 +1,8 @@
 import type { TFunction } from "i18next";
 import Link from "next/link";
 import { RecogniseSenderButton } from "@/components/RecogniseSenderButton";
+import { placed } from "@/components/placed";
+import { SiteName } from "@/components/SiteName";
 import { Card } from "@/design/Card";
 import type { EmailIntakeWeek } from "@/email-intake/received-offers";
 import { routes } from "@/routes";
@@ -57,11 +59,11 @@ export function EmailIntakeStanding({
             <ul className="received-by-email-ignored" aria-label={t("emailIntake.ignored.listLabel")}>
               {ignored.map((email, index) => (
                 <li key={`${email.receivedAt.toISOString()}-${index}`}>
-                  {t("emailIntake.ignored.item", {
-                    reason: t(`emailIntake.ignored.reasons.${email.reason}`),
-                    domain: email.senderDomain,
-                    date: day.format(email.receivedAt),
-                  })}
+                  {/* The sender's logo beside its domain, inside its sentence (#1269). */}
+                  {placed(
+                    (mark) => t("emailIntake.ignored.item", { reason: t(`emailIntake.ignored.reasons.${email.reason}`), domain: mark, date: day.format(email.receivedAt) }),
+                    <SiteName site={email.senderDomain} />,
+                  )}
                   {email.reason === "unrecognised_sender" ? (
                     <>
                       {" "}

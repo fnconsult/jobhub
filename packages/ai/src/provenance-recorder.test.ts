@@ -1,7 +1,7 @@
 import { readProvenance, type ProvenanceEvent, type SearchCriteria } from "@jobhub/shared";
 import { describe, expect, it, vi } from "vitest";
 import { createAiLayer } from "./ai-layer";
-import { createProvenanceRecorder } from "./provenance-recorder";
+import { createProvenanceRecorder, onProvenanceSite } from "./provenance-recorder";
 import { createFakeProvider, createMemoryUsageLog } from "./testing";
 
 const criteria: SearchCriteria = { targetRole: "Développeur", locations: ["Paris"], contractTypes: [], remoteWorkOptions: [], sectors: [], subsectors: [], domains: [] };
@@ -298,6 +298,30 @@ describe("a ProvenanceRecorder", () => {
       { kind: "web", domain: "boards.greenhouse.io", links: ["https://boards.greenhouse.io/acme/jobs/4567890"] },
       { kind: "candidate", links: ["/profils/4b1c"] },
     ]);
+  });
+
+  it("tells whoever listens of each web site an action records, once, its parts' included, never the Candidate's pages (#1269)", () => {
+    const heard: string[] = [];
+    const stop = onProvenanceSite((link) => heard.push(link));
+    const failing = onProvenanceSite(() => {
+      throw new Error("listener down");
+    });
+    try {
+      const run = createProvenanceRecorder(aiLayer());
+      run.site("https://www.apec.fr/offre/1");
+      run.site("https://apec.fr/offre/2");
+      run.part().site("https://boards.greenhouse.io/acme/jobs/1");
+      run.site("https://boards.greenhouse.io/acme/jobs/2");
+      run.site("/profils/4b1c");
+      run.site("http://intranet/offre/1");
+      expect(heard).toEqual(["https://www.apec.fr/offre/1", "https://boards.greenhouse.io/acme/jobs/1"]);
+      expect(run.provenance().sites).toHaveLength(3);
+    } finally {
+      stop();
+      failing();
+    }
+    createProvenanceRecorder(aiLayer()).site("https://www.cadremploi.fr/offre/1");
+    expect(heard).toHaveLength(2);
   });
 
   it("builds the stored object with the action's start and wall-clock time", () => {

@@ -7,6 +7,7 @@ import { ApplicationTitle } from "@/components/ApplicationTitle";
 import { ExternalLink } from "@/components/ExternalLink";
 import type { FicheContent, FicheLink } from "@/components/Fiche";
 import { ObjectConversation } from "@/components/ObjectConversation";
+import { SiteName } from "@/components/SiteName";
 import { JobOfferSummary } from "@/components/JobOfferSummary";
 import { ExpiredJobOfferNotice, JobOfferTiles, JobOfferView, jobOfferSite } from "@/components/JobOfferView";
 import { matchScoreFigure, matchScoreInWords } from "@/components/job-search-words";
@@ -150,9 +151,9 @@ function ApplicationCard({ data }: { data: ApplicationPageData }) {
           <div className="prop">
             <dt>{t("application.offerLabel")}</dt>
             <dd>
-              <ExternalLink href={jobOffer.source.url}>
-                {t("jobOffer.sourceLink", { site })}
-              </ExternalLink>
+              <SiteName site={jobOffer.source.url} name={site} size="sm">
+                <ExternalLink href={jobOffer.source.url}>{t("jobOffer.sourceLink", { site })}</ExternalLink>
+              </SiteName>
             </dd>
           </div>
         ) : null}

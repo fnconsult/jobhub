@@ -15,7 +15,7 @@ describe("the fetch of an Entity Logo is never queued on view (ADR-0126)", () =>
   it("is queued by no page, no layout, and not by the logos' route", () => {
     const viewed = files(app).filter((file) => /(^|\/)(page|layout|template)\.tsx$/.test(file) || file.includes(join("logos", "d")));
     expect(viewed.length).toBeGreaterThan(40);
-    const queuing = viewed.filter((file) => /enqueueEntityLogo|ENTITY_LOGO_FETCH_QUEUE|\.enqueue\(/.test(readFileSync(file, "utf8")));
+    const queuing = viewed.filter((file) => /queueEntityLogo|ENTITY_LOGO_FETCH_QUEUE|\.enqueue\(|logoQueue/.test(readFileSync(file, "utf8")));
     expect(queuing.map((file) => relative(app, file))).toEqual([]);
   });
 });

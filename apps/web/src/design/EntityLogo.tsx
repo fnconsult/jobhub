@@ -16,37 +16,51 @@ const PX: Record<EntityLogoSize, number> = { xs: 16, sm: 20, md: 24, lg: 32, xl:
  * to load, its Monogram: the name's initials on a colour drawn from its domain, else its name.
  *
  *   <EntityLogo name="Groupe Sorelis" domain="sorelis.fr" size="md" /> Groupe Sorelis
+ *
+ * `fallback` takes the Monogram's place, for an entity that gets none (a Provenance site keeps its 🌐, #1269): it shows
+ * with no domain, while the logo loads and when none is stored; the logo, once loaded, alone.
  */
-export function EntityLogo({ name, domain, size }: { name: string; domain?: string | null; size: EntityLogoSize }) {
-  // The domain whose logo failed: another domain is tried again.
+export function EntityLogo({ name, domain, size, fallback }: { name: string; domain?: string | null; size: EntityLogoSize; fallback?: ReactNode }) {
+  // The domain whose logo failed, and the one whose logo loaded: another domain is tried again.
   const [failed, setFailed] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<string | null>(null);
   const image = useRef<HTMLImageElement>(null);
   const showsLogo = Boolean(domain) && failed !== domain;
 
-  // A logo that failed before the page came to life fired its error before React listened.
+  // A logo that failed, or loaded, before the page came to life fired its event before React listened.
   useEffect(() => {
     const img = image.current;
-    if (domain && img?.complete && img.naturalWidth === 0) setFailed(domain);
+    if (!domain || !img?.complete) return;
+    if (img.naturalWidth === 0) setFailed(domain);
+    else setLoaded(domain);
   }, [domain]);
 
   if (showsLogo && domain) {
+    // With a fallback, the logo waits unseen (still laid out, so a lazy one loads) until it has loaded.
+    const loading = fallback !== undefined && loaded !== domain;
     return (
-      <span className="ds-entity-logo" data-size={size} aria-hidden="true">
-        <img
-          ref={image}
-          className="ds-entity-logo__image"
-          src={entityLogoPath(domain, 64)}
-          srcSet={`${entityLogoPath(domain, 64)} 1x, ${entityLogoPath(domain, 128)} 2x`}
-          alt=""
-          width={PX[size]}
-          height={PX[size]}
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailed(domain)}
-        />
-      </span>
+      <>
+        {loading ? fallback : null}
+        <span className="ds-entity-logo" data-size={size} data-loading={loading || undefined} aria-hidden="true">
+          <img
+            ref={image}
+            className="ds-entity-logo__image"
+            src={entityLogoPath(domain, 64)}
+            srcSet={`${entityLogoPath(domain, 64)} 1x, ${entityLogoPath(domain, 128)} 2x`}
+            alt=""
+            width={PX[size]}
+            height={PX[size]}
+            loading="lazy"
+            decoding="async"
+            onLoad={() => setLoaded(domain)}
+            onError={() => setFailed(domain)}
+          />
+        </span>
+      </>
     );
   }
+
+  if (fallback !== undefined) return <>{fallback}</>;
 
   const { initials, colour } = monogramOf(name, domain);
   // Drawn, so the initials scale with the tile at every size, in Inter (the CSS): two take 40 % of its side, one half.

@@ -58,6 +58,7 @@ import { officialDomainIn } from "../company-dossiers/official-domains";
 import { GUEST_EXPIRY_SQL } from "./guest-retention";
 import { inTransaction, type Queryable } from "../database/pool";
 import { migrateExtensionEvents, recordExtensionAction, type ExtensionCall } from "../extension-events";
+import type { LogoQueue } from "../entity-logos";
 import { holdsLinkedInSurroundings, LINKEDIN_JOB_URL } from "./linkedin-surroundings";
 
 export { forgetExpiredGuestCaptures } from "./guest-retention";
@@ -332,7 +333,12 @@ function capturedWithLinkedInSurroundings(stored: JobOfferRow, content: string):
   return stored.recapture_needed_at !== null || holdsLinkedInSurroundings(stored.content);
 }
 
-export function createJobOffers(database: Pool): JobOffers {
+export interface JobOffersOptions {
+  /** Queues the fetch of the logo of a saved Job Offer's site, by its source URL (ADR-0126, #1269). */
+  queueLogo?: LogoQueue;
+}
+
+export function createJobOffers(database: Pool, { queueLogo }: JobOffersOptions = {}): JobOffers {
   /** The summaries being read now, by Job Offer id: a second call waits for the first one's. */
   const summarizingNow = new Map<string, Promise<JobOffer | null>>();
 
@@ -522,12 +528,16 @@ export function createJobOffers(database: Pool): JobOffers {
 
   return {
     async capture(input, capturedBy = "candidate", trusted = {}, { extension } = {}) {
-      if (!extension) return captureOn(database, input, capturedBy, trusted);
-      return inTransaction(database, async (client) => {
-        const captured = await captureOn(client, input, capturedBy, trusted);
-        if (captured.ok) await recordExtensionAction(client, extension, "capture", { type: "job_offer", id: captured.jobOffer.id });
-        return captured;
-      });
+      const captured = extension
+        ? await inTransaction(database, async (client) => {
+            const done = await captureOn(client, input, capturedBy, trusted);
+            if (done.ok) await recordExtensionAction(client, extension, "capture", { type: "job_offer", id: done.jobOffer.id });
+            return done;
+          })
+        : await captureOn(database, input, capturedBy, trusted);
+      // Its site's logo, once the Job Offer is saved: never when a page is viewed (ADR-0126).
+      if (captured.ok && captured.jobOffer.source.url) await queueLogo?.(captured.jobOffer.source.url);
+      return captured;
     },
 
     async keepForCandidate(id, candidateId) {

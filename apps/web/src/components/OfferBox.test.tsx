@@ -18,7 +18,7 @@ const TODAY = "2026-11-05";
 function entry(id: string, overrides: Partial<OfferBoxEntryRead> = {}): OfferBoxEntryRead {
   return {
     id,
-    jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: "Acme Industrie", employerDomain: null, location: "Lyon", url: null, postedAt: "2026-11-03T08:00:00.000Z", expiredAt: null, contractType: "cdi" },
+    jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: "Acme Industrie", employerDomain: null, location: "Lyon", url: null, site: null, postedAt: "2026-11-03T08:00:00.000Z", expiredAt: null, contractType: "cdi" },
     profile: { id: "p1", name: "DAF" },
     scoredWith: { id: "p1", name: "DAF" },
     matchScore: 70,
@@ -194,6 +194,51 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
 
     expect(fetch).toHaveBeenCalledWith("/api/applications", expect.objectContaining({ method: "POST", body: JSON.stringify({ jobOfferId: "offer-a", profileId: "p2" }) }));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  describe("« Voir l'offre sur <site> », the Job Offer's own address (#1295)", () => {
+    const at = (id: string, url: string | null, site: string | null, overrides: Partial<OfferBoxEntryRead> = {}) => entry(id, { jobOffer: { ...entry(id).jobOffer, url, site }, ...overrides });
+
+    it("leads to the offer's address through the Exit Page, in a new tab, the site's logo beside it, described by the offer's title", () => {
+      renderInFrench(<OfferBox box={box([at("a", "https://www.emplois-exemple.test/offres/42", "emplois-exemple.test")])} />);
+      const line = within(offerBox()).getByRole("listitem", { name: "Offre a" });
+
+      const link = within(line).getByRole("link", { name: "Voir l'offre sur emplois-exemple.test" });
+      expect(link.getAttribute("href")).toBe(`/sortie?url=${encodeURIComponent("https://www.emplois-exemple.test/offres/42")}`);
+      expect(link.getAttribute("target")).toBe("_blank");
+      expect(link.getAttribute("rel")).toBe("noopener nofollow");
+      expect(document.getElementById(link.getAttribute("aria-describedby")!)!.textContent).toBe("Offre a");
+      const site = link.closest(".site-name")!;
+      expect(site.querySelector("img")!.getAttribute("src")).toBe("/logos/d/emplois-exemple.test.png?s=64");
+    });
+
+    it("names the site as the Job Offer's page does: the name its page gave, else its address's host", () => {
+      renderInFrench(<OfferBox box={box([at("a", "https://www.welcometothejungle.com/fr/jobs/1", "Welcome to the Jungle"), at("b", "https://emplois-exemple.test/2", null)])} />);
+
+      expect(within(within(offerBox()).getByRole("listitem", { name: "Offre a" })).getByRole("link", { name: "Voir l'offre sur Welcome to the Jungle" })).toBeTruthy();
+      expect(within(within(offerBox()).getByRole("listitem", { name: "Offre b" })).getByRole("link", { name: "Voir l'offre sur emplois-exemple.test" })).toBeTruthy();
+    });
+
+    it("a vendor's offer shows its vendor's logo beside the link, as the Job Offer's page does (#1271)", () => {
+      renderInFrench(<OfferBox box={box([at("a", "https://candidat.francetravail.fr/offres/recherche/detail/123", "candidat.francetravail.fr")])} />);
+      const link = within(within(offerBox()).getByRole("listitem", { name: "Offre a" })).getByRole("link", { name: "Voir l'offre sur candidat.francetravail.fr" });
+
+      expect(link.closest(".ds-entity-name")!.querySelector("img")!.getAttribute("src")).toBe("/logos/d/francetravail.fr.png?s=64");
+    });
+
+    it("an offer received by email leads to the offer's address, not to the email", () => {
+      const email = [{ source: "email" as const, at: "2026-11-05T08:00:00.000Z" }];
+      renderInFrench(<OfferBox box={box([at("a", "https://emplois-exemple.test/offres/7", "emplois-exemple.test", { sources: email })])} />);
+
+      const link = within(within(offerBox()).getByRole("listitem", { name: "Offre a" })).getByRole("link", { name: /^Voir l'offre sur/ });
+      expect(new URLSearchParams(link.getAttribute("href")!.split("?")[1]).get("url")).toBe("https://emplois-exemple.test/offres/7");
+    });
+
+    it("none for an offer with no address of its own (a Private Job Offer, a pasted text)", () => {
+      renderInFrench(<OfferBox box={box([at("a", null, null)])} />);
+
+      expect(within(within(offerBox()).getByRole("listitem", { name: "Offre a" })).queryByRole("link", { name: /^Voir l'offre sur/ })).toBeNull();
+    });
   });
 
   it("an entry « Suivie » says so and leads to its Application", () => {

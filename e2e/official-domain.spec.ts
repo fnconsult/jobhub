@@ -108,7 +108,20 @@ async function keepCompany(key: string, domain: string | null, source: string | 
   );
 }
 
-/** Fetch jobs queued for the worker (pg-boss) for `domain`: none when its tables do not exist yet. */
+/**
+ * The logo store's claim on `domain`'s fetch (apps/web/src/entity-logos): `enqueue` writes it (`pending`, with its
+ * `requested_at`) before it sends the job and takes it back when the queue refuses the job, so a claim left `pending`
+ * is the trace of the one queuing. None when the domain's logo was never queued.
+ */
+async function logoClaim(domain: string): Promise<{ status: string; requested_at: Date | null } | null> {
+  return (await database.query<{ status: string; requested_at: Date | null }>("SELECT status, requested_at FROM entity_logo WHERE domain = $1", [domain])).rows[0] ?? null;
+}
+
+/**
+ * Fetch jobs queued for the worker (pg-boss) for `domain`: none when its tables do not exist yet. Not a trace of the
+ * queuing on its own (#1297: read 0 in CI right after a build that queued the logo): it only shows a fetch is never
+ * queued twice, nor by a read.
+ */
 async function queuedFetches(domain: string): Promise<number> {
   const exists = await database.query("SELECT to_regclass('pgboss.job') AS t");
   if (!exists.rows[0].t) return 0;
@@ -194,16 +207,22 @@ test.describe("An employer's Official domain (#1263, ADR-0126)", () => {
     expect(await employerDomains(page, ids)).toEqual(everywhere("atlantis-labs.example"));
     expect(await offerBoxDomain(candidate, ids.jobOfferId)).toBe("atlantis-labs.example");
     expect(await companyRow(`name:${employer.toLowerCase()}`)).toMatchObject({ domain: "atlantis-labs.example", domain_source: "dossier" });
-    // The new domain's logo is queued for the worker, once.
-    expect(await queuedFetches("atlantis-labs.example")).toBe(1);
-    expect((await database.query("SELECT status FROM entity_logo WHERE domain = 'atlantis-labs.example'")).rows).toEqual([{ status: "pending" }]);
+    // The new domain's logo is queued for the worker, once (#1297): its claim, made by this build (forgotten above), is
+    // waited for, and no more than one fetch job is ever queued for it.
+    await expect
+      .poll(() => logoClaim("atlantis-labs.example"), { message: "the build queued the logo of atlantis-labs.example" })
+      .toEqual({ status: "pending", requested_at: expect.any(Date) });
+    const claimed = await logoClaim("atlantis-labs.example");
+    const queued = await queuedFetches("atlantis-labs.example");
+    expect(queued).toBeLessThanOrEqual(1);
 
     // Another Candidate's Application at the same company reads it too: it is the company's, not the Candidate's.
     const other = await signedIn(await (await page.context().browser()!.newContext({ baseURL: origin })).newPage(), "official-domain-dossier-other");
     const theirs = await apply(other, employer);
     expect(await employerDomains(other.page, theirs)).toEqual(everywhere("atlantis-labs.example"));
-    // Reading never queues a logo.
-    expect(await queuedFetches("atlantis-labs.example")).toBe(1);
+    // Reading never queues a logo: the claim is the build's, unchanged, and no fetch job was added.
+    expect(await logoClaim("atlantis-labs.example")).toEqual(claimed);
+    expect(await queuedFetches("atlantis-labs.example")).toBe(queued);
     await other.page.context().close();
   });
 
@@ -233,6 +252,7 @@ test.describe("An employer's Official domain (#1263, ADR-0126)", () => {
     // Building it again changes nothing, and queues no logo for a domain that did not become the company's.
     await buildDossier(page, ids.applicationId);
     expect(await companyRow(`name:${employer.toLowerCase()}`)).toMatchObject({ domain: chosen, domain_source: "admin" });
+    expect(await logoClaim(chosen)).toBeNull();
     expect(await queuedFetches(chosen)).toBe(0);
   });
 

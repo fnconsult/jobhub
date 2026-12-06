@@ -2365,7 +2365,8 @@
       "receivedEmails": "Received emails",
       "extensionEvents": "Extension",
       "withdrawals": "Withdrawals",
-      "deliveryStatus": "Delivery"
+      "deliveryStatus": "Delivery",
+      "companies": "Companies"
     },
     "signInProviders": {
       "title": "Sign-in",

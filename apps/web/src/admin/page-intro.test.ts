@@ -13,6 +13,7 @@ const VALUES: Record<IntroPage, Record<string, string>> = {
   aiMessages: { days: "30" },
   audit: { years: "5" },
   extensionEvents: { months: "12", days: "30" },
+  companies: {},
   signalements: {},
   plans: {},
   planQuotas: {},

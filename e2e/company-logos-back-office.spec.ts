@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import pg from "pg";
 import sharp from "sharp";
+import AxeBuilder from "./support/axe";
 import { setUpTwoStepVerificationIfAsked, signInWithMagicLink } from "./support/candidate";
 import { newAddress } from "./support/mailbox";
 
@@ -93,8 +94,15 @@ async function openSheet(office: Page, fixture: ReturnType<typeof company>) {
   await expect(row).toHaveCount(1);
   await expect(row).toContainText(fixture.domain);
   await expect(row).toContainText(companies.sources.feed);
+  await expectNoAxeViolations(office);
   await row.getByRole("link", { name: fixture.name }).click();
   await expect(office.getByRole("heading", { name: fixture.name })).toBeVisible();
+}
+
+/** No WCAG 2.1 AA violation in the page's main content. */
+async function expectNoAxeViolations(page: Page) {
+  const results = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(results.violations.map(({ id, nodes }) => ({ id, nodes: nodes.map((node) => node.target.join(" ")) }))).toEqual([]);
 }
 
 /** `logo` shows the logo Jobbbox serves for `domain`, loaded. */
@@ -127,6 +135,7 @@ test.describe("An Administrator corrects a company's Official domain (#1264, ADR
     await expect(office.getByTestId("company-source")).toHaveText(companies.sources.feed);
     await expectLogo(office.getByTestId("company-logo").locator(".ds-entity-logo"), CORRECTED.domain, "lg");
     await expect(office.getByTestId("company-logo")).toContainText(companies.logoStatuses.ok);
+    await expectNoAxeViolations(office);
 
     const corrected = `groupe-${tag}.test`;
     await office.getByLabel(companies.domain, { exact: true }).fill(`https://www.${corrected}/fr`);

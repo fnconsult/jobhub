@@ -161,10 +161,11 @@ test.describe("The Official domain from a Job Search (#1263)", () => {
         expect(await employerDomainRead(page, url(2))).toBe(domain);
         expect(await employerDomainRead(page, url(3))).toBe(domain);
 
-        // The new domain's logo was queued, and the worker has fetched it (the fake web has no such site): never the job board's.
+        // The new domain's logo was queued, and the worker has fetched it (the fake web has no such site).
         await expect.poll(async () => (await logoRow(domain))?.status, { timeout: 60_000, message: output() }).toMatch(/^(none|ok)$/);
         // The job board's domain is never a company's nor a Job Offer's (the employer_domain above). Its logo may be in the
-        // store all the same: it is the France Travail Tool's Official domain, queued at the worker's startup (#1271).
+        // store all the same: it is the France Travail Tool's Official domain, queued at the worker's startup (#1271),
+        // and the site the Job Offer was saved from (#1269, ADR-0129).
         expect(await query("SELECT 1 FROM company WHERE domain LIKE '%francetravail%'")).toEqual([]);
         expect(await query("SELECT 1 FROM job_offer WHERE employer_domain LIKE '%francetravail%'")).toEqual([]);
       },
@@ -227,7 +228,9 @@ test.describe("The Official domain from a Job Search (#1263)", () => {
         expect(await employerDomainRead(page, byEmployer["Sézane"]!.source_url)).toBeNull();
         expect(await employerDomainRead(page, byEmployer["BIOGARAN"]!.source_url)).toBeNull();
         await expect.poll(async () => (await logoRow("recrutement.ividata.com"))?.status, { timeout: 60_000, message: output() }).toMatch(/^(pending|none|ok)$/);
-        expect(await query("SELECT 1 FROM entity_logo WHERE domain LIKE '%workable%'")).toEqual([]);
+        // The job board's company page gives no logo: never its domain. (Workable's apply.workable.com, a built-in Job Site
+        // of Paramètres, has its own queued when the worker starts, #1269: not this feed's.)
+        expect(await query("SELECT 1 FROM entity_logo WHERE domain IN ('jobs.workable.com', 'workable.com')")).toEqual([]);
       },
     );
   });
@@ -270,10 +273,10 @@ test.describe("The Official domain from a Job Search (#1263)", () => {
           } else {
             expect(sites.map((site) => site.url), output()).toEqual([`https://job-boards.greenhouse.io/alphacible-${runTag}`]);
             expect(urls.some((url) => url.includes("boards-api.greenhouse.io"))).toBe(true);
-            // The ATS' domain is the platform's: no company has it, no logo is queued for it.
+            // The ATS' domain is the platform's: no company has it, and the company gives it no logo. (job-boards.greenhouse.io,
+            // a built-in Job Site of Paramètres, has its own logo queued when the worker starts, #1269: not this company's.)
             expect(await companyOf(`siren:${alpha.siren}`)).toBeUndefined();
             expect(await query("SELECT 1 FROM company WHERE domain LIKE '%greenhouse%' OR domain LIKE '%lever%'")).toEqual([]);
-            expect(await logoRow("job-boards.greenhouse.io")).toBeUndefined();
             expect(await logoRow("greenhouse.io")).toBeUndefined();
           }
         },

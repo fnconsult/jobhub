@@ -649,6 +649,14 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
       expect(unnamed.querySelector(".offer-box-facts")?.textContent).toBe("reçue de linkedin.com le 5 nov.");
     });
 
+    it("show the sender's logo beside « reçue de <domain> », the logo of its domain (#1269)", () => {
+      renderInFrench(<OfferBox box={box([], [link("x", { employer: "Exemple Conseil" })])} />);
+      const line = within(offerBox()).getByRole("listitem", { name: "Annonce x" });
+      const sender = line.querySelector(".offer-box-facts .site-name")!;
+      expect(sender.textContent).toBe("reçue de linkedin.com le 5 nov.");
+      expect(sender.querySelector("img")!.getAttribute("src")).toBe("/logos/d/linkedin.com.png?s=64");
+    });
+
     it("« Ouvrir pour capturer » opens its link through the Exit Page, in a new tab", () => {
       renderInFrench(<OfferBox box={box([], [link("x")])} />);
       const line = within(offerBox()).getByRole("listitem", { name: "Annonce x" });

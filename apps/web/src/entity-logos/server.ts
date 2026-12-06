@@ -1,6 +1,6 @@
 import { sharedPool } from "@/database/pool";
 import { getJobQueue } from "@/job-queue/server";
-import { createEntityLogos, type EnqueueOutcome, type EntityLogos } from "./index";
+import { createEntityLogos, logoQueue, type EnqueueOutcome, type EntityLogos, type LogoQueue } from "./index";
 
 let instance: EntityLogos | undefined;
 
@@ -17,3 +17,6 @@ export function getEntityLogos(): EntityLogos {
 export function enqueueEntityLogo(hostOrUrl: string): Promise<EnqueueOutcome> {
   return getEntityLogos().enqueue(hostOrUrl);
 }
+
+/** The app's LogoQueue (#1269): queues the fetch of a site's logo, when one is due, never throwing. */
+export const queueEntityLogo: LogoQueue = (hostOrUrl) => logoQueue(getEntityLogos())(hostOrUrl);

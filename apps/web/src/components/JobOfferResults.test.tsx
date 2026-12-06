@@ -73,7 +73,9 @@ describe("Job Offers found for a Profile", () => {
     const list = screen.getByRole("list", { name: "Offres trouvées" });
     const source = [...list.querySelectorAll(".job-offer-result__meta > span")].find((fact) => fact.textContent!.startsWith("Source"))!;
     expect(source.textContent).toBe("Source : www.welcometothejungle.com");
-    expect(source.querySelector(".ds-entity-logo")).toBeNull();
+    // The site's own logo (#1269), never a vendor's: no Entity Name, no Monogram (the employer's is its own fact, #1265).
+    expect([...source.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(["/logos/d/welcometothejungle.com.png?s=64"]);
+    expect(source.querySelector(".ds-entity-name")).toBeNull();
   });
 });
 

@@ -14,7 +14,8 @@ import { ConsultedLabel } from "@/components/CoachToolSteps";
 import { CvReadFields } from "@/components/CvReading";
 import { ExternalLink } from "@/components/ExternalLink";
 import { Icons } from "@/components/icons";
-import { EntityName } from "@/design/EntityLogo";
+import { EntityLogo, EntityName } from "@/design/EntityLogo";
+import { logoDomain } from "@/entity-logos/domain";
 import { StartJobSearchButton } from "@/components/JobSearchControls";
 import { routes } from "@/routes";
 
@@ -606,12 +607,15 @@ function SiteDisclosure({ site }: { site: ProvenanceSite }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const name = site.kind === "web" ? site.domain : t("aiActivity.yourData");
-  const glyph = site.kind === "web" ? PROVENANCE_GLYPHS.site : PROVENANCE_GLYPHS.candidate;
+  const glyph = (
+    <span className="ai-activity-glyph" aria-hidden="true">
+      {site.kind === "web" ? PROVENANCE_GLYPHS.site : PROVENANCE_GLYPHS.candidate}
+    </span>
+  );
+  // A site's logo in place of its 🌐 once it has loaded; none kept, the 🌐 stays, never a Monogram (#1269).
   const label = (
     <>
-      <span className="ai-activity-glyph" aria-hidden="true">
-        {glyph}
-      </span>
+      {site.kind === "web" ? <EntityLogo name={site.domain} domain={logoDomain(site.domain)} size="md" fallback={glyph} /> : glyph}
       {name}
     </>
   );

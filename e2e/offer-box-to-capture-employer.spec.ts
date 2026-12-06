@@ -46,7 +46,8 @@ test("an « À capturer » entry shows its company at the head of its facts; wit
 
   await page.goto("/recherches");
   const named = page.getByRole("listitem", { name: NAMED });
-  await expect(named).toContainText("Atelier Fictif · reçue de linkedin.com");
+  // The sender's logo, or its Monogram's initial when none is kept, sits before « reçue de » (#1269).
+  await expect(named).toContainText(/Atelier Fictif · L?reçue de linkedin\.com/);
   const unnamed = page.getByRole("listitem", { name: UNNAMED });
   await expect(unnamed.getByText(fr.offerBox.toCapture, { exact: true })).toBeVisible();
   await expect(unnamed).toContainText("reçue de linkedin.com");

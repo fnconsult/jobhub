@@ -61,6 +61,8 @@
     "./reference-data": "./src/reference-data/index.ts",
     "./target-companies": "./src/target-companies/index.ts",
     "./entity-logos": "./src/entity-logos/index.ts",
+    "./entity-logos/settings-sites": "./src/entity-logos/settings-sites.ts",
+    "./email-intake/recognised-sender-list": "./src/email-intake/recognised-sender-list.ts",
     "./official-domains": "./src/company-dossiers/official-domains.ts",
     "./employer-domains": "./src/company-dossiers/employer-domains.ts",
     "./company-register": "./src/company-dossiers/french-register.ts",

@@ -1,6 +1,7 @@
 import { jobOfferVendor, type JobOffer } from "@jobhub/shared";
 import type { ReactNode } from "react";
 import { ExternalLink } from "@/components/ExternalLink";
+import { SiteName } from "@/components/SiteName";
 import { SkillTags } from "@/components/SkillTags";
 import type { getServerT } from "@/i18n/server";
 import { jobOfferSalary } from "@/job-offers/at-a-glance";
@@ -96,15 +97,19 @@ export function JobOfferView({ jobOffer, t, locale, details = true }: { jobOffer
             ) : null}
             {site ? (
               <Detail term={t("jobOffer.source")}>
-                <EntityName entity={vendor}>
-                  {jobOffer.source.url ? (
-                    <ExternalLink href={jobOffer.source.url}>
-                      {t("jobOffer.sourceLink", { site })}
-                    </ExternalLink>
-                  ) : (
-                    site
-                  )}
-                </EntityName>
+                {/* A job board's API: its vendor's Entity Logo (#1271). Any other site: its logo beside « Voir l'offre sur
+                    <site> », out of the link, its name staying the words (#1269). */}
+                {vendor ? (
+                  <EntityName entity={vendor}>
+                    {jobOffer.source.url ? <ExternalLink href={jobOffer.source.url}>{t("jobOffer.sourceLink", { site })}</ExternalLink> : site}
+                  </EntityName>
+                ) : jobOffer.source.url ? (
+                  <SiteName site={jobOffer.source.url} name={site} size="sm">
+                    <ExternalLink href={jobOffer.source.url}>{t("jobOffer.sourceLink", { site })}</ExternalLink>
+                  </SiteName>
+                ) : (
+                  site
+                )}
               </Detail>
             ) : null}
           </dl>

@@ -25,7 +25,7 @@ import { coachPageDecisionEmail } from "@jobhub/web/coach-pages/email";
 import {coachAssociations,associationInvitationEmail} from "@jobhub/web/coach-associations";
 import {coachContracts,coachContractNoticeEmail} from "@jobhub/web/coach-contracts";
 import {coachEnrolments,coachEnrolmentDecisionEmail} from "@jobhub/web/coach-enrolments";
-import { allUsageLogs, createConsoleUsageLog } from "@jobhub/ai";
+import { allUsageLogs, createConsoleUsageLog, onProvenanceSite } from "@jobhub/ai";
 import { createPostgresExternalApiLog, knownSecrets } from "@jobhub/web/ai-usage";
 import { createApplications, withApplicationTitles } from "@jobhub/web/applications";
 import { createAppointmentReminders } from "@jobhub/web/appointment-reminders";
@@ -79,7 +79,9 @@ import { createJobs, LEGAL_TEXT_NOTICES, NOUVEAUTES_EMAILS, PROVIDER_SECRETS_REE
 import { workerClients } from "./provider-secrets";
 import { createTargetCompanySearch } from "./target-company-search";
 import { createEntityLogoFetch } from "./entity-logo-fetch";
-import { createEntityLogos, enqueueToolLogos } from "@jobhub/web/entity-logos";
+import { createEntityLogos, enqueueToolLogos, logoQueue } from "@jobhub/web/entity-logos";
+import { queueSettingsSiteLogos } from "@jobhub/web/entity-logos/settings-sites";
+import { createRecognisedSenderList } from "@jobhub/web/email-intake/recognised-sender-list";
 import { createOfficialDomains } from "@jobhub/web/official-domains";
 import { withEmployerDomains } from "@jobhub/web/employer-domains";
 import { workerPostgresUsageLog } from "./ai-usage-log";
@@ -124,13 +126,16 @@ const workerQueue = {
     await started.runner.enqueue(name, data);
   },
 };
-// Entity Logos (ADR-0126): each domain's icon, read from its own site under robots.txt, kept in the logo store. The web
-// app queues the fetches, and so does the worker when Job discovery gives a company its Official domain (#1263).
+// Entity Logos (ADR-0126): each domain's icon, read from its own site under robots.txt, kept in the logo store. The worker
+// queues the logos of the sites it gives a domain (#1269): a Job Offer found or read from an email, a Provenance site,
+// and a company's Official domain given by Job discovery (#1263).
 const entityLogos = createEntityLogos(database, { queue: workerQueue });
+const queueLogo = logoQueue(entityLogos);
+onProvenanceSite((link) => void queueLogo(link));
 // The companies' Official domains (#1263): a feed's company URL, a Careers site found; each new one has its logo queued.
 const officialDomains = createOfficialDomains(database, { enqueue: (domain) => entityLogos.enqueue(domain) });
 // Each Job Offer read with its employer's Official domain; a feed's company URL kept as its company's.
-const jobOffers = withEmployerDomains(createJobOffers(database), database, officialDomains);
+const jobOffers = withEmployerDomains(createJobOffers(database, { queueLogo }), database, officialDomains);
 const searchSites = createSearchSites(database);
 // The Sectors', Subsectors' and Domains' labels (#236): refreshed monthly, read by each Job discovery run.
 const referenceData = createReferenceData(database, { externalApis: createPostgresExternalApiLog(database) });
@@ -398,6 +403,9 @@ const jobs = createJobs({
 const runner = await startJobRunner({ connectionString, jobs, paused: () => maintenanceOf(platformSettings.resolver.current()) !== null });
 started.runner = runner;
 await runner.enqueue("system.heartbeat");
+// The logos of the sites Paramètres lists (#1269): the built-in ones were never added there. Each queued only when due,
+// beside the start: a queue that fails is logged, never stops the worker.
+void queueSettingsSiteLogos({ jobSites: () => searchSites.jobSites(), jobDiscoverySites: () => searchSites.jobDiscoverySites(), recognisedSenders: () => createRecognisedSenderList(database).list() }, queueLogo);
 // A master key added to SECRETS_MASTER_KEYS is used for every row soon after the deployment that adds it.
 await runner.enqueue(PROVIDER_SECRETS_REENCRYPT);
 // The Production deployment carrying a substantial Legal Text Version starts the worker: its notices go out now (#547).
@@ -409,7 +417,7 @@ await runner.enqueue(NOUVEAUTES_EMAILS);
 await runner.enqueue(SIGNALEMENTS_READY_TO_CLOSE);
 // The Tools' logos (ADR-0126 point 3, #1271): each Official domain of the catalogue, queued when due (a restart queues
 // only what is due), so a vendor's logo is in the logo store before a Candidate's page names it.
-void enqueueToolLogos(createEntityLogos(database, { queue: workerQueue }))
+void enqueueToolLogos(entityLogos)
   .then((outcome) => console.info(`[worker] Tools' logos: ${outcome.queued} queued, ${outcome.not_due} not due, ${outcome.failed} failed`))
   .catch((error) => console.error("[worker] Tools' logos", error));
 console.info(`[worker] running ${Object.keys(jobs).length} job(s)`);

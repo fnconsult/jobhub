@@ -189,7 +189,10 @@ test.describe("Job discovery reads Greenhouse, Lever and Ashby postings through 
   });
 
   test("never crawls an ATS board: only the postings the search found are asked for (Ashby: the one employer board)", () => {
-    const ats = requests().filter((r) => /greenhouse\.io|lever\.co|ashbyhq\.com/.test(new URL(r.url).hostname) && !r.url.endsWith("/robots.txt"));
+    // Job discovery's requests: not the logo of a Job Offer's site, which the worker reads from its home page and its
+    // `/favicon.ico` once the Job Offer is saved (ADR-0126, #1269). Neither lists a board.
+    const logoFetch = (url: string) => ["/", "/favicon.ico"].includes(new URL(url).pathname);
+    const ats = requests().filter((r) => /greenhouse\.io|lever\.co|ashbyhq\.com/.test(new URL(r.url).hostname) && !r.url.endsWith("/robots.txt") && !logoFetch(r.url));
     const allowed = new Set([
       ...[1001, 1002, 1003, 1004].map((id) => `https://boards-api.greenhouse.io/v1/boards/${ghBoard}/jobs/${id}`),
       `https://api.lever.co/v0/postings/${leverCo}/${uuid(1)}`,

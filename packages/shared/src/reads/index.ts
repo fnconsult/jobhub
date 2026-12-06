@@ -367,6 +367,8 @@ export const interviewAgendaItemSchema = z.object({
   applicationId: z.string(),
   jobTitle: z.string(),
   employer: z.string().nullable(),
+  /** Its employer's Official domain, for its Entity Logo (ADR-0126, #1265); added without a new API Version: none from a web app built before. */
+  employerDomain: z.string().nullable().default(null),
   scheduledAt: instant,
   durationMinutes: z.number().int().positive().nullable(),
   format: z.enum(INTERVIEW_FORMATS).nullable(),
@@ -667,7 +669,9 @@ export const coachProposalCardSchema = z.object({
   status: z.enum(["pending", "accepted", "dismissed", "undone"]),
   change: z.object({
     // The Coach Memory (#719) has no page: its `href` is empty.
+    // `employer`: an Application's or a Job Offer's employer with its Official domain, for its Entity Logo (ADR-0126, #1265).
     target: z.object({ kind: z.enum(["profile", "application", "job_offer", "job_search", "job_digest", "agenda", "coach_memory"]), id: z.string(), name: z.string(), href: z.string(),
+      employer: z.object({ name: z.string(), domain: z.string().nullable() }).optional(),
     }),
     what: z.string(),
     before: z.string(),
@@ -742,7 +746,8 @@ export const coachMessageSchema = z.object({
   provenance: provenanceSchema.nullable().optional(),
   at: instant.optional(),
   blocked: z.literal(true).optional(),
-  jobOffer: z.object({ id: z.string(), title: z.string(), employer: z.string().optional(), followed: z.boolean() }).optional(),
+  /** `employerDomain`: its employer's Official domain, for its Entity Logo (ADR-0126, #1265); absent from a web app built before. */
+  jobOffer: z.object({ id: z.string(), title: z.string(), employer: z.string().optional(), employerDomain: z.string().nullable().optional(), followed: z.boolean() }).optional(),
   cards: z.array(coachProposalCardSchema).optional(),
   /** What its Coach Actions saw, named by page as the objects are now (#788): « Le coach a consulté… ». */
   seenNames: z.record(z.string(), z.string().max(80)).optional(),

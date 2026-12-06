@@ -58,10 +58,15 @@ describe("the Job Search a page follows as its own (#1001)", () => {
     const list = [90, 80, 70, 65, 62, 61, 30].map((score, index) => ({ jobOffer: offer(`o${index}`, { employer: index === 0 ? "Acme" : undefined }), score }));
     const best = bestOffers(id, list);
     expect(best).toHaveLength(5);
-    expect(best[0]).toEqual({ title: "Directrice financière", employer: "Acme", location: "Lyon", score: 90, href: `/recherches/${id}/offres/o0` });
+    expect(best[0]).toEqual({ title: "Directrice financière", employer: "Acme", employerDomain: null, location: "Lyon", score: 90, href: `/recherches/${id}/offres/o0` });
     expect(best[1]!.employer).toBeNull();
     expect(bestOffers(id, list.slice(5))).toHaveLength(2);
     expect(bestOffers(id, [...list.slice(5), { jobOffer: offer("x"), score: 10 }, { jobOffer: offer("y"), score: 5 }])).toHaveLength(3);
+  });
+
+  it("gives each best Job Offer its employer's Official domain, for its logo beside its name (ADR-0126, #1265)", () => {
+    const [best] = bestOffers(id, [{ jobOffer: offer("o0", { employer: "Atelier Exemple", employerDomain: "atelier-exemple.test" }), score: 90 }]);
+    expect(best).toMatchObject({ employer: "Atelier Exemple", employerDomain: "atelier-exemple.test" });
   });
 
   it("says where its four steps stand: searching, then analysing, done, or stopped with its selection not made", () => {

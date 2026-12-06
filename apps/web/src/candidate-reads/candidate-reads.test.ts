@@ -19,7 +19,7 @@ import { createApplications, type Applications } from "../applications";
 import { BASE_URL, connectionString, signInWithMagicLink, startTestAuth, type TestAuth } from "../auth/test-support";
 import { createBilling } from "../billing";
 import { createCoachConversations, type CoachConversations } from "../coach-conversations";
-import { withEmployerDomains, withListedEmployerDomains } from "../company-dossiers/employer-domains";
+import { employerDomainsReader, withEmployerDomains, withListedEmployerDomains } from "../company-dossiers/employer-domains";
 import { createOfficialDomains } from "../company-dossiers/official-domains";
 import { createReceivedOffers } from "../email-intake/received-offers";
 import { createFollowUps } from "../follow-ups";
@@ -210,7 +210,7 @@ describe.skipIf(!connectionString)("The Candidate's reads over HTTP, the Jobbbox
       profiles,
       jobSearches,
       jobDigests,
-      agenda: createAgenda(database),
+      agenda: createAgenda(database, { employerDomains: employerDomainsReader(database) }),
       humanCoaches: coaches,
       billing,
       withdrawals,
@@ -247,6 +247,20 @@ describe.skipIf(!connectionString)("The Candidate's reads over HTTP, the Jobbbox
       expect(box.entries.map((entry) => entry.jobOffer.employerDomain)).toEqual(["acme-industrie.example", "acme-industrie.example"]);
       const search = overHttp(jobSearchResponseSchema, await reads.jobSearch(marie, searchId));
       expect(search.jobOffers.map((offer) => offer.jobOffer.employerDomain)).toEqual(["acme-industrie.example", "acme-industrie.example"]);
+    });
+
+    it("is in each Interview of the Agenda, and none from a web app built before it is read as null (#1265)", async () => {
+      await createOfficialDomains(database).keep("name:acme industrie", "https://www.acme-industrie.example", "careers_site");
+      const applicationId = await saveApplication(marie, await createProfile(marie));
+      await applications.addInterview(marie, applicationId, { scheduledAt: "2026-11-12T14:30", moveToInterview: true });
+
+      const agenda = overHttp(agendaResponseSchema, await reads.agenda(marie));
+      const [interview] = agenda.days.flatMap((day) => day.items);
+      expect(interview).toMatchObject({ kind: "interview", employer: "Acme Industrie", employerDomain: "acme-industrie.example" });
+      const { employerDomain: _new, ...before } = interview as Extract<typeof interview, { kind: "interview" }>;
+      void _new;
+      const older = overHttp(agendaResponseSchema, { ...agenda, days: [{ ...agenda.days[0]!, items: [before] }] });
+      expect(older.days[0]!.items[0]).toMatchObject({ employerDomain: null });
     });
 
     it("is null when its employer has none, and none from a web app built before it is read as null", async () => {

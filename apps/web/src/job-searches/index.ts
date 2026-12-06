@@ -265,7 +265,10 @@ export interface JobSearches {
 }
 
 /** A Job Offer as the onboarding's page scores it (#1001): what the Match Score reads of it, and its id. */
-export type ScoredJobOffer = Pick<JobOffer, "id" | "title" | "content" | "employer" | "location" | "contractType" | "remoteWork" | "salary" | "skills" | "requiredExperienceYears">;
+export type ScoredJobOffer = Pick<
+  JobOffer,
+  "id" | "title" | "content" | "employer" | "employerDomain" | "location" | "contractType" | "remoteWork" | "salary" | "skills" | "requiredExperienceYears"
+>;
 
 /**
  * A Job Search as the onboarding's page reads it (#1001): where it stands, what its run has measured so far (null
@@ -735,12 +738,14 @@ function outcomeOf(row: { status: JobSearchStatus; failure: string | null; found
 }
 
 /** What the Match Score reads of a Job Offer, for the onboarding's page (#1001). */
-function scoredJobOffer({ id, title, content, employer, location, contractType, remoteWork, salary, skills, requiredExperienceYears }: JobOffer): ScoredJobOffer {
+function scoredJobOffer({ id, title, content, employer, employerDomain, location, contractType, remoteWork, salary, skills, requiredExperienceYears }: JobOffer): ScoredJobOffer {
   return {
     id,
     title,
     content,
     ...(employer !== undefined ? { employer } : {}),
+    // Its employer's logo beside its name, in the first welcome's first offers (ADR-0126, #1265).
+    ...(employerDomain !== undefined ? { employerDomain } : {}),
     ...(location !== undefined ? { location } : {}),
     ...(contractType !== undefined ? { contractType } : {}),
     ...(remoteWork !== undefined ? { remoteWork } : {}),

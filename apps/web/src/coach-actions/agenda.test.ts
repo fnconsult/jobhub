@@ -10,6 +10,9 @@ import { createActionCards, migrateActionCards, migrateActionCardsInThread, type
 import { createApplications, migrateApplications, type Applications } from "../applications";
 import { connectionString, signInWithMagicLink, startTestAuth, type TestAuth } from "../auth/test-support";
 import { migrateCoachConversations } from "../coach-conversations";
+import { migrateCompanyDossiers } from "../company-dossiers";
+import { withEmployerDomains } from "../company-dossiers/employer-domains";
+import { createOfficialDomains } from "../company-dossiers/official-domains";
 import { coachProposalHandlers, createCoachProposals, type CoachProposals } from "../coach-proposals";
 import { migrateJobDigests } from "../job-digests";
 import { createJobOffers, migrateJobOffers } from "../job-offers";
@@ -137,8 +140,10 @@ describe.skipIf(!connectionString)("the Agenda's Coach Actions, applied (#718, n
     await migrateActionCards(database);
     await migrateCoachConversations(database);
     await migrateActionCardsInThread(database);
+    await migrateCompanyDossiers(database);
     profiles = createProfiles(database);
-    const jobOffers = createJobOffers(database);
+    // Each Job Offer read with its employer's Official domain, as the app reads it (ADR-0126, #1265).
+    const jobOffers = withEmployerDomains(createJobOffers(database), database, createOfficialDomains(database));
     applications = createApplications(database, { jobOffers, profiles, now: () => now });
     catalog = agendaCoachActions(applications);
     actionCards = createActionCards(database, coachProposalHandlers(catalog, () => new Date("2026-11-05T09:20:00Z")));
@@ -148,7 +153,11 @@ describe.skipIf(!connectionString)("the Agenda's Coach Actions, applied (#718, n
     const created = await profiles.create(marie, { masterCv, searchCriteria: { targetRole: "DAF", locations: ["Toulouse"], contractTypes: ["cdi"] } });
     if (!created.ok) throw new Error("fixture Profile refused");
     profileId = created.profile.id;
-    const captured = await jobOffers.capture({ source: { url: "https://www.apec.fr/offre/airbus" }, title: "Contrôleuse de gestion", content: "Contrôle de gestion industriel.", employer: "Airbus" });
+    const captured = await jobOffers.capture(
+      { source: { url: "https://www.apec.fr/offre/airbus" }, title: "Contrôleuse de gestion", content: "Contrôle de gestion industriel.", employer: "Airbus" },
+      "candidate",
+      { employerUrl: "https://www.airbus.com" },
+    );
     if (!captured.ok) throw new Error("fixture Job Offer refused");
     const saved = await applications.save(marie, { jobOfferId: captured.jobOffer.id, profileId });
     if (!saved.ok) throw new Error("fixture Application refused");
@@ -168,7 +177,14 @@ describe.skipIf(!connectionString)("the Agenda's Coach Actions, applied (#718, n
       const card = await cardFor(AGENDA_ACTIONS.add, args());
 
       expect(card.change).toMatchObject({
-        target: { kind: "application", id: applicationId, name: "Contrôleuse de gestion · Airbus", href: `/candidatures/${applicationId}/entretiens` },
+        target: {
+          kind: "application",
+          id: applicationId,
+          name: "Contrôleuse de gestion · Airbus",
+          href: `/candidatures/${applicationId}/entretiens`,
+          // Its employer's Entity Logo beside the name (ADR-0126, #1265), kept on the card as placed.
+          employer: { name: "Airbus", domain: "airbus.com" },
+        },
         what: "Nouvel entretien",
         before: "Aucun",
         after: "jeudi 12 novembre 2026 à 14:00 · 45 min · Visio · https://meet.example.com/abc",
@@ -292,6 +308,7 @@ describe.skipIf(!connectionString)("the Agenda's Coach Actions, applied (#718, n
       const card = await cardFor(AGENDA_ACTIONS.change, { applicationId, interviewId, scheduledAt: "2026-11-13T10:00", format: "video", place: "https://meet.example.com/xyz" });
 
       expect(card.change).toMatchObject({
+        target: { kind: "application", id: applicationId, employer: { name: "Airbus", domain: "airbus.com" } },
         what: "Entretien",
         before: "jeudi 12 novembre 2026 à 14:00 · 60 min · Sur place · Siège, Toulouse",
         after: "vendredi 13 novembre 2026 à 10:00 · 60 min · Visio · https://meet.example.com/xyz",
@@ -412,7 +429,13 @@ describe.skipIf(!connectionString)("the Agenda's Coach Actions, applied (#718, n
       const interviewId = await enteredInterview();
       const card = await cardFor(AGENDA_ACTIONS.cancel, { applicationId, interviewId });
 
-      expect(card.change).toMatchObject({ what: "Entretien", before: "jeudi 12 novembre 2026 à 14:00 · 60 min · Sur place · Siège, Toulouse", after: "Annulé", fields: [] });
+      expect(card.change).toMatchObject({
+        target: { kind: "application", id: applicationId, employer: { name: "Airbus", domain: "airbus.com" } },
+        what: "Entretien",
+        before: "jeudi 12 novembre 2026 à 14:00 · 60 min · Sur place · Siège, Toulouse",
+        after: "Annulé",
+        fields: [],
+      });
       await actionCards.decide(marie, card.id, "accept");
       expect((await application()).interviews).toMatchObject([{ id: interviewId, cancelledAt: now, origin: origin(card.id) }]);
 

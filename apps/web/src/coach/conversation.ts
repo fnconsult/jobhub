@@ -52,6 +52,8 @@ export interface JobOfferCard {
   id: string;
   title: string;
   employer?: string;
+  /** Its employer's Official domain, for its Entity Logo beside its name (ADR-0126, #1265); absent or null when none. */
+  employerDomain?: string | null;
   followed: boolean;
 }
 

@@ -26,7 +26,7 @@ describe("the Job Offer card in the thread, on the Design System", () => {
     expect(card.classList.contains("ds-card")).toBe(true);
     const heading = within(card).getByRole("heading", { level: 4, name: "Manager Stratégie & Data" });
     expect(card.querySelector(".ds-card__head")!.contains(heading)).toBe(true);
-    expect(within(card).getByText("digiRocks").className).toBe("coach-job-offer-card__employer");
+    expect(card.querySelector(".coach-job-offer-card__employer .ds-entity-name__text")!.textContent).toBe("digiRocks");
     const pill = within(card).getByText("Suivie");
     expect(pill.className).toBe("ds-pill");
     expect(pill.dataset.tone).toBe("success");
@@ -42,6 +42,17 @@ describe("the Job Offer card in the thread, on the Design System", () => {
     const card = screen.getByRole("article", { name: "Offre ajoutée" });
     expect(within(card).getByText("À traiter").dataset.tone).toBe("accent");
     expect(card.querySelector(".coach-job-offer-card__employer")).toBeNull();
+  });
+
+  it("shows the employer's logo beside its name, or its Monogram with no domain (ADR-0126, #1265)", () => {
+    const { unmount } = renderInFrench(<CoachJobOfferCard jobOffer={{ ...followed, employerDomain: "digirocks.test" }} />);
+    const employer = screen.getByRole("article", { name: "Offre ajoutée" }).querySelector(".coach-job-offer-card__employer .ds-entity-name")!;
+    expect(employer.querySelector(".ds-entity-name__text")!.textContent).toBe("digiRocks");
+    expect(employer.querySelector<HTMLElement>(".ds-entity-logo")!.dataset.size).toBe("sm");
+    expect(employer.querySelector("img")!.getAttribute("src")).toBe("/logos/d/digirocks.test.png?s=64");
+    unmount();
+    renderInFrench(<CoachJobOfferCard jobOffer={followed} />);
+    expect(screen.getByRole("article", { name: "Offre ajoutée" }).querySelector<HTMLElement>(".coach-job-offer-card__employer .ds-entity-logo")!.dataset.monogram).toMatch(/^monogram[1-8]$/);
   });
 
   it("has no edge of its own and leaves the Card its background, border, radius and shadow", () => {

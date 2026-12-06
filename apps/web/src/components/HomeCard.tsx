@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ComponentType, ReactNode } from "react";
 import { Icons } from "@/components/icons";
 import { Card } from "@/design/Card";
+import { EntityName } from "@/design/EntityLogo";
 import type { HomeCard as HomeCardData } from "@/home";
 import { routes } from "@/routes";
 import "./HomeCard.css";
@@ -14,7 +15,7 @@ const FRENCH_TIME = "Europe/Paris";
 /** The card's one title: the page has one card, named by it. Level 3, in the thread under its conversation's title. */
 const TITLE_ID = "home-card-title";
 
-type Line = { icon: ComponentType; label: string; detail?: string; href: string };
+type Line = { icon: ComponentType; label: string; detail?: ReactNode; href: string };
 
 /**
  * The home page's card in its Introduction (#983), the app's (#979) on the web: « Votre point du jour », each line
@@ -43,7 +44,14 @@ export function HomeCard({ card, t, locale }: { card: HomeCardData; t: TFunction
         return {
           icon: Icons.agenda,
           label: t("home.interview", { when: when(shown.scheduledAt) }),
-          detail: [shown.jobTitle, shown.employer].filter(Boolean).join(" · "),
+          // The employer's logo before what it is about (ADR-0126, #1265).
+          detail: shown.employer ? (
+            <EntityName entity={{ name: shown.employer, domain: shown.employerDomain }} size="sm">
+              {`${shown.jobTitle} · ${shown.employer}`}
+            </EntityName>
+          ) : (
+            shown.jobTitle
+          ),
           href: routes.applicationSection(shown.applicationId, "entretiens"),
         };
       case "coachingSession":

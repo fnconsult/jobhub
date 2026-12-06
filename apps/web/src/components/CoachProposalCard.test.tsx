@@ -73,6 +73,29 @@ afterEach(() => vi.unstubAllGlobals());
 
 const applied = (more: Partial<Card> = {}): Card => ({ ...PENDING, status: "accepted", decidedAt: "2026-11-04T17:20:00.000Z", undoable: true, ...more });
 
+describe("the object an Action Card changes, named with its employer's logo (ADR-0126, #1265)", () => {
+  it("shows the employer's logo before the Application it names, not read out", () => {
+    const withLogo = { ...PENDING, change: { ...PENDING.change, target: { ...PENDING.change.target, employer: { name: "Acme Industrie", domain: "acme.test" } } } };
+    renderInFrench(<CoachProposalCard card={withLogo} onChange={() => {}} />);
+    const title = screen.getByRole("heading", { level: 4 });
+    const named = title.querySelector(".ds-entity-name")!;
+    expect(within(named as HTMLElement).getByRole("link", { name: "DAF H/F · Acme Industrie" }).getAttribute("href")).toBe("/candidatures/a1");
+    expect(named.querySelector<HTMLElement>(".ds-entity-logo")!.dataset.size).toBe("sm");
+    expect(named.querySelector("img")!.getAttribute("src")).toBe("/logos/d/acme.test.png?s=64");
+    // The logo is not read out: the card is still named by its words.
+    expect(screen.getByRole("article", { name: "Statut de la candidature · DAF H/F · Acme Industrie" })).toBeTruthy();
+  });
+
+  it("shows the Monogram with no domain, and no logo on a card made before", () => {
+    const monogram = { ...PENDING, change: { ...PENDING.change, target: { ...PENDING.change.target, employer: { name: "Acme Industrie", domain: null } } } };
+    const { unmount } = renderInFrench(<CoachProposalCard card={monogram} onChange={() => {}} />);
+    expect(screen.getByRole("heading", { level: 4 }).querySelector<HTMLElement>(".ds-entity-logo")!.dataset.monogram).toMatch(/^monogram[1-8]$/);
+    unmount();
+    renderInFrench(<CoachProposalCard card={PENDING} onChange={() => {}} />);
+    expect(screen.getByRole("heading", { level: 4 }).querySelector(".ds-entity-logo")).toBeNull();
+  });
+});
+
 describe("a reply to an Exchange proposed (#1099, ADR-0115)", () => {
   const REPLY: Card = {
     ...PENDING,

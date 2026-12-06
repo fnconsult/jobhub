@@ -46,6 +46,19 @@ describe("Job Offers found for a Profile", () => {
     expect(screen.getByRole("list", { name: "Offres trouvées" }).textContent).not.toContain("Écartée");
   });
 
+  it("show each employer's logo beside its name, or its Monogram with no domain (ADR-0126, #1265)", () => {
+    const known = { ...jobOffer, id: "o2", title: "DAF", employer: "Atelier Exemple", employerDomain: "atelier-exemple.test" } as JobOffer;
+    renderInFrench(<JobOfferResults results={[{ jobOffer: known, matchScore, applicationId: null }, { jobOffer, matchScore, applicationId: null }]} profileId="p1" t={t} locale="fr" />);
+    const [first, second] = [...document.querySelectorAll("li.job-offer-result")];
+    const employer = first!.querySelector(".job-offer-result__meta .ds-entity-name")!;
+    expect(employer.textContent).toBe("Atelier Exemple");
+    expect(employer.querySelector<HTMLElement>(".ds-entity-logo")!.dataset.size).toBe("sm");
+    expect(employer.querySelector("img")!.getAttribute("src")).toBe("/logos/d/atelier-exemple.test.png?s=64");
+    const monogram = second!.querySelector<HTMLElement>(".job-offer-result__meta .ds-entity-logo")!;
+    expect(monogram.dataset.monogram).toMatch(/^monogram[1-8]$/);
+    expect(second!.querySelector(".job-offer-result__meta .ds-entity-name__text")!.textContent).toBe("Acme Industrie");
+  });
+
   it("show the source of an offer a job board's API gave with its Entity Logo, served by Jobbbox (ADR-0126 point 5, #1271)", () => {
     const found = { ...jobOffer, source: { url: "https://candidat.francetravail.fr/offres/recherche/detail/123" } } as JobOffer;
     renderInFrench(<JobOfferResults results={[{ jobOffer: found, matchScore, applicationId: null }]} profileId="p1" t={t} locale="fr" />);
@@ -58,10 +71,11 @@ describe("Job Offers found for a Profile", () => {
     const found = { ...jobOffer, source: { url: "https://www.welcometothejungle.com/fr/jobs/1" } } as JobOffer;
     renderInFrench(<JobOfferResults results={[{ jobOffer: found, matchScore, applicationId: null }]} profileId="p1" t={t} locale="fr" />);
     const list = screen.getByRole("list", { name: "Offres trouvées" });
-    expect(list.textContent).toContain("Source : www.welcometothejungle.com");
-    // The site's own logo (#1269), never a vendor's: no Entity Name, no Monogram.
-    expect([...list.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(["/logos/d/welcometothejungle.com.png?s=64"]);
-    expect(list.querySelector(".ds-entity-name")).toBeNull();
+    const source = [...list.querySelectorAll(".job-offer-result__meta > span")].find((fact) => fact.textContent!.startsWith("Source"))!;
+    expect(source.textContent).toBe("Source : www.welcometothejungle.com");
+    // The site's own logo (#1269), never a vendor's: no Entity Name, no Monogram (the employer's is its own fact, #1265).
+    expect([...source.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(["/logos/d/welcometothejungle.com.png?s=64"]);
+    expect(source.querySelector(".ds-entity-name")).toBeNull();
   });
 });
 

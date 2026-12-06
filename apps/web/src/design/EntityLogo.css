@@ -104,11 +104,18 @@
     background: var(--color-monogram-8);
   }
 
-  /* An entity's name with its Entity Logo before it: in a line of text, the tile centred on the text. */
+  /* An entity's name with its Entity Logo before it: in a line of text, the tile centred on the text, which wraps beside it. */
   .ds-entity-name {
     display: inline-flex;
     gap: 0.375em;
     align-items: center;
+    min-width: 0;
+    max-width: 100%;
     vertical-align: bottom;
+  }
+
+  .ds-entity-name__text {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 }

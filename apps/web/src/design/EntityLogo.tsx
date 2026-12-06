@@ -76,17 +76,18 @@ export function EntityLogo({ name, domain, size, fallback }: { name: string; dom
 }
 
 /**
- * An entity's name with its Entity Logo before it (ADR-0126 point 5): a Tool, a model's provider, a recipient. The
- * text is `children`, else the entity's name; with no entity (Jobbbox's own code, which keeps its glyph), the text alone.
+ * An entity's name with its Entity Logo before it (ADR-0126 point 5): an employer, a Tool, a model's provider, a
+ * recipient. The logo is never alone. The text is `children` (a link, a title and the name), else the entity's name, and
+ * wraps beside the logo; with no entity (Jobbbox's own code, which keeps its glyph), the text alone.
  *
- *   <EntityName entity={{ name: "France Travail", domain: "francetravail.fr" }} />
+ *   <EntityName entity={{ name: "Groupe Sorelis", domain: "sorelis.fr" }} size="sm" />
  */
 export function EntityName({ entity, size = "xs", children }: { entity: LogoEntity | null | undefined; size?: EntityLogoSize; children?: ReactNode }) {
   if (!entity) return <>{children}</>;
   return (
-    <span className="ds-entity-name">
+    <span className="ds-entity-name" data-size={size}>
       <EntityLogo name={entity.name} domain={entity.domain} size={size} />
-      {children ?? entity.name}
+      <span className="ds-entity-name__text">{children ?? entity.name}</span>
     </span>
   );
 }

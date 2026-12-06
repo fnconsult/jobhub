@@ -11,8 +11,8 @@ export const AGENDA: AgendaResponse = {
     {
       day: "2026-10-21",
       items: [
-        { kind: "interview", id: "i1", applicationId: "a1", jobTitle: "Responsable qualité", employer: "Aéroline", scheduledAt: "2026-10-21T10:00:00.000Z", durationMinutes: 45, format: "video", place: "Teams : https://teams.microsoft.com/l/meetup-join/exemple", note: null, cancelledAt: null, reschedules: [] },
-        { kind: "interview", id: "i2", applicationId: "a1", jobTitle: "Responsable qualité", employer: "Aéroline", scheduledAt: "2026-10-21T13:00:00.000Z", durationMinutes: null, format: "on_site", place: "12 rue de la Paix, Paris", note: null, cancelledAt: "2026-10-19T08:00:00.000Z", reschedules: [] },
+        { kind: "interview", id: "i1", applicationId: "a1", jobTitle: "Responsable qualité", employer: "Aéroline", employerDomain: null, scheduledAt: "2026-10-21T10:00:00.000Z", durationMinutes: 45, format: "video", place: "Teams : https://teams.microsoft.com/l/meetup-join/exemple", note: null, cancelledAt: null, reschedules: [] },
+        { kind: "interview", id: "i2", applicationId: "a1", jobTitle: "Responsable qualité", employer: "Aéroline", employerDomain: null, scheduledAt: "2026-10-21T13:00:00.000Z", durationMinutes: null, format: "on_site", place: "12 rue de la Paix, Paris", note: null, cancelledAt: "2026-10-19T08:00:00.000Z", reschedules: [] },
       ],
     },
     {

@@ -7,7 +7,7 @@ import type { AgendaResponse, ApplicationsResponse, CoachConversationsResponse }
  */
 export type TodayLine =
   | { kind: "offersToHandle"; count: number }
-  | { kind: "interview"; scheduledAt: string; applicationId: string; jobTitle: string; employer: string | null }
+  | { kind: "interview"; scheduledAt: string; applicationId: string; jobTitle: string; employer: string | null; employerDomain: string | null }
   | { kind: "coachingSession"; scheduledAt: string; coachName: string; id: string }
   | { kind: "toSchedule"; count: number }
   | { kind: "followUps"; count: number; titles: string[]; applicationId: string | null }
@@ -39,7 +39,15 @@ export function todayLines(reads: TodayReads, now: Date): TodayLine[] {
       .filter((item) => new Date(item.scheduledAt).getTime() >= now.getTime() && !(item.kind === "interview" && item.cancelledAt))
       .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())[0];
     if (next?.kind === "interview")
-      lines.push({ kind: "interview", scheduledAt: next.scheduledAt, applicationId: next.applicationId, jobTitle: next.jobTitle, employer: next.employer });
+      lines.push({
+        kind: "interview",
+        scheduledAt: next.scheduledAt,
+        applicationId: next.applicationId,
+        jobTitle: next.jobTitle,
+        employer: next.employer,
+        // Its employer's logo beside its name (ADR-0126, #1265): none from a read made before.
+        employerDomain: next.employerDomain ?? null,
+      });
     else if (next?.kind === "coachingSession") lines.push({ kind: "coachingSession", scheduledAt: next.scheduledAt, coachName: next.coach.name, id: next.id });
     else if (reads.agenda.toSchedule.length) lines.push({ kind: "toSchedule", count: reads.agenda.toSchedule.length });
   }

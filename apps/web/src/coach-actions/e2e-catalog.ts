@@ -12,6 +12,7 @@ import type { ApplicationChangeResult, Applications } from "../applications";
 import { readOrigin } from "../origin";
 import { routes } from "../routes";
 import { defineCoachAction, type ApplyProposalResult, type CoachAction, type ProposedChange } from "./index";
+import { offerTarget } from "./offer-target";
 
 export const E2E_STATUS_ACTION = "e2e_proposer_statut";
 /** Reads an Application after `ms` (#788): a Coach Action slow enough for its step to be seen live in the conversation. */
@@ -49,7 +50,7 @@ export function e2eCoachActions(applications: Pick<Applications, "get" | "status
         const label = (each: ApplicationStatus) => t(`applicationStatuses.${each}`);
         const what = t("coachProposals.fields.applicationStatus");
         const change: ProposedChange = {
-          target: { kind: "application", id, name: [application.jobOffer.title, application.jobOffer.employer].filter(Boolean).join(" · "), href: routes.application(id) },
+          target: offerTarget("application", id, application.jobOffer, routes.application(id)),
           what,
           before: label(state.status),
           after: label(status),

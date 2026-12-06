@@ -1,6 +1,7 @@
 import type { CompanyDossierState } from "@/company-dossiers";
 import { ExternalLink } from "@/components/ExternalLink";
 import { SiteGlyph, SiteName } from "@/components/SiteName";
+import { EntityName } from "@/design/EntityLogo";
 import type { getServerT } from "@/i18n/server";
 import { BuildCompanyDossierButton, ConfirmEmployerForm } from "./CompanyDossierControls";
 import { DossierBuildingNotice } from "./DossierBuildingNotice";
@@ -21,6 +22,9 @@ const buildUrlOf = (of: DossierOf) =>
  * company's identity, address and financials, the Suggested Contact Roles and its Company News. No person is named.
  * Older than 90 days, it says its date and offers « Mettre à jour »; while it is being built (for another Candidate, say),
  * « Recherche en cours ». Before it is built: a button, or, for an Application, the form to name or confirm the employer.
+ * Each company it names shows its Entity Logo beside its name (ADR-0126, #1266): the company, large, heading the dossier
+ * and small beside its name in its facts; a recruiting agency and its Presumed Employer, each from its own Official
+ * domain when known; else its Monogram. The website stays a text link.
  */
 export function CompanyDossierView(props: { of: DossierOf; state: CompanyDossierState | null; t: T; locale: string }) {
   const { of, t, locale } = props;
@@ -54,14 +58,23 @@ export function CompanyDossierView(props: { of: DossierOf; state: CompanyDossier
         </>
       ) : state.status === "awaiting_confirmation" && applicationId ? (
         <>
-          <p className="notice">
-            {state.agency ? t("companyDossier.postedByAgency", { agency: state.agency }) : t("companyDossier.postedByAgencyUnnamed")}{" "}
-            {state.presumedEmployer
-              ? t("companyDossier.presumedEmployer", { employer: state.presumedEmployer })
-              : state.presumedEmployerDescription
-                ? t("companyDossier.presumedEmployerDescribed", { description: state.presumedEmployerDescription })
-                : t("companyDossier.noPresumedEmployer")}
-          </p>
+          {/* The agency, then the Presumed Employer, each on its line with its own logo. */}
+          <div className="notice company-dossier-named">
+            <p>
+              <EntityName entity={state.agency ? { name: state.agency, domain: state.agencyDomain } : null}>
+                {state.agency ? t("companyDossier.postedByAgency", { agency: state.agency }) : t("companyDossier.postedByAgencyUnnamed")}
+              </EntityName>
+            </p>
+            <p>
+              <EntityName entity={state.presumedEmployer ? { name: state.presumedEmployer, domain: state.presumedEmployerDomain } : null}>
+                {state.presumedEmployer
+                  ? t("companyDossier.presumedEmployer", { employer: state.presumedEmployer })
+                  : state.presumedEmployerDescription
+                    ? t("companyDossier.presumedEmployerDescribed", { description: state.presumedEmployerDescription })
+                    : t("companyDossier.noPresumedEmployer")}
+              </EntityName>
+            </p>
+          </div>
           <p>{t("companyDossier.confirmBeforeLookup")}</p>
           {/* Only a name is prefilled: a description is a hint above, never the field's value. */}
           {nameEmployer(applicationId, state.presumedEmployer ?? undefined)}
@@ -76,6 +89,8 @@ export function CompanyDossierView(props: { of: DossierOf; state: CompanyDossier
 function Dossier(props: { applicationId: string | null; buildUrl: string; state: Extract<CompanyDossierState, { status: "built" }>; t: T; locale: string }) {
   const { applicationId, buildUrl, state, t, locale } = props;
   const { dossier } = state;
+  /** The dossier's company, its logo from its Official domain. */
+  const named = (name: string) => <EntityName key="name" entity={{ name, domain: state.domain ?? null }} size="sm" />;
   const money = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR", notation: "compact", maximumFractionDigits: 1 });
   const number = new Intl.NumberFormat(locale);
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "Europe/Paris" });
@@ -83,7 +98,7 @@ function Dossier(props: { applicationId: string | null; buildUrl: string; state:
   const day = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" });
   const facts: [string, React.ReactNode][] = [];
   if (dossier.source === "french_register") {
-    facts.push([t("companyDossier.facts.name"), dossier.name], [t("companyDossier.facts.siren"), dossier.siren]);
+    facts.push([t("companyDossier.facts.name"), named(dossier.name)], [t("companyDossier.facts.siren"), dossier.siren]);
     if (dossier.legalForm) facts.push([t("companyDossier.facts.legalForm"), dossier.legalForm]);
     if (dossier.activity) facts.push([t("companyDossier.facts.activity"), dossier.activity]);
     if (dossier.address) facts.push([t("companyDossier.facts.address"), dossier.address]);
@@ -95,7 +110,7 @@ function Dossier(props: { applicationId: string | null; buildUrl: string; state:
       ]);
     }
   } else {
-    facts.push([t("companyDossier.facts.name"), dossier.employer]);
+    facts.push([t("companyDossier.facts.name"), named(dossier.employer)]);
     if (dossier.country) facts.push([t("companyDossier.facts.country"), dossier.country]);
     if (dossier.address) facts.push([t("companyDossier.facts.address"), dossier.address]);
     if (dossier.industry) facts.push([t("companyDossier.facts.industry"), dossier.industry]);
@@ -111,6 +126,9 @@ function Dossier(props: { applicationId: string | null; buildUrl: string; state:
   }
   return (
     <>
+      <p className="company-dossier-head">
+        <EntityName entity={{ name: dossier.employer, domain: state.domain ?? null }} size="lg" />
+      </p>
       <p className={`notice reliability reliability-${dossier.reliability}`}>
         <strong>{t(`companyDossier.reliability.${dossier.reliability}`)}</strong> {t(`companyDossier.reliabilityDetail.${dossier.reliability}`)}
       </p>

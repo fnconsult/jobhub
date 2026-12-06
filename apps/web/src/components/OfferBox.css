@@ -270,6 +270,8 @@
   min-width: 0;
   margin: 0;
   font-weight: 600;
+  /* A title or a name with no place to break (an address) wraps within the entry, never past the screen (#1290). */
+  overflow-wrap: anywhere;
 }
 
 .offer-box-title a {
@@ -284,6 +286,7 @@
 .offer-box-facts {
   min-width: 0;
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: var(--font-size-meta);
   color: var(--color-text-secondary);
 }
@@ -573,11 +576,6 @@
 
 .offer-box--found .offer-box-day-heading {
   font-size: var(--font-size-lead);
-}
-
-.offer-box--found .offer-box-title,
-.offer-box--found .offer-box-facts {
-  overflow-wrap: anywhere;
 }
 
 /* The vendor a Job Offer came from, its Entity Logo before its name (#1271). */

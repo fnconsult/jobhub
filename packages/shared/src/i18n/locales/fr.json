@@ -6661,6 +6661,7 @@
     "toCaptureShareHint": "Sa source n'a pas pu être lue, aucun Match Score n'a été calculé. Ouvrez l'annonce, puis touchez Partager et choisissez « Partager vers Jobbbox » : enregistrée en candidature, elle devient « Suivie » ici.",
     "openToCapture": "Ouvrir pour capturer",
     "openToCaptureLabel": "Ouvrir pour capturer : {{title}}",
+    "sourceLinkLabel": "Voir l'offre sur {{site}} : {{title}}",
     "openToCaptureError": "Le lien n'a pas pu être ouvert. Réessayez.",
     "score": "Match Score {{score}}",
     "noScore": "Match Score non calculable",

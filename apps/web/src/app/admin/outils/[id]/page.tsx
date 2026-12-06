@@ -72,7 +72,17 @@ export default async function ToolPage({ params, searchParams }: Params) {
   };
 
   return (
-    <BackOfficeLayout access={access} title={<EntityName entity={entityOfTool(tool)} size="md">{tool.name}</EntityName>}>
+    <BackOfficeLayout
+      access={access}
+      title={
+        // The page's <h1>: its name after its Entity Logo (#1268).
+        <h1>
+          <EntityName entity={entityOfTool(tool)} size="md">
+            {tool.name}
+          </EntityName>
+        </h1>
+      }
+    >
       <div className="section-page">
         <p>
           <Link href={routes.adminTools}>{t("admin.tools.back")}</Link>

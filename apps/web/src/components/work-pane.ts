@@ -1,19 +1,21 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import type { LogoEntity } from "@jobhub/shared";
 import type { HelpArticle } from "@/coach-help";
 import type { SignalementStart } from "@/components/Signalement";
 
 /**
  * What opens in the Work Pane (#602, ADR-0070), one at a time: a Help Article (an Article card), a Signalement's form
  * (`start`, as the Drawer took it), the Coach Memory, or an object's Section or Result (#603), a menu's view or a form
- * (#606), shown at its own address (`href`) under its `title` (see InWorkPane). Other forms join with their own issues.
+ * (#606), shown at its own address (`href`) under its `title` (see InWorkPane), headed by its company's `logo` when it
+ * is a company's (a Target Company's dossier, #1266). Other forms join with their own issues.
  */
 export type WorkPaneItem =
   | { kind: "help"; article: HelpArticle }
   | { kind: "signalement"; start: SignalementStart }
   | { kind: "memory" }
-  | { kind: AddressedKind; title: string; href: string };
+  | { kind: AddressedKind; title: string; href: string; logo?: LogoEntity };
 
 /**
  * What opens in the Work Pane at its own address: an object's Section or Result (#603), a menu's view (the Agenda's week

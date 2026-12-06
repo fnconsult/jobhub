@@ -61,12 +61,12 @@ export function CompanyDossierView(props: { of: DossierOf; state: CompanyDossier
           {/* The agency, then the Presumed Employer, each on its line with its own logo. */}
           <div className="notice company-dossier-named">
             <p>
-              <EntityName entity={state.agency ? { name: state.agency, domain: state.agencyDomain } : null}>
+              <EntityName entity={state.agency ? { name: state.agency, domain: state.agencyDomain ?? null } : null}>
                 {state.agency ? t("companyDossier.postedByAgency", { agency: state.agency }) : t("companyDossier.postedByAgencyUnnamed")}
               </EntityName>
             </p>
             <p>
-              <EntityName entity={state.presumedEmployer ? { name: state.presumedEmployer, domain: state.presumedEmployerDomain } : null}>
+              <EntityName entity={state.presumedEmployer ? { name: state.presumedEmployer, domain: state.presumedEmployerDomain ?? null } : null}>
                 {state.presumedEmployer
                   ? t("companyDossier.presumedEmployer", { employer: state.presumedEmployer })
                   : state.presumedEmployerDescription

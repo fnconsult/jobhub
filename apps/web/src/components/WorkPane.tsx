@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import type { LogoEntity } from "@jobhub/shared";
 import type { HelpArticle } from "@/coach-help";
 import { CoachMemoryView } from "@/components/CoachMemory";
 import { ColumnHead } from "@/components/ColumnHead";
@@ -17,6 +18,7 @@ import { SignalementPane, SignalementPaneForm, SignalementPaneTitle } from "@/co
 import { PanelResizeHandle, useColumnsBeside } from "@/components/PanelResizeHandle";
 import { WorkPaneContext, askCoachAddress, type AddressedKind, type WorkPaneItem, type WorkPaneOpenOptions } from "@/components/work-pane";
 import { buttonClass } from "@/design/button-class";
+import { EntityName } from "@/design/EntityLogo";
 import { WORK_PANE_WIDTH } from "@/design/panel-width";
 
 const MAIN_ID = "main";
@@ -146,7 +148,14 @@ function ItemTitle({ item }: { item: WorkPaneItem }) {
     case "section":
     case "result":
     case "form":
-      return item.title;
+      // A company's item: its Entity Logo, large, before the title (ADR-0126, #1266).
+      return item.logo ? (
+        <EntityName entity={item.logo} size="lg">
+          {item.title}
+        </EntityName>
+      ) : (
+        item.title
+      );
   }
 }
 
@@ -229,9 +238,10 @@ function AskCoach({ article }: { article: HelpArticle }) {
  * elsewhere), the pane closes with it; at another address (a Result of the Section shown, say), it is another item.
  * `stay`: a form at the page's own address (`href` its hash), whose page holds what it shows: closing it leaves the
  * address as it is, so the page is not fetched again from the server and keeps its state (the onboarding's review, #999).
+ * `logo`: the company it is about, whose Entity Logo heads its title, large (ADR-0126, #1266).
  * Nothing outside a WorkPaneProvider.
  */
-export function InWorkPane(props: { kind: AddressedKind; title: string; href: string; back: string; takeFocus?: boolean; stay?: boolean; children: ReactNode }) {
+export function InWorkPane(props: { kind: AddressedKind; title: string; logo?: LogoEntity; href: string; back: string; takeFocus?: boolean; stay?: boolean; children: ReactNode }) {
   return <Addressed key={`${props.kind} ${props.href}`} {...props} />;
 }
 
@@ -239,6 +249,7 @@ export function InWorkPane(props: { kind: AddressedKind; title: string; href: st
 function Addressed({
   kind,
   title,
+  logo,
   href,
   back,
   takeFocus = true,
@@ -247,6 +258,7 @@ function Addressed({
 }: {
   kind: AddressedKind;
   title: string;
+  logo?: LogoEntity;
   href: string;
   back: string;
   takeFocus?: boolean;
@@ -263,9 +275,13 @@ function Addressed({
   const shownOnce = useRef(false);
   const shownNow = useRef(false);
 
+  // The logo by its name and domain, so a page drawn again with the same company does not open its item again.
+  const logoName = logo?.name;
+  const logoDomain = logo?.domain;
   useEffect(() => {
-    open?.({ kind, title, href }, { focus: takeFocus });
-  }, [open, kind, title, href, takeFocus]);
+    const entity = logoName === undefined ? undefined : { name: logoName, domain: logoDomain ?? null };
+    open?.({ kind, title, href, ...(entity && { logo: entity }) }, { focus: takeFocus });
+  }, [open, kind, title, href, takeFocus, logoName, logoDomain]);
 
   // Closed, or replaced by another item: the address goes back to the object's.
   useEffect(() => {

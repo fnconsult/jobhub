@@ -15,7 +15,7 @@ const TARGET_COMPANIES: ProfileSection = "entreprises-cibles";
 /**
  * « Dossier entreprise » of one of the Profile's Target Companies (#1218, ADR-0122): the company's Company Dossier,
  * shared by every Candidate, in the Profile's Work Pane. No Application is created or opened to read or build it; closing
- * it goes back to « Entreprises cibles ».
+ * it goes back to « Entreprises cibles ». Its title is headed by the company's Entity Logo, large (ADR-0126, #1266).
  */
 export default async function TargetCompanyDossierPage({ params }: { params: Promise<{ id: string; companyId: string }> }) {
   const { id, companyId } = await params;
@@ -27,6 +27,7 @@ export default async function TargetCompanyDossierPage({ params }: { params: Pro
     <InWorkPane
       kind={SECTION}
       title={t("targetCompanies.dossierTitle", { name: company.name })}
+      logo={{ name: company.name, domain: company.domain }}
       href={routes.targetCompanyDossier(profile.id, company.id)}
       back={routes.profileSection(profile.id, TARGET_COMPANIES)}
     >

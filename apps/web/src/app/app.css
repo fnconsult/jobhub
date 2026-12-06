@@ -2845,6 +2845,23 @@ blockquote.signalement-text {
   padding: var(--space-2) 0;
 }
 
+/* The dossier's company, its logo large beside its name, heading the dossier (ADR-0126, #1266). */
+.company-dossier-head {
+  margin: 0;
+  font-size: var(--font-size-lead);
+  font-weight: 600;
+}
+
+/* A recruiting agency's posting: the agency, then its Presumed Employer, each on its line with its logo (#1266). */
+.company-dossier-named {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.company-dossier-named p {
+  margin: 0;
+}
+
 /* « Entreprises cibles » (#409): La Bonne Boite credited to France Travail, whose terms ask for its logo. */
 .target-companies-source {
   display: flex;

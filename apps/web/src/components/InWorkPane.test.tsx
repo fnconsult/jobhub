@@ -139,4 +139,20 @@ describe("a Section or a Result at its address, in the Work Pane (#603, ADR-0070
     expect(document.activeElement).toBe(within(pane()).getByRole("heading", { level: 2, name: "Lettre de motivation" }));
     expect(push).not.toHaveBeenCalled();
   });
+
+  it("heads a company's item with its logo, large, before its title, its title all a screen reader hears (ADR-0126, #1266)", () => {
+    renderInFrench(
+      <ApplicationAt>
+        <InWorkPane kind="section" title="Dossier entreprise — Atelier Exemple" logo={{ name: "Atelier Exemple", domain: "atelier-exemple.test" }} href={INTERVIEWS} back={APPLICATION}>
+          <p>Dossier</p>
+        </InWorkPane>
+      </ApplicationAt>,
+    );
+
+    const heading = within(pane()).getByRole("heading", { level: 2, name: "Dossier entreprise — Atelier Exemple" });
+    const logo = heading.querySelector<HTMLElement>(".ds-entity-logo")!;
+    expect(logo.dataset.size).toBe("lg");
+    expect(logo.querySelector("img")!.getAttribute("src")).toBe("/logos/d/atelier-exemple.test.png?s=64");
+    expect(screen.getByRole("complementary", { name: "Dossier entreprise — Atelier Exemple" })).toBe(pane());
+  });
 });

@@ -31,6 +31,7 @@ import { ReadState } from "../screens/ReadState";
 import { radius, space, useTheme } from "../theme/theme";
 import { AppText, CappedTextScale, ROW_MAX_SCALE } from "../ui/AppText";
 import { Control } from "../ui/Control";
+import { employerEntity } from "../ui/EntityLogo";
 import { ObjectRow } from "../ui/ObjectRow";
 
 type MenuId =
@@ -244,6 +245,7 @@ export function ApplicationsMenu() {
                       <View key={row.id}>
                         <ObjectRow
                           label={label(row)}
+                          entity={employerEntity(row)}
                           icon={Briefcase}
                           onPress={open}
                           actions={[

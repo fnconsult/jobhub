@@ -6,6 +6,7 @@ import { useCompanyDossier } from "../api/reads";
 import { ReadState } from "../screens/ReadState";
 import { radius, space, useTheme } from "../theme/theme";
 import { AppText } from "../ui/AppText";
+import { LogoLine, SiteGlyph, siteEntity } from "../ui/EntityLogo";
 import { TextLink } from "../ui/TextLink";
 import { applicationFormats, type ApplicationFormats } from "./application-formats";
 import { Property } from "./Property";
@@ -27,19 +28,22 @@ export function CompanyDossier({ applicationId }: { applicationId: string }) {
             {t("companyDossier.title")}
           </AppText>
           {state.status === "built" ? (
-            <Dossier dossier={state.dossier} />
+            <Dossier dossier={state.dossier} domain={state.domain} />
           ) : state.status === "awaiting_confirmation" ? (
             <>
-              <AppText>
-                {[
-                  state.agency ? t("companyDossier.postedByAgency", { agency: state.agency }) : t("companyDossier.postedByAgencyUnnamed"),
-                  state.presumedEmployer
+              {/* The agency and the Presumed Employer, each named with its Monogram (ADR-0126, #1267): no domain is known for them. */}
+              <LogoLine entity={state.agency ? { name: state.agency } : undefined}>
+                <AppText>{state.agency ? t("companyDossier.postedByAgency", { agency: state.agency }) : t("companyDossier.postedByAgencyUnnamed")}</AppText>
+              </LogoLine>
+              <LogoLine entity={state.presumedEmployer ? { name: state.presumedEmployer } : undefined}>
+                <AppText>
+                  {state.presumedEmployer
                     ? t("companyDossier.presumedEmployer", { employer: state.presumedEmployer })
                     : state.presumedEmployerDescription
                       ? t("companyDossier.presumedEmployerDescribed", { description: state.presumedEmployerDescription })
-                      : t("companyDossier.noPresumedEmployer"),
-                ].join(" ")}
-              </AppText>
+                      : t("companyDossier.noPresumedEmployer")}
+                </AppText>
+              </LogoLine>
               <AppText tone="secondary">{t("mobile.applications.dossierConfirmOnWeb")}</AppText>
             </>
           ) : state.status === "building" ? (
@@ -90,13 +94,17 @@ function factsOf(dossier: CompanyDossierRead, t: TFunction, formats: Application
   return facts.filter((fact): fact is [string, string] => fact[1] !== null);
 }
 
-function Dossier({ dossier }: { dossier: CompanyDossierRead }) {
+/** The dossier of the employer whose Official domain is `domain` (null: none known), its logo first (ADR-0126, #1267). */
+function Dossier({ dossier, domain }: { dossier: CompanyDossierRead; domain: string | null }) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const formats = applicationFormats(i18n.language);
   const amount = (euros: number | null) => (euros === null ? "—" : formats.money(euros));
   return (
     <>
+      <LogoLine entity={{ name: dossier.employer, domain }} size="lg">
+        <AppText weight="semiBold">{dossier.employer}</AppText>
+      </LogoLine>
       <View role="note" style={{ gap: space[1], padding: space[3], borderRadius: radius.md, borderWidth: 1, borderColor: dossier.reliability === "official" ? colors.border : colors.warn }}>
         <AppText weight="semiBold">{t(`companyDossier.reliability.${dossier.reliability}`)}</AppText>
         <AppText>{t(`companyDossier.reliabilityDetail.${dossier.reliability}`)}</AppText>
@@ -108,7 +116,7 @@ function Dossier({ dossier }: { dossier: CompanyDossierRead }) {
       ))}
       {dossier.source === "web" && dossier.website ? (
         <Property label={t("companyDossier.facts.website")}>
-          <TextLink label={dossier.website} url={dossier.website} />
+          <TextLink label={dossier.website} url={dossier.website} entity={siteEntity(dossier.website)} />
         </Property>
       ) : null}
 
@@ -166,7 +174,8 @@ function Dossier({ dossier }: { dossier: CompanyDossierRead }) {
         <>
           <Heading>{t("companyDossier.sourcesTitle")}</Heading>
           {dossier.sources.map((source) => (
-            <TextLink key={source} label={source} url={source} />
+            // A source is a Provenance site: its logo, else its 🌐, never a Monogram (ADR-0129).
+            <TextLink key={source} label={source} url={source} entity={siteEntity(source)} fallback={<SiteGlyph />} />
           ))}
         </>
       ) : null}

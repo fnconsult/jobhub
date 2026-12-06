@@ -172,3 +172,22 @@ describe("ObjectRow, at a large system text size", () => {
     expect(ROW_MAX_SCALE).toBe(2);
   });
 });
+
+describe("ObjectRow of an external entity's object (ADR-0126, #1267)", () => {
+  it("leads with its entity's logo, hidden from screen readers: the row's name says it", async () => {
+    await renderInApp(<ObjectRow label="Responsable qualité · Aéroline" entity={{ name: "Aéroline", domain: "aeroline.fr" }} onPress={open} actions={[]} />);
+    expect(screen.getByRole("link", { name: "Responsable qualité · Aéroline" })).toBeTruthy();
+    const logo = screen.getByTestId("entity-logo", { includeHiddenElements: true });
+    expect(screen.getByTestId("entity-logo-image", { includeHiddenElements: true }).props.source.uri).toMatch(/\/logos\/d\/aeroline\.fr\.png\?s=128$/);
+    expect(logo.props.accessible).toBe(false);
+  });
+
+  it("keeps its name beside the logo at iOS's largest text size: the logo stops at twice its size, the name wraps", async () => {
+    setWindow({ width: 320, height: 568, fontScale: 3.1 });
+    await renderInApp(<ObjectRow label="Responsable qualité · Aéroline" entity={{ name: "Aéroline", domain: null }} onPress={open} actions={[]} />);
+    const logo = screen.getByTestId("entity-logo", { includeHiddenElements: true });
+    expect(StyleSheet.flatten(logo.props.style)).toMatchObject({ width: 20 * ROW_MAX_SCALE, height: 20 * ROW_MAX_SCALE, flexShrink: 0 });
+    const label = screen.getByText("Responsable qualité · Aéroline");
+    expect(StyleSheet.flatten(label.parent!.props.style)).toMatchObject({ flex: 1 });
+  });
+});

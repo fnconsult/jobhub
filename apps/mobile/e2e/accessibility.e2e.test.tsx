@@ -8,7 +8,8 @@ import { Dimensions } from "react-native";
 import { fakeCoachWeb, withCoach, type FakeCoachWeb } from "../src/coach/testing";
 import type { AppSession } from "../src/session/app-session";
 import type { fakeWebApp } from "../src/session/testing";
-import { cutTexts, unnamedControls } from "../src/testing-accessibility";
+import { cutTexts, entityLogos, unnamedControls } from "../src/testing-accessibility";
+import { WEB_APP_URL } from "../src/web-app-url";
 
 jest.setTimeout(60_000);
 
@@ -30,7 +31,16 @@ jest.mock("../src/session/instance", () => {
 jest.doMock("expo-linking", () => ({ ...jest.requireActual("expo-linking"), useLinkingURL: () => null }));
 
 const EMAIL = "marie.dupont@example.fr";
-const jobOffer = { id: "o1", title: "Responsable qualité et amélioration continue des sites", employer: "Aéroline Industries", location: "Toulouse", url: null, postedAt: null, expiredAt: null };
+const jobOffer = {
+  id: "o1",
+  title: "Responsable qualité et amélioration continue des sites",
+  employer: "Aéroline Industries",
+  employerDomain: "aeroline-industries.fr",
+  location: "Toulouse",
+  url: "https://www.indeed.fr/viewjob?jk=1",
+  postedAt: null,
+  expiredAt: null,
+};
 /** The web app's reads behind the key screens: long names, which a phone at the largest text size must wrap, not cut. */
 const coachWeb = (): FakeCoachWeb =>
   fakeCoachWeb({
@@ -38,7 +48,7 @@ const coachWeb = (): FakeCoachWeb =>
     reads: {
       "/api/applications": {
         applications: [
-          { id: "a1", title: jobOffer.title, employer: jobOffer.employer, status: "interview", matchScore: 82, toHandle: "follow_up", nextDeadline: null, expired: false, reportedByYou: false, archived: false },
+          { id: "a1", title: jobOffer.title, employer: jobOffer.employer, employerDomain: jobOffer.employerDomain, status: "interview", matchScore: 82, toHandle: "follow_up", nextDeadline: null, expired: false, reportedByYou: false, archived: false },
         ],
         toHandle: 1,
         archivedHidden: 0,
@@ -144,6 +154,11 @@ const KEY_SCREENS: [string, string, () => Promise<unknown>][] = [
   ["conversation", "/conversations/c1", () => screen.findByLabelText("Votre message")],
 ];
 
+/** The key screens that name an employer, each with its Entity Logo or its Monogram (ADR-0126, #1267). */
+const WITH_LOGOS = new Set(["candidatures", "fiche", "recherches", "agenda"]);
+/** An Entity Logo grows with the text up to twice its largest size, 40 pt (src/ui/EntityLogo.tsx). */
+const LARGEST_LOGO = 2 * 40;
+
 /** The Fiche, full page behind « Fiche » when the panes are not columns. */
 async function openFiche() {
   if (screen.queryByText("Statut")) return;
@@ -164,6 +179,13 @@ describe.each([
     await shown();
     expect(unnamedControls()).toEqual([]);
     expect(cutTexts()).toEqual([]);
+    // Its employers' and sites' logos: no larger than twice their size beside their names, and read from Jobbbox alone.
+    const logos = entityLogos();
+    if (WITH_LOGOS.has(_screen)) expect(logos.length).toBeGreaterThan(0);
+    for (const logo of logos) {
+      expect(logo.side).toBeLessThanOrEqual(LARGEST_LOGO);
+      if (logo.uri) expect(new URL(logo.uri).origin).toBe(new URL(WEB_APP_URL).origin);
+    }
   });
 });
 

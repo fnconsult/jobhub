@@ -12,7 +12,7 @@ import { useWorkPane } from "../shell/Shell";
 import { radius, space, useTheme } from "../theme/theme";
 import { AppText, CappedTextScale, ROW_MAX_SCALE } from "../ui/AppText";
 import { Control } from "../ui/Control";
-import { EntityName } from "../ui/EntityLogo";
+import { EntityName, employerEntity, LogoLine } from "../ui/EntityLogo";
 import { ObjectRow } from "../ui/ObjectRow";
 
 type Named = { id: string; name: string };
@@ -37,6 +37,7 @@ export function FoundJobOffers({ jobOffers, profile, share }: { jobOffers: reado
           <View key={jobOffer.id} aria-label={jobOffer.title} style={{ gap: space[1] }}>
             <ObjectRow
               label={[jobOffer.title, jobOffer.employer].filter(Boolean).join(" · ")}
+              entity={employerEntity(jobOffer)}
               onPress={open}
               actions={[
                 { label: t("mobile.rowMenu.open"), onPress: open },
@@ -96,7 +97,11 @@ export function FoundJobOfferPane({ found, profile }: { found: FoundJobOffer; pr
 
   return (
     <View style={{ gap: space[4] }}>
-      {facts ? <AppText tone="secondary">{facts}</AppText> : null}
+      {facts ? (
+        <LogoLine entity={employerEntity(jobOffer)}>
+          <AppText tone="secondary">{facts}</AppText>
+        </LogoLine>
+      ) : null}
       <JobOfferVendor url={jobOffer.url} />
       {jobOffer.expiredAt ? (
         <AppText tone="warn">{t("jobOffer.expired", { date: new Intl.DateTimeFormat(i18n.language, { dateStyle: "long", timeZone: "Europe/Paris" }).format(new Date(jobOffer.expiredAt)) })}</AppText>

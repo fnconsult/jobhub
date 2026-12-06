@@ -14,6 +14,7 @@ import { useFocusTopBarPrimary } from "../shell/top-bar";
 import { radius, space, TARGET, useTheme } from "../theme/theme";
 import { AppText, BAR_MAX_SCALE, CappedTextScale, ROW_MAX_SCALE, WHOLE_FROM_FONT_SCALE } from "../ui/AppText";
 import { Control } from "../ui/Control";
+import { employerEntity, LogoLine, siteEntity } from "../ui/EntityLogo";
 import { ObjectRow } from "../ui/ObjectRow";
 import { OfferDecision, parisDate, useDismissalNotice, useOfferBoxDecisions, type OfferBoxDecisions } from "./decisions";
 import { OfferBoxHeader, useOfferBoxFilter } from "./filter";
@@ -362,7 +363,10 @@ function ToCaptureLine({ entry, showDay, decisions }: { entry: OfferBoxToCapture
           {t("offerBox.toCapture")}
         </AppText>
         <AppText tone="secondary">{t("offerBox.noScore")}</AppText>
-        <AppText tone="secondary">{facts}</AppText>
+        {/* The site its email came from, its logo before it (ADR-0126, #1267). */}
+        <LogoLine entity={siteEntity(entry.senderDomain)} size="xs">
+          <AppText tone="secondary">{facts}</AppText>
+        </LogoLine>
         <AppText variant="meta" tone="secondary">
           {tags.join(" · ")}
         </AppText>
@@ -427,6 +431,7 @@ function JobOfferLine({ entry, today, showDay, decisions }: { entry: OfferBoxEnt
     >
       <ObjectRow
         label={label}
+        entity={employerEntity(jobOffer)}
         onPress={open}
         actions={[
           { label: t("mobile.rowMenu.open"), onPress: open },

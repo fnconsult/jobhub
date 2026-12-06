@@ -36,6 +36,6 @@ describe("an Application's Enriched Contacts, in the app (#691)", () => {
 
     expect(await screen.findByText(/^Source : Kaspr/)).toBeOnTheScreen();
     const logo = screen.getByTestId("entity-logo-image", { includeHiddenElements: true });
-    expect(logo.props.source).toEqual({ uri: webAddress("/logos/d/kaspr.io.png?s=128") });
+    expect(logo.props.source).toEqual(expect.objectContaining({ uri: webAddress("/logos/d/kaspr.io.png?s=128") }));
   });
 });

@@ -96,13 +96,40 @@ describe("Activité, beside a Coach Conversation (ADR-0070)", () => {
     expect(screen.getByText("mistral-large-latest · 1,5k tokens")).toBeOnTheScreen();
   });
 
+  it("lists the sites a reply read under « Sources », each with its logo served by Jobbbox, and the Candidate's own data (#1267)", async () => {
+    await renderPage();
+    await ask("Bonjour");
+    const sites = [
+      { kind: "web", domain: "apec.fr", links: ["https://www.apec.fr/offre/1"] },
+      { kind: "candidate", links: [] },
+    ];
+    await act(async () => web.reply("Bonjour !", { provenance: { ...PROVENANCE, sites } }));
+    expect(await screen.findByText("Sources :")).toBeOnTheScreen();
+    expect(screen.getByText("apec.fr")).toBeOnTheScreen();
+    expect(screen.getByText("Vos données : CV de référence, Profil, critères")).toBeOnTheScreen();
+    const logos = screen.getAllByTestId("entity-logo-image", { includeHiddenElements: true }).map((image) => image.props.source.uri);
+    expect(logos).toContain("https://jobbbox.ai/logos/d/apec.fr.png?s=128");
+  });
+
+  it("keeps a site's 🌐 where it has no logo, never a Monogram (ADR-0129)", async () => {
+    await renderPage();
+    await ask("Bonjour");
+    const sites = [{ kind: "web", domain: "apec.fr", links: [] }];
+    await act(async () => web.reply("Bonjour !", { provenance: { ...PROVENANCE, sites } }));
+    await screen.findByText("Sources :");
+    const image = screen.getAllByTestId("entity-logo-image", { includeHiddenElements: true }).find((logo) => logo.props.source.uri.includes("/apec.fr.png"))!;
+    await act(async () => image.props.onError());
+    expect(screen.getByTestId("site-glyph", { includeHiddenElements: true })).toHaveTextContent("🌐");
+    expect(screen.queryByText("A", { includeHiddenElements: true })).toBeNull();
+  });
+
   it("shows each model with its provider's Entity Logo, from Jobbbox's own origin (ADR-0126 point 4, #1271)", async () => {
     await renderPage();
     await ask("Bonjour");
     await act(async () => web.reply("Bonjour !", { provenance: PROVENANCE }));
     await screen.findByText("mistral-large-latest · 1,5k tokens");
     const logo = screen.getByTestId("entity-logo-image", { includeHiddenElements: true });
-    expect(logo.props.source).toEqual({ uri: webAddress("/logos/d/mistral.ai.png?s=128") });
+    expect(logo.props.source).toEqual(expect.objectContaining({ uri: webAddress("/logos/d/mistral.ai.png?s=128") }));
   });
 
   it("shows each Tool a reply used, its sources' vendors, with their Entity Logo (ADR-0126 point 5, #1271)", async () => {

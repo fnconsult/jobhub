@@ -14,6 +14,7 @@ import { SignalementForm, type SignalementStart } from "../signalement/Signaleme
 import { radius, space, useTheme } from "../theme/theme";
 import { AppText, BAR_MAX_SCALE, CappedTextScale } from "../ui/AppText";
 import { Control } from "../ui/Control";
+import { employerEntity, LogoLine } from "../ui/EntityLogo";
 import type { ConversationSummary, SubjectRef } from "./coach-reply";
 import { ProposalCard } from "./ProposalCard";
 import { ScoreSuggestion } from "./ScoreSuggestion";
@@ -299,8 +300,11 @@ function Message({ message, language }: { message: ShownMessage; language: "fr" 
       ) : null}
       {coachSpaceV2 && message.humanCoach ? <AppText weight="semiBold">{t("coachReports.author", { name: message.humanCoach.name })}</AppText> : null}
       <AppText>{message.text}</AppText>
+      {/* The Job Offer card, its employer's Monogram before it (ADR-0126, #1267): the message's card gives no Official domain yet. */}
       {message.jobOffer ? (
-        <AppText weight="semiBold">{`${t("coachPanel.jobOfferLink.card")} · ${[message.jobOffer.title, message.jobOffer.employer].filter(Boolean).join(" · ")} · ${t(message.jobOffer.followed ? "coachPanel.jobOfferLink.followed" : "coachPanel.jobOfferLink.toProcess")}`}</AppText>
+        <LogoLine entity={employerEntity(message.jobOffer)}>
+          <AppText weight="semiBold">{`${t("coachPanel.jobOfferLink.card")} · ${[message.jobOffer.title, message.jobOffer.employer].filter(Boolean).join(" · ")} · ${t(message.jobOffer.followed ? "coachPanel.jobOfferLink.followed" : "coachPanel.jobOfferLink.toProcess")}`}</AppText>
+        </LogoLine>
       ) : null}
     </CoachSays>
   );

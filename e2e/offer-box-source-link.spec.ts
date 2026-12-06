@@ -90,11 +90,13 @@ test.describe("« Voir l'offre sur <site> » on an Offer box card (#1295)", () =
 
     // Found by a Job Search: its site's logo, kept by Jobbbox, beside the link; the link described by the offer's title.
     const searched = page.getByRole("listitem", { name: SEARCHED.title });
-    const link = searched.getByRole("link", { name: tr(fr.jobOffer.sourceLink, { site: WITH_LOGO }) });
+    const linkName = tr(fr.jobOffer.sourceLink, { site: WITH_LOGO });
+    const link = searched.getByRole("link", { name: linkName });
     await expect(link).toHaveAttribute("href", `/sortie?url=${encodeURIComponent(SEARCHED.url)}`);
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(link).toHaveAccessibleDescription(SEARCHED.title);
-    const site = searched.locator(".site-name", { has: link });
+    // `has` looks inside each `.site-name`, so its locator starts there: `link` starts at the list item, which none holds.
+    const site = searched.locator(".site-name", { has: page.getByRole("link", { name: linkName }) });
     await expect(site.locator("img")).toHaveAttribute("src", `/logos/d/${WITH_LOGO}.png?s=64`);
 
     // Received by email: the offer's address, not the email's.

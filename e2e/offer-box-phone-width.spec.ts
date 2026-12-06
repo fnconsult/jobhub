@@ -179,12 +179,14 @@ test.describe("the Boîte de réception on a phone stays within the screen (#129
         expect(name.height, `${at}: the name on several lines`).toBeGreaterThan(logo.height);
 
         // « Voir l'offre sur <site> » with a very long site's name wraps after its logo, inside its entry (#1295).
-        const longSite = page.locator(".offer-box-entry").filter({ hasText: LONG_ADDRESS }).locator(".offer-box-origin");
-        const siteLink = longSite.getByRole("link", { name: fr.jobOffer.sourceLink.replace("{{site}}", LONG_SITE) });
+        // LONG_ADDRESS is also an employer's name and an « À capturer » link's: the entry is the one with that link.
+        const siteLinkName = fr.jobOffer.sourceLink.replace("{{site}}", LONG_SITE);
+        const siteEntry = page.locator(".offer-box-entry", { has: page.getByRole("link", { name: siteLinkName }) });
+        const siteLink = siteEntry.locator(".offer-box-origin").getByRole("link", { name: siteLinkName });
         await expect(siteLink).toBeVisible();
-        const entry = (await page.locator(".offer-box-entry").filter({ hasText: LONG_ADDRESS }).boundingBox())!;
+        const entry = (await siteEntry.boundingBox())!;
         const linkBox = (await siteLink.boundingBox())!;
-        const siteLogo = (await longSite.locator(".ds-entity-logo").boundingBox())!;
+        const siteLogo = (await siteEntry.locator(".offer-box-origin .ds-entity-logo").boundingBox())!;
         expect(linkBox.x + linkBox.width, `${at}: the link within its entry`).toBeLessThanOrEqual(entry.x + entry.width + 0.5);
         expect(linkBox.height, `${at}: the link on several lines`).toBeGreaterThan(siteLogo.height);
       }

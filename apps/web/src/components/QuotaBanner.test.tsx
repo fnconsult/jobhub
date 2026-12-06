@@ -38,6 +38,14 @@ describe("the « Quota atteint » banner (#1115)", () => {
     ]);
   });
 
+  it("puts each Tool's Entity Logo before its line, served by Jobbbox for its Official domain (#1268)", () => {
+    renderInFrench(<QuotaBanner lines={[MISTRAL, TAVILY]} />);
+    const lines = within(screen.getByRole("status")).getAllByRole("listitem");
+
+    expect(lines.map((line) => line.querySelector("p .ds-entity-logo img")?.getAttribute("src"))).toEqual(["/logos/d/mistral.ai.png?s=64", "/logos/d/tavily.com.png?s=64"]);
+    expect(lines[0]!.querySelector<HTMLElement>(".ds-entity-logo")!.dataset.size).toBe("xs");
+  });
+
   it("leads to the Tool's configuration in the Back Office, and to its provider's billing page in a new tab, through the Exit Page", () => {
     renderInFrench(<QuotaBanner lines={[MISTRAL]} />);
 

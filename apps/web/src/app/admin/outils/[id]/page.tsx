@@ -1,11 +1,12 @@
 import { parisDay, privacyPolicyCoverage } from "@jobhub/help";
-import { toolById, toolKeys } from "@jobhub/shared";
+import { entityOfTool, toolById, toolKeys } from "@jobhub/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireBackOffice } from "@/admin/server";
 import { BackOfficeLayout } from "@/components/BackOfficeLayout";
 import { Card, Stat, Stats } from "@/design/Card";
+import { EntityName } from "@/design/EntityLogo";
 import { Pill, Status } from "@/design/Pill";
 import { Properties, Property } from "@/design/Properties";
 import { Table } from "@/design/Table";
@@ -71,7 +72,7 @@ export default async function ToolPage({ params, searchParams }: Params) {
   };
 
   return (
-    <BackOfficeLayout access={access} title={tool.name}>
+    <BackOfficeLayout access={access} title={<EntityName entity={entityOfTool(tool)} size="md">{tool.name}</EntityName>}>
       <div className="section-page">
         <p>
           <Link href={routes.adminTools}>{t("admin.tools.back")}</Link>

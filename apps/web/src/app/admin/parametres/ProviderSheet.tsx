@@ -1,10 +1,11 @@
 import { PRICE_SETTINGS } from "@jobhub/ai";
-import { isFranceTravailApi } from "@jobhub/shared";
+import { entityOfTool, isFranceTravailApi } from "@jobhub/shared";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ExternalLink } from "@/components/ExternalLink";
 import { AddressDrawer } from "@/design/AddressDrawer";
 import { buttonClass } from "@/design/button-class";
+import { EntityName } from "@/design/EntityLogo";
 import { Checkbox, TextInput } from "@/design/Field";
 import { Note } from "@/design/Note";
 import { Pill, Status } from "@/design/Pill";
@@ -20,7 +21,7 @@ import { KeyCell, LastTest, STATUS_TONE, usedByLabel } from "./ProvidersSection"
 import { SettingsTable } from "./SettingsTable";
 
 /**
- * A provider's sheet, in the Drawer over its tab (#396, #465), opened from the address (`&fournisseur=`): its Provider Secrets (replaced, cleared and tested by
+ * A provider's sheet, in the Drawer over its tab (#396, #465), titled by its name after its Entity Logo (#1268), opened from the address (`&fournisseur=`): its Provider Secrets (replaced, cleared and tested by
  * super-admins only, ADR-0020: a value goes in, never out), the keys env alone holds, its own settings and what it
  * serves, each of its APIs' access at its latest connection test (France Travail's, #400), the prices of its billed
  * units with their list price, source and date, changed here (#403), its uses whose price is not known, the billing page
@@ -59,7 +60,16 @@ export function ProviderSheet({
   const purpose = ctx.locale === "en" ? tool.purpose.en : tool.purpose.fr;
 
   return (
-    <AddressDrawer title={tool.name} closeHref={parametresHref(tab.id)} opener={`[data-opens-sheet="${tool.id}"]`} data-sheet={tool.id}>
+    <AddressDrawer
+      title={
+        <EntityName entity={entityOfTool(tool)} size="md">
+          {tool.name}
+        </EntityName>
+      }
+      closeHref={parametresHref(tab.id)}
+      opener={`[data-opens-sheet="${tool.id}"]`}
+      data-sheet={tool.id}
+    >
       <p>{purpose}</p>
       {notices}
       <p>

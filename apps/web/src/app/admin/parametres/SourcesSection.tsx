@@ -1,6 +1,7 @@
 import { buttonClass } from "@/design/button-class";
+import { EntityName } from "@/design/EntityLogo";
 import { Pill } from "@/design/Pill";
-import { JOB_DISCOVERY_SOURCES, type JobDiscoverySource } from "@jobhub/shared";
+import { entityOfTool, JOB_DISCOVERY_SOURCES, type JobDiscoverySource } from "@jobhub/shared";
 import Link from "next/link";
 import { BackOfficeForm } from "@/components/BackOfficeForm";
 import { ExplainableLabel } from "@/components/ExplainableLabel";
@@ -43,7 +44,7 @@ function unavailable(ctx: Ctx, enabled: boolean, providers: readonly PossiblePro
 
 /**
  * The Sources tab's table (#396, moved from Sites de recherche): every Job discovery source with its switch, the
- * provider it calls (the web search's: the active Search provider), its keys, a test of each, and why it is
+ * provider it calls after its Entity Logo (the web search's: the active Search provider; #1268), its keys, a test of each, and why it is
  * unavailable when it is: Email intake (#448) also while held back by its Task Playbook, its provider's sheet being the
  * Email intake sheet.
  */
@@ -122,9 +123,11 @@ export function SourcesSection({
               providers.length > 0
                 ? providers.map((row) => (
                     <p key={row.tool.id}>
-                      <Link prefetch={false} href={providerSheetHref(row.tool)!} data-opens-sheet={row.tool.id}>
-                        {row.tool.name}
-                      </Link>
+                      <EntityName entity={entityOfTool(row.tool)}>
+                        <Link prefetch={false} href={providerSheetHref(row.tool)!} data-opens-sheet={row.tool.id}>
+                          {row.tool.name}
+                        </Link>
+                      </EntityName>
                     </p>
                   ))
                 : t("admin.platformSettings.active.none"),

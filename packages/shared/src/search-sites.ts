@@ -163,3 +163,8 @@ export function jobSitePattern(input: unknown): string | null {
 export function jobSitePatternHost(pattern: string): string {
   return /^https:\/\/([^/]+)/.exec(pattern)?.[1] ?? "";
 }
+
+/** The site a match pattern names, its subdomains' wildcard left out ("gestmax.fr"): what its logo is kept by (#1269). */
+export function jobSitePatternDomain(pattern: string): string {
+  return jobSitePatternHost(pattern).replace(/^\*\./, "");
+}

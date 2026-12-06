@@ -53,6 +53,16 @@ describe.skipIf(!connectionString)("the Recognised senders' Back Office writes a
     expect((await backOffice.journal())[0]?.actor).toEqual({ candidateId: claire.id, email: "claire@jobbbox.fr" });
   });
 
+  it("adding a sender queues its domain's logo, an address's by its domain; a refused one queues nothing (#1269)", async () => {
+    const queued: string[] = [];
+    const queuing = createRecognisedSendersBackOffice(senders, backOffice, { queueLogo: async (site) => void queued.push(site) });
+    await queuing.add(claire, { sender: "alertes.monster.fr", label: "Monster – monster.fr" });
+    await queuing.add(claire, { sender: "alertes.monster.fr", label: "Monster – monster.fr" });
+    await queuing.add(claire, { sender: "offres@jobs2web.com", label: "Exemple – jobs2web.com" });
+    await queuing.add(claire, { sender: "", label: "Rien" });
+    expect(queued).toEqual(["alertes.monster.fr", "jobs2web.com"]);
+  });
+
   it("a refused write records nothing", async () => {
     expect(await changes.add(claire, { sender: "cadremploi.fr", label: "Cadremploi – cadremploi.fr" })).toEqual({ ok: false, error: "exists" });
     expect(await changes.add(claire, { sender: "nope", label: "x" })).toEqual({ ok: false, error: "invalid" });

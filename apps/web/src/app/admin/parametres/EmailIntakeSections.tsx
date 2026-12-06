@@ -1,5 +1,6 @@
 import { BackOfficeForm } from "@/components/BackOfficeForm";
 import { ExplainableLabel } from "@/components/ExplainableLabel";
+import { SiteName } from "@/components/SiteName";
 import type { ListedRecognisedSender, ProposedSender } from "@/email-intake/recognised-sender-list";
 import { MAX_SENDER_LABEL_LENGTH } from "@/email-intake/recognised-sender-list";
 import { addRecognisedSender, relabelRecognisedSender, removeRecognisedSender, setRecognisedSender } from "./actions";
@@ -67,19 +68,22 @@ export function EmailIntakeSections({ ctx, lists }: { ctx: Ctx; lists: EmailInta
                 rowHeader: true,
                 cell: (sender) => (
                   <>
-                    <ExplainableLabel
-                      item={{
-                        kind: EXPLAINED.sender,
-                        id: sender.value,
-                        tab,
-                        value: sender.label,
-                        source: t("admin.emailIntake.senders.platformList"),
-                        state: `${t(`admin.emailIntake.senders.matches.${sender.match}`)} ; ${status(sender.enabled)}`,
-                      }}
-                      code
-                    >
-                      {sender.value}
-                    </ExplainableLabel>
+                    {/* The sender's logo, by its domain (#1269). */}
+                    <SiteName site={sender.value}>
+                      <ExplainableLabel
+                        item={{
+                          kind: EXPLAINED.sender,
+                          id: sender.value,
+                          tab,
+                          value: sender.label,
+                          source: t("admin.emailIntake.senders.platformList"),
+                          state: `${t(`admin.emailIntake.senders.matches.${sender.match}`)} ; ${status(sender.enabled)}`,
+                        }}
+                        code
+                      >
+                        {sender.value}
+                      </ExplainableLabel>
+                    </SiteName>
                     <br />
                     {t(`admin.emailIntake.senders.matches.${sender.match}`)}
                   </>
@@ -156,18 +160,20 @@ export function EmailIntakeSections({ ctx, lists }: { ctx: Ctx; lists: EmailInta
                 header: t("admin.emailIntake.senders.sender"),
                 rowHeader: true,
                 cell: (proposal) => (
-                  <ExplainableLabel
-                    item={{
-                      kind: EXPLAINED.sender,
-                      id: proposal.value,
-                      tab,
-                      source: t("admin.emailIntake.proposed.title"),
-                      state: `${t(`admin.emailIntake.senders.matches.${proposal.match}`)} ; ${t("admin.emailIntake.proposed.proposedBy", { count: proposal.candidates })}`,
-                    }}
-                    code
-                  >
-                    {proposal.value}
-                  </ExplainableLabel>
+                  <SiteName site={proposal.value}>
+                    <ExplainableLabel
+                      item={{
+                        kind: EXPLAINED.sender,
+                        id: proposal.value,
+                        tab,
+                        source: t("admin.emailIntake.proposed.title"),
+                        state: `${t(`admin.emailIntake.senders.matches.${proposal.match}`)} ; ${t("admin.emailIntake.proposed.proposedBy", { count: proposal.candidates })}`,
+                      }}
+                      code
+                    >
+                      {proposal.value}
+                    </ExplainableLabel>
+                  </SiteName>
                 ),
               },
               { header: t("admin.emailIntake.proposed.candidates"), cell: (proposal) => proposal.candidates },

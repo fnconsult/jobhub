@@ -7,6 +7,7 @@ import { requireBackOffice } from "@/admin/server";
 import { BackOfficeLayout } from "@/components/BackOfficeLayout";
 import { buttonClass } from "@/design/button-class";
 import { PageIntro } from "@/components/PageIntro";
+import { SiteName } from "@/components/SiteName";
 import { ACTIVITY_RETENTION_MONTHS, LIST_LIMIT, RECEIVED_EMAIL_KINDS, RECEIVED_EMAIL_OUTCOMES, RECEIVED_EMAIL_PERIODS, receivedEmailsFilter } from "@/email-intake/activity";
 import { getEmailIntakeActivity } from "@/email-intake/server";
 import { getRequestLocale, getServerT } from "@/i18n/server";
@@ -102,7 +103,10 @@ export default async function ReceivedEmailsPage({ searchParams }: { searchParam
                   header: t("admin.receivedEmails.sender"),
                   cell: (row) => (
                     <>
-                      <code>{row.senderDomain}</code>
+                      {/* The sender's logo, by its domain; none for a shared sending platform (#1269). */}
+                      <SiteName site={row.senderDomain}>
+                        <code>{row.senderDomain}</code>
+                      </SiteName>
                       {row.manualForward ? <div className="activity-meta">{t("admin.receivedEmails.manualForward")}</div> : null}
                     </>
                   ),

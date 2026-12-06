@@ -2,6 +2,7 @@ import type { Locale } from "@jobhub/shared/i18n";
 import Link from "next/link";
 import { ChartTips } from "@/components/ChartTips";
 import { ExplainableLabel, type ExplainedContext } from "@/components/ExplainableLabel";
+import { SiteName } from "@/components/SiteName";
 import { FigureCard, Stat, Stats } from "@/design/Card";
 import type { ExtensionDashboard, ExtensionDashboardDay } from "@/extension-events/back-office";
 import { getServerT } from "@/i18n/server";
@@ -224,7 +225,7 @@ export async function ExtensionBlock({ figures, locale }: { figures: ExtensionDa
             t={t}
             caption={t("admin.dashboard.extension.domainsTitle")}
             columns={[
-              { header: t("admin.dashboard.extension.domain"), rowHeader: true, cell: (row) => row.domain },
+              { header: t("admin.dashboard.extension.domain"), rowHeader: true, cell: (row) => <SiteName site={row.domain} /> },
               { header: t("admin.dashboard.extension.errors"), numeric: true, cell: (row) => number.format(row.errors) },
             ]}
             rows={captureImpossibleDomains}

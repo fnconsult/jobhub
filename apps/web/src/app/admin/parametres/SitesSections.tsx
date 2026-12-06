@@ -1,8 +1,10 @@
 import { buttonClass } from "@/design/button-class";
 import { TextInput } from "@/design/Field";
-import { FORBIDDEN_SITES, type JobDiscoverySite } from "@jobhub/shared";
+import { FORBIDDEN_SITES, jobSitePatternDomain, type JobDiscoverySite } from "@jobhub/shared";
 import type { JobSite } from "@/search-sites/index";
 import { BackOfficeForm } from "@/components/BackOfficeForm";
+import { placed } from "@/components/placed";
+import { SiteName } from "@/components/SiteName";
 import { addJobDiscoverySite, addJobSite, removeJobDiscoverySite, removeJobSite, setJobDiscoverySite, setJobSite } from "./actions";
 import { Table } from "@/design/Table";
 import { Here, type Ctx } from "./context";
@@ -34,6 +36,17 @@ function Remove({ ctx, action, name, value }: { ctx: Ctx; action: (form: FormDat
       </button>
     </BackOfficeForm>
   );
+}
+
+/** « Ces sites interdisent l'exploration… : linkedin.com, indeed.com… », each with its logo (#1269). */
+function ForbiddenSites({ ctx }: { ctx: Ctx }) {
+  const sites = FORBIDDEN_SITES.map((site, index) => (
+    <span key={site}>
+      {index > 0 ? ", " : null}
+      <SiteName site={site} />
+    </span>
+  ));
+  return <p>{placed((mark) => ctx.t("admin.searchSites.discoverySites.forbidden", { sites: mark }), sites)}</p>;
 }
 
 const status = (ctx: Ctx, enabled: boolean) => ctx.t(enabled ? "admin.searchSites.enabled" : "admin.searchSites.disabled");
@@ -97,14 +110,14 @@ export function DiscoverySitesSection({ ctx, sites, adding }: { ctx: Ctx; sites:
     <section className="stack" aria-labelledby="discovery-sites-title">
       <h2 id="discovery-sites-title">{t("admin.searchSites.discoverySites.title")}</h2>
       <p>{t("admin.searchSites.discoverySites.intro")}</p>
-      <p>{t("admin.searchSites.discoverySites.forbidden", { sites: FORBIDDEN_SITES.join(", ") })}</p>
+      <ForbiddenSites ctx={ctx} />
       {sites.length === 0 ? (
         <p>{t("admin.searchSites.discoverySites.none")}</p>
       ) : (
         <Table
           label={t("admin.searchSites.discoverySites.caption")}
           columns={[
-            { header: t("admin.searchSites.discoverySites.domain"), rowHeader: true, cell: (site) => site.domain },
+            { header: t("admin.searchSites.discoverySites.domain"), rowHeader: true, cell: (site) => <SiteName site={site.domain} /> },
             { header: t("admin.searchSites.status"), cell: (site) => status(ctx, site.enabled) },
             {
               header: t("admin.searchSites.actions"),
@@ -136,7 +149,16 @@ export function JobSitesSection({ ctx, sites, adding }: { ctx: Ctx; sites: reado
       <Table
         label={t("admin.searchSites.jobSites.caption")}
         columns={[
-          { header: t("admin.searchSites.jobSites.pattern"), rowHeader: true, cell: (site) => <code>{site.pattern}</code> },
+          {
+            header: t("admin.searchSites.jobSites.pattern"),
+            rowHeader: true,
+            // The logo of the site its pattern names (#1269).
+            cell: (site) => (
+              <SiteName site={jobSitePatternDomain(site.pattern)}>
+                <code>{site.pattern}</code>
+              </SiteName>
+            ),
+          },
           { header: t("admin.searchSites.jobSites.postingPages"), cell: (site) => (site.postingPages ? <code>{site.postingPages}</code> : t("admin.searchSites.jobSites.anyPostingPage")) },
           { header: t("admin.searchSites.jobSites.origin"), cell: (site) => t(site.builtIn ? "admin.searchSites.jobSites.builtIn" : "admin.searchSites.jobSites.added") },
           { header: t("admin.searchSites.status"), cell: (site) => status(ctx, site.enabled) },

@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createThrowawayDatabase, type ThrowawayDatabase } from "../test-support/throwaway-database";
 import { createCompanyStore, migrateCompanies } from "./companies";
-import { createOfficialDomains, DOMAIN_SOURCES, officialDomainIn, replacesDomain } from "./official-domains";
+import { companyDomainSql, createOfficialDomains, DOMAIN_SOURCES, officialDomainIn, replacesDomain } from "./official-domains";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -137,6 +137,75 @@ describe.skipIf(!connectionString)("a company's Official domain, kept (needs Pos
 
     expect(await failing.keep("siren:552100554", "https://acme.fr", "dossier")).toBe("acme.fr");
     expect(await kept("siren:552100554")).toEqual({ domain: "acme.fr", domain_source: "dossier" });
+  });
+
+  describe("an Administrator's word (#1264)", () => {
+    let asked: { domain: string; again: boolean }[];
+    const administered = () => createOfficialDomains(database, { enqueue: async (domain, options) => void asked.push({ domain, again: options?.again ?? false }) });
+    beforeEach(() => {
+      asked = [];
+    });
+
+    it("corrects the domain, source admin, says what it was, and queues its logo again", async () => {
+      await domains().keep("siren:552100554", "https://acme-feed.fr", "feed");
+
+      expect(await administered().setByAdministrator("siren:552100554", "https://www.Acme-Group.com/fr")).toEqual({
+        ok: true,
+        before: { domain: "acme-feed.fr", source: "feed" },
+        after: { domain: "acme-group.com", source: "admin" },
+      });
+
+      expect(await kept("siren:552100554")).toEqual({ domain: "acme-group.com", domain_source: "admin" });
+      expect(asked).toEqual([{ domain: "acme-group.com", again: true }]);
+      expect(await domains().keep("siren:552100554", "https://acme.fr", "dossier")).toBeNull();
+    });
+
+    it("gives a company with none its first domain, its row made", async () => {
+      expect(await administered().setByAdministrator("name:acme", "acme.fr")).toEqual({ ok: true, before: { domain: null, source: null }, after: { domain: "acme.fr", source: "admin" } });
+      expect(await kept("name:acme")).toEqual({ domain: "acme.fr", domain_source: "admin" });
+    });
+
+    it("refuses what is no company's domain (a job board, an ATS, not an address), changing nothing", async () => {
+      await domains().keep("siren:552100554", "https://acme.fr", "dossier");
+
+      for (const url of ["https://jobs.lever.co/acme", "pas un site", ""]) expect(await administered().setByAdministrator("siren:552100554", url), url).toEqual({ ok: false, error: "invalid" });
+
+      expect(await kept("siren:552100554")).toEqual({ domain: "acme.fr", domain_source: "dossier" });
+      expect(asked).toEqual([]);
+    });
+
+    it("« Aucun logo »: keeps none, source admin, which no other source replaces; nothing queued", async () => {
+      await domains().keep("siren:552100554", "https://acme.fr", "dossier");
+
+      expect(await administered().setByAdministrator("siren:552100554", null)).toEqual({ ok: true, before: { domain: "acme.fr", source: "dossier" }, after: { domain: null, source: "admin" } });
+
+      expect(await kept("siren:552100554")).toEqual({ domain: null, domain_source: "admin" });
+      expect(await domains().of("siren:552100554")).toBeNull();
+      for (const source of ["feed", "careers_site", "dossier"] as const) expect(await domains().keep("siren:552100554", "https://acme.fr", source), source).toBeNull();
+      expect(await kept("siren:552100554")).toEqual({ domain: null, domain_source: "admin" });
+      expect(asked).toEqual([]);
+
+      // An Administrator may give it one again.
+      expect(await administered().setByAdministrator("siren:552100554", "acme.fr")).toMatchObject({ ok: true, after: { domain: "acme.fr", source: "admin" } });
+    });
+
+    it("follows a name key's merge into its SIREN, both ways", async () => {
+      await domains().keep("siren:552100554", "https://acme-feed.fr", "feed");
+      await domains().keep("name:acme industrie", "https://acme-industrie.fr", "careers_site");
+      await administered().setByAdministrator("name:acme industrie", null);
+
+      await createCompanyStore(database).merge("name:acme industrie", "siren:552100554");
+
+      // The Administrator's « Aucun logo » goes to the SIREN; the alias's own domain is not read through it.
+      expect(await kept("siren:552100554")).toEqual({ domain: null, domain_source: "admin" });
+      expect(await domains().of("name:acme industrie")).toBeNull();
+      const { rows } = await database.query(`SELECT ${companyDomainSql("$1::text")} AS domain`, ["name:acme industrie"]);
+      expect(rows[0].domain).toBeNull();
+
+      // Corrected through its alias: kept under the SIREN.
+      await administered().setByAdministrator("name:acme industrie", "acme.fr");
+      expect(await kept("siren:552100554")).toEqual({ domain: "acme.fr", domain_source: "admin" });
+    });
   });
 
   describe("merging a company known by name into its SIREN", () => {

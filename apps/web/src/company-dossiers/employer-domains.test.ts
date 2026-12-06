@@ -109,6 +109,22 @@ describe.skipIf(!connectionString)("a Job Offer's employer's domain, read (ADR-0
     expect(await jobOffers.get("00000000-0000-0000-0000-000000000000")).toBeNull();
   });
 
+  it("is none once an Administrator said « Aucun logo » for its company, its feed's domain no longer read (#1264)", async () => {
+    const named = await captured(posting("Acme Industrie", "n1"), "https://acme-feed.example");
+    const linked = await captured(posting("Cabinet Recrut", "n2"), "https://cabinet-feed.example");
+    await applicationAt("candidate-1", linked.id, "siren:552100554");
+    expect(await jobOffers.get(named.id)).toMatchObject({ employerDomain: "acme-feed.example" });
+    expect(await jobOffers.get(linked.id, "candidate-1")).toMatchObject({ employerDomain: "cabinet-feed.example" });
+
+    await domains.setByAdministrator("name:acme industrie", null);
+    await domains.setByAdministrator("siren:552100554", null);
+
+    expect(await jobOffers.get(named.id)).toMatchObject({ employerDomain: null });
+    expect(await jobOffers.get(linked.id, "candidate-1")).toMatchObject({ employerDomain: null });
+    // Another Candidate's reading of the second goes by its employer's name, which said nothing: its feed's domain.
+    expect(await jobOffers.get(linked.id, "candidate-2")).toMatchObject({ employerDomain: "cabinet-feed.example" });
+  });
+
   it("is given to each Application its Candidate lists, in one read, as `get` gives it", async () => {
     const linked = await captured(posting("Cabinet Recrut", "l1"));
     const named = await captured(posting("Acme Industrie", "l2"));

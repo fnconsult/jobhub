@@ -11,13 +11,14 @@
  * Read, never stored with the Job Offer: the Official domain of the company its employer is matched to (the company the
  * reader's Application is linked to, their confirmed employer's; else the company of its employer's name, `name:<nameKey>`,
  * its merge into its SIREN followed), else the domain its job board's feed gave (`job_offer.employer_domain`), else none.
+ * An Administrator's « Aucun logo » for the company (#1264) makes it none, its feed's domain no longer read.
  * A feed's company URL becomes its employer's company's domain (source `feed`), unless a more reliable source gave one.
  */
 import type { Pool } from "pg";
 import type { Applications } from "../applications";
 import type { JobOffers } from "../job-offers";
 import { employerKeyOf } from "./companies";
-import { companyDomainSql, type OfficialDomains } from "./official-domains";
+import { companyDomainSourceSql, companyDomainSql, type OfficialDomains } from "./official-domains";
 
 /**
  * Each Job Offer's employer's domain, for `candidateId` (null: anyone), in one read: by Job Offer id, none for an unknown one.
@@ -25,11 +26,13 @@ import { companyDomainSql, type OfficialDomains } from "./official-domains";
  */
 export async function employerDomainsOf(database: Pick<Pool, "query">, offers: readonly { id: string; employer?: string }[], candidateId: string | null): Promise<Map<string, string | null>> {
   if (offers.length === 0) return new Map();
-  const { rows } = await database.query<{ id: string; linked_key: string | null; linked: string | null; named: string | null; fed: string | null }>(
+  const { rows } = await database.query<{ id: string; linked_key: string | null; linked: string | null; linked_source: string | null; named: string | null; named_source: string | null; fed: string | null }>(
     `SELECT o.id,
             l.company_key AS linked_key,
             ${companyDomainSql("l.company_key")} AS linked,
+            ${companyDomainSourceSql("l.company_key")} AS linked_source,
             ${companyDomainSql("x.employer_key")} AS named,
+            ${companyDomainSourceSql("x.employer_key")} AS named_source,
             o.employer_domain AS fed
        FROM unnest($1::uuid[], $2::text[]) AS x(id, employer_key)
        JOIN job_offer o ON o.id = x.id
@@ -39,8 +42,14 @@ export async function employerDomainsOf(database: Pick<Pool, "query">, offers: r
        ) l ON true`,
     [offers.map((offer) => offer.id), offers.map((offer) => (offer.employer ? employerKeyOf(offer.employer) : null)), candidateId],
   );
-  // The company the Application is linked to stands for the employer, even when it has no domain (an agency's name would not).
-  return new Map(rows.map((row) => [row.id, (row.linked_key ? row.linked : row.named) ?? row.fed]));
+  // The company the Application is linked to stands for the employer, even when it has no domain (an agency's name would
+  // not). A company's word on its domain stands, even « Aucun logo » from an Administrator (#1264); else its feed's.
+  return new Map(
+    rows.map((row) => {
+      const [domain, source] = row.linked_key ? [row.linked, row.linked_source] : [row.named, row.named_source];
+      return [row.id, source ? domain : row.fed];
+    }),
+  );
 }
 
 /**

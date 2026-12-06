@@ -30,6 +30,8 @@ export const BACK_OFFICE_PAGES = {
   receivedEmails: { href: routes.adminReceivedEmails(), resource: "receivedEmails" },
   extensionEvents: { href: routes.adminExtensionEvents(), resource: "extensionEvents" },
   activity: { href: routes.adminActivity, resource: "discoveryRuns" },
+  // Activité › Entreprises (#1264): a company's Official domain, corrected by super-admins and Support.
+  companies: { href: routes.adminCompanies(), resource: "companyLogos" },
   aiMessages: { href: routes.adminAiMessages(), resource: "aiMessages" },
   searchSites: { href: routes.adminSearchSites, resource: "searchSites" },
   tools: { href: routes.adminTools, resource: "tools" },

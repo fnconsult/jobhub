@@ -26,6 +26,12 @@ const statements = {
    * « Invité »; and the Dashboard's Extension card, its daily counts. Read by whoever reads Activité.
    */
   extensionEvents: ["read"],
+  /**
+   * The companies Jobbbox knows and their Official domain (Activité › Entreprises, #1264, ADR-0126 point 4): read covers
+   * each one's domain, its source and its logo; write covers correcting the domain, « Récupérer à nouveau » and « Aucun
+   * logo », each in the Back Office Audit (« Logos des entreprises »). No Candidate: a company is no one's.
+   */
+  companyLogos: ["read", "write"],
   /** The Job Search behind a run, opened from Activité › Recherches: the Candidate's own data, every opening audited (#404). */
   jobSearches: ["read"],
   planQuotas: ["read", "write"],
@@ -105,8 +111,8 @@ const ROLES = {
     extensionEvents: READ,
     deliveryStatus: READ,
   }),
-  // Reads everything but Provider Secrets, the AI Message Log and the Job Search behind a run, triages Signalements and follows
-  // Withdrawals (trying a failed refund again, #511); the team's own
+  // Reads everything but Provider Secrets, the AI Message Log and the Job Search behind a run, triages Signalements, follows
+  // Withdrawals (trying a failed refund again, #511) and corrects a company's Official domain (#1264); the team's own
   // sections (Administrateurs, Actions des administrateurs) stay with super-admins.
   support: control.newRole({
     planQuotas: READ,
@@ -129,6 +135,8 @@ const ROLES = {
     receivedEmails: READ,
     extensionEvents: READ,
     deliveryStatus: READ,
+    // A company's Official domain: Support answers « ce n'est pas le bon logo » (#1264).
+    companyLogos: ["read", "write"],
   }),
 } satisfies Record<BackOfficeRole, unknown>;
 

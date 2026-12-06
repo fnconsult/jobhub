@@ -12,10 +12,11 @@ describe("Activité's tabs (#404)", () => {
       ["aiMessages", "/admin/activite/appels-ia"],
       ["audit", "/admin/activite/actions"],
       ["extensionEvents", "/admin/activite/extension"],
+      ["companies", "/admin/activite/entreprises"],
     ]);
   });
 
-  it("are only those a role reads: Technique the Recherches, the Emails reçus, the Actions des administrateurs and Extension, Support the Recherches, the Emails reçus and Extension, others none", () => {
+  it("are only those a role reads: Technique the Recherches, the Emails reçus, the Actions des administrateurs and Extension, Support the Recherches, the Emails reçus, Extension and Entreprises, others none", () => {
     expect(tabs(["platform-manager"])).toEqual([
       ["discoveryRuns", "/admin/activite/recherches"],
       ["receivedEmails", "/admin/activite/emails-recus"],
@@ -26,6 +27,7 @@ describe("Activité's tabs (#404)", () => {
       ["discoveryRuns", "/admin/activite/recherches"],
       ["receivedEmails", "/admin/activite/emails-recus"],
       ["extensionEvents", "/admin/activite/extension"],
+      ["companies", "/admin/activite/entreprises"],
     ]);
     expect(tabs(["plans-manager"])).toEqual([]);
   });
@@ -34,10 +36,16 @@ describe("Activité's tabs (#404)", () => {
 describe("Activité › Extension (#925)", () => {
   it("is read by the Back Office Roles that already read Activité, and by no other", () => {
     const readers = BACK_OFFICE_ROLES.filter((role) => activityTabs(backOfficeAccess([role])).some((tab) => tab.id === "extensionEvents"));
-    const activityReaders = BACK_OFFICE_ROLES.filter((role) => activityTabs(backOfficeAccess([role])).some((tab) => tab.id !== "extensionEvents"));
+    const activityReaders = BACK_OFFICE_ROLES.filter((role) => activityTabs(backOfficeAccess([role])).some((tab) => tab.id !== "extensionEvents" && tab.id !== "companies"));
 
     expect(readers).toEqual(["super-admin", "platform-manager", "support"]);
     expect(readers).toEqual(activityReaders);
+  });
+});
+
+describe("Activité › Entreprises (#1264)", () => {
+  it("is read by super-admins and Support, who correct a company's Official domain there", () => {
+    expect(BACK_OFFICE_ROLES.filter((role) => activityTabs(backOfficeAccess([role])).some((tab) => tab.id === "companies"))).toEqual(["super-admin", "support"]);
   });
 });
 

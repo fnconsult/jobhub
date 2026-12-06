@@ -3374,7 +3374,8 @@
         "received_emails": "Activité › Emails reçus",
         "extension_events": "Activité › Extension",
         "withdrawals": "Rétractations",
-        "review_sign_in": "Code de revue des stores"
+        "review_sign_in": "Code de revue des stores",
+        "company_logos": "Logos des entreprises"
       },
       "actions": {
         "added": "Ajout",
@@ -3398,7 +3399,8 @@
         "cancelled": "Annulation",
         "applied": "Application",
         "signed_in": "Connexion",
-        "revoked": "Révocation"
+        "revoked": "Révocation",
+        "fetched_again": "Nouvelle récupération"
       },
       "none": "Aucune modification enregistrée.",
       "caption": "Modifications du back office, des plus récentes aux plus anciennes",
@@ -4525,7 +4527,8 @@
         "receivedEmails": "Emails reçus",
         "aiMessages": "Appels IA",
         "audit": "Actions des administrateurs",
-        "extensionEvents": "Extension"
+        "extensionEvents": "Extension",
+        "companies": "Entreprises"
       }
     },
     "receivedEmails": {
@@ -4907,6 +4910,57 @@
           "description": "Ce que l'IA fait dans Jobbbox et les règles qu'elle suit."
         }
       }
+    },
+    "companies": {
+      "subtitle": "Le domaine officiel de chaque entreprise, d'où il vient, et son logo.",
+      "intro": "Chaque entreprise que Jobbbox connaît, avec son domaine officiel : celui dont son logo est lu, jamais deviné de son nom. Sa source dit d'où il vient : « Administrateur », le site web de son dossier d'entreprise, son site carrières, ou le flux d'un job board. Ouvrez une entreprise pour corriger son domaine, récupérer son logo à nouveau ou choisir « Aucun logo » : son monogramme s'affiche alors partout. Chaque correction est inscrite dans Actions des administrateurs, section « Logos des entreprises ». Aucune donnée de candidat ici : une entreprise n'est à personne.",
+      "filter": "Chercher une entreprise",
+      "name": "Nom, SIREN ou domaine",
+      "apply": "Chercher",
+      "reset": "Tout afficher",
+      "none": "Aucune entreprise pour cette recherche.",
+      "count_one": "{{count}} entreprise",
+      "count_other": "{{count}} entreprises",
+      "limit": "Seules les {{count}} premières entreprises sont affichées : précisez la recherche.",
+      "caption": "Entreprises, par nom",
+      "company": "Entreprise",
+      "unnamed": "Sans nom",
+      "domain": "Domaine",
+      "source": "Source",
+      "logo": "Logo",
+      "noDomain": "Aucun domaine",
+      "sources": {
+        "admin": "Administrateur",
+        "dossier": "Dossier d'entreprise",
+        "careers_site": "Site carrières",
+        "feed": "Flux d'un job board"
+      },
+      "logoStatuses": {
+        "ok": "Récupéré",
+        "none": "Rien d'utilisable sur le site",
+        "pending": "Récupération en file",
+        "never": "Jamais récupéré"
+      },
+      "noLogoChosen": "Aucun logo (choix d'un administrateur)",
+      "back": "Toutes les entreprises",
+      "key": "Clé",
+      "siren": "SIREN",
+      "currentLogo": "Logo actuel",
+      "logoSource": "Lu depuis",
+      "fetchedAt": "Récupéré le",
+      "failedAt": "Dernier échec le",
+      "edit": "Modifier le domaine",
+      "editHint": "Le domaine du site de l'entreprise, par exemple « acme.fr » : jamais celui d'un job board ou d'un ATS.",
+      "save": "Enregistrer le domaine",
+      "refetch": "Récupérer à nouveau",
+      "noLogo": "Aucun logo",
+      "noLogoHint": "Garde le monogramme de l'entreprise partout où elle est nommée, même si une autre source donne un domaine.",
+      "saved": "Domaine enregistré. La récupération de son logo est en file.",
+      "noLogoSaved": "Aucun logo : le monogramme de l'entreprise s'affiche désormais.",
+      "refetchQueued": "La récupération du logo est en file.",
+      "refetchNotDue": "Une récupération du logo est déjà en file.",
+      "invalid": "Ce n'est pas le domaine d'une entreprise : saisissez le domaine de son propre site, pas celui d'un job board ou d'un ATS.",
+      "noDomainToFetch": "Cette entreprise n'a pas de domaine : modifiez-le d'abord."
     }
   },
   "backOfficeAssistant": {

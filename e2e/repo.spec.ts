@@ -132,6 +132,28 @@ test.describe("monorepo tooling", () => {
     expect(projects[0].workers).toBe(1);
   });
 
+  // Each project lists its specs by name (playwright.config.ts), so a new spec no project names never runs, locally or in
+  // CI, and nothing says so: e2e/offer-box-source-link.spec.ts was written for #1295 and ran nowhere.
+  test("every e2e spec is run by a Playwright project", () => {
+    const specsIn = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const file = path.join(dir, entry.name);
+        if (entry.isDirectory()) return ["support", "public", "__screenshots__"].includes(entry.name) ? [] : specsIn(file);
+        return /\.(spec|setup|teardown)\.ts$/.test(entry.name) ? [file] : [];
+      });
+    const patterns = (value: unknown) => (Array.isArray(value) ? value : value ? [value] : []) as RegExp[];
+    const runs = (project: NonNullable<typeof config.projects>[number], file: string) =>
+      patterns(project.testMatch).some((pattern) => pattern.test(file)) && !patterns(project.testIgnore).some((pattern) => pattern.test(file));
+    const specs = specsIn(path.resolve("e2e"));
+    expect(specs.map((file) => path.basename(file))).toContain("offer-box-source-link.spec.ts");
+
+    // Known, and to be registered: once one is, it leaves this list (the last expectation fails until it does).
+    const notYetRegistered = ["onboarding-summary-changes.spec.ts"];
+    const unrun = specs.filter((file) => !(config.projects ?? []).some((project) => runs(project, file))).map((file) => path.relative("e2e", file));
+    expect(unrun.filter((file) => !notYetRegistered.includes(file))).toEqual([]);
+    expect(unrun).toEqual(notYetRegistered);
+  });
+
   // Issue #560 (ADR-0063): Production runs only a Version the product owner Promoted; no agent may Promote.
   test("Production deploys only a tag on prod, and the repo's hook refuses the Promotion to an agent", () => {
     expect(read(".github/workflows/deploy.yml")).toContain("node scripts/deploy/check-production-ref.mjs");

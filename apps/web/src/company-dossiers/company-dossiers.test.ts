@@ -615,6 +615,34 @@ describe.skipIf(!connectionString)("Company Dossiers (needs Postgres: DATABASE_U
       expect(mistral.calls[0]!.messages[0]!.content).toContain("Notre client, leader lyonnais");
     });
 
+    it("names the agency and the Presumed Employer each with its own Official domain when known, for its logo (ADR-0126, #1266)", async () => {
+      const database = testAuth.auth.options.database as Pool;
+      await createOfficialDomains(database).keep("name:acme industrie", "https://www.acme-industrie.fr", "dossier");
+      await createOfficialDomains(database).keep("name:cabinet recrutement conseil", "https://cabinet-rc.example", "feed");
+      analysis = { recruitingAgency: true, presumedEmployer: "Acme Industrie" };
+      const applicationId = await applicationFor({ employer: "Cabinet Recrutement Conseil" });
+
+      const result = await dossiers.build(candidateId, applicationId);
+
+      expect(result).toMatchObject({
+        ok: true,
+        state: { status: "awaiting_confirmation", presumedEmployer: "Acme Industrie", presumedEmployerDomain: "acme-industrie.fr", agency: "Cabinet Recrutement Conseil", agencyDomain: "cabinet-rc.example" },
+      });
+      expect(await dossiers.get(candidateId, applicationId)).toMatchObject({ presumedEmployerDomain: "acme-industrie.fr", agencyDomain: "cabinet-rc.example" });
+    });
+
+    it("gives the agency the domain its Job Offer's feed gave, and neither a domain when none is known", async () => {
+      analysis = { recruitingAgency: true, presumedEmployer: "Orbital Conseil" };
+      const fed = await applicationFor({ employer: "Cabinet Flux" });
+      const database = testAuth.auth.options.database as Pool;
+      await database.query("UPDATE job_offer SET employer_domain = 'cabinet-flux.example' WHERE id = (SELECT job_offer_id FROM application WHERE id = $1)", [fed]);
+      expect(await dossiers.build(candidateId, fed)).toMatchObject({ ok: true, state: { agencyDomain: "cabinet-flux.example" } });
+
+      const unknown = await applicationFor({ employer: "Cabinet Sans Site" });
+      const result = await dossiers.build(candidateId, unknown);
+      expect(result).toEqual({ ok: true, state: { status: "awaiting_confirmation", presumedEmployer: "Orbital Conseil", agency: "Cabinet Sans Site" } });
+    });
+
     it("keeps waiting for the Candidate's confirmation when the dossier is built again", async () => {
       analysis = { recruitingAgency: true, presumedEmployer: "Acme Industrie" };
       const applicationId = await applicationFor({ employer: "Cabinet Recrutement Conseil" });

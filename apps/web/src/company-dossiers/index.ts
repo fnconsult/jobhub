@@ -76,6 +76,7 @@ import { taskRun, type TaskPlaybookReader } from "../task-playbooks";
 import { fieldErrors, type FieldError } from "../validation";
 import { createCompanyStore, employerKeyOf, migrateCompanies, sirenOfKey, splitProvenance } from "./companies";
 import { nameKey, sirenIn } from "./company-names";
+import { employerDomainsOf } from "./employer-domains";
 import { createOfficialDomains, type OfficialDomains } from "./official-domains";
 import { CompanyRegisterUnavailable, type CompanyRegister, type FinancialYear, type RegisteredCompany } from "./french-register";
 import { SUGGESTED_CONTACT_ROLES, type SuggestedContactRole } from "@jobhub/shared/reads";
@@ -155,7 +156,18 @@ export type CompanyDossierState =
    * `presumedEmployer` is a company name only, never a description: when the posting only describes the client
    * (e.g. "une entreprise spécialisée dans…, nom non précisé"), it is null and the description is given apart.
    */
-  | { status: "awaiting_confirmation"; presumedEmployer: string | null; presumedEmployerDescription?: string; agency?: string }
+  /**
+   * `agencyDomain` and `presumedEmployerDomain`: each one's Official domain (ADR-0126, #1266), for its Entity Logo beside
+   * its name; absent when none is known (its Monogram then).
+   */
+  | {
+      status: "awaiting_confirmation";
+      presumedEmployer: string | null;
+      presumedEmployerDescription?: string;
+      presumedEmployerDomain?: string;
+      agency?: string;
+      agencyDomain?: string;
+    }
   /**
    * `provenance`: what served its build (ADR-0034); null (or absent) for a dossier built before it was kept.
    * `outdated`: built more than DOSSIER_FRESH_DAYS ago, or without its Company News: shown with its date and « Mettre à
@@ -586,6 +598,21 @@ export function createCompanyDossiers(
   /** The employer an Application's dossier is for: the one the Candidate confirmed, else its Job Offer's. */
   const employerOf = (row: Row | undefined, application: Application) => row?.confirmed_employer ?? application.jobOffer.employer ?? "";
 
+  /**
+   * A recruiting agency's posting awaiting confirmation, with the Official domain of the agency (its Job Offer's employer,
+   * read as any Job Offer's) and of the Presumed Employer (the company of its name), each when known (ADR-0126, #1266).
+   */
+  async function withNamedDomains(state: CompanyDossierState, application: Application): Promise<CompanyDossierState> {
+    if (state.status !== "awaiting_confirmation") return state;
+    const presumedKey = state.presumedEmployer ? employerKeyOf(state.presumedEmployer) : null;
+    const offer = application.jobOffer;
+    const [presumed, agency] = await Promise.all([
+      presumedKey ? officialDomains.of(presumedKey) : null,
+      state.agency ? employerDomainsOf(database, [{ id: offer.id, employer: state.agency }], null).then((domains) => domains.get(offer.id) ?? null) : null,
+    ]);
+    return { ...state, ...(presumed && { presumedEmployerDomain: presumed.domain }), ...(agency && { agencyDomain: agency }) };
+  }
+
   /** An Application's dossier state: its company's shared dossier under its employer's name, with the reading of its own offer. */
   async function stateOf(application: Application): Promise<CompanyDossierState> {
     const row = await rowOf(application.id);
@@ -596,9 +623,9 @@ export function createCompanyDossiers(
     }
     // A Spontaneous Application (#409) is no posting, so no agency's: it reads its Target Company's dossier before any build.
     const key = row?.company_key ?? (!row ? ((await spontaneousCompanyOf(application.id))?.companyKey ?? null) : null);
-    if (!key) return ownStateFrom(row);
+    if (!key) return withNamedDomains(ownStateFrom(row), application);
     const state = await companyState(key, employerOf(row, application));
-    if (state.status !== "built") return state.status === "not_built" ? ownStateFrom(row) : state;
+    if (state.status !== "built") return state.status === "not_built" ? withNamedDomains(ownStateFrom(row), application) : state;
     return { ...state, provenance: joinProvenance(readProvenance(row?.provenance), state.provenance ?? null) };
   }
 

@@ -121,7 +121,7 @@ describe("EntityLogo in the app (ADR-0126, #1267)", () => {
   });
 });
 
-describe("a Provenance site's logo: its logo, else its 🌐, never a Monogram (#1269)", () => {
+describe("a Provenance site's logo: its logo, else its 🌐, never a Monogram (ADR-0129)", () => {
   const glyph = () => screen.queryByTestId("site-glyph", hidden);
 
   it("shows its 🌐 while its logo loads, unseen, then the logo alone on its light tile", async () => {

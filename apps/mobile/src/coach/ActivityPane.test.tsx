@@ -111,7 +111,7 @@ describe("Activité, beside a Coach Conversation (ADR-0070)", () => {
     expect(logos).toContain("https://jobbbox.ai/logos/d/apec.fr.png?s=128");
   });
 
-  it("keeps a site's 🌐 where it has no logo, never a Monogram (#1269)", async () => {
+  it("keeps a site's 🌐 where it has no logo, never a Monogram (ADR-0129)", async () => {
     await renderPage();
     await ask("Bonjour");
     const sites = [{ kind: "web", domain: "apec.fr", links: [] }];

@@ -236,7 +236,7 @@ test.describe("Outils", () => {
 
     await row.getByRole("link", { name: "Logos des sites" }).click();
     await expect(page).toHaveURL(/\/admin\/outils\/entity-logos$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Logos des sites");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Logos des sites");
     await expect(page.getByRole("definition").filter({ hasText: tools.residencies.eu })).toBeVisible();
     const calls = page.getByRole("table", { name: tools.callsCaption.replace("{{name}}", "Logos des sites") });
     await expect(calls.getByRole("row").filter({ hasText: `GET ${domain}` }).first()).toBeVisible();

@@ -71,9 +71,11 @@ describe("« Offres trouvées » as Recherches d'offres shows them", () => {
 
     const vendor = within(screen.getByRole("listitem", { name: "Offre a" })).getByText("Source : France Travail");
     expect(vendor.closest(".offer-box-vendor")!.querySelector("img")!.getAttribute("src")).toBe("/logos/d/francetravail.fr.png?s=64");
-    // Another site is no vendor of the catalogue: no logo, no third party's.
+    // Another site is no vendor of the catalogue: no « Source : », only its own logo beside « Voir l'offre sur » (#1295),
+    // served by Jobbbox, never a third party's.
     const other = screen.getByRole("listitem", { name: "Offre b" });
     expect(other.querySelector(".offer-box-vendor")).toBeNull();
-    expect(other.querySelector("img")).toBeNull();
+    expect([...other.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(["/logos/d/welcometothejungle.com.png?s=64"]);
+    expect(other.querySelector(".offer-box-origin img")).not.toBeNull();
   });
 });

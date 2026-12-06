@@ -578,10 +578,12 @@
   font-size: var(--font-size-lead);
 }
 
-/* The vendor a Job Offer came from, its Entity Logo before its name (#1271). */
+/* The vendor a Job Offer came from, its Entity Logo before its name (#1271): on one line when the line has room for it,
+   its name wrapping beside the logo when it alone is wider than the entry, never widening it (#1290). */
 .offer-box-vendor {
+  min-width: 0;
+  max-width: 100%;
   color: var(--color-text-secondary);
-  white-space: nowrap;
 }
 
 .offer-box--found .offer-box-source {

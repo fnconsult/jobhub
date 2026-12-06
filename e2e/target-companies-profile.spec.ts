@@ -110,7 +110,8 @@ test.describe("« Entreprises cibles » on the Profile", () => {
     await expect(credit).toHaveText(/France Travail$/);
     await expect(credit.locator(".ds-entity-logo")).toBeVisible();
     // Best hiring first.
-    await expect(companiesOf(page).getByRole("heading")).toHaveText(["GAMMA CONSEIL", "BETA LOGISTIQUE"]);
+    // Each heading's name, beside its Entity Logo (#1266): the Monogram's initials are drawn, not read.
+    await expect(companiesOf(page).locator(".row-title .ds-entity-name__text")).toHaveText(["GAMMA CONSEIL", "BETA LOGISTIQUE"]);
     const beta = companyOf(page, "BETA LOGISTIQUE");
     await expect(beta.getByText("Vénissieux", { exact: true })).toBeVisible();
     await expect(beta.getByText("Entreposage et stockage non frigorifique", { exact: true })).toBeVisible();
@@ -133,14 +134,14 @@ test.describe("« Entreprises cibles » on the Profile", () => {
     await sectionOf(page).getByRole("button", { name: t.add, exact: true }).click();
 
     // As the register lists it, and before La Bonne Boite's.
-    await expect(companiesOf(page).getByRole("heading")).toHaveText(["ACME INDUSTRIE", "GAMMA CONSEIL", "BETA LOGISTIQUE"]);
+    await expect(companiesOf(page).locator(".row-title .ds-entity-name__text")).toHaveText(["ACME INDUSTRIE", "GAMMA CONSEIL", "BETA LOGISTIQUE"]);
     await expect(companyOf(page, "ACME INDUSTRIE").getByText(t.yours, { exact: true })).toBeVisible();
     // The form leads the list, and the company added last shows on top of it, right under the form.
     const form = sectionOf(page).getByRole("form", { name: t.addTitle });
     expect((await form.boundingBox())!.y).toBeLessThan((await companiesOf(page).boundingBox())!.y);
     await sectionOf(page).getByLabel(t.addLabel).fill("Tisserands du Rhône");
     await sectionOf(page).getByRole("button", { name: t.add, exact: true }).click();
-    await expect(companiesOf(page).getByRole("heading")).toHaveText(["Tisserands du Rhône", "ACME INDUSTRIE", "GAMMA CONSEIL", "BETA LOGISTIQUE"]);
+    await expect(companiesOf(page).locator(".row-title .ds-entity-name__text")).toHaveText(["Tisserands du Rhône", "ACME INDUSTRIE", "GAMMA CONSEIL", "BETA LOGISTIQUE"]);
     // Once only.
     await sectionOf(page).getByLabel(t.addLabel).fill("ACME INDUSTRIE");
     await sectionOf(page).getByRole("button", { name: t.add, exact: true }).click();
@@ -182,10 +183,10 @@ test.describe("« Entreprises cibles » on the Profile", () => {
     await expect(gamma.getByText(tr(t.setAsideConfirm, { name: "GAMMA CONSEIL" }))).toBeVisible();
     await gamma.getByRole("button", { name: t.confirmSetAside }).click();
 
-    await expect(companiesOf(page).getByRole("heading")).toHaveText(["BETA LOGISTIQUE"]);
+    await expect(companiesOf(page).locator(".row-title .ds-entity-name__text")).toHaveText(["BETA LOGISTIQUE"]);
     await expect(sectionOf(page).getByRole("status")).toHaveText(tr(t.setAsideDone, { name: "GAMMA CONSEIL" }));
     await page.reload();
-    await expect(companiesOf(page).getByRole("heading")).toHaveText(["BETA LOGISTIQUE"]);
+    await expect(companiesOf(page).locator(".row-title .ds-entity-name__text")).toHaveText(["BETA LOGISTIQUE"]);
 
     await page.goto("/compte/donnees");
     const section = page.getByRole("region", { name: fr.accountData.title });

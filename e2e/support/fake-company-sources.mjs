@@ -17,6 +17,7 @@
 // same pages, never written text: for any company, a page about "Globex Robotics" in Germany whose text names a
 // CEO (Hans Müller) the dossier must drop. For "PersonLeak", pages naming a person and their home address, a
 // LinkedIn profile among them, none of which may reach the page. For "Bibendum", a page giving the group's SIREN. For
+// "Enseigne Logo" (#1266), its own page, whose site the dossier keeps as its website. For
 // "Fictive Emballages" (#1159), the pages the AI Coach's Web lookup finds.
 // The company-facts-search Task Playbook's agent reads them (#405, e2e/support/fake-mistral.mjs). Each Brave
 // search is printed to the server log ("[fake-brave] search: <query>"), so a test can tell Brave served it.
@@ -73,6 +74,8 @@ function companyPages(query) {
       { url: "https://portraits.example/jean-dupont", title: "Portrait de Jean Dupont, DRH de Fictive Emballages", snippet: "Son parcours." },
     ];
   }
+  // "Enseigne Logo" (#1266): a web dossier whose website, enseigne-logo.example, becomes its company's Official domain.
+  if (query.includes("Enseigne Logo")) return [{ url: "https://enseigne-logo.example/about", title: "Enseigne Logo", snippet: "Mobilier, Lyon." }];
   // "Atlantis Labs" (#95): a web dossier that names no country the people search knows.
   if (query.includes("Atlantis Labs")) return [{ url: "https://atlantis-labs.example/about", title: "Atlantis Labs", snippet: "Robotics, Atlantis." }];
   return [{ url: "https://globex-robotics.example/about", title: "About Globex Robotics", snippet: "Industrial robotics, Munich, Germany. 1,200 employees, €300M revenue (2024). CEO: Hans Müller." }];

@@ -138,7 +138,7 @@ test.describe("« Rechercher des entreprises » (#1214)", () => {
     await expect(sectionOf(page).getByText(tr(t.search.added_other, { count: 20 }), { exact: true })).toBeVisible({ timeout: 60_000 });
     // The list is read again right after the outcome is said.
     await expect(companiesOf(page).getByRole("heading")).toHaveCount(21);
-    const names = await companiesOf(page).getByRole("heading").allTextContents();
+    const names = await companiesOf(page).locator(".row-title .ds-entity-name__text").allTextContents();
     expect(names, workerOutput).toHaveLength(21);
     expect(new Set(names).size).toBe(21);
     // La Bonne Boite's first, by hiring potential (the one a Job Search gave among them), then the register's.

@@ -12,6 +12,7 @@ import { INTERVIEWS, paths } from "../navigation/pages";
 import { useWorkPane } from "../shell/Shell";
 import { radius, space, useTheme } from "../theme/theme";
 import { AppText, CappedTextScale, ROW_MAX_SCALE } from "../ui/AppText";
+import { employerEntity, LogoLine, type Entity } from "../ui/EntityLogo";
 import { ObjectRow } from "../ui/ObjectRow";
 import { SessionWebPage } from "../web-pages/WebPageScreen";
 import { todayLines, type TodayLine } from "@jobhub/shared/today";
@@ -54,7 +55,9 @@ function TodayCard() {
   );
   if (lines.length === 0) return null;
 
-  const row = (line: TodayLine): { icon: LucideIcon; label: string; detail?: string; open: () => void } => {
+  // An Interview's employer's Official domain, from its Application's row, read for the card already (ADR-0126, #1267).
+  const employerDomainOf = (applicationId: string) => applications.data?.applications.find((application) => application.id === applicationId)?.employerDomain ?? null;
+  const row = (line: TodayLine): { icon: LucideIcon; label: string; detail?: string; entity?: Entity; open: () => void } => {
     switch (line.kind) {
       case "offersToHandle":
         return { icon: Search, label: t("conversationFirst.offersToHandle", { count: line.count }), open: () => router.navigate(paths.jobSearches) };
@@ -63,6 +66,7 @@ function TodayCard() {
           icon: Calendar,
           label: t("home.interview", { when: when(line.scheduledAt) }),
           detail: [line.jobTitle, line.employer].filter(Boolean).join(" · "),
+          entity: employerEntity({ employer: line.employer, employerDomain: employerDomainOf(line.applicationId) }),
           open: () => router.navigate(paths.applicationSection(line.applicationId, INTERVIEWS)),
         };
       case "coachingSession":
@@ -108,16 +112,18 @@ function StartCard() {
   );
 }
 
-/** One line: the row that opens its page, and what it is about under it. */
-function Line({ icon, label, detail, open }: { icon: LucideIcon; label: string; detail?: string; open: () => void }) {
+/** One line: the row that opens its page, and what it is about under it, its employer's logo before it (`entity`). */
+function Line({ icon, label, detail, entity, open }: { icon: LucideIcon; label: string; detail?: string; entity?: Entity; open: () => void }) {
   return (
     <View>
       <ObjectRow label={label} icon={icon} onPress={open} actions={[]} />
       {detail ? (
         <CappedTextScale scale={ROW_MAX_SCALE}>
-          <AppText variant="meta" tone="secondary">
-            {detail}
-          </AppText>
+          <LogoLine entity={entity} size="xs">
+            <AppText variant="meta" tone="secondary">
+              {detail}
+            </AppText>
+          </LogoLine>
         </CappedTextScale>
       ) : null}
     </View>

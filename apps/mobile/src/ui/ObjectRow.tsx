@@ -6,6 +6,7 @@ import { useKeyCommand } from "../keyboard/key-commands";
 import { radius, space, TARGET, useTheme } from "../theme/theme";
 import { AppText, CappedTextScale, ROW_MAX_SCALE } from "./AppText";
 import { CountBadge } from "./CountBadge";
+import { EntityLogo, type Entity } from "./EntityLogo";
 import { isSecondaryClick, usePointerHover } from "./pointer";
 
 /** One of a row's actions, in its context menu and its accessibility actions. */
@@ -29,10 +30,13 @@ const ORIENTATIONS = ["portrait", "landscape"] as const;
  * Android's back. Without `actions` (a Sidebar's menu), a link highlighted under the pointer, and no menu. `count`: a
  * compact badge at the row's end (Recherches d'offres' offers à traiter, #818, #939), « 99+ » over 99, its `label` said
  * after the row's to a screen reader with the exact number; none at 0. The label keeps two lines at most as a fallback.
+ * `entity`: the external entity its object is of (a Job Offer's or an Application's employer), its Entity Logo leading
+ * the row in place of an icon (ADR-0126, #1267), its name in the label.
  */
 export function ObjectRow({
   label,
   icon: Icon,
+  entity,
   current = false,
   onPress,
   actions,
@@ -40,6 +44,7 @@ export function ObjectRow({
 }: {
   label: string;
   icon?: LucideIcon;
+  entity?: Entity;
   /** The row of the page shown (the Sidebar's). */
   current?: boolean;
   onPress: () => void;
@@ -77,7 +82,7 @@ export function ObjectRow({
           backgroundColor: current || pressed || hovered || menuAt ? colors.hover : "transparent",
         })}
       >
-        {Icon ? <Icon color={current ? colors.accent : colors.secondary} size={20} aria-hidden /> : null}
+        {entity ? <EntityLogo {...entity} size="sm" /> : Icon ? <Icon color={current ? colors.accent : colors.secondary} size={20} aria-hidden /> : null}
         <View style={{ flex: 1 }}>
           <CappedTextScale scale={ROW_MAX_SCALE}>
             <AppText weight={current ? "semiBold" : "regular"} lines={2}>

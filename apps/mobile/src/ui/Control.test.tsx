@@ -34,3 +34,14 @@ describe("Control, its id for the e2e flows (#705)", () => {
     expect(screen.getByTestId("interview-submit")).toBe(screen.getByRole("button", { name: "Ajouter l'entretien" }));
   });
 });
+
+describe("Control naming a site, its logo before its words (ADR-0126, #1267)", () => {
+  beforeEach(() => setWindow({ width: 390, height: 844, fontScale: 1 }));
+
+  it("draws the entity's logo where its icon would be, hidden from screen readers", async () => {
+    await renderInApp(<Control label="Voir sur indeed.fr" entity={{ name: "indeed.fr", domain: "indeed.fr" }} onPress={() => {}} />);
+    expect(screen.getByRole("button", { name: "Voir sur indeed.fr" })).toBeTruthy();
+    expect(screen.getByTestId("entity-logo-image", { includeHiddenElements: true }).props.source.uri).toMatch(/\/logos\/d\/indeed\.fr\.png\?s=128$/);
+    expect(screen.queryByTestId("entity-logo")).toBeNull();
+  });
+});

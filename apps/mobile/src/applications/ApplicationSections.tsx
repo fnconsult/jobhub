@@ -1,5 +1,4 @@
 import type { ApplicationResponse } from "@jobhub/shared/reads";
-import { ExternalLink } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { Linking, View } from "react-native";
 import { useApplication } from "../api/reads";
@@ -7,6 +6,7 @@ import { ReadState } from "../screens/ReadState";
 import { space } from "../theme/theme";
 import { AppText } from "../ui/AppText";
 import { Control } from "../ui/Control";
+import { employerEntity, LogoLine, siteEntity } from "../ui/EntityLogo";
 import { applicationFormats, matchScoreInWords, siteOf } from "./application-formats";
 import { CompanyDossier } from "./CompanyDossier";
 import { EnrichedContacts } from "./EnrichedContacts";
@@ -74,7 +74,9 @@ function JobOffer({ application }: { application: ApplicationResponse }) {
         {jobOffer.title}
       </AppText>
       <Property label={t("jobOffer.employer")}>
-        <AppText>{jobOffer.employer ?? notSpecified}</AppText>
+        <LogoLine entity={employerEntity(jobOffer)}>
+          <AppText>{jobOffer.employer ?? notSpecified}</AppText>
+        </LogoLine>
       </Property>
       <Property label={t("jobOffer.location")}>
         <AppText>{jobOffer.location ?? notSpecified}</AppText>
@@ -86,7 +88,7 @@ function JobOffer({ application }: { application: ApplicationResponse }) {
       {jobOffer.url ? (
         <Control
           label={t("jobOffer.sourceLink", { site: siteOf(jobOffer.url) })}
-          icon={ExternalLink}
+          entity={siteEntity(jobOffer.url)}
           look="secondary"
           onPress={() => void Linking.openURL(jobOffer.url!).catch(() => undefined)}
         />

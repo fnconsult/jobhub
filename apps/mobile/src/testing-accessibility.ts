@@ -44,3 +44,15 @@ export function unnamedControls(): string[] {
 export function cutTexts(): string[] {
   return shownHost((instance) => instance.type === "Text" && Number(instance.props.numberOfLines) > 0).map((text) => `${textOf(text)} (${text.props.numberOfLines} ligne(s))`);
 }
+
+/**
+ * The Entity Logos on the screen (ADR-0126, #1267), each its side in points and the address its image is read from
+ * (none for a Monogram): hidden from assistive technology, they are found among hidden elements.
+ */
+export function entityLogos(): { side: number; uri: string | null }[] {
+  return screen.queryAllByTestId("entity-logo", { includeHiddenElements: true }).map((logo) => {
+    const style = Object.assign({}, ...[logo.props.style].flat(Infinity).filter(Boolean)) as { width: number };
+    const image = logo.children.find((child): child is TestInstance => typeof child !== "string" && child.props.testID === "entity-logo-image");
+    return { side: style.width, uri: image ? (image.props.source as { uri: string }).uri : null };
+  });
+}

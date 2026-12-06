@@ -3,6 +3,7 @@ import type { ComponentRef, Ref } from "react";
 import { Pressable, View } from "react-native";
 import { space, TARGET, useTheme } from "../theme/theme";
 import { AppText } from "./AppText";
+import { EntityLogo, type Entity } from "./EntityLogo";
 import { usePointerHover } from "./pointer";
 
 type Look = "primary" | "secondary" | "quiet";
@@ -24,6 +25,7 @@ export function Control({
   label,
   accessibleName,
   icon: Icon,
+  entity,
   iconOnly = false,
   look = "quiet",
   expanded,
@@ -39,6 +41,8 @@ export function Control({
   /** Its accessible name when the label alone does not say which, among several alike: the label otherwise. */
   accessibleName?: string;
   icon?: LucideIcon;
+  /** The external entity it names (« Voir sur indeed.fr »): its Entity Logo in place of the icon (ADR-0126, #1267). */
+  entity?: Entity;
   iconOnly?: boolean;
   look?: Look;
   expanded?: boolean;
@@ -90,7 +94,9 @@ export function Control({
         opacity: disabled ? 0.5 : 1,
       })}
     >
-      {Icon && badge ? (
+      {entity ? (
+        <EntityLogo {...entity} size="sm" />
+      ) : Icon && badge ? (
         <View>
           <Icon color={foreground} size={22} aria-hidden />
           <View

@@ -33,7 +33,7 @@ describe("a Job Digest sent, in the app (#692)", () => {
     expect(await screen.findByText("Source : France Travail")).toBeOnTheScreen();
     // One logo: the other Job Offer's site is no vendor of the catalogue.
     const logos = screen.getAllByTestId("entity-logo-image", { includeHiddenElements: true });
-    expect(logos.map((logo) => logo.props.source)).toEqual([{ uri: webAddress("/logos/d/francetravail.fr.png?s=128") }]);
+    expect(logos.map((logo) => logo.props.source.uri)).toEqual([webAddress("/logos/d/francetravail.fr.png?s=128")]);
   });
 
   it("says so for a Job Digest that is not the Candidate's", async () => {

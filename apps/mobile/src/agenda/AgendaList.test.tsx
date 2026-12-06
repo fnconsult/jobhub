@@ -130,6 +130,14 @@ describe("the Agenda, as a list", () => {
     expect(within(session).getByText("60 min")).toBeOnTheScreen();
   });
 
+  it("names an Interview's employer with its Monogram, hidden from screen readers (ADR-0126, #1267)", async () => {
+    await renderAgenda();
+    const interview = screen.getByRole("link", { name: /Responsable qualité/ });
+    expect(within(interview).getByText("A", { includeHiddenElements: true })).toBeTruthy();
+    expect(within(interview).getAllByTestId("entity-logo", { includeHiddenElements: true })).toHaveLength(1);
+    expect(within(interview).queryAllByTestId("entity-logo-image", { includeHiddenElements: true })).toHaveLength(0);
+  });
+
   it("« Espace coach v2 » on: writes a Coaching Session's time with its zone, its meeting and « via Cal.com » (ADR-0107)", async () => {
     const [, sessionDay] = AGENDA.days;
     const session = { ...sessionDay!.items[0]!, changedBy: "cal_com" as const, timeZone: "America/Montreal" };
@@ -139,7 +147,7 @@ describe("the Agenda, as a list", () => {
     expect(within(row).getByText("via Cal.com")).toBeOnTheScreen();
     // Cal.com, named by the label, with its Entity Logo from Jobbbox's own origin (ADR-0126 point 5, #1271).
     const logo = within(row).getByTestId("entity-logo-image", { includeHiddenElements: true });
-    expect(logo.props.source).toEqual({ uri: webAddress("/logos/d/cal.com.png?s=128") });
+    expect(logo.props.source).toEqual(expect.objectContaining({ uri: webAddress("/logos/d/cal.com.png?s=128") }));
   });
 
   it("« Espace coach v2 » off: shows neither the zone nor « via Cal.com », even if the read carried them", async () => {

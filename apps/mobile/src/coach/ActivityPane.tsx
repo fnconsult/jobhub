@@ -1,11 +1,11 @@
-import { contextBar, formatTokens, modelEntity, provenanceLine } from "@jobhub/shared";
+import { contextBar, formatTokens, modelEntity, provenanceLine, type ProvenanceSite } from "@jobhub/shared";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { radius, space, useTheme } from "../theme/theme";
 import { AppText } from "../ui/AppText";
 import { Control } from "../ui/Control";
-import { EntityName } from "../ui/EntityLogo";
+import { EntityName, LogoLine, SiteGlyph, siteEntity } from "../ui/EntityLogo";
 import { useConfirmClear } from "./ClearConversation";
 import type { Live } from "./coach-reply";
 import { usePageConversation } from "./page-conversation";
@@ -127,9 +127,39 @@ function AiActivity() {
                 </AppText>
               </EntityName>
             ))}
+            <Sources sites={reply.provenance?.sites ?? []} />
           </View>
         );
       })}
+    </View>
+  );
+}
+
+/**
+ * A reply's Provenance sites (« Sources »), as on the web's AI Activity: each site on the web by its domain, its logo
+ * before it, else its 🌐 and never a Monogram (ADR-0126, ADR-0129), and the Candidate's own data.
+ */
+function Sources({ sites }: { sites: readonly ProvenanceSite[] }) {
+  const { t } = useTranslation();
+  if (sites.length === 0) return null;
+  return (
+    <View style={{ gap: space[1] }}>
+      <AppText variant="meta" tone="secondary">
+        {t("aiActivity.history.sources")}
+      </AppText>
+      {sites.map((site, index) =>
+        site.kind === "web" ? (
+          <LogoLine key={`${index}:${site.domain}`} entity={siteEntity(site.domain)} size="xs" fallback={<SiteGlyph />}>
+            <AppText variant="meta" tone="secondary">
+              {site.domain}
+            </AppText>
+          </LogoLine>
+        ) : (
+          <AppText key="candidate" variant="meta" tone="secondary">
+            {t("aiActivity.yourData")}
+          </AppText>
+        ),
+      )}
     </View>
   );
 }

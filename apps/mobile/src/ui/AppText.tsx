@@ -40,6 +40,16 @@ export const BAR_MAX_SCALE = 2;
 export const ROW_MAX_SCALE = 2;
 const MaxScale = createContext<number | undefined>(undefined);
 
+/**
+ * The system's text scale (Dynamic Type, Android's font size) as the text here grows: capped by the CappedTextScale
+ * around, else by `cap`. What is drawn beside a text in points (an Entity Logo) grows with it by this much.
+ */
+export function useTextScale(cap: number): number {
+  const { fontScale } = useWindowDimensions();
+  const capped = useContext(MaxScale);
+  return Math.min(fontScale, capped ?? cap);
+}
+
 /** Its texts, a button's words included, grow with the system's text size up to `scale` times their size. */
 export function CappedTextScale({ scale, children }: { scale: number; children: ReactNode }) {
   return <MaxScale.Provider value={scale}>{children}</MaxScale.Provider>;

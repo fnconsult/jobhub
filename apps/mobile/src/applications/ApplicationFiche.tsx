@@ -1,5 +1,5 @@
 import type { ApplicationResponse } from "@jobhub/shared/reads";
-import { ChevronRight, ExternalLink } from "lucide-react-native";
+import { ChevronRight } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Linking, Pressable, View } from "react-native";
@@ -12,6 +12,7 @@ import { useWorkPane } from "../shell/Shell";
 import { radius, space, TARGET, useTheme } from "../theme/theme";
 import { AppText, CappedTextScale, ROW_MAX_SCALE } from "../ui/AppText";
 import { Control } from "../ui/Control";
+import { EntityLogo, siteEntity } from "../ui/EntityLogo";
 import { usePointerHover } from "../ui/pointer";
 import { applicationFormats, matchScoreInWords, siteOf } from "./application-formats";
 import { ApplicationSection, APP_SECTIONS, type AppSection } from "./ApplicationSections";
@@ -60,13 +61,15 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** The card's Entity Logo never grows past the 44 pt square of initials it replaced (#905): 32 pt, then at most 44. */
+const FICHE_LOGO_MAX_SCALE = TARGET / 32;
+
 /** The Section the card's Match Score leads to, its breakdown. */
 const MATCH_SCORE: AppSection = "correspondance";
 
 /** The Application at a glance, first in its Fiche: its Job Offer, then its properties, its status changed in place. */
 function ApplicationCard({ application }: { application: ApplicationResponse }) {
   const { t, i18n } = useTranslation();
-  const { colors } = useTheme();
   const formats = applicationFormats(i18n.language);
   const { jobOffer } = application;
   const facts = [jobOffer.employer, jobOffer.location].filter(Boolean).join(" · ");
@@ -75,13 +78,14 @@ function ApplicationCard({ application }: { application: ApplicationResponse }) 
   return (
     <View style={{ gap: space[4] }}>
       {/* The Job Offer's title and its employer's line name the object, as its row does: up to twice their size
-          (ROW_MAX_SCALE), its initial with them, which fits its square. Growing freely beside it, the title broke
-          mid-word on an iPhone SE at iOS's largest size (« Responsa / ble qualité », #905). */}
+          (ROW_MAX_SCALE), its employer's Entity Logo with them (ADR-0126, #1267), no larger than the square it replaced.
+          Growing freely beside it, the title broke mid-word on an iPhone SE at iOS's largest size (« Responsa / ble
+          qualité », #905). */}
       <CappedTextScale scale={ROW_MAX_SCALE}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space[3] }}>
-          <View aria-hidden style={{ width: TARGET, height: TARGET, borderRadius: radius.md, backgroundColor: colors.hover, alignItems: "center", justifyContent: "center" }}>
-            <AppText weight="bold">{(jobOffer.employer ?? jobOffer.title).trim().charAt(0).toUpperCase()}</AppText>
-          </View>
+          <CappedTextScale scale={FICHE_LOGO_MAX_SCALE}>
+            <EntityLogo name={jobOffer.employer ?? jobOffer.title} domain={jobOffer.employer ? jobOffer.employerDomain : null} size="lg" />
+          </CappedTextScale>
           <View testID="fiche-job-offer" style={{ flex: 1 }}>
             <AppText weight="semiBold">{jobOffer.title}</AppText>
             {facts ? <AppText tone="secondary">{facts}</AppText> : null}
@@ -101,7 +105,7 @@ function ApplicationCard({ application }: { application: ApplicationResponse }) 
       </Property>
       {jobOffer.url ? (
         <Property label={t("application.offerLabel")}>
-          <Control label={t("jobOffer.sourceLink", { site: siteOf(jobOffer.url) })} icon={ExternalLink} onPress={() => void Linking.openURL(jobOffer.url!).catch(() => undefined)} />
+          <Control label={t("jobOffer.sourceLink", { site: siteOf(jobOffer.url) })} entity={siteEntity(jobOffer.url)} onPress={() => void Linking.openURL(jobOffer.url!).catch(() => undefined)} />
         </Property>
       ) : null}
       {jobOffer.expiredAt ? (

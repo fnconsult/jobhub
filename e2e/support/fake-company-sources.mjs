@@ -76,6 +76,8 @@ function companyPages(query) {
   }
   // "Enseigne Logo" (#1266): a web dossier whose website, enseigne-logo.example, becomes its company's Official domain.
   if (query.includes("Enseigne Logo")) return [{ url: "https://enseigne-logo.example/about", title: "Enseigne Logo", snippet: "Mobilier, Lyon." }];
+  // "Triton Dynamics" (#1263, #1297): e2e/official-domain.spec.ts's own web dossier, whose website is its own domain.
+  if (query.includes("Triton Dynamics")) return [{ url: "https://triton-dynamics.example/about", title: "Triton Dynamics", snippet: "Robotics, Atlantis." }];
   // "Atlantis Labs" (#95): a web dossier that names no country the people search knows.
   if (query.includes("Atlantis Labs")) return [{ url: "https://atlantis-labs.example/about", title: "Atlantis Labs", snippet: "Robotics, Atlantis." }];
   return [{ url: "https://globex-robotics.example/about", title: "About Globex Robotics", snippet: "Industrial robotics, Munich, Germany. 1,200 employees, €300M revenue (2024). CEO: Hans Müller." }];

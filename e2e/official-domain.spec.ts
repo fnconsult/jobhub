@@ -12,8 +12,9 @@ import { newAddress } from "./support/mailbox";
 // Dossier (`dossier`); the feed's company URL (`feed`) and the Careers site (`careers_site`) are the worker's, in
 // e2e/job-discovery-official-domain.spec.ts, and an Administrator's (`admin`) has no screen yet: its rows are written in
 // the database. The company register and the web search behind a dossier are faked in the web server
-// (e2e/support/fake-company-sources.mjs): « Atlantis Labs » has a web dossier whose website is atlantis-labs.example,
-// « Sans Chiffres » is the register's company of SIREN 552100555.
+// (e2e/support/fake-company-sources.mjs): « Triton Dynamics » has a web dossier whose website is triton-dynamics.example,
+// this spec's alone (#1297: no other spec's dossier claims its logo), « Sans Chiffres » is the register's company of
+// SIREN 552100555.
 const origin = process.env.E2E_WEB_ORIGIN!;
 const databaseUrl = process.env.E2E_DATABASE_URL!;
 const unique = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -108,20 +109,12 @@ async function keepCompany(key: string, domain: string | null, source: string | 
   );
 }
 
-/**
- * The logo store's claim on `domain`'s fetch (apps/web/src/entity-logos): `enqueue` writes it (`pending`, with its
- * `requested_at`) before it sends the job and takes it back when the queue refuses the job, so a claim left `pending`
- * is the trace of the one queuing. None when the domain's logo was never queued.
- */
+/** The logo store's claim on `domain`'s fetch (apps/web/src/entity-logos): `pending` once queued, none if never. */
 async function logoClaim(domain: string): Promise<{ status: string; requested_at: Date | null } | null> {
   return (await database.query<{ status: string; requested_at: Date | null }>("SELECT status, requested_at FROM entity_logo WHERE domain = $1", [domain])).rows[0] ?? null;
 }
 
-/**
- * Fetch jobs queued for the worker (pg-boss) for `domain`: none when its tables do not exist yet. Not a trace of the
- * queuing on its own (#1297: read 0 in CI right after a build that queued the logo): it only shows a fetch is never
- * queued twice, nor by a read.
- */
+/** Fetch jobs queued for the worker (pg-boss) for `domain`: none when its tables do not exist yet. */
 async function queuedFetches(domain: string): Promise<number> {
   const exists = await database.query("SELECT to_regclass('pgboss.job') AS t");
   if (!exists.rows[0].t) return 0;
@@ -195,34 +188,35 @@ test.describe("An employer's Official domain (#1263, ADR-0126)", () => {
 
   test("the website of the Company Dossier is the company's domain (source dossier): in the dossier, the Job Offer, its Offer box entry and its Application, and its logo is queued", async ({ page }) => {
     const candidate = await signedIn(page, "official-domain-dossier");
-    const employer = `Atlantis Labs ${unique()}`;
+    const employer = `Triton Dynamics ${unique()}`;
     const ids = await apply(candidate, employer);
-    await forgetFetches("atlantis-labs.example");
+    await forgetFetches("triton-dynamics.example");
     expect(await employerDomains(page, ids)).toEqual(everywhere(null));
 
     const built = await buildDossier(page, ids.applicationId);
     expect(built.status).toBe("built");
-    expect(built.domain).toBe("atlantis-labs.example");
+    expect(built.domain).toBe("triton-dynamics.example");
 
-    expect(await employerDomains(page, ids)).toEqual(everywhere("atlantis-labs.example"));
-    expect(await offerBoxDomain(candidate, ids.jobOfferId)).toBe("atlantis-labs.example");
-    expect(await companyRow(`name:${employer.toLowerCase()}`)).toMatchObject({ domain: "atlantis-labs.example", domain_source: "dossier" });
-    // The new domain's logo is queued for the worker, once (#1297): its claim, made by this build (forgotten above), is
-    // waited for, and no more than one fetch job is ever queued for it.
+    expect(await employerDomains(page, ids)).toEqual(everywhere("triton-dynamics.example"));
+    expect(await offerBoxDomain(candidate, ids.jobOfferId)).toBe("triton-dynamics.example");
+    expect(await companyRow(`name:${employer.toLowerCase()}`)).toMatchObject({ domain: "triton-dynamics.example", domain_source: "dossier" });
+    // The new domain's logo is queued for the worker, once (#1297): the build's web search records the dossier's page in
+    // its Provenance, which queues the site's logo without waiting for it (apps/web/src/instrumentation.ts), so the one
+    // fetch job may land after the build has answered, later still on a server whose job queue starts with that send
+    // (official-domain.spec.ts first in its CI shard): it is waited for, and is the only one.
     await expect
-      .poll(() => logoClaim("atlantis-labs.example"), { message: "the build queued the logo of atlantis-labs.example" })
-      .toEqual({ status: "pending", requested_at: expect.any(Date) });
-    const claimed = await logoClaim("atlantis-labs.example");
-    const queued = await queuedFetches("atlantis-labs.example");
-    expect(queued).toBeLessThanOrEqual(1);
+      .poll(() => queuedFetches("triton-dynamics.example"), { message: "the build queued the logo of triton-dynamics.example" })
+      .toBe(1);
+    const claimed = await logoClaim("triton-dynamics.example");
+    expect(claimed).toEqual({ status: "pending", requested_at: expect.any(Date) });
 
     // Another Candidate's Application at the same company reads it too: it is the company's, not the Candidate's.
     const other = await signedIn(await (await page.context().browser()!.newContext({ baseURL: origin })).newPage(), "official-domain-dossier-other");
     const theirs = await apply(other, employer);
-    expect(await employerDomains(other.page, theirs)).toEqual(everywhere("atlantis-labs.example"));
+    expect(await employerDomains(other.page, theirs)).toEqual(everywhere("triton-dynamics.example"));
     // Reading never queues a logo: the claim is the build's, unchanged, and no fetch job was added.
-    expect(await logoClaim("atlantis-labs.example")).toEqual(claimed);
-    expect(await queuedFetches("atlantis-labs.example")).toBe(queued);
+    expect(await logoClaim("triton-dynamics.example")).toEqual(claimed);
+    expect(await queuedFetches("triton-dynamics.example")).toBe(1);
     await other.page.context().close();
   });
 
@@ -231,17 +225,17 @@ test.describe("An employer's Official domain (#1263, ADR-0126)", () => {
 
     // feed < dossier, careers_site < dossier
     for (const [word, source] of [["feed", "feed"], ["careers", "careers_site"]]) {
-      const employer = `Atlantis Labs ${word} ${unique()}`;
+      const employer = `Triton Dynamics ${word} ${unique()}`;
       const ids = await apply(candidate, employer);
       await keepCompany(`name:${employer.toLowerCase()}`, `older-${unique()}.example`, source);
-      expect(await employerDomains(page, ids)).not.toEqual(everywhere("atlantis-labs.example"));
+      expect(await employerDomains(page, ids)).not.toEqual(everywhere("triton-dynamics.example"));
       await buildDossier(page, ids.applicationId);
-      expect(await companyRow(`name:${employer.toLowerCase()}`)).toMatchObject({ domain: "atlantis-labs.example", domain_source: "dossier" });
-      expect(await employerDomains(page, ids)).toEqual(everywhere("atlantis-labs.example"));
+      expect(await companyRow(`name:${employer.toLowerCase()}`)).toMatchObject({ domain: "triton-dynamics.example", domain_source: "dossier" });
+      expect(await employerDomains(page, ids)).toEqual(everywhere("triton-dynamics.example"));
     }
 
     // admin > dossier: the Administrator's word stays.
-    const employer = `Atlantis Labs admin ${unique()}`;
+    const employer = `Triton Dynamics admin ${unique()}`;
     const ids = await apply(candidate, employer);
     const chosen = `admin-${unique()}.example`;
     await keepCompany(`name:${employer.toLowerCase()}`, chosen, "admin");
@@ -305,12 +299,12 @@ test.describe("An employer's Official domain (#1263, ADR-0126)", () => {
 
   test("the Data export is unchanged: the employer's domain is in none of it, and the company holds nothing of the Candidate", async ({ page }) => {
     const candidate = await signedIn(page, "official-domain-export");
-    const employer = `Atlantis Labs export ${unique()}`;
+    const employer = `Triton Dynamics export ${unique()}`;
     const ids = await apply(candidate, employer);
     const fed = `export-feed-${unique()}.example`;
     await database.query("UPDATE job_offer SET employer_domain = $2 WHERE id = $1", [ids.jobOfferId, fed]);
     await buildDossier(page, ids.applicationId);
-    expect((await employerDomains(page, ids)).jobOffer).toBe("atlantis-labs.example");
+    expect((await employerDomains(page, ids)).jobOffer).toBe("triton-dynamics.example");
     await offerBoxDomain(candidate, ids.jobOfferId);
 
     const exported = await page.request.get("/api/account/export");

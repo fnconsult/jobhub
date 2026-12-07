@@ -72,7 +72,8 @@ export const PARAMETRES_TABS: readonly ParametresTab[] = [
   },
   { id: "sign_in", slug: "connexion", toolCategories: ["sign_in"], settings: [] },
   { id: "extension", slug: "extension", toolCategories: [], settings: namesOf(["extension"]) },
-  { id: "environment", slug: "environnement", toolCategories: ["delivery", "push"], settings: namesOf(["maintenance", "help_centre", "public_site", "coach_space"]) },
+  // The reference data with a key or a setting to change (#1277): Logo.dev's sheet, its key and its switch.
+  { id: "environment", slug: "environnement", toolCategories: ["delivery", "push", "reference_data"], settings: namesOf(["maintenance", "help_centre", "public_site", "coach_space"]) },
   // The Agent Keys (#1139, ADR-0118): no Tool and no setting, super-admins only.
   { id: "agent_keys", slug: "cles-agent", toolCategories: [], settings: [], resource: "agentKeys" },
 ];
@@ -113,8 +114,15 @@ export function parametresHref(tab: ParametresTabId, query: Record<string, strin
   return `${routes.adminPlatformSettings}?${params}${hash ? `#${hash}` : ""}`;
 }
 
-/** The tab whose « Fournisseurs possibles » lists `tool`; none for a Tool with no setting nor key to change (Reference data, Place suggestions). */
-export const tabOfTool = (tool: Tool): ParametresTab | undefined => PARAMETRES_TABS.find((tab) => tab.toolCategories.includes(tool.category));
+/**
+ * Whether `tab`'s « Fournisseurs possibles » lists `tool`: a Tool of its kind; a reference data Tool only with a key or a
+ * setting to change (Logo.dev, #1277), never INSEE's, ROME's or « Logos des sites », which have none.
+ */
+const listsTool = (tab: ParametresTab, tool: Tool): boolean =>
+  tab.toolCategories.includes(tool.category) && (tool.category !== "reference_data" || toolKeys(tool).length > 0 || (tool.settings?.length ?? 0) > 0);
+
+/** The tab whose « Fournisseurs possibles » lists `tool`; none for a Tool with no setting nor key to change (Reference data but Logo.dev, Place suggestions). */
+export const tabOfTool = (tool: Tool): ParametresTab | undefined => PARAMETRES_TABS.find((tab) => listsTool(tab, tool));
 
 /** `tool`'s sheet, in a side panel on its tab. */
 export function providerSheetHref(tool: Tool): string | undefined {
@@ -130,9 +138,11 @@ export const billingOfTool = (tool: Tool): readonly string[] => (tool.billingUrl
 
 /**
  * The settings changed on `tool`'s sheet rather than on its tab: Email intake's (#448), on the sheet of its Tool (the
- * MTA), beside its key and its Recognised senders; Cal.com booking controls beside its own secrets.
+ * MTA), beside its key and its Recognised senders; Cal.com booking controls beside its own secrets; Logo.dev's switch
+ * (#1277) beside its key.
  */
-export const sheetSettingsOf = (tool: Tool): readonly string[] => (tool.id === EMAIL_INTAKE_TOOL ? namesOf(["email_intake"]) : tool.id === "cal-com" ? BOOKING_SETTINGS : []);
+export const sheetSettingsOf = (tool: Tool): readonly string[] =>
+  tool.id === EMAIL_INTAKE_TOOL ? namesOf(["email_intake"]) : tool.id === "cal-com" ? BOOKING_SETTINGS : tool.id === "logo-dev" ? namesOf(["logos"]) : [];
 
 /** Email intake's Tool (#442, #448, #580): its own MTA, whose sheet is the Email intake sheet. */
 export const EMAIL_INTAKE_TOOL = "email-intake";
@@ -243,7 +253,7 @@ const callable = (state: ToolState) => state.status === "configured" || state.st
 
 /** Every Tool of `tab`'s kind, in the catalog's order, with its state, its keys and what it serves. */
 export function possibleProviders(tab: ParametresTab, state: ProvidersState): PossibleProvider[] {
-  const tools = (TOOLS as readonly Tool[]).filter((tool) => tab.toolCategories.includes(tool.category));
+  const tools = (TOOLS as readonly Tool[]).filter((tool) => listsTool(tab, tool));
   if (tools.length === 0) return [];
   const routed = taskProviders(state);
   const active = tab.activeSetting ? settingValue(state, tab.activeSetting) : undefined;

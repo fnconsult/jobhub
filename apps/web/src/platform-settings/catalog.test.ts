@@ -73,6 +73,9 @@ const COACH_SPACE = ["COACH_SPACE_V2"];
 /** The Coach Actions (ADR-0077, #713): switched on or off, how many rounds of calls a reply may make, and the Web lookup (#1159). */
 const COACH = ["COACH_ACTIONS_ENABLED", "COACH_TOOL_ROUNDS_MAX", "COACH_WEB_LOOKUP_ENABLED", "COACH_SEND_ENABLED", "COACH_SENDS_PER_DAY", "CAL_COM_TEAM_ID", "CAL_COM_REMINDERS_DISABLED"];
 
+/** Logo.dev, the logos' fallback (#1277): on or off, off by default. */
+const LOGOS = ["LOGO_DEV_ENABLED"];
+
 describe("the Platform Settings catalog", () => {
   it("has « Espace coach v2 » off by default, a confirmed boolean (ADR-0107)", () => {
     const setting = PLATFORM_SETTINGS.find(({ name }) => name === "COACH_SPACE_V2");
@@ -81,8 +84,13 @@ describe("the Platform Settings catalog", () => {
 
   it("holds every Platform Setting of ADR-0033, the web search's bounded settings and the prices, once each", () => {
     const names = PLATFORM_SETTINGS.map((setting) => setting.name);
-    expect([...names].sort()).toEqual([...ADR_0033, ...WEB_SEARCH, ...PRICES, ...BILLING_URLS, ...EMAIL_INTAKE, ...MAINTENANCE, ...DELIVERY, ...COACH, ...HELP_CENTRE, ...COACH_SPACE].sort());
+    expect([...names].sort()).toEqual([...ADR_0033, ...WEB_SEARCH, ...PRICES, ...BILLING_URLS, ...EMAIL_INTAKE, ...MAINTENANCE, ...DELIVERY, ...COACH, ...HELP_CENTRE, ...COACH_SPACE, ...LOGOS].sort());
     expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("has Logo.dev off by default, a boolean super-admins switch on its sheet (#1277)", () => {
+    expect(platformSetting("LOGO_DEV_ENABLED")).toMatchObject({ group: "logos", type: { kind: "boolean" }, default: "false" });
+    expect(isEditable(platformSetting("LOGO_DEV_ENABLED")!)).toBe(true);
   });
 
   it("gives every setting a code default its own parser accepts (empty: the code sets nothing)", () => {

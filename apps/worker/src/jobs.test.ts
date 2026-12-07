@@ -808,7 +808,7 @@ describe("the fetch of an Entity Logo (ADR-0126)", () => {
   it("fetches the logo of each domain the web app queued, never tried again: a failure is retried after 30 days", async () => {
     const ran: string[] = [];
     const logs: string[] = [];
-    const job = createJobs({ ...otherDeps, database: noDatabase, log: (line) => logs.push(line), entityLogoFetch: { run: async (domain) => (ran.push(domain), { outcome: "ok", sourceUrl: `https://${domain}/apple-touch-icon.png` }) } })[ENTITY_LOGO_FETCH];
+    const job = createJobs({ ...otherDeps, database: noDatabase, log: (line) => logs.push(line), entityLogoFetch: { run: async (domain) => (ran.push(domain), { outcome: "ok", source: "site", sourceUrl: `https://${domain}/apple-touch-icon.png` }) } })[ENTITY_LOGO_FETCH];
 
     expect(ENTITY_LOGO_FETCH).toBe("entity-logo-fetch");
     expect(job?.retry).toBeUndefined();
@@ -818,6 +818,13 @@ describe("the fetch of an Entity Logo (ADR-0126)", () => {
 
     expect(ran).toEqual(["acme.fr"]);
     expect(logs).toEqual(["[entity-logos] acme.fr: ok (https://acme.fr/apple-touch-icon.png)", "[entity-logos] ignored a malformed job", "[entity-logos] ignored a malformed job"]);
+  });
+
+  it("says when the logo came from Logo.dev, never its address (#1277)", async () => {
+    const logs: string[] = [];
+    const entityLogoFetch = { run: async () => ({ outcome: "ok" as const, source: "logo_dev" as const, sourceUrl: "https://api.logo.dev/v2/brands/logo?domain=acme.fr" }) };
+    await createJobs({ ...otherDeps, database: noDatabase, log: (line) => logs.push(line), entityLogoFetch })[ENTITY_LOGO_FETCH]!.handler({ domain: "acme.fr" });
+    expect(logs).toEqual(["[entity-logos] acme.fr: ok (Logo.dev)"]);
   });
 
   it("says why a domain has no logo", async () => {

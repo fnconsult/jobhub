@@ -55,8 +55,8 @@ describe.skipIf(!connectionString)("the logo store (needs Postgres: DATABASE_URL
 
   it("keeps a fetched logo, serves it at both sizes with an ETag, and fetches it again after 90 days", async () => {
     await logos().enqueue("acme.fr");
-    await logos().record("acme.fr", { ok: true, png64: PNG_64, png128: PNG_128, sourceUrl: "https://acme.fr/apple-touch-icon.png" });
-    expect(await row("acme.fr")).toMatchObject({ status: "ok", source_url: "https://acme.fr/apple-touch-icon.png", fetched_at: now, failed_at: null });
+    await logos().record("acme.fr", { ok: true, png64: PNG_64, png128: PNG_128, source: "site", sourceUrl: "https://acme.fr/apple-touch-icon.png" });
+    expect(await row("acme.fr")).toMatchObject({ status: "ok", source: "site", source_url: "https://acme.fr/apple-touch-icon.png", fetched_at: now, failed_at: null });
 
     const small = await logos().logo("acme.fr", 64);
     const large = await logos().logo("acme.fr", 128);
@@ -86,7 +86,7 @@ describe.skipIf(!connectionString)("the logo store (needs Postgres: DATABASE_URL
   });
 
   it("keeps the logo it had when fetching it again fails, and tries again 30 days later", async () => {
-    await logos().record("acme.fr", { ok: true, png64: PNG_64, png128: PNG_128, sourceUrl: "https://acme.fr/favicon.ico" });
+    await logos().record("acme.fr", { ok: true, png64: PNG_64, png128: PNG_128, source: "site", sourceUrl: "https://acme.fr/favicon.ico" });
     later(REFETCH_AFTER_MS);
     expect(await logos().enqueue("acme.fr")).toBe("queued");
     await logos().record("acme.fr", { ok: false });
@@ -101,7 +101,7 @@ describe.skipIf(!connectionString)("the logo store (needs Postgres: DATABASE_URL
 
   it("queues again at once when asked to (an Administrator's « Récupérer à nouveau », #1264), never twice at a time", async () => {
     await logos().enqueue("acme.fr");
-    await logos().record("acme.fr", { ok: true, png64: PNG_64, png128: PNG_128, sourceUrl: "https://acme.fr/apple-touch-icon.png" });
+    await logos().record("acme.fr", { ok: true, png64: PNG_64, png128: PNG_128, source: "site", sourceUrl: "https://acme.fr/apple-touch-icon.png" });
     await logos().enqueue("none.example");
     await logos().record("none.example", { ok: false });
     later(DAY);
@@ -118,8 +118,27 @@ describe.skipIf(!connectionString)("the logo store (needs Postgres: DATABASE_URL
     expect(await logos().enqueue("sendgrid.net", { again: true })).toBe("ignored");
   });
 
+  it("keeps where a logo came from: its site, or Logo.dev, whose logo a failed refetch keeps too (#1277)", async () => {
+    const LOGO_DEV = "https://api.logo.dev/v2/brands/logo?domain=acme.fr";
+    await logos().record("acme.fr", { ok: true, png64: PNG_64, png128: PNG_128, source: "logo_dev", sourceUrl: LOGO_DEV });
+    expect(await row("acme.fr")).toMatchObject({ status: "ok", source: "logo_dev", source_url: LOGO_DEV });
+    later(REFETCH_AFTER_MS);
+    await logos().record("acme.fr", { ok: false });
+    expect(await row("acme.fr")).toMatchObject({ status: "ok", source: "logo_dev", failed_at: now });
+    await logos().record("acme.fr", { ok: true, png64: PNG_64, png128: PNG_128, source: "site", sourceUrl: "https://acme.fr/favicon.ico" });
+    expect(await row("acme.fr")).toMatchObject({ status: "ok", source: "site", source_url: "https://acme.fr/favicon.ico" });
+  });
+
+  it("marks the logos kept before their source was (#1277) as their site's", async () => {
+    await database.query("ALTER TABLE entity_logo DROP COLUMN source");
+    await database.query("INSERT INTO entity_logo (domain, status, png_64, png_128, source_url, fetched_at) VALUES ('old.fr', 'ok', $1, $2, 'https://old.fr/favicon.ico', now()), ('none.fr', 'none', NULL, NULL, NULL, NULL)", [PNG_64, PNG_128]);
+    await migrateEntityLogos(database);
+    expect(await row("old.fr")).toMatchObject({ source: "site" });
+    expect(await row("none.fr")).toMatchObject({ source: null });
+  });
+
   it("records a fetch run without a claim (the Beta's command)", async () => {
-    await logos().record("acme.fr", { ok: true, png64: PNG_64, png128: PNG_128, sourceUrl: "https://acme.fr/favicon.ico" });
+    await logos().record("acme.fr", { ok: true, png64: PNG_64, png128: PNG_128, source: "site", sourceUrl: "https://acme.fr/favicon.ico" });
     expect((await logos().logo("acme.fr", 64))?.png).toEqual(PNG_64);
   });
 
@@ -138,8 +157,8 @@ describe.skipIf(!connectionString)("the logo store (needs Postgres: DATABASE_URL
   });
 
   it("says which domains have a logo stored, the one a fetch under way keeps included, and queues nothing (#1276)", async () => {
-    await logos().record("acme.fr", { ok: true, png64: PNG_64, png128: PNG_128, sourceUrl: "https://acme.fr/favicon.ico" });
-    await logos().record("refetched.fr", { ok: true, png64: PNG_64, png128: PNG_128, sourceUrl: "https://refetched.fr/favicon.ico" });
+    await logos().record("acme.fr", { ok: true, png64: PNG_64, png128: PNG_128, source: "site", sourceUrl: "https://acme.fr/favicon.ico" });
+    await logos().record("refetched.fr", { ok: true, png64: PNG_64, png128: PNG_128, source: "site", sourceUrl: "https://refetched.fr/favicon.ico" });
     later(REFETCH_AFTER_MS);
     await logos().enqueue("refetched.fr");
     await logos().record("nothing.fr", { ok: false });

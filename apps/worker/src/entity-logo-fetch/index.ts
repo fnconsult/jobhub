@@ -11,12 +11,19 @@
  * that keeps us out (robots.txt, a private address, a Forbidden site, bot protection) is asked nothing more. Each
  * request is recorded under the Tool `entity-logos`, by its site's domain only, never its address; nothing of a
  * Candidate is ever sent.
+ *
+ * When the site gives nothing usable, Logo.dev is asked (`fallback`, #1277, ADR-0126 point 3): by domain only, while its
+ * Tool is on and has its key, never for a private address. Its logo is re-encoded the same way, kept with `source =
+ * 'logo_dev'`, and served by Jobbbox like any other.
  */
 import { FORBIDDEN_SITES, recordingFetch, type ExternalApiLog } from "@jobhub/shared";
 import { createPoliteFetcher, DEFAULT_USER_AGENT, type Clock, type RefusalReason } from "@jobhub/shared/page-reading";
-import type { EntityLogos } from "@jobhub/web/entity-logos";
+import type { EntityLogos, LogoSource } from "@jobhub/web/entity-logos";
 import { homePageIcons, manifestIcons } from "./icons";
+import type { LogoDev } from "./logo-dev";
 import { reencodeLogo, type ReencodeRefusal } from "./reencode";
+
+export { createLogoDev, type LogoDev } from "./logo-dev";
 
 /** Where a fetch's outcome goes. Satisfied by the web app's logo store. */
 export type LogoStore = Pick<EntityLogos, "record">;
@@ -31,7 +38,12 @@ const MAX_ICONS = 8;
 /** Refusals after which the site is asked nothing more: it keeps us out, or is not a public site. */
 const STOPS: readonly RefusalReason[] = ["robots", "not_public", "site_terms", "bot_protection"];
 
-export type LogoFetchReport = { outcome: "ok"; sourceUrl: string } | { outcome: "none"; reasons: (RefusalReason | ReencodeRefusal)[] };
+/** Why Logo.dev, asked, gave no logo. */
+export type LogoDevRefusal = "logo_dev_not_found" | "logo_dev_failed";
+
+export type LogoFetchReport =
+  | { outcome: "ok"; source: LogoSource; sourceUrl: string }
+  | { outcome: "none"; reasons: (RefusalReason | ReencodeRefusal | LogoDevRefusal)[] };
 
 export interface EntityLogoFetchOptions {
   store: LogoStore;
@@ -43,6 +55,8 @@ export interface EntityLogoFetchOptions {
   /** Default: FORBIDDEN_SITES. */
   forbiddenSites?: readonly string[];
   clock?: Clock;
+  /** Asked when the site gives nothing usable (Logo.dev, #1277). Default: none. */
+  fallback?: LogoDev;
 }
 
 export interface EntityLogoFetch {
@@ -62,8 +76,20 @@ export function createEntityLogoFetch(options: EntityLogoFetchOptions): EntityLo
         maxBytes: MAX_BYTES,
         clock: options.clock,
       });
-      const reasons: (RefusalReason | ReencodeRefusal)[] = [];
+      const reasons: (RefusalReason | ReencodeRefusal | LogoDevRefusal)[] = [];
       const none = async (): Promise<LogoFetchReport> => {
+        // Logo.dev is not the site: asked whatever kept the site's icon from us, but never about a private address.
+        if (options.fallback && !reasons.includes("not_public")) {
+          const answer = await options.fallback.image(domain);
+          if (answer.ok) {
+            const logo = await reencodeLogo(answer.bytes);
+            if (logo.ok) {
+              await options.store.record(domain, { ok: true, png64: logo.png64, png128: logo.png128, source: "logo_dev", sourceUrl: answer.sourceUrl });
+              return { outcome: "ok", source: "logo_dev", sourceUrl: answer.sourceUrl };
+            }
+            reasons.push(logo.reason);
+          } else if (answer.reason !== "off") reasons.push(`logo_dev_${answer.reason}`);
+        }
         await options.store.record(domain, { ok: false });
         return { outcome: "none", reasons };
       };
@@ -106,8 +132,8 @@ export function createEntityLogoFetch(options: EntityLogoFetchOptions): EntityLo
           reasons.push(logo.reason);
           continue;
         }
-        await options.store.record(domain, { ok: true, png64: logo.png64, png128: logo.png128, sourceUrl: file.url });
-        return { outcome: "ok", sourceUrl: file.url };
+        await options.store.record(domain, { ok: true, png64: logo.png64, png128: logo.png128, source: "site", sourceUrl: file.url });
+        return { outcome: "ok", source: "site", sourceUrl: file.url };
       }
       return none();
     },

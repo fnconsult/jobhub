@@ -89,6 +89,20 @@ describe("Paramètres in tabs (#396, ADR-0042)", () => {
     expect(providerSheetHref(tool("geo-api-gouv"))).toBeUndefined();
   });
 
+  it("puts Logo.dev's Tool, its key and its switch on its sheet, on Environnement with the other reference data (#1277)", () => {
+    const sheet = "/admin/parametres?tab=environnement&fournisseur=logo-dev";
+    expect(providerSheetHref(tool("logo-dev"))).toBe(sheet);
+    expect(keyHref("LOGO_DEV_SECRET_KEY")).toBe(sheet);
+    expect(sheetSettingsOf(tool("logo-dev"))).toEqual(["LOGO_DEV_ENABLED"]);
+    expect(settingHref("LOGO_DEV_ENABLED")).toBe(`${sheet}#setting-LOGO_DEV_ENABLED`);
+    expect(PARAMETRES_TABS.some((each) => each.settings.includes("LOGO_DEV_ENABLED"))).toBe(false);
+    // Off by default; on without its key, « clé manquante », and the fallback does not run.
+    const row = (env: Record<string, string>) => possibleProviders(tab("environnement"), stateOf(env)).find((each) => each.tool.id === "logo-dev");
+    expect(row({})).toMatchObject({ status: "disabled" });
+    expect(row({ LOGO_DEV_ENABLED: "true" })).toMatchObject({ status: "key_missing" });
+    expect(row({ LOGO_DEV_ENABLED: "true", LOGO_DEV_SECRET_KEY: "sk_test_fake_0000" })).toMatchObject({ status: "configured" });
+  });
+
   it("puts Email intake's Tool, its key and its settings on its sheet, on the Sources tab (#448)", () => {
     const sheet = "/admin/parametres?tab=sources&fournisseur=email-intake";
     expect(providerSheetHref(tool("email-intake"))).toBe(sheet);
@@ -193,9 +207,9 @@ describe("Paramètres in tabs (#396, ADR-0042)", () => {
       expect(possibleProviders(tab("sources"), stateOf()).find((row) => row.tool.id === "greenhouse")).toMatchObject({ usedBy: ["job_discovery"] });
     });
 
-    it("lists nothing on the tabs with no kind of Tool, and GitHub (Livraison's token) and the Push notification providers on Environnement", () => {
+    it("lists nothing on the tabs with no kind of Tool, and GitHub (Livraison's token), the Push notification providers and Logo.dev on Environnement", () => {
       expect(possibleProviders(tab("extension"), stateOf())).toEqual([]);
-      expect(possibleProviders(tab("environnement"), stateOf()).map((row) => row.tool.id)).toEqual(["apns", "fcm", "github"]);
+      expect(possibleProviders(tab("environnement"), stateOf()).map((row) => row.tool.id)).toEqual(["apns", "fcm", "logo-dev", "github"]);
       expect(keyHref("GITHUB_STATUS_TOKEN")).toContain("tab=environnement");
       expect(keyHref("APNS_AUTH_KEY")).toContain("tab=environnement");
       expect(keyHref("FCM_SERVICE_ACCOUNT")).toContain("tab=environnement");

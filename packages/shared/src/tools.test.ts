@@ -17,7 +17,7 @@ describe("the Tools", () => {
       ["push", ["apns", "fcm"]],
       ["sign_in", ["google", "apple", "microsoft", "oidc", "two-step-verification"]],
       ["geolocation", ["geo-api-gouv"]],
-      ["reference_data", ["insee-naf", "rome-open-data", "entity-logos"]],
+      ["reference_data", ["insee-naf", "rome-open-data", "entity-logos", "logo-dev"]],
       ["delivery", ["github"]],
     ]);
   });
@@ -217,6 +217,21 @@ describe("the Tools", () => {
       usage: { table: "external_api_usage", provider: "entity-logos" },
     });
     expect(toolById("entity-logos")?.recipient).toBeUndefined();
+  });
+
+  it("ask Logo.dev, from the worker, for the logo a site did not give: off by default, its secret key, by domain only, no personal data (#1277)", () => {
+    expect(toolById("logo-dev")).toMatchObject({
+      name: "Logo.dev",
+      officialDomain: "logo.dev",
+      category: "reference_data",
+      runsIn: "worker",
+      keys: ["LOGO_DEV_SECRET_KEY"],
+      settings: [{ name: "LOGO_DEV_ENABLED", enabledWhen: ["true"] }],
+      residency: "unknown",
+      receivesPersonalData: false,
+      usage: { table: "external_api_usage", provider: "logo_dev" },
+    });
+    expect(toolById("logo-dev")?.recipient).toBeUndefined();
   });
 
   it("are unknown by any other id", () => {

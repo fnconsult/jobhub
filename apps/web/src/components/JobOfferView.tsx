@@ -146,6 +146,19 @@ export function ExpiredJobOfferNotice({ jobOffer, t, locale, children }: { jobOf
   );
 }
 
+/**
+ * Invites the Candidate to capture the Job Offer again from its site when its text is to be captured again (it held
+ * more than the posting, #1303); nothing otherwise. That Capture replaces its text, and its summary is read again.
+ */
+export function RecaptureNotice({ jobOffer, t }: { jobOffer: JobOffer; t: T }) {
+  if (!jobOffer.recaptureNeeded) return null;
+  return (
+    <Note tone="warn" role="status">
+      <p>{t("jobOffer.recaptureNeeded")}</p>
+    </Note>
+  );
+}
+
 function Detail({ term, children }: { term: string; children: React.ReactNode }) {
   return (
     <>

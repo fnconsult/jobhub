@@ -9,7 +9,7 @@ import type { FicheContent, FicheLink } from "@/components/Fiche";
 import { ObjectConversation } from "@/components/ObjectConversation";
 import { SiteName } from "@/components/SiteName";
 import { JobOfferSummary } from "@/components/JobOfferSummary";
-import { ExpiredJobOfferNotice, JobOfferTiles, JobOfferView, jobOfferSite } from "@/components/JobOfferView";
+import { ExpiredJobOfferNotice, JobOfferTiles, JobOfferView, jobOfferSite, RecaptureNotice } from "@/components/JobOfferView";
 import { matchScoreFigure, matchScoreInWords } from "@/components/job-search-words";
 import { EntityLogo } from "@/design/EntityLogo";
 import { Note } from "@/design/Note";
@@ -161,6 +161,7 @@ function ApplicationCard({ data }: { data: ApplicationPageData }) {
       <ExpiredJobOfferNotice jobOffer={jobOffer} t={t} locale={locale}>
         {t("application.expiredNotice")}
       </ExpiredJobOfferNotice>
+      <RecaptureNotice jobOffer={jobOffer} t={t} />
       {application.reportedUnavailableAt ? (
         <Note tone="warn" role="status">
           <p className="application-flags">

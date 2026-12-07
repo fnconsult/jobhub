@@ -12,6 +12,7 @@ import { createExtensionUpdate, UPDATE_STORAGE_KEY, updateHref, type UpdateRequi
 import { choosePage, type FrameRead } from "../../src/frame-choice";
 import { createGuestSession } from "../../src/guest-session";
 import { GUEST_TERMS_LINKS, guestTermsToAccept, sentenceParts, SIDE_PANEL_LINKS, siteHref, siteLanguage, versionDay, type CguVersion } from "../../src/guest-terms";
+import { jobOfferHead as sharedJobOfferHead, jobOfferWhere } from "../../src/job-offer-head";
 import { panelLogo } from "../../src/panel-logo";
 import { createJobbboxApi, type ProfileOption, type ScoreAgainst, type UpgradePrompt } from "../../src/jobbbox-api";
 import { linkedInReadMessage, readLinkedInTab } from "../../src/linkedin-reading";
@@ -24,6 +25,7 @@ import { WEB_ORIGIN } from "../../src/web-app";
 import "@fontsource-variable/inter";
 // The Design System's simple components, in the Confort Density (ADR-0054): the web app's own stylesheets.
 import "../../../web/src/design/Button.css";
+import "../../../web/src/design/EntityLogo.css";
 import "../../../web/src/design/Field.css";
 import "../../../web/src/design/Note.css";
 import "../../../web/src/design/Pill.css";
@@ -197,28 +199,8 @@ function status(message: Message): HTMLElement {
   return node;
 }
 
-/** The Job Offer: its title, where and for whom, and the Match Score's ring once there is one. */
-function jobOfferHead(jobOffer: JobOffer): { node: HTMLElement; show: (view: MatchScoreView) => void } {
-  const node = element("div", "", "job-offer");
-  const text = element("div", "", "job-offer__text");
-  text.append(element("h2", jobOffer.title, "job-offer__title"));
-  const where = [jobOffer.employer, jobOffer.location].filter(Boolean).join(" · ");
-  if (where) text.append(element("p", where, "meta"));
-  node.append(text);
-  return {
-    node,
-    show(view) {
-      text.append(element("p", view.score, "score"));
-      if (view.ring === undefined) return;
-      // The score line above says it: the ring only draws it.
-      const ring = element("span", "", "ds-ring");
-      ring.setAttribute("aria-hidden", "true");
-      ring.style.setProperty("--ds-ring-value", String(view.ring));
-      ring.append(element("span", String(view.ring)));
-      node.append(ring);
-    },
-  };
-}
+/** The Job Offer: its title, where and for whom (its employer's logo served by Jobbbox, #1270), and its Match Score's ring. */
+const jobOfferHead = (jobOffer: JobOffer) => sharedJobOfferHead(document, jobOffer, WEB_ORIGIN);
 
 /** The posting in view (src/posting-in-view.ts): the person's own browser read it; nothing is captured until they click. */
 let inView: PageInView | null = null;
@@ -246,7 +228,9 @@ function inViewNote(shown?: JobOffer): HTMLElement[] {
     "primary",
     true,
   );
-  return [note("success", element("p", t("extension.detected")), element("strong", posting.title), analyse, progress)];
+  // Not saved yet: no domain is known for its employer, who shows its Monogram (#1270).
+  const where = jobOfferWhere(document, posting, WEB_ORIGIN);
+  return [note("success", element("p", t("extension.detected")), element("strong", posting.title), ...(where ? [where] : []), analyse, progress)];
 }
 
 /**

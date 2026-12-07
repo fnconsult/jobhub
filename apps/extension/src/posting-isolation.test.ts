@@ -95,3 +95,14 @@ describe("the guard on what a Capture sends (#1303)", () => {
     }
   });
 });
+
+describe("a posting page whose footer links to other postings", () => {
+  it("still reads its <main> when the posting has no <h1>", () => {
+    const footer = `<footer>${Array.from({ length: 4 }, (_, i) => `<a href="/carrieres/offres/autre-poste-${i}">Autre poste ${i}</a>`).join("")}</footer>`;
+    const html = `<head><title>${POSTING.title} | Société Imaginaire</title></head><body><header><nav><a href="/">Accueil</a></nav></header>
+      <main><h2>${POSTING.title}</h2><p>${POSTING.employer}</p><p>${POSTING.place}</p><p>${POSTING.description}</p><p>${POSTING.profile}</p><p>${POSTING.perks}</p></main>${footer}</body>`;
+    const { jobOffer } = readJobPage(snapshotPage(open(html)));
+    for (const kept of Object.values(POSTING)) expect(jobOffer?.content).toContain(kept);
+    expect(jobOffer?.content).not.toContain("Autre poste");
+  });
+});

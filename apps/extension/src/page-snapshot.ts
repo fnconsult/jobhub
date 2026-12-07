@@ -217,8 +217,9 @@ function copyWithout(block: HTMLElement, shown: boolean, drop: (element: Element
  * with confidence: a Listing page, of which nothing is captured.
  *  - A posting open in a modal over the page: the modal.
  *  - A job board's posting pane (LinkedIn's search view): the pane.
- *  - A page that links to more than two other postings: the widest block around the posting's heading that links to
- *    none of them, or, when that is just the heading, its parent without the blocks that link to other postings.
+ *  - A page that links to more than two other postings: the widest block around the posting's heading (else its
+ *    `<main>`) that links to none of them, or, when that is just the heading, its parent without the blocks that link
+ *    to other postings.
  *  - Any other page: its `<main>` (or `<article>`), else its body.
  */
 function postingBlock(document: Document, shown: boolean): { block: HTMLElement; copy: boolean } | null {
@@ -235,10 +236,11 @@ function postingBlock(document: Document, shown: boolean): { block: HTMLElement;
     return hasFurniture ? { block: copyWithout(main, shown), copy: true } : { block: main, copy: false };
   }
 
-  // A page listing other postings: the posting is around its heading, and nothing linking to another posting is.
-  const heading = h1Heading(document);
-  if (!heading) return null;
-  let block = heading as HTMLElement;
+  // A page listing other postings: the posting is around its heading (else in its <main>), and nothing linking to another
+  // posting is.
+  const anchor = h1Heading(document) ?? document.querySelector(MAIN);
+  if (!anchor) return null;
+  let block = anchor as HTMLElement;
   while (block.parentElement && block.parentElement !== page && postingsIn(block.parentElement, links) <= POSTINGS_IN_ONE) block = block.parentElement;
   let isolated = copyWithout(block, shown);
   const parent = block.parentElement;

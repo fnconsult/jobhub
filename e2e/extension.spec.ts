@@ -6,6 +6,7 @@ import { API_VERSION, API_VERSION_HEADER } from "@jobhub/shared";
 import type { OfferBoxResponse } from "@jobhub/shared/reads";
 import { chromium, expect, test, type BrowserContext, type Page, type Worker } from "@playwright/test";
 import pg from "pg";
+import sharp from "sharp";
 import { EXTENSION_VERSION, UPDATE_STORAGE_KEY } from "../apps/extension/src/extension-update";
 import { MARIE_DUPONT_CV, pdfCv } from "../apps/web/src/cv/test-support";
 import { catalogueStrings, renderedTexts } from "./support/accessibility";
@@ -236,7 +237,8 @@ test.describe("Guest Capture and Match Score", () => {
     skills: "IFRS, Consolidation, Power BI",
     baseSalary: { "@type": "MonetaryAmount", currency: "EUR", value: { "@type": "QuantitativeValue", minValue: 90000, maxValue: 110000, unitText: "YEAR" } },
   };
-  const jobPageHtml = (jsonLd: object | null, heading = "Directeur administratif et financier H/F") => `<!doctype html><html lang="fr"><head><title>${heading} – Groupe Seb</title>
+  // Pages in French: they declare their encoding, or the browser reads their accents as latin-1.
+  const jobPageHtml = (jsonLd: object | null, heading = "Directeur administratif et financier H/F") => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${heading} – Groupe Seb</title>
     ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>` : ""}</head>
     <body><main><h1>${heading}</h1><p>Rattaché au DG, vous pilotez la finance du groupe.</p></main></body></html>`;
   // Postings on other major job boards and career sites (ATS), recognised by their address alone (no JSON-LD).
@@ -250,7 +252,7 @@ test.describe("Guest Capture and Match Score", () => {
     "https://seb.teamtailor.com/jobs/3456789-controleur-de-gestion": "Teamtailor",
     "https://groupeseb.wd3.myworkdayjobs.com/fr-FR/careers/job/Lyon/DAF_R-12345": "Workday",
   };
-  const boardPageHtml = `<!doctype html><html lang="fr"><head><title>Contrôleur de gestion H/F</title></head>
+  const boardPageHtml = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Contrôleur de gestion H/F</title></head>
     <body><main><h1>Contrôleur de gestion H/F</h1><p>Vous rejoignez la direction financière à Lyon.</p></main></body></html>`;
   const careerPosting = {
     ...posting,
@@ -301,13 +303,13 @@ test.describe("Guest Capture and Match Score", () => {
       args: [`--disable-extensions-except=${e2eExtensionDir}`, `--load-extension=${e2eExtensionDir}`],
     });
     // The job board, served locally: the page is read in this browser, never fetched by Jobbbox (ADR-0002).
-    await context.route(postingUrl, (route) => route.fulfill({ contentType: "text/html", body: jobPageHtml(posting) }));
-    await context.route(articleUrl, (route) => route.fulfill({ contentType: "text/html", body: jobPageHtml(null) }));
+    await context.route(postingUrl, (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: jobPageHtml(posting) }));
+    await context.route(articleUrl, (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: jobPageHtml(null) }));
     await context.route(emptyPostingUrl, (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><html><head></head><body></body></html>" }));
     await context.route(linkedInSearchUrl, (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: linkedInSearchHtml }));
     await context.route(linkedInCaptchaUrl, (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: linkedInCaptchaHtml }));
     for (const url of Object.keys(boardPages)) {
-      await context.route(url, (route) => route.fulfill({ contentType: "text/html", body: boardPageHtml }));
+      await context.route(url, (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: boardPageHtml }));
     }
     // An employer's career site: a real HTTP server, which notes who reads it, behind the site's public address.
     careerSite = createServer((request, response) => {
@@ -465,8 +467,8 @@ test.describe("Guest Capture and Match Score", () => {
 
     // ADR-0009 floor, and every text from the catalogue but the Job Offer's own.
     const texts = await renderedTexts(analysis);
-    // The ring's number draws the Match Score the score line says.
-    expect(texts.map((t) => t.text).filter((text) => !fromCatalogue(text) && !/Directeur|Groupe Seb|^Lyon$|^\d+$/.test(text))).toEqual([]);
+    // The ring's number draws the Match Score the score line says; « GS », Groupe Seb's Monogram, its employer's logo (#1270).
+    expect(texts.map((t) => t.text).filter((text) => !fromCatalogue(text) && !/Directeur|Groupe Seb|^GS$|^Lyon$|^·$|^\d+$/.test(text))).toEqual([]);
     for (const t of texts) {
       expect.soft(t.fontSizePx, `font size of "${t.text}"`).toBeGreaterThanOrEqual(16);
       expect.soft(t.contrast, `contrast of "${t.text}"`).toBeGreaterThanOrEqual(4.5);
@@ -866,6 +868,79 @@ test.describe("Guest Capture and Match Score", () => {
     await expect(analysis.getByText(fr.analysis.forgotten)).toBeVisible();
   });
 
+  // Issue #1270 (ADR-0126): the employer's Entity Logo in the Side Panel. The fixture: a posting whose page offers every
+  // image a logo could be taken from (its favicon, its og:image, its JobPosting's logo), and which Jobbbox has already
+  // stored, its employer's domain given by its feed, with a logo kept for that domain.
+  test("the employer's logo: its Monogram while the posting is not saved, then the logo Jobbbox serves, never an image from the page's host (#1270)", async () => {
+    const tag = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const employer = `Atelier Exemple ${tag}`;
+    const domain = `atelier-${tag}.test`;
+    const url = `https://www.welcometothejungle.com/fr/companies/atelier/jobs/daf-${tag}`;
+    const pageHost = new URL(url).host;
+    const fixture = { ...posting, title: `Directrice administrative et financière ${tag}`, hiringOrganization: { "@type": "Organization", name: employer, logo: `https://${pageHost}/logo-${tag}.png` } };
+    const html = jobPageHtml(fixture, fixture.title).replace(
+      "</head>",
+      `<link rel="icon" href="https://${pageHost}/favicon-${tag}.ico"><meta property="og:image" content="https://${pageHost}/og-${tag}.png"></head>`,
+    );
+    await context.route(url, (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: html }));
+
+    const stored = await context.request.post(`${origin}/api/job-offers`, {
+      headers: { origin },
+      data: { source: { url }, title: fixture.title, content: `(réf. ${tag}) Rattaché au DG, vous pilotez la finance du groupe.`, employer, location: "Lyon" },
+    });
+    expect(stored.status(), await stored.text()).toBe(200);
+    const database = new pg.Client({ connectionString: process.env.E2E_DATABASE_URL });
+    await database.connect();
+    try {
+      await database.query("UPDATE job_offer SET employer_domain = $2 WHERE id = $1", [(await stored.json()).id, domain]);
+      const png = (side: number) => sharp({ create: { width: side, height: side, channels: 4, background: { r: 40, g: 90, b: 200, alpha: 1 } } }).png().toBuffer();
+      await database.query(
+        `INSERT INTO entity_logo (domain, status, png_64, png_128, source_url, fetched_at) VALUES ($1, 'ok', $2, $3, $4, now())
+         ON CONFLICT (domain) DO UPDATE SET status = 'ok', png_64 = EXCLUDED.png_64, png_128 = EXCLUDED.png_128`,
+        [domain, await png(64), await png(128), `https://${domain}/apple-touch-icon.png`],
+      );
+    } finally {
+      await database.end();
+    }
+
+    const analysis = await openPanel();
+    const asked: string[] = [];
+    analysis.on("request", (request) => asked.push(request.url()));
+    const jobPage = await context.newPage();
+    await jobPage.goto(url);
+    await jobPage.bringToFront();
+
+    // Not saved from here yet: no domain is known, and the employer shows its Monogram.
+    const inView = analysis.locator(".ds-note").filter({ hasText: fixture.title });
+    await expect(inView.locator(".ds-entity-name")).toContainText(employer);
+    await expect(inView.locator(".ds-entity-logo[data-monogram]")).toHaveText("AE");
+    await expect(inView.locator("img")).toHaveCount(0);
+
+    // Saved: the Job Offer Jobbbox stored, with its employer's domain, and the logo Jobbbox serves for it.
+    await inView.getByRole("button", { name: fr.badge }).click();
+    const head = analysis.locator(".job-offer").filter({ has: analysis.getByRole("heading", { level: 2, name: fixture.title }) });
+    await expect(head).toBeVisible();
+    // In front, so its logo (`loading="lazy"`) loads as it would in the browser's Side Panel.
+    await analysis.bringToFront();
+    const logo = head.locator(".ds-entity-name .ds-entity-logo img");
+    await expect(logo).toHaveAttribute("src", `${origin}/logos/d/${domain}.png?s=64`);
+    await expect(logo).toHaveAttribute("alt", "");
+    await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect(head.locator(".ds-entity-name__text")).toHaveText(employer);
+    // What the panel itself fetched (its resource timing).
+    const fetched = () => analysis.evaluate(() => performance.getEntriesByType("resource").map((entry) => entry.name));
+    // The image the browser chose is Jobbbox's own (the fixture's PNG: 64 or 128 px of it, by the screen's density).
+    const shown = await logo.evaluate((img: HTMLImageElement) => ({ current: img.currentSrc, width: img.naturalWidth }));
+    expect(shown.current.startsWith(`${origin}/logos/d/${domain}.png?s=`)).toBe(true);
+    expect([64, 128]).toContain(shown.width);
+    expect((await fetched()).filter((address) => new URL(address).host === pageHost)).toEqual([]);
+    // Nothing asked of the page's host for an image: not its favicon, og:image nor JobPosting logo.
+    expect(asked.filter((address) => new URL(address).host === pageHost)).toEqual([]);
+
+    await analysis.getByRole("button", { name: fr.analysis.forget }).click();
+    await expect(analysis.getByText(fr.analysis.forgotten)).toBeVisible();
+  });
+
   test("on LinkedIn's search view, reads the posting open in the detail pane, never the hidden reCAPTCHA frame beside it", async () => {
     const analysis = await openPanel();
     const jobPage = await context.newPage();
@@ -964,7 +1039,8 @@ test.describe("Guest Capture and Match Score", () => {
     await careerPage.goto(careerPageUrl);
     const analysis = await panelFromBadge(careerPage);
     await expect(analysis.getByText(careerPosting.title, { exact: true })).toBeVisible();
-    await expect(analysis.getByText("Groupe Seb · Lyon", { exact: true })).toBeVisible();
+    // « [Monogram] Groupe Seb · Lyon » (#1270): the employer sits in its own element beside the logo, so the line is read whole.
+    await expect(analysis.locator(".meta").filter({ hasText: "Groupe Seb" })).toContainText("Groupe Seb · Lyon");
     await analysis.getByLabel(frCatalogue.cvUpload.fileLabel).setInputFiles(cvFile);
     await analysis.getByRole("button", { name: fr.analysis.submit }).click();
     await expect(analysis.getByText(/^Match Score : \d+ \/ 100$/)).toBeVisible();

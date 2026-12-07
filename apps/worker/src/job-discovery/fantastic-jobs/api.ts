@@ -104,6 +104,17 @@ function postedAt(value: unknown): Date | undefined {
 }
 
 /**
+ * Where a job is, as Fantastic.jobs names its first place, in full: « Ville, Région, Pays »
+ * (`locations_normalized`, from geocode.earth, #1305), else `locations_derived` while the answer still holds it
+ * (retired on 2027-02-22), else the place as its ATS gave it (`locations_alt`). The Match Score compares it with
+ * the Search Criteria's locations as a text, so its region and country are kept. `locations_*_structured`,
+ * `ai_remote_location*` and the feed's logos (`organization_logo`, `org_logo_permalink`) are never read.
+ */
+function jobLocation(job: Json): string | undefined {
+  return strings(job.locations_normalized)[0] ?? strings(job.locations_derived)[0] ?? strings(job.locations_alt)[0];
+}
+
+/**
  * One job as a posting at its ATS page, or null without a URL, a title or a description. Only what a Job
  * Offer holds is read: the hiring manager's name and email (`ai_hiring_manager_*`) never are (GDPR minimisation).
  * With its organisation's URL when it states one (`organization_url`, #1263), as it states it.
@@ -115,7 +126,7 @@ function readJob(job: unknown): { url: string; details: JobOfferDetails; employe
   const details: JobOfferDetails = { title, content };
   const employer = str(job.organization);
   if (employer) details.employer = employer;
-  const location = strings(job.locations_derived)[0] ?? strings(job.locations_alt)[0];
+  const location = jobLocation(job);
   if (location) details.location = location;
   const contract = contractType(strings(job.ai_employment_type));
   if (contract) details.contractType = contract;

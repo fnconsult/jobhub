@@ -400,7 +400,7 @@ What the Candidate sees once « Cela semble correct » has saved the Profile (AD
 ### Job offers
 
 **Job Offer**:
-A job posting, captured by the extension, read from a Job Offer link or found by the AI Coach's search. One Job Offer can be referenced by many Candidates. Its title is the posting's job title: its JobPosting's `title`, else the posting's own heading, never a heading or slogan of the site's banner (#1128); a Candidate who renames their Application on it sees their own title instead, the Job Offer keeping its title for everyone else (ADR-0117). Carries a Job Offer Summary and, read by the AI with it, its employer's sector and sub-sector (or domain).
+A job posting, captured by the extension, read from a Job Offer link or found by the AI Coach's search. One Job Offer can be referenced by many Candidates. Its title is the posting's job title: its JobPosting's `title`, else the posting's own heading, never a heading or slogan of the site's banner (#1128); a Candidate who renames their Application on it sees their own title instead, the Job Offer keeping its title for everyone else (ADR-0117). Carries a Job Offer Summary and, read by the AI with it, its employer's sector and sub-sector (or domain). One whose stored text holds more than the posting is marked to recapture (`recapture_needed_at`, on any site): the Candidate is invited to capture it again, which replaces its text and reads its summary, skills and years again (#1303).
 _Avoid_: Job, posting, ad, vacancy, offer (alone)
 
 **Private Job Offer**:
@@ -414,6 +414,10 @@ _Avoid_: Abstract, description
 **Capture**:
 The act of the browser extension turning the job page the person is viewing into a Job Offer, either detected automatically or triggered manually.
 _Avoid_: Scrape, import, clip
+
+**Capture guard**:
+The rule that a Capture's text holds one posting and nothing else (`postingContentProblem`, `packages/shared/src/posting-content.ts`). A text is refused, never truncated: too long (above 30,000 characters, what the AI reads of a page) or several postings (a heading of other offers such as « Offres similaires », « Voir l'offre » twice, « Postuler » four times). The extension checks it before sending and `JobOffers.capture` checks it on every path; the API answers 400 on `content` (#1303, ADR-0135).
+_Avoid_: Size limit, content filter
 
 **Job Offer link**:
 A link to one job posting the Candidate pastes in a Coach Conversation message. Once the Guardrails let the message through, Jobbbox reads the page the way Job discovery reads one (robots rules, as itself, giving up at bot protection or a sign-in), takes its JobPosting data or has the AI read its text as data, and stores it as a Job Offer like a Capture. The AI Coach answers with a set reply and a Job Offer card instead of its own reply. A Forbidden site is never read: the reply sends the Candidate to the extension, as it does for a page that cannot be read.
@@ -470,7 +474,7 @@ The AI Coach's search of the web for Job Offers matching a Profile's Search Crit
 _Avoid_: Scraping, crawling (alone)
 
 **Listing page**:
-A result page that lists several postings (a job board's search results, a careers site's openings) rather than describing one. Job discovery reads up to 5 of its postings on the same site, each checked like any result page. It is never a Job Offer itself.
+A result page that lists several postings (a job board's search results, a careers site's openings) rather than describing one. Job discovery reads up to 5 of its postings on the same site, each checked like any result page. It is never a Job Offer itself. The extension also treats as one a page where it cannot isolate a single posting (it says « aucune annonce isolable » and sends nothing), and the server reads a list served at an address where only `?jobId=` names the offer as one (#1303).
 _Avoid_: Results page, index page
 
 **Job Search**:

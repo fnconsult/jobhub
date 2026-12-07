@@ -36,3 +36,4 @@ export * from "./job-search-words";
 export * from "./linkedin-reading";
 export * from "./retired-menus";
 export * from "./entity-logo";
+export * from "./posting-content";

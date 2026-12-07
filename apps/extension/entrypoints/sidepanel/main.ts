@@ -12,7 +12,7 @@ import { createExtensionUpdate, UPDATE_STORAGE_KEY, updateHref, type UpdateRequi
 import { choosePage, type FrameRead } from "../../src/frame-choice";
 import { createGuestSession } from "../../src/guest-session";
 import { GUEST_TERMS_LINKS, guestTermsToAccept, sentenceParts, SIDE_PANEL_LINKS, siteHref, siteLanguage, versionDay, type CguVersion } from "../../src/guest-terms";
-import { jobOfferHead as sharedJobOfferHead, jobOfferWhere } from "../../src/job-offer-head";
+import { jobOfferHead as sharedJobOfferHead, postingWhere } from "../../src/job-offer-head";
 import { panelLogo } from "../../src/panel-logo";
 import { createJobbboxApi, type ProfileOption, type ScoreAgainst, type UpgradePrompt } from "../../src/jobbbox-api";
 import { linkedInReadMessage, readLinkedInTab } from "../../src/linkedin-reading";
@@ -229,7 +229,7 @@ function inViewNote(shown?: JobOffer): HTMLElement[] {
     true,
   );
   // Not saved yet: no domain is known for its employer, who shows its Monogram (#1270).
-  const where = jobOfferWhere(document, posting, WEB_ORIGIN);
+  const where = postingWhere(document, posting, WEB_ORIGIN);
   return [note("success", element("p", t("extension.detected")), element("strong", posting.title), ...(where ? [where] : []), analyse, progress)];
 }
 

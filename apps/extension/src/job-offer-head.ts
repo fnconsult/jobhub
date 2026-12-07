@@ -7,16 +7,13 @@
  *   head.show(view); // the score line, and its ring
  *
  * The employer's Entity Logo (ADR-0126, #1270) comes from Jobbbox's origin (`origin`), by the domain Jobbbox's API gave
- * the Job Offer it stored (`employerDomain`). A posting not saved yet, read from the page in view, has none: its
- * employer shows its Monogram. Nothing of the page (its favicon, `og:image`, JobPosting logo) is ever an image here.
+ * the Job Offer it stored (`employerDomain`). A posting not saved yet, read from the page in view (`postingWhere`), has
+ * none: its employer shows its Monogram. Nothing of the page (its favicon, `og:image`, JobPosting logo) is ever an image.
  */
 import type { JobOffer } from "@jobhub/shared";
 import { entityName } from "./entity-logo";
 import type { CapturedJobOffer } from "./job-page";
 import type { MatchScoreView } from "./match-score-view";
-
-/** A Job Offer Jobbbox stored, or the posting in view before it is saved (no `employerDomain`). */
-type ShownJobOffer = JobOffer | CapturedJobOffer;
 
 function element<K extends keyof HTMLElementTagNameMap>(document: Document, tag: K, text: string, className?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -25,26 +22,32 @@ function element<K extends keyof HTMLElementTagNameMap>(document: Document, tag:
   return node;
 }
 
-/**
- * « [logo] Employer · Location », or nothing when neither is known: the head's, and the posting in view's (whose employer
- * shows its Monogram until it is saved). The logo stands only beside the employer's name.
- */
-export function jobOfferWhere(document: Document, jobOffer: ShownJobOffer, origin: string): HTMLElement | null {
-  const employer = jobOffer.employer?.trim();
-  const location = jobOffer.location?.trim();
-  if (!employer && !location) return null;
+/** « [logo] Employer · Location », or nothing when neither is known. The logo stands only beside the employer's name. */
+function whereLine(document: Document, { employer, location }: CapturedJobOffer, domain: string | null | undefined, origin: string): HTMLElement | null {
+  const name = employer?.trim();
+  const place = location?.trim();
+  if (!name && !place) return null;
   const line = element(document, "p", "", "meta");
-  if (employer) line.append(entityName(document, { name: employer, domain: "id" in jobOffer ? jobOffer.employerDomain : null }, origin, "sm"));
-  if (employer && location) line.append(" · ");
-  if (location) line.append(location);
+  if (name) line.append(entityName(document, { name, domain }, origin, "sm"));
+  if (name && place) line.append(" · ");
+  if (place) line.append(place);
   return line;
 }
 
-export function jobOfferHead(document: Document, jobOffer: ShownJobOffer, origin: string): { node: HTMLElement; show: (view: MatchScoreView) => void } {
+/**
+ * The posting in view's « [Monogram] Employer · Location » (« Offre détectée sur cette page »): not saved yet, it has no
+ * domain Jobbbox gave, and whatever the page says is never one.
+ */
+export function postingWhere(document: Document, posting: CapturedJobOffer, origin: string): HTMLElement | null {
+  return whereLine(document, posting, null, origin);
+}
+
+/** The Job Offer Jobbbox stored: its employer's logo by the domain Jobbbox's API gave it (`employerDomain`), else its Monogram. */
+export function jobOfferHead(document: Document, jobOffer: JobOffer, origin: string): { node: HTMLElement; show: (view: MatchScoreView) => void } {
   const node = element(document, "div", "", "job-offer");
   const text = element(document, "div", "", "job-offer__text");
   text.append(element(document, "h2", jobOffer.title, "job-offer__title"));
-  const where = jobOfferWhere(document, jobOffer, origin);
+  const where = whereLine(document, jobOffer, jobOffer.employerDomain, origin);
   if (where) text.append(where);
   node.append(text);
   return {

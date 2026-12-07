@@ -2,7 +2,7 @@
 import type { JobOffer } from "@jobhub/shared";
 import { describe, expect, it } from "vitest";
 import { readJobPage } from "./job-page";
-import { jobOfferHead, jobOfferWhere } from "./job-offer-head";
+import { jobOfferHead, postingWhere } from "./job-offer-head";
 import { snapshotPage } from "./page-snapshot";
 
 const JOBBBOX = "https://jobbbox.test";
@@ -41,23 +41,24 @@ function imageAddresses(node: Element): string[] {
 }
 
 describe("the employer's logo in the Side Panel's Job Offer (#1270, ADR-0126)", () => {
-  it("before the Job Offer is saved (no domain known): the employer's Monogram, and no image", () => {
+  it("before the Job Offer is saved (no domain known): the posting in view names its employer with the Monogram, and no image", () => {
     const posting = postingInView();
     expect(posting.employer).toBe("Atelier Exemple");
-    const head = jobOfferHead(document, posting, JOBBBOX).node;
-    const employer = head.querySelector(".ds-entity-name")!;
+    const line = postingWhere(document, posting, JOBBBOX)!;
+    const employer = line.querySelector(".ds-entity-name")!;
     expect(employer.querySelector(".ds-entity-name__text")!.textContent).toBe("Atelier Exemple");
     expect(employer.querySelector(".ds-entity-logo")!.getAttribute("data-monogram")).toMatch(/^monogram[1-8]$/);
     expect(employer.querySelector("svg")!.textContent).toBe("AE");
-    expect(imageAddresses(head)).toEqual([]);
-    expect(head.querySelector(".meta")!.textContent).toBe("AEAtelier Exemple · Lyon");
+    expect(imageAddresses(line)).toEqual([]);
+    expect(line.textContent).toBe("AEAtelier Exemple · Lyon");
   });
 
-  it("the posting in view, « Offre détectée sur cette page », names its employer with the Monogram, even given a domain from elsewhere", () => {
-    const posting = { ...postingInView(), employerDomain: "careers.atelier-exemple.test" };
-    const line = jobOfferWhere(document, posting, JOBBBOX)!;
-    expect(line.querySelector(".ds-entity-logo[data-monogram]")).not.toBeNull();
-    expect(imageAddresses(line)).toEqual([]);
+  it("the posting in view keeps the Monogram whatever domain it carries: no domain of the page is ever trusted", () => {
+    for (const posting of [{ ...postingInView(), employerDomain: "careers.atelier-exemple.test" }, { ...postingInView(), id: undefined, employerDomain: "atelier-exemple.test" }]) {
+      const line = postingWhere(document, posting, JOBBBOX)!;
+      expect(line.querySelector(".ds-entity-logo[data-monogram]")).not.toBeNull();
+      expect(imageAddresses(line)).toEqual([]);
+    }
   });
 
   it("once saved, by the domain Jobbbox's API gives (`employerDomain`): its logo, from Jobbbox's origin", () => {
@@ -71,8 +72,9 @@ describe("the employer's logo in the Side Panel's Job Offer (#1270, ADR-0126)", 
 
   it("never asks the page's host for an image: not its favicon, its og:image nor its JobPosting's logo", () => {
     const posting = postingInView();
-    for (const shown of [posting, { ...posting, id: "offer-1", employerDomain: "atelier-exemple.test" }]) {
-      const addresses = imageAddresses(jobOfferHead(document, shown, JOBBBOX).node);
+    const saved: JobOffer = { ...posting, id: "offer-1", employerDomain: "atelier-exemple.test" };
+    for (const shown of [postingWhere(document, posting, JOBBBOX)!, jobOfferHead(document, saved, JOBBBOX).node]) {
+      const addresses = imageAddresses(shown);
       for (const address of addresses) expect(new URL(address).origin).toBe(JOBBBOX);
       expect(addresses.join(" ")).not.toContain("careers.atelier-exemple.test");
     }
@@ -91,7 +93,7 @@ describe("the employer's logo in the Side Panel's Job Offer (#1270, ADR-0126)", 
   });
 
   it("draws the Match Score's ring beside the Job Offer once there is one", () => {
-    const head = jobOfferHead(document, postingInView(), JOBBBOX);
+    const head = jobOfferHead(document, { ...postingInView(), id: "offer-1" }, JOBBBOX);
     head.show({ score: "Match Score : 72 / 100", ring: 72 } as Parameters<typeof head.show>[0]);
     expect(head.node.querySelector(".score")!.textContent).toBe("Match Score : 72 / 100");
     expect(head.node.querySelector(".ds-ring")!.getAttribute("aria-hidden")).toBe("true");

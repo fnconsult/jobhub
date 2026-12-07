@@ -9,7 +9,7 @@ import { createDraft, keepChecked, keepFile, keepSelected } from "../../src/pane
 import { readCandidateSession } from "../../src/candidate-session";
 import { createErrorReports, pageDomainOf } from "../../src/error-reports";
 import { createExtensionUpdate, UPDATE_STORAGE_KEY, updateHref, type UpdateRequired } from "../../src/extension-update";
-import { choosePage, type FrameRead } from "../../src/frame-choice";
+import { choosePage, noPostingIsolated, type FrameRead } from "../../src/frame-choice";
 import { createGuestSession } from "../../src/guest-session";
 import { GUEST_TERMS_LINKS, guestTermsToAccept, sentenceParts, SIDE_PANEL_LINKS, siteHref, siteLanguage, versionDay, type CguVersion } from "../../src/guest-terms";
 import { jobOfferHead as sharedJobOfferHead, postingWhere } from "../../src/job-offer-head";
@@ -60,9 +60,13 @@ const errorReports = createErrorReports(WEB_ORIGIN);
 const api = createJobbboxApi(WEB_ORIGIN, undefined, update, ({ route, httpStatus }) => errorReports.report({ errorCode: "callFailed", route, httpStatus, place: "side_panel" }));
 window.addEventListener("error", () => errorReports.report({ errorCode: "unexpected", place: "side_panel" }));
 window.addEventListener("unhandledrejection", () => errorReports.report({ errorCode: "unexpected", place: "side_panel" }));
-/** « Cette page ne peut pas être capturée… », reported with the page's domain alone (#924). */
-const captureImpossible = (address: string | undefined) =>
-  errorReports.report({ errorCode: "captureImpossible", messageKey: "extension.captureImpossible", place: "side_panel", ...withDomain(pageDomainOf(address)) });
+/**
+ * « Cette page ne peut pas être capturée… », or « Jobbbox ne distingue pas une seule offre… » (`messageKey`, #1303),
+ * reported with the page's domain alone (#924).
+ */
+const captureImpossible = (address: string | undefined, messageKey: CaptureImpossibleKey = "extension.captureImpossible") =>
+  errorReports.report({ errorCode: "captureImpossible", messageKey, place: "side_panel", ...withDomain(pageDomainOf(address)) });
+type CaptureImpossibleKey = "extension.captureImpossible" | "extension.noPostingIsolated";
 const withDomain = (pageDomain: string | undefined) => (pageDomain ? { pageDomain } : {});
 const saving = createApplicationSaving({ api, session });
 // Shown again on reopen rather than computed again: each Match Score uses the Candidate's Plan Quota (#51).
@@ -253,13 +257,19 @@ function capture(jobOffer: PageInView["jobOffer"]): Promise<AnalyseReply> {
 
 /** The page a tab shows, read in the person's own browser (ADR-0002); null when it cannot be read. */
 async function readTab(tabId: number): Promise<PageInView | null> {
+  const frames = await readFrames(tabId);
+  return frames ? choosePage(frames) : null;
+}
+
+/** What each frame of a tab reads; null when the tab cannot be read. */
+async function readFrames(tabId: number): Promise<FrameRead[] | null> {
   // Job Sites (host permissions) cover a job site's iframe in another site's page (gestmax.fr, #187); activeTab, the
   // page the toolbar icon was clicked on.
   const read = (allFrames: boolean) => browser.scripting.executeScript({ target: { tabId, allFrames }, files: ["/capture.js"] });
   try {
     // A frame that cannot be read (another site's ad, say) is left out; should it fail the whole read, the page alone.
     const injections = await read(true).catch(() => read(false));
-    return choosePage(injections.map(({ frameId, result }) => ({ frameId, page: (result as FrameRead["page"] | undefined) ?? null })));
+    return injections.map(({ frameId, result }) => ({ frameId, page: (result as FrameRead["page"] | undefined) ?? null }));
   } catch {
     return null; // Browser pages, extension stores and the like cannot be read.
   }
@@ -274,11 +284,14 @@ function capturePage(): HTMLElement {
     trigger.disabled = true;
     progress.textContent = t("extension.capturing");
     const [tab] = await browser.tabs.query({ active: true, windowId });
-    const page = tab?.id === undefined ? null : await readTab(tab.id);
+    const frames = tab?.id === undefined ? null : await readFrames(tab.id);
+    const page = frames ? choosePage(frames) : null;
     const reply: AnalyseReply | { ok: false; error: "impossible" } = page ? await capture(page.jobOffer) : { ok: false, error: "impossible" };
     trigger.disabled = false;
-    progress.textContent = reply.ok ? "" : t(captureFailure(reply.error));
-    if (!reply.ok && (reply.error === "invalid" || reply.error === "impossible")) captureImpossible(page?.jobOffer.source.url ?? tab?.url);
+    // No single posting told apart on the page (#1303): said as such, never the whole page captured.
+    const message = !page && frames && noPostingIsolated(frames) ? "extension.noPostingIsolated" : null;
+    progress.textContent = reply.ok ? "" : t(message ?? captureFailure(reply.error));
+    if (!reply.ok && (reply.error === "invalid" || reply.error === "impossible")) captureImpossible(page?.jobOffer.source.url ?? tab?.url, message ?? undefined);
   });
   node.append(element("p", t("extension.description")), trigger, progress);
   return node;

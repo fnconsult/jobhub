@@ -445,6 +445,7 @@
     "capturePage": "Capture this page",
     "capturing": "Capturing the page…",
     "captureImpossible": "This page cannot be captured. Open the job offer's page and try again.",
+    "noPostingIsolated": "Jobbbox cannot tell one job offer apart on this page: it lists several, or much more than the posting. Open the offer you want (click it so it shows on its own), then try again.",
     "unreachable": "Jobbbox cannot be reached right now. Check your connection and try again.",
     "installationNotRecognised": "Jobbbox does not recognise this installation of the extension: the page was not sent. Install the extension from the Chrome Web Store, then try again.",
     "badge": "Analyse this offer",

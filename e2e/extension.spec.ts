@@ -467,7 +467,7 @@ test.describe("Guest Capture and Match Score", () => {
     // ADR-0009 floor, and every text from the catalogue but the Job Offer's own.
     const texts = await renderedTexts(analysis);
     // The ring's number draws the Match Score the score line says; « GS », Groupe Seb's Monogram, its employer's logo (#1270).
-    expect(texts.map((t) => t.text).filter((text) => !fromCatalogue(text) && !/Directeur|Groupe Seb|^GS$|^Lyon$|^\d+$/.test(text))).toEqual([]);
+    expect(texts.map((t) => t.text).filter((text) => !fromCatalogue(text) && !/Directeur|Groupe Seb|^GS$|^Lyon$|^·$|^\d+$/.test(text))).toEqual([]);
     for (const t of texts) {
       expect.soft(t.fontSizePx, `font size of "${t.text}"`).toBeGreaterThanOrEqual(16);
       expect.soft(t.contrast, `contrast of "${t.text}"`).toBeGreaterThanOrEqual(4.5);
@@ -926,7 +926,13 @@ test.describe("Guest Capture and Match Score", () => {
     await expect(logo).toHaveAttribute("alt", "");
     await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
     await expect(head.locator(".ds-entity-name__text")).toHaveText(employer);
-    expect(asked.some((address) => address.startsWith(`${origin}/logos/d/${domain}.png`))).toBe(true);
+    // What the panel itself fetched (its resource timing).
+    const fetched = () => analysis.evaluate(() => performance.getEntriesByType("resource").map((entry) => entry.name));
+    // The image the browser chose is Jobbbox's own (the fixture's PNG: 64 or 128 px of it, by the screen's density).
+    const shown = await logo.evaluate((img: HTMLImageElement) => ({ current: img.currentSrc, width: img.naturalWidth }));
+    expect(shown.current.startsWith(`${origin}/logos/d/${domain}.png?s=`)).toBe(true);
+    expect([64, 128]).toContain(shown.width);
+    expect((await fetched()).filter((address) => new URL(address).host === pageHost)).toEqual([]);
     // Nothing asked of the page's host for an image: not its favicon, og:image nor JobPosting logo.
     expect(asked.filter((address) => new URL(address).host === pageHost)).toEqual([]);
 
@@ -1032,7 +1038,8 @@ test.describe("Guest Capture and Match Score", () => {
     await careerPage.goto(careerPageUrl);
     const analysis = await panelFromBadge(careerPage);
     await expect(analysis.getByText(careerPosting.title, { exact: true })).toBeVisible();
-    await expect(analysis.getByText("Groupe Seb · Lyon", { exact: true })).toBeVisible();
+    // « [Monogram] Groupe Seb · Lyon » (#1270): the employer sits in its own element beside the logo, so the line is read whole.
+    await expect(analysis.locator(".meta").filter({ hasText: "Groupe Seb" })).toContainText("Groupe Seb · Lyon");
     await analysis.getByLabel(frCatalogue.cvUpload.fileLabel).setInputFiles(cvFile);
     await analysis.getByRole("button", { name: fr.analysis.submit }).click();
     await expect(analysis.getByText(/^Match Score : \d+ \/ 100$/)).toBeVisible();

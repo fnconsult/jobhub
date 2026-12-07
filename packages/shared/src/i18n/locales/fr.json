@@ -2856,7 +2856,8 @@
         "brevo": "Brevo",
         "email-intake": "Réception par email (MTA de Jobbbox)",
         "github": "GitHub",
-        "cal-com": "Cal.com"
+        "cal-com": "Cal.com",
+        "logo-dev": "Logo.dev"
       },
       "replaceLegend": "Remplacer {{name}}",
       "newValue": "Nouvelle valeur de {{name}}",
@@ -2917,6 +2918,7 @@
         "public_site": "Site public",
         "help_centre": "Centre d'aide",
         "coach_space": "Espace coach v2",
+        "logos": "Logos",
         "maintenance": "Maintenance"
       },
       "setting": "Réglage",
@@ -3197,7 +3199,8 @@
         "DELIVERY_STATUS_EMAIL_TO": "Destinataires de l'e-mail quotidien de Livraison",
         "CAL_COM_TEAM_ID": "Équipe Cal.com Jobbbox",
         "CAL_COM_REMINDERS_DISABLED": "Rappels et workflows Cal.com désactivés (confirmation opérateur)",
-        "COACH_SPACE_V2": "Espace coach v2 allumé (nouvel Espace coach, offres, réservation et paiement des coachs humains)"
+        "COACH_SPACE_V2": "Espace coach v2 allumé (nouvel Espace coach, offres, réservation et paiement des coachs humains)",
+        "LOGO_DEV_ENABLED": "Secours Logo.dev des logos (par domaine seulement, côté serveur)"
       },
       "aiTasks": {
         "providerDefault": "modèle par défaut",
@@ -4948,6 +4951,7 @@
       "siren": "SIREN",
       "currentLogo": "Logo actuel",
       "logoSource": "Lu depuis",
+      "logoFromLogoDev": "Fourni par Logo.dev (secours : le site n'a rien donné d'utilisable)",
       "fetchedAt": "Récupéré le",
       "failedAt": "Dernier échec le",
       "edit": "Modifier le domaine",

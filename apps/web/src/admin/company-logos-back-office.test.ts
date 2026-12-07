@@ -50,7 +50,7 @@ describe.skipIf(!connectionString)("an Administrator corrects a company's Offici
     // Two companies: one known by its SIREN with a feed's domain and a stored logo, one by its name with none.
     await database.query("INSERT INTO company (company_key, siren, name) VALUES ('siren:552100554', '552100554', 'Acme Industrie'), ('name:atelier exemple', NULL, 'Atelier Exemple')");
     await domains().keep("siren:552100554", "https://acme-feed.example", "feed");
-    await database.query("INSERT INTO entity_logo (domain, status, png_64, png_128, source_url, fetched_at) VALUES ('acme-feed.example', 'ok', '\\x00', '\\x00', 'https://acme-feed.example/favicon.ico', now())");
+    await database.query("INSERT INTO entity_logo (domain, status, png_64, png_128, source, source_url, fetched_at) VALUES ('acme-feed.example', 'ok', '\\x00', '\\x00', 'site', 'https://acme-feed.example/favicon.ico', now())");
     // A name merged into its SIREN is no company of its own.
     await createCompanyStore(database).merge("name:acme industrie", "siren:552100554");
   }, 60_000);
@@ -78,11 +78,16 @@ describe.skipIf(!connectionString)("an Administrator corrects a company's Offici
         name: "Acme Industrie",
         domain: "acme-feed.example",
         source: "feed",
-        logo: { status: "ok", sourceUrl: "https://acme-feed.example/favicon.ico", failedAt: null },
+        logo: { status: "ok", source: "site", sourceUrl: "https://acme-feed.example/favicon.ico", failedAt: null },
       });
       expect(sheet?.logo?.fetchedAt).toBeInstanceOf(Date);
       expect(await companies.company("name:atelier exemple")).toMatchObject({ domain: null, source: null, logo: null });
       expect(await companies.company("name:inconnue")).toBeNull();
+    });
+
+    it("says where its logo came from: its site, or Logo.dev, the fallback (#1277)", async () => {
+      await database.query("UPDATE entity_logo SET source = 'logo_dev', source_url = 'https://api.logo.dev/v2/brands/logo?domain=acme-feed.example' WHERE domain = 'acme-feed.example'");
+      expect((await companies.company("siren:552100554"))?.logo).toMatchObject({ status: "ok", source: "logo_dev" });
     });
   });
 

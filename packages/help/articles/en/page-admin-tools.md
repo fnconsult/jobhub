@@ -3,7 +3,7 @@ kind: page
 audience: administrator
 topic: fournisseurs-et-tools
 title: Tools
-synonyms: [tools, outils, local routes, coach actions, external tool, third-party service, status, calls, failures, cost, residency, outside the EU, tool details, latest calls, reason]
+synonyms: [logo.dev, logo fallback, tools, outils, local routes, coach actions, external tool, third-party service, status, calls, failures, cost, residency, outside the EU, tool details, latest calls, reason]
 route: /admin/outils
 ---
 Tools lists every external tool Jobbbox calls, from the web app and the worker, sorted by category: what it is for (« Purpose »), who calls it (« Called by »), where it processes data (« Data processed »: « In the EU », « Outside the EU » or « Not established »), its « Status », its « Keys », its « Calls (30 d) », its « Failures » and its « Cost (30 d) ». Neither what the calls said nor the keys are shown.
@@ -17,6 +17,8 @@ The tools under « Local routes » are not external services: they are the group
 APNs (Apple, for iPhone and iPad) and FCM (Google, for Android), under « App notifications », send the Jobbbox app's notifications from the worker: APNs' .p8 key and FCM's service account are entered on Settings, « Environment » tab. Their page also shows « App notifications »: those not delivered in the last 90 days, with their event, reason and HTTP status, never the token, the account or the text; a device whose token is no longer valid is removed. A super-admin finds « Send a test notification » there, which sends it to their own devices of that platform, whatever their Reminders settings.
 
 « Logos des sites », under « Reference data », reads the icon of a company's, a job site's or a vendor's site, to show it beside its name: the worker asks the site itself for it, following its robots.txt, then Jobbbox keeps it and serves it from its own address, so a Candidate's browser never reaches that site. « No key needed », in the EU, it receives no personal data; each call counts in its « Calls (30 d) » under the site's domain only, never the icon's address. A logo is read again after 90 days, and a site whose icon could not be read is tried again after 30 days.
+
+« Logo.dev », also under « Reference data », is the fallback of « Logos des sites »: when a company's or a job site's own site gives no usable icon, the worker asks Logo.dev's API for its logo, by its domain only, never by its name, then Jobbbox keeps it and serves it like the others. It is never called by a Candidate's browser, the app or the extension, nor when a page is shown. It receives no personal data, only company and site domains; its « Data processed » is « Outside the EU » (Logodev, Inc., in the United States). It is « Disabled » while « Logo.dev fallback for logos (by domain only, server-side) » is false, its default, and « Key missing » without `LOGO_DEV_SECRET_KEY`: the fallback then does not run. Each call counts in its « Calls (30 d) » under the domain asked only, never the key.
 
 GitHub, under « Delivery », serves the Delivery page: its read-only token is entered on Settings, « Environment » tab.
 

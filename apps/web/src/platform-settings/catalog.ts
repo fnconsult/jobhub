@@ -23,7 +23,7 @@ import { SEARCH_TIMEOUT_MS } from "../job-searches";
 export const QUERY_LANGUAGE_CHOICES = ["fr+en", "fr", "en"] as const;
 
 /** The groups Paramètres shows the Platform Settings in, in order. */
-export const PLATFORM_SETTING_GROUPS = ["ai_routing", "coach", "web_search", "prices", "billing_urls", "email", "email_intake", "job_digest", "job_discovery", "enriched_contacts", "extension", "public_site", "help_centre", "coach_space", "maintenance"] as const;
+export const PLATFORM_SETTING_GROUPS = ["ai_routing", "coach", "web_search", "prices", "billing_urls", "email", "email_intake", "job_digest", "job_discovery", "enriched_contacts", "extension", "public_site", "help_centre", "coach_space", "logos", "maintenance"] as const;
 export type PlatformSettingGroup = (typeof PLATFORM_SETTING_GROUPS)[number];
 
 /** What values a setting takes: the same rule the code applies to env's value. */
@@ -162,6 +162,9 @@ export const PLATFORM_SETTINGS: readonly PlatformSetting[] = [
   // COACH_SENDS_PER_DAY caps the emails Jobbbox sends in one Candidate's name a day (Paris), against abuse.
   { name: "COACH_SEND_ENABLED", group: "coach", type: { kind: "boolean" }, default: "false", confirm: "true" },
   { name: "COACH_SENDS_PER_DAY", group: "coach", type: whole(1, 200), default: "20" },
+  // Logo.dev, the fallback of the logos (#1277, ADR-0126 point 3): off by default. On, with its key (LOGO_DEV_SECRET_KEY),
+  // the worker asks its API, by domain only, for the logo of a site that gave none. Changed on its sheet in Paramètres.
+  { name: "LOGO_DEV_ENABLED", group: "logos", type: { kind: "boolean" }, default: "false" },
 ];
 
 const BY_NAME = new Map(PLATFORM_SETTINGS.map((setting) => [setting.name, setting]));
@@ -190,6 +193,7 @@ const EDITABLE_GROUPS: readonly PlatformSettingGroup[] = [
   "extension",
   "public_site",
   "help_centre",
+  "logos",
   "maintenance",
 ];
 

@@ -1,6 +1,6 @@
 /**
  * Activité › Entreprises (#1264, ADR-0126 point 4): the companies Jobbbox knows, each with its Official domain, where it
- * came from and its logo, and an Administrator's correction of it, each recorded in the Back Office Audit (« Logos des
+ * came from and its logo (read on its site or, as a fallback, from Logo.dev, #1277), and an Administrator's correction of it, each recorded in the Back Office Audit (« Logos des
  * entreprises »).
  *
  *   const companies = createCompanyLogosBackOffice(database, { backOffice, logos });
@@ -16,7 +16,7 @@
  */
 import type { Pool } from "pg";
 import { createOfficialDomains, type DomainSource } from "../company-dossiers/official-domains";
-import type { EnqueueOutcome, EntityLogos } from "../entity-logos";
+import type { EnqueueOutcome, EntityLogos, LogoSource } from "../entity-logos";
 import type { BackOffice, BackOfficeActor } from "./back-office";
 
 /** How many companies the list shows at most: a name narrows it. */
@@ -41,8 +41,8 @@ export interface ListedCompany {
 
 /** One company's sheet: as listed, with what its logo's last fetch gave. */
 export interface CompanySheet extends Omit<ListedCompany, "logo"> {
-  /** Null without a domain, or before its first fetch was asked. */
-  logo: { status: LogoStatus; sourceUrl: string | null; fetchedAt: Date | null; failedAt: Date | null } | null;
+  /** Null without a domain, or before its first fetch was asked. `source`: its site or Logo.dev (#1277); null while none is kept. */
+  logo: { status: LogoStatus; source: LogoSource | null; sourceUrl: string | null; fetchedAt: Date | null; failedAt: Date | null } | null;
 }
 
 export type CompanyCorrection<T extends object = object> = ({ ok: true } & T) | { ok: false; error: "invalid" | "not_found" };
@@ -73,6 +73,7 @@ interface CompanyRow {
   domain: string | null;
   domain_source: DomainSource | null;
   status: LogoStatus | null;
+  logo_source: LogoSource | null;
   source_url: string | null;
   fetched_at: Date | null;
   failed_at: Date | null;
@@ -80,7 +81,7 @@ interface CompanyRow {
 
 /** The companies with their logo's row: never an alias merged into its SIREN. */
 const COMPANIES = `
-  SELECT c.company_key, c.name, c.siren, c.domain, c.domain_source, l.status, l.source_url, l.fetched_at, l.failed_at
+  SELECT c.company_key, c.name, c.siren, c.domain, c.domain_source, l.status, l.source AS logo_source, l.source_url, l.fetched_at, l.failed_at
     FROM company c LEFT JOIN entity_logo l ON l.domain = c.domain
    WHERE c.merged_into IS NULL`;
 
@@ -98,7 +99,7 @@ export function createCompanyLogosBackOffice(database: Pool, { backOffice, logos
     if (!row) return null;
     return {
       ...listed(row),
-      logo: row.domain && row.status ? { status: row.status, sourceUrl: row.source_url, fetchedAt: row.fetched_at, failedAt: row.failed_at } : null,
+      logo: row.domain && row.status ? { status: row.status, source: row.logo_source, sourceUrl: row.source_url, fetchedAt: row.fetched_at, failedAt: row.failed_at } : null,
     };
   }
 

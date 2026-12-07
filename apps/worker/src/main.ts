@@ -78,7 +78,7 @@ import { createEmailSourceReader } from "./email-intake/source-reading";
 import { createJobs, LEGAL_TEXT_NOTICES, NOUVEAUTES_EMAILS, PROVIDER_SECRETS_REENCRYPT, SIGNALEMENTS_READY_TO_CLOSE } from "./jobs";
 import { workerClients } from "./provider-secrets";
 import { createTargetCompanySearch } from "./target-company-search";
-import { createEntityLogoFetch } from "./entity-logo-fetch";
+import { createEntityLogoFetch, createLogoDev } from "./entity-logo-fetch";
 import { createEntityLogos, enqueueToolLogos, logoQueue } from "@jobhub/web/entity-logos";
 import { queueSettingsSiteLogos } from "@jobhub/web/entity-logos/settings-sites";
 import { createRecognisedSenderList } from "@jobhub/web/email-intake/recognised-sender-list";
@@ -257,8 +257,13 @@ const targetCompanySearch = createTargetCompanySearch({
   domainJobs: (domains) => referenceData.domainJobs(domains),
   industries: () => referenceData.read(),
 });
-// Each logo fetched is recorded in the logo store (ADR-0126).
-const entityLogoFetch = createEntityLogoFetch({ store: entityLogos, externalApis });
+// Each logo fetched is recorded in the logo store (ADR-0126). Logo.dev is asked when a site gives none (#1277), while its
+// Tool is on (LOGO_DEV_ENABLED) and has its key (LOGO_DEV_SECRET_KEY), both read on each fetch.
+const entityLogoFetch = createEntityLogoFetch({
+  store: entityLogos,
+  externalApis,
+  fallback: createLogoDev({ env: () => secretsWithSettings(secrets, platformSettings.resolver).current().env, externalApis }),
+});
 const jobs = createJobs({
   targetCompanySearch,
   entityLogoFetch,

@@ -3,7 +3,7 @@ kind: page
 audience: administrator
 topic: fournisseurs-et-tools
 title: Outils
-synonyms: [outils, tools, routes locales, coach actions, outil externe, service tiers, état, appels, échecs, coût, résidence, hors UE, fiche d'un outil, derniers appels, raison]
+synonyms: [outils, tools, logo.dev, secours des logos, routes locales, coach actions, outil externe, service tiers, état, appels, échecs, coût, résidence, hors UE, fiche d'un outil, derniers appels, raison]
 route: /admin/outils
 ---
 Outils liste chaque outil externe que Jobbbox appelle, depuis l'app web et le worker, rangé par catégorie : à quoi il sert (« Usage »), qui l'appelle (« Appelé par »), où il traite les données (« Données traitées » : « Dans l'UE », « Hors UE » ou « Non établi »), son « État », ses « Clés », ses « Appels (30 j) », ses « Échecs » et son « Coût (30 j) ». Ni le contenu des appels ni les clés ne sont affichés.
@@ -17,6 +17,8 @@ Les outils rangés sous « Routes locales » ne sont pas des services externes :
 APNs (Apple, pour iPhone et iPad) et FCM (Google, pour Android), rangés sous « Notifications de l'app », envoient depuis le worker les notifications de l'app Jobbbox : la clé .p8 d'APNs et le compte de service de FCM se saisissent dans Paramètres, onglet « Environnement ». Leur fiche montre en plus « Notifications de l'app » : celles qui n'ont pas été remises ces 90 derniers jours, avec leur événement, leur raison et leur statut HTTP, jamais le jeton, le compte ni le texte ; un appareil dont le jeton n'est plus valide est retiré. Un super-admin y trouve « Envoyer une notification de test », qui l'envoie à ses propres appareils de cette plateforme, quels que soient ses réglages de Rappels.
 
 « Logos des sites », rangé sous « Référentiels », lit l'icône du site d'une entreprise, d'un site d'emploi ou d'un fournisseur, pour l'afficher à côté de son nom : le worker la demande au site lui-même, en respectant son robots.txt, puis Jobbbox la garde et la sert depuis sa propre adresse, si bien que le navigateur d'un candidat ne contacte jamais ce site. « Sans clé », dans l'UE, il ne reçoit aucune donnée personnelle ; chaque appel compte dans ses « Appels (30 j) » sous le seul domaine du site, jamais l'adresse de l'icône. Un logo est relu après 90 jours, et un site dont l'icône n'a pas pu être lue est réessayé après 30 jours.
+
+« Logo.dev », rangé lui aussi sous « Référentiels », est le secours de « Logos des sites » : quand le site d'une entreprise ou d'un site d'emploi ne donne aucune icône utilisable, le worker demande son logo à l'API de Logo.dev, par son domaine seulement, jamais par son nom, puis Jobbbox le garde et le sert comme les autres. Il n'est jamais appelé par le navigateur d'un candidat, l'app ni l'extension, ni quand une page s'affiche. Il ne reçoit aucune donnée personnelle, seulement des domaines d'entreprise ou de site ; ses « Données traitées » sont « Hors UE » (Logodev, Inc., aux États-Unis). Il est « Désactivé » tant que « Secours Logo.dev des logos (par domaine seulement, côté serveur) » est à false, sa valeur par défaut, et « Clé manquante » sans `LOGO_DEV_SECRET_KEY` : le secours ne s'exécute alors pas. Chaque appel compte dans ses « Appels (30 j) » sous le seul domaine demandé, jamais la clé.
 
 GitHub, rangé sous « Livraison », sert la page Livraison : son jeton en lecture seule se saisit dans Paramètres, onglet « Environnement ».
 

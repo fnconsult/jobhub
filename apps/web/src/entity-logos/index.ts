@@ -8,7 +8,7 @@
  *   await logos.enqueue("acme.fr", { again: true });      // queued however recent the last fetch (#1264)
  *   await logos.logo("acme.fr", 64);                      // { png, etag } | null
  *   await logos.stored(["acme.fr", "inconnu.fr"]);         // Set { "acme.fr" }: what an email may draw (#1276)
- *   await logos.record("acme.fr", { ok: true, png64, png128, sourceUrl }); // the worker's word, or { ok: false }
+ *   await logos.record("acme.fr", { ok: true, png64, png128, source: "site", sourceUrl }); // the worker's word, or { ok: false }
  *
  * `enqueue` is called when an entity gets a domain, never when a page is viewed. It claims the domain first (`pending`),
  * so a domain is fetched once at a time; a fetch is due again 90 days after it succeeded and 30 days after it failed.
@@ -43,8 +43,12 @@ export interface StoredLogo {
   etag: string;
 }
 
-/** What the worker's fetch of a domain gave: the logo at both sizes and the address it was read from, or nothing usable. */
-export type LogoFetchOutcome = { ok: true; png64: Uint8Array; png128: Uint8Array; sourceUrl: string } | { ok: false };
+/** Where a logo kept came from: the entity's own site, or Logo.dev, its fallback (#1277). */
+export const LOGO_SOURCES = ["site", "logo_dev"] as const;
+export type LogoSource = (typeof LOGO_SOURCES)[number];
+
+/** What the worker's fetch of a domain gave: the logo at both sizes, where it came from and the address it was read from, or nothing usable. */
+export type LogoFetchOutcome = { ok: true; png64: Uint8Array; png128: Uint8Array; source: LogoSource; sourceUrl: string } | { ok: false };
 
 /** `queued`: the fetch is queued; `not_due`: one is queued, or the last one is recent; `ignored`: no logo is kept for it. */
 export type EnqueueOutcome = "queued" | "not_due" | "ignored";
@@ -140,10 +144,10 @@ export function createEntityLogos(database: Pick<Pool, "query">, options: Entity
       const at = now();
       if (outcome.ok) {
         await database.query(
-          `INSERT INTO entity_logo (domain, status, png_64, png_128, source_url, fetched_at) VALUES ($1, 'ok', $2, $3, $4, $5)
-           ON CONFLICT (domain) DO UPDATE SET status = 'ok', png_64 = EXCLUDED.png_64, png_128 = EXCLUDED.png_128, source_url = EXCLUDED.source_url,
+          `INSERT INTO entity_logo (domain, status, png_64, png_128, source, source_url, fetched_at) VALUES ($1, 'ok', $2, $3, $4, $5, $6)
+           ON CONFLICT (domain) DO UPDATE SET status = 'ok', png_64 = EXCLUDED.png_64, png_128 = EXCLUDED.png_128, source = EXCLUDED.source, source_url = EXCLUDED.source_url,
              fetched_at = EXCLUDED.fetched_at, failed_at = NULL, requested_at = NULL`,
-          [domain, Buffer.from(outcome.png64), Buffer.from(outcome.png128), outcome.sourceUrl, at],
+          [domain, Buffer.from(outcome.png64), Buffer.from(outcome.png128), outcome.source, outcome.sourceUrl, at],
         );
         return;
       }
@@ -159,7 +163,8 @@ export function createEntityLogos(database: Pick<Pool, "query">, options: Entity
 
 /**
  * The logo store's table. `requested_at` is when a fetch was claimed (`pending`), so a fetch the worker never answered
- * can be queued again.
+ * can be queued again. `source` is where the logo kept came from (#1277): `site`, or `logo_dev`; the logos kept before
+ * it existed were all read on their site.
  */
 export async function migrateEntityLogos(database: Pick<Pool, "query">): Promise<void> {
   await database.query(`
@@ -173,5 +178,7 @@ export async function migrateEntityLogos(database: Pick<Pool, "query">): Promise
       failed_at timestamptz,
       requested_at timestamptz
     );
+    ALTER TABLE entity_logo ADD COLUMN IF NOT EXISTS source text CHECK (source IN ('site', 'logo_dev'));
+    UPDATE entity_logo SET source = 'site' WHERE source IS NULL AND png_64 IS NOT NULL;
   `);
 }

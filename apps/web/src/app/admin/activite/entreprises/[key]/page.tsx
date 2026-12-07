@@ -134,10 +134,12 @@ export default async function CompanyPage({ params, searchParams }: Params) {
               meta={
                 logo ? (
                   <>
-                    {logo.sourceUrl ? (
-                      <>
+                    {logo.source === "logo_dev" ? (
+                      <span data-testid="company-logo-source">{t("admin.companies.logoFromLogoDev")}</span>
+                    ) : logo.sourceUrl ? (
+                      <span data-testid="company-logo-source">
                         {t("admin.companies.logoSource")} <code>{logo.sourceUrl}</code>
-                      </>
+                      </span>
                     ) : null}
                     {logo.fetchedAt ? (
                       <>

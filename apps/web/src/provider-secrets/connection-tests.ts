@@ -6,7 +6,8 @@
  * tokens (La Bonne Boite first, which validates the client; each API's state is returned, #400),
  * Fantastic.jobs answers a search for no job (one API request, no Jobs credit),
  * Stripe its balance, Brevo its account (or its SMTP relay is verified), the contact-enrichment
- * provider answers its account call. Email intake's inbound secret calls no one: only its length is checked.
+ * provider answers its account call. Email intake's inbound secret calls no one: only its length is checked; nor does
+ * Logo.dev's secret key, whose shape only is checked (a secret key, never a publishable one).
  * Nothing is spent and nothing is stored.
  *
  * The details returned may quote the provider's answer; the store scrubs them of
@@ -54,6 +55,8 @@ const TOOL_OF: Record<SecretProvider, ExternalApiProvider | null> = {
   // APNs' key is checked by signing a provider token: no call. FCM's by asking Google an access token with it.
   apns: null,
   fcm: "fcm",
+  // Logo.dev's key is checked by its shape: its calls are billed, and its API offers no free account call (#1277).
+  "logo-dev": null,
 };
 
 /** The shortest inbound secret taken: the MTA and the app share it, and it is the door's only key from the network. */
@@ -249,6 +252,11 @@ export function createConnectionTester(deps: ConnectionTesterDeps = {}): Connect
       const found = keys(env, "EMAIL_INTAKE_INBOUND_SECRET");
       if ("missing" in found) return failed(`missing ${found.missing}`);
       return found.EMAIL_INTAKE_INBOUND_SECRET.length >= MIN_INBOUND_SECRET_LENGTH ? ok : failed(`EMAIL_INTAKE_INBOUND_SECRET must be at least ${MIN_INBOUND_SECRET_LENGTH} characters`);
+    },
+    async "logo-dev"(env) {
+      const found = keys(env, "LOGO_DEV_SECRET_KEY");
+      if ("missing" in found) return failed(`missing ${found.missing}`);
+      return found.LOGO_DEV_SECRET_KEY.startsWith("sk_") ? ok : failed("LOGO_DEV_SECRET_KEY must be a secret key (sk_…), not a publishable one");
     },
     async apns(env) {
       const found = keys(env, "APNS_AUTH_KEY", "APNS_KEY_ID", "APPLE_TEAM_ID");

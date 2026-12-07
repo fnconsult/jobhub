@@ -37,6 +37,13 @@ describe("a Job Offer to capture again (#1303)", () => {
     );
   });
 
+  it("says its text was removed, not that it holds more than the posting, when its text is empty (the #1224 purge emptied it)", () => {
+    renderInFrench(<RecaptureNotice jobOffer={{ ...jobOffer, content: "", recaptureNeeded: true }} t={t} />);
+    expect(screen.getByRole("status").textContent).toBe(
+      "Le texte de cette offre a été retiré. Ouvrez-la sur son site et capturez-la de nouveau avec l'extension Jobbbox : son texte, son résumé et son score de correspondance porteront sur l'annonce.",
+    );
+  });
+
   it("says nothing of a Job Offer whose text is the posting's", () => {
     const { container } = renderInFrench(<RecaptureNotice jobOffer={jobOffer} t={t} />);
     expect(container.textContent).toBe("");

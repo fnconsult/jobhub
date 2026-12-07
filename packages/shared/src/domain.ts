@@ -262,7 +262,8 @@ export interface JobOffer extends JobOfferDetails {
   employerDomain?: string | null;
   /**
    * Set when its text is to be captured again: it held more than the posting (a whole page's, #1303), or the purge of
-   * #1224 emptied it. The Candidate is invited to capture it again from its site; that Capture replaces its text.
+   * #1224 emptied it (its text is then empty, which tells the two apart). The Candidate is invited to capture it again
+   * from its site; that Capture replaces its text.
    */
   recaptureNeeded?: true;
 }

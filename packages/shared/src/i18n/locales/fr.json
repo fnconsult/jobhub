@@ -5212,6 +5212,7 @@
     "createProfileToSave": "Créez un profil pour enregistrer cette offre",
     "expired": "Offre expirée : elle n'est plus publiée sur son site d'origine depuis le {{date}}.",
     "recaptureNeeded": "Le texte de cette offre contient plus que l'annonce. Ouvrez-la sur son site et capturez-la de nouveau avec l'extension Jobbbox : son résumé et son score de correspondance porteront sur l'annonce seule.",
+    "recaptureTextRemoved": "Le texte de cette offre a été retiré. Ouvrez-la sur son site et capturez-la de nouveau avec l'extension Jobbbox : son texte, son résumé et son score de correspondance porteront sur l'annonce.",
     "postedAt": "Date de publication",
     "dateUnknown": "date inconnue",
     "summaryLabel": "Résumé par l'IA",

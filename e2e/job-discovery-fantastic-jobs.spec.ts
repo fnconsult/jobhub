@@ -293,7 +293,8 @@ test.describe("Fantastic.jobs as a Job discovery source with its own Provider Se
     expect(new URL(search.url).pathname).toBe("/v1/active-ats");
     const params = new URL(search.url).searchParams;
     expect(params.get("title")).toBe("Directrice administrative et financière");
-    expect(params.get("location")).toBe("Lyon");
+    // Named in full, as its location filter names places since locations_normalized (#1305).
+    expect(params.get("location")).toBe("Lyon, Auvergne-Rhône-Alpes, France");
 
     expect(run.stored.map((offer) => offer.source_url)).toEqual([1, 2, 3].map((n) => `https://ats-e2e.example/fantastic/${run.tag}/${n}`));
     for (const offer of run.stored) {

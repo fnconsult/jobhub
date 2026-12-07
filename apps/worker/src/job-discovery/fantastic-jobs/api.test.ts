@@ -1,5 +1,6 @@
+import type { SearchCriteria } from "@jobhub/shared";
 import { describe, expect, it } from "vitest";
-import { readJobs } from "./api";
+import { readJobs, searchParams } from "./api";
 
 /** An invented job, with what readJobs requires (a URL, a title, a description) and the place fields given. */
 const job = (places: Record<string, unknown>) => ({
@@ -43,5 +44,34 @@ describe("readJobs: a job's location (#1305)", () => {
     ]);
     expect(read?.employerUrl).toBe("https://www.acme.example");
     expect(JSON.stringify(read)).not.toContain("logos.example");
+  });
+});
+
+describe("searchParams: the location searched (#1305)", () => {
+  const NOW = new Date("2026-12-07T12:00:00Z");
+  const criteria: SearchCriteria = { targetRole: "Chef de projet", locations: ["Lyon (69)"], contractTypes: [], remoteWorkOptions: [], sectors: [], subsectors: [], domains: [] };
+  const location = (place?: string) => searchParams(criteria, { max: 10, now: NOW, ...(place !== undefined && { location: place }) }).get("location");
+
+  it("sends the Search Criteria's first location in full, with its région and France, as Fantastic.jobs' location filter names places", () => {
+    expect(location()).toBe("Lyon, Auvergne-Rhône-Alpes, France");
+    expect(location("Paris")).toBe("Paris, Île-de-France, France");
+    expect(location("Rhône")).toBe("Rhône, Auvergne-Rhône-Alpes, France");
+    expect(location("Île-de-France")).toBe("Île-de-France, France");
+  });
+
+  it("sends France when the Search Criteria name no location", () => {
+    expect(searchParams({ ...criteria, locations: [] }, { max: 10, now: NOW }).get("location")).toBe("France");
+    expect(location("  ")).toBe("France");
+  });
+
+  it("still asks for the rest of the search as before", () => {
+    expect(Object.fromEntries(searchParams(criteria, { max: 2000, now: NOW }))).toEqual({
+      title: "Chef de projet",
+      location: "Lyon, Auvergne-Rhône-Alpes, France",
+      time_frame: "6m",
+      date_posted_gte: "2026-11-07T12:00:00Z",
+      description_format: "text",
+      limit: "1000",
+    });
   });
 });

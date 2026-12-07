@@ -60,7 +60,7 @@ describe("Fantastic.jobs search", () => {
 
     expect(Object.fromEntries(api.request().url.searchParams)).toEqual({
       title: "Chef de projet",
-      location: "Paris",
+      location: "Paris, Île-de-France, France",
       time_frame: "6m",
       date_posted_gte: "2026-09-20T12:00:00Z",
       description_format: "text",
@@ -91,7 +91,7 @@ describe("Fantastic.jobs search", () => {
     await fantasticJobs.search({ ...criteria, locations: ["Paris", "Lyon"] }, { max: 10, now: NOW, location: "Lyon" });
     await fantasticJobs.search({ ...criteria, locations: [] }, { max: 10, now: NOW });
 
-    expect(api.requests.map((request) => request.url.searchParams.get("location"))).toEqual(["Lyon", "France"]);
+    expect(api.requests.map((request) => request.url.searchParams.get("location"))).toEqual(["Lyon, Auvergne-Rhône-Alpes, France", "France"]);
   });
 
   it("reads each job as a posting at its ATS page, dated by its posting, with what the answer states of it", async () => {

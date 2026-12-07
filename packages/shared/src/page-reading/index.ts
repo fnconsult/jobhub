@@ -19,6 +19,7 @@ export {
   type PoliteFetchOptions,
   type RefusalReason,
 } from "./polite-fetch";
+export { noIsolablePosting, type NoIsolablePosting } from "./posting-isolation";
 export { robotsAllow, robotsCrawlDelay } from "./robots";
 
 /** Who we say we are to every site we read. */

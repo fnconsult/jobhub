@@ -76,6 +76,13 @@ describe("the extension's store builds", () => {
     }
   });
 
+  // MV3's default CSP for the extension's pages restricts scripts and objects only (`script-src 'self'; object-src
+  // 'self'`): the Side Panel may show the logos Jobbbox serves from its origin (#1270, ADR-0126). A CSP of its own
+  // would replace that default, and would have to allow `img-src` for the web app's origin.
+  it("both keep MV3's default CSP, which lets the Side Panel show the logos Jobbbox serves", () => {
+    for (const { manifest } of [publicBuild, betaBuild]) expect(manifest).not.toHaveProperty("content_security_policy");
+  });
+
   it("both run as production builds, without WXT's « [wxt] » console logging", () => {
     for (const { code } of [publicBuild, betaBuild]) expect(code).not.toContain("[wxt]");
   });

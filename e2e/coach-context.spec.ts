@@ -6,6 +6,7 @@ import { newAddress } from "./support/mailbox";
 import { parisDay } from "./support/paris-days";
 import { subscribe } from "./support/plan";
 import { showSystemPrompt, systemPromptShown } from "./support/system-prompt";
+import { storedBeforeTheGuard } from "./support/offer-stored-before-guard";
 
 // Issue #126: what the AI Coach is told of the Candidate before each reply.
 // Driven through the public endpoint the Coach Panel uses (POST /api/coach); the
@@ -324,8 +325,9 @@ test.describe("what the AI Coach is told", () => {
     expect(roomy).toContain("Candidature trimée 3");
     expect(tokens(roomy)).toBeLessThan(12_000);
 
-    // A 100 000-character posting in view alone would be some 25k tokens.
-    const huge = await captureOffer(page, "Offre géante", SKILLS, "Mission interminable. ".repeat(4_300));
+    // A 100 000-character posting in view alone would be some 25k tokens: longer than a capture accepts since #1303, so
+    // a Job Offer stored before it.
+    const huge = await storedBeforeTheGuard(await captureOffer(page, "Offre géante", SKILLS), "Mission interminable. ".repeat(4_300));
     const capped = await contextOf(page, { kind: "job_offer", id: huge });
 
     expect(tokens(capped)).toBeLessThanOrEqual(12_000);

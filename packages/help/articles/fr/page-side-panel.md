@@ -10,9 +10,9 @@ L'extension Jobbbox s'ouvre dans un panneau sur le côté droit de votre navigat
 
 En haut, « Analyse de l'offre » est le titre du panneau. Sans compte, la mention « Invité » s'affiche à côté : vous utilisez l'extension en invité, et rien n'est gardé dans un compte.
 
-Quand la page ouverte est une offre, le panneau affiche « Offre détectée sur cette page. » avec son intitulé. Sinon, « Capturer cette page » lit la page telle qu'elle s'affiche. Tant qu'aucune offre n'est capturée, le panneau vous l'explique : « Aucune offre capturée. »
+Quand la page ouverte est une offre, le panneau affiche « Offre détectée sur cette page. » avec son intitulé, son employeur et son lieu. Sinon, « Capturer cette page » lit la page telle qu'elle s'affiche. Tant qu'aucune offre n'est capturée, le panneau vous l'explique : « Aucune offre capturée. »
 
-Une fois l'offre capturée, le panneau montre son intitulé, l'employeur et le lieu. Glissez votre CV dans « Glissez votre CV ici », ou cliquez sur « Choisir un fichier », puis sur « Calculer mon Match Score » : le score sur 100 s'affiche, avec le « Détail du Match Score », critère par critère. Votre CV et l'offre restent dans ce navigateur, le temps de votre session d'invité ; la date à laquelle ils seront effacés est écrite dans le panneau.
+Une fois l'offre capturée, le panneau montre son intitulé, l'employeur et le lieu. Le logo de l'employeur s'affiche à côté de son nom quand Jobbbox le connaît : c'est Jobbbox qui vous le sert, jamais le site de l'offre. Avant la capture, ou sans logo connu, ses initiales en couleur le remplacent. Glissez votre CV dans « Glissez votre CV ici », ou cliquez sur « Choisir un fichier », puis sur « Calculer mon Match Score » : le score sur 100 s'affiche, avec le « Détail du Match Score », critère par critère. Votre CV et l'offre restent dans ce navigateur, le temps de votre session d'invité ; la date à laquelle ils seront effacés est écrite dans le panneau.
 
 Avant l'envoi de votre premier CV, une case vous demande d'accepter les « conditions d'utilisation pour les invités » et de confirmer que vous avez lu l'« information sur mes données ». Elle n'est jamais cochée d'avance, et sans elle votre CV n'est pas envoyé. Votre choix reste dans ce navigateur, comme votre CV, et il est effacé avec lui ; une fois la case cochée, elle ne revient plus pendant la session.
 

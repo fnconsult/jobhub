@@ -10,9 +10,9 @@ The Jobbbox extension opens in a panel on the right-hand side of your browser, b
 
 At the top, « Job offer analysis » is the panel's title. Without an account, « Guest » shows beside it: you are using the extension as a guest, and nothing is kept in an account.
 
-When the open page is a job offer, the panel shows « Job offer found on this page. » with its title. Otherwise, « Capture this page » reads the page as it shows. Until a job offer is captured, the panel says so: « No job offer captured yet. »
+When the open page is a job offer, the panel shows « Job offer found on this page. » with its title, its employer and its location. Otherwise, « Capture this page » reads the page as it shows. Until a job offer is captured, the panel says so: « No job offer captured yet. »
 
-Once the job offer is captured, the panel shows its title, the employer and the location. Drop your CV in « Drop your CV here », or click « Choose a file », then « Compute my Match Score »: the score out of 100 shows, with the « Match Score breakdown », criterion by criterion. Your CV and the job offer stay in this browser for your guest session; the date they will be deleted is written in the panel.
+Once the job offer is captured, the panel shows its title, the employer and the location. The employer's logo shows beside its name when Jobbbox knows it: Jobbbox serves it to you, never the job offer's site. Before the capture, or when no logo is known, its initials in colour take its place. Drop your CV in « Drop your CV here », or click « Choose a file », then « Compute my Match Score »: the score out of 100 shows, with the « Match Score breakdown », criterion by criterion. Your CV and the job offer stay in this browser for your guest session; the date they will be deleted is written in the panel.
 
 Before your first CV is sent, a box asks you to accept the « terms of use for guests » and to confirm you have read the « information about my data ». It is never ticked for you, and without it your CV is not sent. Your choice stays in this browser, like your CV, and is deleted with it; once ticked, the box does not come back during the session.
 

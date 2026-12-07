@@ -197,6 +197,7 @@ async function TargetCompaniesSection({ page }: { page: Page }) {
       companies={companies.map((company) => ({
         id: company.id,
         name: company.name,
+        domain: company.domain,
         own: company.origin === "candidate",
         foundBy: company.origin === "search" ? company.searchSource : null,
         city: company.city,

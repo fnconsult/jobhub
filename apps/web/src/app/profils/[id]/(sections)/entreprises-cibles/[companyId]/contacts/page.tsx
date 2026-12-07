@@ -18,6 +18,7 @@ const TARGET_COMPANIES: ProfileSection = "entreprises-cibles";
  * « Contacts enrichis » of one of the Profile's Target Companies (#1219, ADR-0122): the company's contacts as the
  * Candidate reaches them, kept by company, in the Profile's Work Pane. No Application is created or opened to search,
  * reveal or show them; closing it goes back to « Entreprises cibles ». Searching needs the company's Company Dossier.
+ * Its title is headed by the company's Entity Logo, large (ADR-0126, #1266).
  */
 export default async function TargetCompanyContactsPage({ params }: { params: Promise<{ id: string; companyId: string }> }) {
   const { id, companyId } = await params;
@@ -30,6 +31,7 @@ export default async function TargetCompanyContactsPage({ params }: { params: Pr
     <InWorkPane
       kind={SECTION}
       title={t("targetCompanies.contactsTitle", { name: company.name })}
+      logo={{ name: company.name, domain: company.domain }}
       href={routes.targetCompanyContacts(profile.id, company.id)}
       back={routes.profileSection(profile.id, TARGET_COMPANIES)}
     >

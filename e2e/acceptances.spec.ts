@@ -57,7 +57,21 @@ async function serveVersions(versions: [string, "substantielle" | "mineure"][]):
   }
   const built = spawnSync("npm", ["run", "build", "-w", "@jobhub/help"], { encoding: "utf8" });
   expect(built.status, built.stdout + built.stderr).toBe(0);
-  return startServer(510, {}, "dev");
+  const server = await startServer(510, {}, "dev");
+  await compiled(server);
+  return server;
+}
+
+/** The routes a sign-in and an Acceptance go through here, which a fresh `next dev` compiles on their first request. */
+const SIGN_IN_ROUTES = ["/connexion", "/api/auth/get-session", "/compte", "/acceptation", "/profils/nouveau", "/compte/preferences", "/api/account/acceptances", "/api/account/export"];
+
+/**
+ * Has `server` compile those routes all at once, as soon as it answers, rather than one at each step of the test: about
+ * a third less time on a cold `next dev`, which each set of CGU versions needs (#1308). What they answer to a stranger
+ * does not matter.
+ */
+async function compiled(server: PlanPricesServer): Promise<void> {
+  await Promise.all(SIGN_IN_ROUTES.map((route) => fetch(`${server.origin}${route}`, { redirect: "manual", signal: AbortSignal.timeout(120_000) })));
 }
 
 /** Signs `email` in on `server` the way a person does: the sign-in page, then the link the server emailed. Returns the page, in a new browser context. */

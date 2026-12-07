@@ -177,6 +177,10 @@ const SECTIONS: Record<BackOfficeResource, { name: string; page?: string }> = {
     name: "Activité › Extension : chaque Extension Event (Capture, Match Score, brouillon de CV, Profile, Application faits depuis l'extension, ou erreur), le candidat ou « Invité », la version de l'extension ; et la carte Extension du tableau de bord",
     page: routes.adminExtensionEvents(),
   },
+  companyLogos: {
+    name: "Activité › Entreprises : le domaine officiel de chaque entreprise, sa source et son logo ; « Modifier le domaine », « Récupérer à nouveau » et « Aucun logo », chacun inscrit dans Actions des administrateurs (Logos des entreprises)",
+    page: routes.adminCompanies(),
+  },
   jobSearches: { name: "La recherche d'offres (Job Search) d'un candidat derrière un run, ouverte depuis Activité › Recherches" },
   // On each provider's sheet in Paramètres (#396), formerly the Clés section.
   providerSecrets: { name: "Clés des fournisseurs (Provider Secrets)", page: routes.adminPlatformSettings },
@@ -435,6 +439,7 @@ const JOURNAL_SECTIONS: Record<BackOfficeAuditEntry["section"], string> = {
   discovery_runs: "recherches d'offres (Activité)",
   received_emails: "emails reçus (Activité)",
   extension_events: "extension (Activité)",
+  company_logos: "logos des entreprises (Activité › Entreprises)",
   coaching_playbooks: "playbooks de coaching",
   eval_cases: "cas d'évaluation",
   guardrails: "garde-fous",
@@ -476,6 +481,7 @@ const ACTIONS: Record<BackOfficeAuditEntry["action"], string> = {
   switched_on: "activation",
   signed_in: "connexion",
   revoked: "révocation",
+  fetched_again: "nouvelle récupération du logo",
 };
 
 /**

@@ -87,6 +87,7 @@ export function journalFieldName(t: TFunction, section: BackOfficeSection, field
   }
   if (section === "provider_secrets" && field === "value") return t("admin.journal.value");
   if (section === "platform_settings" && (field === "value" || field === "source")) return t(`admin.platformSettings.journalFields.${field}`);
+  if (section === "company_logos" && (field === "domain" || field === "source")) return t(`admin.companies.${field}`);
   if (field === "id") return t("admin.journal.id");
   return field;
 }

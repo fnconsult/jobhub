@@ -5,6 +5,7 @@
  *
  *   const logos = createEntityLogos(database, { queue });
  *   await logos.enqueue("https://www.acme.fr/carrieres"); // "queued" | "not_due" | "ignored"
+ *   await logos.enqueue("acme.fr", { again: true });      // queued however recent the last fetch (#1264)
  *   await logos.logo("acme.fr", 64);                      // { png, etag } | null
  *   await logos.stored(["acme.fr", "inconnu.fr"]);         // Set { "acme.fr" }: what an email may draw (#1276)
  *   await logos.record("acme.fr", { ok: true, png64, png128, sourceUrl }); // the worker's word, or { ok: false }
@@ -49,8 +50,12 @@ export type LogoFetchOutcome = { ok: true; png64: Uint8Array; png128: Uint8Array
 export type EnqueueOutcome = "queued" | "not_due" | "ignored";
 
 export interface EntityLogos {
-  /** Queues the fetch of the logo of `hostOrUrl`'s domain, when one is due. Throws when the queue cannot take it. */
-  enqueue(hostOrUrl: string): Promise<EnqueueOutcome>;
+  /**
+   * Queues the fetch of the logo of `hostOrUrl`'s domain, when one is due; `again`: however recent the last fetch (an
+   * Administrator's correction or « Récupérer à nouveau », #1264), never while one is queued. Throws when the queue
+   * cannot take it.
+   */
+  enqueue(hostOrUrl: string, options?: { again?: boolean }): Promise<EnqueueOutcome>;
   /** The logo kept for `domain` (in its kept form) at `size`; none when none is kept. Never queues anything. */
   logo(domain: string, size: LogoSize): Promise<StoredLogo | null>;
   /**
@@ -92,18 +97,19 @@ export function createEntityLogos(database: Pick<Pool, "query">, options: Entity
   const before = (at: Date, ms: number) => new Date(at.getTime() - ms);
 
   return {
-    async enqueue(hostOrUrl) {
+    async enqueue(hostOrUrl, { again = false } = {}) {
       const domain = logoDomain(hostOrUrl);
       if (!domain) return "ignored";
       const at = now();
-      // Claimed at once: a fetch queued meanwhile, or a recent one, leaves nothing to claim.
+      // Claimed at once: a fetch queued meanwhile, or a recent one (unless asked `again`), leaves nothing to claim.
       const { rowCount } = await database.query(
         `INSERT INTO entity_logo (domain, status, requested_at) VALUES ($1, 'pending', $2)
          ON CONFLICT (domain) DO UPDATE SET status = 'pending', requested_at = EXCLUDED.requested_at
-           WHERE (entity_logo.status = 'ok' AND entity_logo.fetched_at <= $3 AND (entity_logo.failed_at IS NULL OR entity_logo.failed_at <= $4))
+           WHERE ($6 AND entity_logo.status <> 'pending')
+              OR (entity_logo.status = 'ok' AND entity_logo.fetched_at <= $3 AND (entity_logo.failed_at IS NULL OR entity_logo.failed_at <= $4))
               OR (entity_logo.status = 'none' AND entity_logo.failed_at <= $4)
               OR (entity_logo.status = 'pending' AND entity_logo.requested_at <= $5)`,
-        [domain, at, before(at, REFETCH_AFTER_MS), before(at, RETRY_AFTER_MS), before(at, PENDING_TIMEOUT_MS)],
+        [domain, at, before(at, REFETCH_AFTER_MS), before(at, RETRY_AFTER_MS), before(at, PENDING_TIMEOUT_MS), again],
       );
       if (!rowCount) return "not_due";
       try {

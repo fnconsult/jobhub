@@ -4,6 +4,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from "re
 import { useTranslation } from "react-i18next";
 import { Animated, Linking, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import { useOfferBox, useOfferBoxOffer } from "../api/reads";
+import { siteOf } from "../applications/application-formats";
 import { FoundJobOfferPane } from "../job-searches/FoundJobOffer";
 import { openPostingAction, shareLinkAction } from "../navigation/links";
 import { paths } from "../navigation/pages";
@@ -449,8 +450,27 @@ function JobOfferLine({ entry, today, showDay, decisions }: { entry: OfferBoxEnt
           {tags.join(" · ")}
         </AppText>
       </CappedTextScale>
+      {/* The offer's own address, in the browser, its site's logo on it, as the Application's Fiche opens it (#1295, as the
+          web's card); none without one. Named by its title too, as each of the entry's buttons is. */}
+      {jobOffer.url ? <SourceLink url={jobOffer.url} title={jobOffer.title} /> : null}
       {/* « Suivre » is not offered on one « Expirée sans décision » (#817): it still opens, and « Écarter » stays. */}
       <OfferDecision entry={entry} decisions={decisions} canFollow={entry.scoredWith !== null && entry.state !== "expired"} offerLater />
+    </View>
+  );
+}
+
+/** « Voir l'offre sur <site> »: the Job Offer's address, opened in the browser as the Application's Fiche opens it. */
+function SourceLink({ url, title }: { url: string; title: string }) {
+  const { t } = useTranslation();
+  const site = siteOf(url);
+  return (
+    <View style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
+      <Control
+        label={t("jobOffer.sourceLink", { site })}
+        accessibleName={t("offerBox.sourceLinkLabel", { site, title })}
+        entity={siteEntity(url)}
+        onPress={() => void Linking.openURL(url).catch(() => undefined)}
+      />
     </View>
   );
 }

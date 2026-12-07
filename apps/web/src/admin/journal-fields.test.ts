@@ -41,6 +41,11 @@ describe("journalFieldName", () => {
     expect(journalFieldName(onlyIn("en"), "roles", "twoStepVerification")).toBe("Two-step verification");
   });
 
+  it("names a company's recorded domain and source as Activité › Entreprises does (#1264), in fr and en", () => {
+    expect(["domain", "source"].map((field) => journalFieldName(createI18n("fr").t, "company_logos", field))).toEqual(["Domaine", "Source"]);
+    expect(["domain", "source"].map((field) => journalFieldName(onlyIn("en"), "company_logos", field))).toEqual(["Domain", "Source"]);
+  });
+
   it("names a Platform Setting's recorded value and source (#299)", () => {
     const t = createI18n("fr").t;
     expect(journalFieldName(t, "platform_settings", "value")).toBe("Valeur");

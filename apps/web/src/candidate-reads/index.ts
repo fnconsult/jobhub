@@ -45,6 +45,7 @@ import type {
 } from "@jobhub/shared/reads";
 import { matchScoreDetail } from "@jobhub/shared/reads";
 import { CV_TEMPLATES, EXPORT_FORMATS, type ExportFormat } from "../export/kinds";
+import { jobOfferSite } from "../job-offers/at-a-glance";
 import type { Agenda, AgendaItem } from "../agenda";
 import type { Applications, Interview } from "../applications";
 import type { ApplicationExportKind } from "../application-exports/kinds";
@@ -277,7 +278,8 @@ const foundJobOffer = (result: { jobOffer: JobOffer; matchScore: MatchScore; app
 function offerBoxEntryRead(entry: OfferBoxEntry): OfferBoxEntryRead {
   return {
     id: entry.id,
-    jobOffer: { ...jobOfferLine(entry.jobOffer), contractType: entry.jobOffer.contractType ?? null },
+    // Its site as « Voir l'offre sur <site> » names it on the Job Offer's page (#1295).
+    jobOffer: { ...jobOfferLine(entry.jobOffer), contractType: entry.jobOffer.contractType ?? null, site: jobOfferSite(entry.jobOffer) },
     profile: entry.profile,
     scoredWith: entry.scoredWith,
     matchScore: entry.matchScore ? figure(entry.matchScore) : null,

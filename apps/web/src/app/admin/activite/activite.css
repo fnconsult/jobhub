@@ -60,3 +60,12 @@
     max-width: none;
   }
 }
+
+/* Entreprises (#1264): a company's sheet, its logo (or Monogram) before its name, and beside its logo's state. */
+.activite .company-sheet-title,
+.activite .company-sheet-logo {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+}

@@ -241,7 +241,9 @@ export type DismissalReason = (typeof DISMISSAL_REASONS)[number];
  */
 export const offerBoxEntrySchema = z.object({
   id: z.string(),
-  jobOffer: jobOfferLineSchema.extend({ contractType: z.enum(CONTRACT_TYPES).nullable() }),
+  // `site`: the site its address is on, as the Job Offer's page names it in « Voir l'offre sur <site> » (#1295): the name
+  // its page gave, else its address's host; null with no address of its own (a Private Job Offer, a pasted text).
+  jobOffer: jobOfferLineSchema.extend({ contractType: z.enum(CONTRACT_TYPES).nullable(), site: z.string().nullable().default(null) }),
   profile: named.nullable(),
   scoredWith: named.nullable(),
   matchScore,

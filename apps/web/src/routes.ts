@@ -271,7 +271,7 @@ export const routes = {
   adminAiUsage: (period?: string) => (period ? `/admin/consommation-ia?periode=${encodeURIComponent(period)}` : "/admin/consommation-ia"),
   /**
    * Back Office Activity (« Activité », #404, ADR-0042): one page, a tab each for Recherches (the Job discovery runs),
-   * Emails reçus (#449), Appels IA (the AI Message Log), Actions des administrateurs (the Back Office Audit) and Extension (#925). Its own address opens the
+   * Emails reçus (#449), Appels IA (the AI Message Log), Actions des administrateurs (the Back Office Audit), Extension (#925) and Entreprises (#1264). Its own address opens the
    * first tab the Administrator may read.
    */
   adminActivity: "/admin/activite",
@@ -308,6 +308,13 @@ export const routes = {
     }).toString();
     return `/admin/activite/extension${query ? `?${query}` : ""}`;
   },
+  /**
+   * Entreprises (#1264, ADR-0126 point 4): the companies Jobbbox knows, by name (`nom`), each with its Official domain, its
+   * source and its logo; super-admins and Support.
+   */
+  adminCompanies: (filter: { name?: string } = {}) => (filter.name ? `/admin/activite/entreprises?${new URLSearchParams({ nom: filter.name }).toString()}` : "/admin/activite/entreprises"),
+  /** One company's sheet (#1264): its Official domain, its source and its logo, which super-admins and Support correct. */
+  adminCompany: (companyKey: string) => `/admin/activite/entreprises/${encodeURIComponent(companyKey)}`,
   /** The Job Search behind a run: super-admins only, each opening written to the Back Office Audit. */
   adminDiscoveryRunJobSearch: (runId: string) => `/admin/activite/recherches/${encodeURIComponent(runId)}/recherche`,
   /** Appels IA (the AI Message Log, formerly Journaux IA): the list, filtered, or one call; super-admins only, every call opened is audited. */

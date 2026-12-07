@@ -1,22 +1,16 @@
-import { jobOfferVendor, type JobOffer } from "@jobhub/shared";
+import type { JobOffer } from "@jobhub/shared";
 import type { ReactNode } from "react";
-import { ExternalLink } from "@/components/ExternalLink";
-import { SiteName } from "@/components/SiteName";
+import { OfferSourceLink } from "@/components/OfferSourceLink";
 import { SkillTags } from "@/components/SkillTags";
 import type { getServerT } from "@/i18n/server";
-import { jobOfferSalary } from "@/job-offers/at-a-glance";
+import { jobOfferSalary, jobOfferSite } from "@/job-offers/at-a-glance";
 import { contentBlocks } from "@/job-offers/content-blocks";
 import { EntityName } from "@/design/EntityLogo";
 import { Note } from "@/design/Note";
 
 type T = Awaited<ReturnType<typeof getServerT>>;
 
-export { jobOfferSalary };
-
-/** The site the Job Offer was captured from: its name, else its host. */
-export function jobOfferSite({ source }: Pick<JobOffer, "source">): string | null {
-  return source.name ?? (source.url ? new URL(source.url).hostname : null);
-}
+export { jobOfferSalary, jobOfferSite };
 
 /**
  * What a Job Offer says at a glance, one framed tile per fact (salary first when it
@@ -70,8 +64,6 @@ export function JobOfferTiles({ jobOffer, t, locale }: { jobOffer: JobOffer; t: 
 export function JobOfferView({ jobOffer, t, locale, details = true }: { jobOffer: JobOffer; t: T; locale: string; details?: boolean }) {
   const salaryText = jobOfferSalary(jobOffer, t, locale);
   const site = jobOfferSite(jobOffer);
-  // The vendor it came from, with its Entity Logo (ADR-0126 point 5, #1271); none for any other site.
-  const vendor = jobOfferVendor(jobOffer.source.url);
   return (
     <>
       {details ? (
@@ -99,14 +91,10 @@ export function JobOfferView({ jobOffer, t, locale, details = true }: { jobOffer
               <Detail term={t("jobOffer.source")}>
                 {/* A job board's API: its vendor's Entity Logo (#1271). Any other site: its logo beside « Voir l'offre sur
                     <site> », out of the link, its name staying the words (#1269). */}
-                {vendor ? (
-                  <EntityName entity={vendor}>
-                    {jobOffer.source.url ? <ExternalLink href={jobOffer.source.url}>{t("jobOffer.sourceLink", { site })}</ExternalLink> : site}
-                  </EntityName>
-                ) : jobOffer.source.url ? (
-                  <SiteName site={jobOffer.source.url} name={site} size="sm">
-                    <ExternalLink href={jobOffer.source.url}>{t("jobOffer.sourceLink", { site })}</ExternalLink>
-                  </SiteName>
+                {jobOffer.source.url ? (
+                  <OfferSourceLink url={jobOffer.source.url} site={site}>
+                    {t("jobOffer.sourceLink", { site })}
+                  </OfferSourceLink>
                 ) : (
                   site
                 )}

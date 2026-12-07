@@ -75,6 +75,8 @@ export const BACK_OFFICE_SECTIONS = [
   "recipients_outside_eu",
   // A failed refund of a Withdrawal tried again (#511).
   "withdrawals",
+  // A company's Official domain corrected, set to « Aucun logo », or its logo fetched again (#1264), by its company key.
+  "company_logos",
   // A demo account signed in with the store review's sign-in code, or a wrong code typed for it (#981), by its email.
   "review_sign_in",
   // Sections only an Administrator denied entry is in (#264): the pages that change nothing.
@@ -115,7 +117,8 @@ export type SecretAction = (typeof SECRET_ACTIONS)[number];
  * (« Rétablir »), env's or the code's default in use again (#299). `refused`: an attempt refused or failed (#263); `denied`: an
  * Administrator opened a section outside their Back Office Roles (#264). `switched_on`: a recipient outside the EU the privacy
  * policy in effect does not name was switched on in Paramètres (#548). `signed_in`: a demo account signed in with the store
- * review's sign-in code (#981), its actor the demo account itself. `revoked`: an Agent Key revoked (#1139).
+ * review's sign-in code (#981), its actor the demo account itself. `revoked`: an Agent Key revoked (#1139). `fetched_again`:
+ * a company's logo fetched again at an Administrator's word (« Récupérer à nouveau », #1264).
  */
 export type BackOfficeAction =
   | "added"
@@ -137,6 +140,7 @@ export type BackOfficeAction =
   | "switched_on"
   | "signed_in"
   | "revoked"
+  | "fetched_again"
   | SecretAction;
 
 /** How a Back Office attempt ended (the Outcome, CONTEXT.md): the Back Office Audit only uses these two. */
@@ -261,6 +265,7 @@ const DENIED_SECTIONS = {
   withdrawals: "withdrawals",
   deliveryStatus: "delivery_status",
   agentKeys: "agent_keys",
+  companyLogos: "company_logos",
 } as const satisfies Record<BackOfficeResource, BackOfficeSection>;
 
 /** The page an Administrator was denied `resource` on: the Back Office page it covers; Eval Runs are played from the Coaching Playbooks. */

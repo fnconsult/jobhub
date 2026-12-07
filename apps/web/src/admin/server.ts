@@ -30,7 +30,8 @@ import { createRecognisedSendersBackOffice, type RecognisedSendersBackOffice } f
 import { createSearchSitesBackOffice, type SearchSitesBackOffice } from "./search-sites-back-office";
 import { createSignalementsBackOffice, type SignalementsBackOffice } from "./signalements-back-office";
 import { createUnansweredQuestionsBackOffice, type UnansweredQuestionsBackOffice } from "./unanswered-questions-back-office";
-import { queueEntityLogo } from "@/entity-logos/server";
+import { getEntityLogos, queueEntityLogo } from "@/entity-logos/server";
+import { createCompanyLogosBackOffice, type CompanyLogosBackOffice } from "./company-logos-back-office";
 import { getSignalements } from "@/signalements/server";
 import { getUnansweredQuestions } from "@/unanswered-questions/server";
 
@@ -45,6 +46,7 @@ let platformSettingsBackOffice: PlatformSettingsBackOffice | undefined;
 let unansweredQuestionsBackOffice: UnansweredQuestionsBackOffice | undefined;
 let signalementsBackOffice: SignalementsBackOffice | undefined;
 let agentKeysBackOffice: AgentKeysBackOffice | undefined;
+let companyLogosBackOffice: CompanyLogosBackOffice | undefined;
 
 /** The app's Back Office writes and their Back Office Audit, on the database named by DATABASE_URL. */
 export function getBackOffice(): BackOffice {
@@ -119,6 +121,12 @@ export function getSignalementsBackOffice(): SignalementsBackOffice {
 export function getAgentKeysBackOffice(): AgentKeysBackOffice {
   agentKeysBackOffice ??= createAgentKeysBackOffice(getAgentKeys(), getBackOffice());
   return agentKeysBackOffice;
+}
+
+/** Activité › Entreprises: the companies' Official domains, an Administrator's corrections each recorded in the Back Office Audit (#1264). */
+export function getCompanyLogosBackOffice(): CompanyLogosBackOffice {
+  companyLogosBackOffice ??= createCompanyLogosBackOffice(sharedPool(), { backOffice: getBackOffice(), logos: getEntityLogos() });
+  return companyLogosBackOffice;
 }
 
 /** Whether the person signed in on this request is an Administrator (holds any Back Office Role). */

@@ -2,13 +2,13 @@
  * Back Office Activity (« Activité », #404, ADR-0042): one page, a tab each for what happened, each tab with its own
  * readers and retention: Recherches (the Job discovery runs), Emails reçus (Email intake's Received offer emails, #449),
  * Appels IA (the AI Message Log), Actions des administrateurs (the Back Office Audit) and Extension (the Extension
- * Events, #925). This module says which tabs an Administrator sees, in order, and where the
+ * Events, #925) and Entreprises (the companies' Official domains, #1264). This module says which tabs an Administrator sees, in order, and where the
  * former Journal and Journaux IA addresses now lead.
  */
 import { routes } from "../routes";
 import type { BackOfficeAccess, BackOfficeResource } from "./access";
 
-export type ActivityTabId = "discoveryRuns" | "receivedEmails" | "aiMessages" | "audit" | "extensionEvents";
+export type ActivityTabId = "discoveryRuns" | "receivedEmails" | "aiMessages" | "audit" | "extensionEvents" | "companies";
 
 export interface ActivityTab {
   id: ActivityTabId;
@@ -23,6 +23,7 @@ const TABS: readonly ActivityTab[] = [
   { id: "aiMessages", href: routes.adminAiMessages(), resource: "aiMessages" },
   { id: "audit", href: routes.adminAudit(), resource: "audit" },
   { id: "extensionEvents", href: routes.adminExtensionEvents(), resource: "extensionEvents" },
+  { id: "companies", href: routes.adminCompanies(), resource: "companyLogos" },
 ];
 
 /** The tabs `access` reads, in order; the first is where Activité's own address leads. */

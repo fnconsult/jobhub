@@ -5,6 +5,7 @@ import {
   BookOpen,
   Brain,
   Briefcase,
+  Building2,
   Calendar,
   ChartLine,
   ChartNoAxesColumn,
@@ -151,6 +152,8 @@ const LUCIDE = {
   receivedEmails: Mail,
   // A puzzle piece, as browsers draw their extensions: Activité › Extension, the Extension Events (#925).
   extensionEvents: Puzzle,
+  // A building: Activité › Entreprises, the companies' Official domains and logos (#1264).
+  companies: Building2,
   tools: Wrench,
   // A parcel ticked: Livraison, what is built and where it runs.
   deliveryStatus: PackageCheck,

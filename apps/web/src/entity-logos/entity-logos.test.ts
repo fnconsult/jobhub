@@ -99,6 +99,25 @@ describe.skipIf(!connectionString)("the logo store (needs Postgres: DATABASE_URL
     expect(await logos().enqueue("acme.fr")).toBe("queued");
   });
 
+  it("queues again at once when asked to (an Administrator's « Récupérer à nouveau », #1264), never twice at a time", async () => {
+    await logos().enqueue("acme.fr");
+    await logos().record("acme.fr", { ok: true, png64: PNG_64, png128: PNG_128, sourceUrl: "https://acme.fr/apple-touch-icon.png" });
+    await logos().enqueue("none.example");
+    await logos().record("none.example", { ok: false });
+    later(DAY);
+
+    expect(await logos().enqueue("acme.fr")).toBe("not_due");
+    expect(await logos().enqueue("acme.fr", { again: true })).toBe("queued");
+    expect(await logos().enqueue("none.example", { again: true })).toBe("queued");
+    expect(await logos().enqueue("new.example", { again: true })).toBe("queued");
+    // One fetch at a time: a second ask while the worker has not answered adds none.
+    expect(await logos().enqueue("acme.fr", { again: true })).toBe("not_due");
+    expect(sent.map((each) => each.data)).toEqual([{ domain: "acme.fr" }, { domain: "none.example" }, { domain: "acme.fr" }, { domain: "none.example" }, { domain: "new.example" }]);
+    // The logo kept is still served while it is fetched again.
+    expect((await logos().logo("acme.fr", 64))?.png).toEqual(PNG_64);
+    expect(await logos().enqueue("sendgrid.net", { again: true })).toBe("ignored");
+  });
+
   it("records a fetch run without a claim (the Beta's command)", async () => {
     await logos().record("acme.fr", { ok: true, png64: PNG_64, png128: PNG_128, sourceUrl: "https://acme.fr/favicon.ico" });
     expect((await logos().logo("acme.fr", 64))?.png).toEqual(PNG_64);

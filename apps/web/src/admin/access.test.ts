@@ -216,4 +216,11 @@ describe("Back Office access", () => {
     expect(backOfficeAccess(["super-admin"]).can("jobSearches", "read")).toBe(true);
     for (const role of ["platform-manager", "support"] as const) expect(backOfficeAccess([role]).can("jobSearches", "read"), role).toBe(false);
   });
+
+  it("lets super-admins and Support, and no other role, read and correct a company's Official domain (« Logos des entreprises », #1264)", () => {
+    const correctors = BACK_OFFICE_ROLES.filter((role) => backOfficeAccess([role]).can("companyLogos", "write"));
+    const readers = BACK_OFFICE_ROLES.filter((role) => backOfficeAccess([role]).can("companyLogos", "read"));
+    expect(correctors).toEqual(["super-admin", "support"]);
+    expect(readers).toEqual(["super-admin", "support"]);
+  });
 });

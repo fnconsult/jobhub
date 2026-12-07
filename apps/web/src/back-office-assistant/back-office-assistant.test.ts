@@ -759,8 +759,8 @@ describe("Back Office Assistant: the Administrators' help (#551, ADR-0065)", () 
   });
 
   it("names « Request a tutorial » to an Administrator reading in English", async () => {
-    // A question no Administrator article covers.
-    expect(await systemFor("How do I rename the logo?", "en")).toContain("« Request a tutorial »");
+    // A question no Administrator article covers (a company's logo has its own since #1264).
+    expect(await systemFor("How do I rename the coffee machine?", "en")).toContain("« Request a tutorial »");
   });
 });
 

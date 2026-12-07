@@ -2365,7 +2365,8 @@
       "receivedEmails": "Received emails",
       "extensionEvents": "Extension",
       "withdrawals": "Withdrawals",
-      "deliveryStatus": "Delivery"
+      "deliveryStatus": "Delivery",
+      "companies": "Companies"
     },
     "signInProviders": {
       "title": "Sign-in",
@@ -3374,7 +3375,8 @@
         "received_emails": "Activity › Received emails",
         "extension_events": "Activity › Extension",
         "withdrawals": "Withdrawals",
-        "review_sign_in": "Store review sign-in code"
+        "review_sign_in": "Store review sign-in code",
+        "company_logos": "Company logos"
       },
       "actions": {
         "added": "Added",
@@ -3398,7 +3400,8 @@
         "cancelled": "Cancellation",
         "applied": "Application",
         "signed_in": "Sign-in",
-        "revoked": "Revocation"
+        "revoked": "Revocation",
+        "fetched_again": "Fetched again"
       },
       "none": "No change recorded.",
       "caption": "Back office changes, newest first",
@@ -4525,7 +4528,8 @@
         "receivedEmails": "Received emails",
         "aiMessages": "AI calls",
         "audit": "Administrator actions",
-        "extensionEvents": "Extension"
+        "extensionEvents": "Extension",
+        "companies": "Companies"
       }
     },
     "receivedEmails": {
@@ -4907,6 +4911,57 @@
           "description": "What AI does in Jobbbox and the rules it follows."
         }
       }
+    },
+    "companies": {
+      "subtitle": "Each company's official domain, where it came from, and its logo.",
+      "intro": "Every company Jobbbox knows, with its official domain: the one its logo is read from, never guessed from its name. Its source says where it came from: « Administrator », its company dossier's website, its careers site, or a job board's feed. Open a company to correct its domain, fetch its logo again or choose « No logo »: its monogram then shows everywhere. Every correction is recorded in Administrator actions, section « Company logos ». No Candidate data here: a company is no one's.",
+      "filter": "Search for a company",
+      "name": "Name, SIREN or domain",
+      "apply": "Search",
+      "reset": "Show all",
+      "none": "No company for this search.",
+      "count_one": "{{count}} company",
+      "count_other": "{{count}} companies",
+      "limit": "Only the first {{count}} companies are shown: narrow the search.",
+      "caption": "Companies, by name",
+      "company": "Company",
+      "unnamed": "No name",
+      "domain": "Domain",
+      "source": "Source",
+      "logo": "Logo",
+      "noDomain": "No domain",
+      "sources": {
+        "admin": "Administrator",
+        "dossier": "Company dossier",
+        "careers_site": "Careers site",
+        "feed": "A job board's feed"
+      },
+      "logoStatuses": {
+        "ok": "Fetched",
+        "none": "Nothing usable on the site",
+        "pending": "Fetch queued",
+        "never": "Never fetched"
+      },
+      "noLogoChosen": "No logo (an Administrator's choice)",
+      "back": "All companies",
+      "key": "Key",
+      "siren": "SIREN",
+      "currentLogo": "Current logo",
+      "logoSource": "Read from",
+      "fetchedAt": "Fetched on",
+      "failedAt": "Last failure on",
+      "edit": "Edit the domain",
+      "editHint": "The domain of the company's own site, for example « acme.fr »: never a job board's or an ATS's.",
+      "save": "Save the domain",
+      "refetch": "Fetch again",
+      "noLogo": "No logo",
+      "noLogoHint": "Keeps the company's monogram wherever it is named, even when another source gives a domain.",
+      "saved": "Domain saved. Its logo's fetch is queued.",
+      "noLogoSaved": "No logo: the company's monogram now shows.",
+      "refetchQueued": "The logo's fetch is queued.",
+      "refetchNotDue": "A fetch of the logo is already queued.",
+      "invalid": "This is no company's domain: type the domain of its own site, not a job board's or an ATS's.",
+      "noDomainToFetch": "This company has no domain: edit it first."
     }
   },
   "backOfficeAssistant": {

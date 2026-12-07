@@ -14,8 +14,8 @@ export function getEntityLogos(): EntityLogos {
  * Queues the fetch of the logo of `hostOrUrl`'s domain, when one is due (ADR-0126): called when an entity gets a domain
  * (a Job Offer saved or found, a Company Dossier built, a Careers site found...), never when a page is viewed.
  */
-export function enqueueEntityLogo(hostOrUrl: string): Promise<EnqueueOutcome> {
-  return getEntityLogos().enqueue(hostOrUrl);
+export function enqueueEntityLogo(hostOrUrl: string, options?: { again?: boolean }): Promise<EnqueueOutcome> {
+  return getEntityLogos().enqueue(hostOrUrl, options);
 }
 
 /** The app's LogoQueue (#1269): queues the fetch of a site's logo, when one is due, never throwing. */

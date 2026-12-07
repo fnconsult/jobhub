@@ -237,7 +237,8 @@ test.describe("Guest Capture and Match Score", () => {
     skills: "IFRS, Consolidation, Power BI",
     baseSalary: { "@type": "MonetaryAmount", currency: "EUR", value: { "@type": "QuantitativeValue", minValue: 90000, maxValue: 110000, unitText: "YEAR" } },
   };
-  const jobPageHtml = (jsonLd: object | null, heading = "Directeur administratif et financier H/F") => `<!doctype html><html lang="fr"><head><title>${heading} – Groupe Seb</title>
+  // Pages in French: they declare their encoding, or the browser reads their accents as latin-1.
+  const jobPageHtml = (jsonLd: object | null, heading = "Directeur administratif et financier H/F") => `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${heading} – Groupe Seb</title>
     ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>` : ""}</head>
     <body><main><h1>${heading}</h1><p>Rattaché au DG, vous pilotez la finance du groupe.</p></main></body></html>`;
   // Postings on other major job boards and career sites (ATS), recognised by their address alone (no JSON-LD).
@@ -251,7 +252,7 @@ test.describe("Guest Capture and Match Score", () => {
     "https://seb.teamtailor.com/jobs/3456789-controleur-de-gestion": "Teamtailor",
     "https://groupeseb.wd3.myworkdayjobs.com/fr-FR/careers/job/Lyon/DAF_R-12345": "Workday",
   };
-  const boardPageHtml = `<!doctype html><html lang="fr"><head><title>Contrôleur de gestion H/F</title></head>
+  const boardPageHtml = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Contrôleur de gestion H/F</title></head>
     <body><main><h1>Contrôleur de gestion H/F</h1><p>Vous rejoignez la direction financière à Lyon.</p></main></body></html>`;
   const careerPosting = {
     ...posting,
@@ -302,13 +303,13 @@ test.describe("Guest Capture and Match Score", () => {
       args: [`--disable-extensions-except=${e2eExtensionDir}`, `--load-extension=${e2eExtensionDir}`],
     });
     // The job board, served locally: the page is read in this browser, never fetched by Jobbbox (ADR-0002).
-    await context.route(postingUrl, (route) => route.fulfill({ contentType: "text/html", body: jobPageHtml(posting) }));
-    await context.route(articleUrl, (route) => route.fulfill({ contentType: "text/html", body: jobPageHtml(null) }));
+    await context.route(postingUrl, (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: jobPageHtml(posting) }));
+    await context.route(articleUrl, (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: jobPageHtml(null) }));
     await context.route(emptyPostingUrl, (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><html><head></head><body></body></html>" }));
     await context.route(linkedInSearchUrl, (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: linkedInSearchHtml }));
     await context.route(linkedInCaptchaUrl, (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: linkedInCaptchaHtml }));
     for (const url of Object.keys(boardPages)) {
-      await context.route(url, (route) => route.fulfill({ contentType: "text/html", body: boardPageHtml }));
+      await context.route(url, (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: boardPageHtml }));
     }
     // An employer's career site: a real HTTP server, which notes who reads it, behind the site's public address.
     careerSite = createServer((request, response) => {

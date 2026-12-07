@@ -331,7 +331,8 @@ const fjShape = process.env.E2E_DISCOVERY_FJ_SHAPE ?? "";
 const fjLogos = process.env.E2E_DISCOVERY_FJ_LOGOS === "1";
 const unaccented = (text) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "");
 function fjShaped(job) {
-  const { locations_normalized: normalized = [], locations_normalized_structured: _structured, ...rest } = job;
+  const { locations_normalized: normalized = [], ...rest } = job;
+  delete rest.locations_normalized_structured;
   const derived = { locations_derived: normalized.map(unaccented), cities_derived: ["Ville"], regions_derived: ["Region"], countries_derived: ["France"] };
   if (fjShape === "old") return { ...rest, ...derived };
   if (fjShape === "both") return { ...job, locations_derived: ["Ancienne, Ancienne Region, France"] };

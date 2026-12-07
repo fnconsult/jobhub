@@ -3,7 +3,9 @@
  * search takes, and how to read its jobs.
  *
  * From its API reference (developer.fantastic.jobs/api/new-jobs, read 2026-10-20,
- * docs/research/issue-243.md) and a real answer (fixtures/fantastic-jobs/active-ats.json).
+ * docs/research/issue-243.md) and a real answer (fixtures/fantastic-jobs/active-ats.json), its places
+ * reshaped as `locations_normalized` (docs/research/issue-1305.md): none of the fields retired on
+ * 2027-02-22 is required, and `locations_derived_structured` (retired 2026-12-21) is never read.
  * Only `active-ats` (ATS postings from employers' career pages) is used: `active-jb`
  * holds LinkedIn's postings, a Forbidden site, and recruiters' personal data.
  */

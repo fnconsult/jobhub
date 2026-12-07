@@ -4,7 +4,7 @@ import { entryTitle, importanceTier, isToCapture, jobOfferVendor, offerBoxFilter
 import { DISMISSAL_REASONS, type DismissalReason, type OfferBoxEntryRead, type OfferBoxResponse, type OfferBoxToCaptureRead } from "@jobhub/shared/reads";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import { Icons } from "@/components/icons";
 import { compactTopBarPlaceOf, narrowScreen, useTopBarPrimary } from "@/components/top-bar";
@@ -168,6 +168,37 @@ function FilterGlyph({ on }: { on: boolean }) {
   );
 }
 
+/**
+ * Keeps the box's pinned headings stacked (#1310): its header's and its day's heading's real heights, measured again
+ * whenever either changes (the chips' row, a Text Size), as `--offer-box-head` and `--offer-box-day` on `root`, which
+ * OfferBox.css pins the day's heading under the header by, and the tier's under the day's. `hasDays`: the days are drawn.
+ */
+function usePinnedHeights(root: RefObject<HTMLElement | null>, head: RefObject<HTMLElement | null>, hasDays: boolean) {
+  useEffect(() => {
+    const box = root.current;
+    const header = head.current;
+    if (!box || !header || typeof ResizeObserver === "undefined") return;
+    const day = box.querySelector<HTMLElement>(".offer-box-day-heading");
+    const measure = () => {
+      box.style.setProperty("--offer-box-head", `${header.offsetHeight}px`);
+      if (day?.offsetHeight) box.style.setProperty("--offer-box-day", `${day.offsetHeight}px`);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    if (day) observer.observe(day);
+    measure();
+    return () => observer.disconnect();
+  }, [root, head, hasDays]);
+}
+
+/** Scrolls `row` sideways, no further than needed, to show the whole of `chip`, one of its own. */
+function revealInRow(row: Element, chip: Element) {
+  const bounds = row.getBoundingClientRect();
+  const { left, right } = chip.getBoundingClientRect();
+  if (right > bounds.right) row.scrollLeft += right - bounds.right;
+  else if (left < bounds.left) row.scrollLeft -= bounds.left - left;
+}
+
 export function OfferBox({ box }: { box: OfferBoxResponse }) {
   return (
     <ToastProvider>
@@ -221,16 +252,15 @@ function OfferBoxPage({ box }: { box: OfferBoxResponse }) {
     if (open) close();
   }
 
-  // The day's and the tier's headings stay under the header, whatever height its chips wrap to.
-  useEffect(() => {
-    const header = head.current;
-    if (!header || typeof ResizeObserver === "undefined") return;
-    const measure = () => root.current?.style.setProperty("--offer-box-head", `${header.offsetHeight}px`);
-    const observer = new ResizeObserver(measure);
-    observer.observe(header);
-    measure();
-    return () => observer.disconnect();
-  }, []);
+  usePinnedHeights(root, head, !(box.entries.length === 0 && box.toCapture.length === 0));
+  const chips = useRef<HTMLDivElement>(null);
+  // The chosen source's chip in view in its row, which scrolls sideways within itself on a computer or an iPad (#1310):
+  // chosen by a link's `source=`, « Partage » may lie past the row's end.
+  useLayoutEffect(() => {
+    const row = chips.current;
+    const chip = row?.querySelector('[aria-pressed="true"]');
+    if (row && chip) revealInRow(row, chip);
+  }, [filter]);
 
   return (
     <OfferBoxPageHandle.Provider value={handle}>
@@ -246,6 +276,7 @@ function OfferBoxPage({ box }: { box: OfferBoxResponse }) {
             close();
           }}
         >
+          {/* On a computer or an iPad, one line (#1310): the heading, the counts, the progress bar. */}
           <div className="offer-box-count">
             <h2 id={titleId} ref={heading} tabIndex={-1}>
               {t("offerBox.title")}
@@ -254,18 +285,18 @@ function OfferBoxPage({ box }: { box: OfferBoxResponse }) {
               <b>{view.toHandle}</b> {t("offerBox.toHandle")}
               <span>{t("offerBox.treated", { count: view.treated })}</span>
             </p>
+            <div
+              className="offer-box-progress"
+              role="progressbar"
+              aria-label={t("offerBox.progress", { treated: view.treated, total })}
+              aria-valuemin={0}
+              aria-valuemax={total}
+              aria-valuenow={view.treated}
+            >
+              <i style={{ width: `${total === 0 ? 100 : Math.round((100 * view.treated) / total)}%` }} />
+            </div>
           </div>
-          <div
-            className="offer-box-progress"
-            role="progressbar"
-            aria-label={t("offerBox.progress", { treated: view.treated, total })}
-            aria-valuemin={0}
-            aria-valuemax={total}
-            aria-valuenow={view.treated}
-          >
-            <i style={{ width: `${total === 0 ? 100 : Math.round((100 * view.treated) / total)}%` }} />
-          </div>
-          <div className="offer-box-chips" role="group" aria-label={t("offerBox.chips")}>
+          <div ref={chips} className="offer-box-chips" role="group" aria-label={t("offerBox.chips")}>
             {view.chips.map(({ source, toHandle }) => (
               <button
                 key={source}

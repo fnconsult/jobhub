@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { OfferBoxEntryRead, OfferBoxResponse, OfferBoxToCaptureRead } from "@jobhub/shared/reads";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -125,6 +125,69 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
     const chips = within(offerBox()).getByRole("group", { name: "Filtrer par source" });
     expect(within(chips).getAllByRole("button").map((chip) => chip.textContent)).toEqual(["Toutes2", "Recherche2", "Job Digest0", "Email1", "Lien du coach0", "Extension0", "Partage0"]);
     expect(within(chips).getByRole("button", { name: "Toutes, 2 à traiter" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  describe("its header on a computer or an iPad, compact (#1310)", () => {
+    /** Heights by class, as the browser would lay them out; `resize()` plays the ResizeObserver's callback. */
+    function laidOut(heights: Record<string, number>) {
+      let resize = () => {};
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(callback: () => void) {
+            resize = callback;
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      const spy = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+        return Object.entries(heights).find(([name]) => this.classList.contains(name))?.[1] ?? 0;
+      });
+      return { resize: () => act(() => resize()), restore: () => spy.mockRestore() };
+    }
+
+    it("pins the day's and the tier's headings under the header's and the day's heading's real heights, measured again when they change", () => {
+      const heights = { "offer-box-head": 104, "offer-box-day-heading": 42 };
+      const layout = laidOut(heights);
+      try {
+        renderInFrench(<OfferBox box={box([entry("a"), earlier("b", 50)])} />);
+        expect(offerBox().style.getPropertyValue("--offer-box-head")).toBe("104px");
+        expect(offerBox().style.getPropertyValue("--offer-box-day")).toBe("42px");
+
+        // A larger Text Size, the chips' row wider than its column: the same headings, measured again.
+        Object.assign(heights, { "offer-box-head": 120, "offer-box-day-heading": 48 });
+        layout.resize();
+        expect(offerBox().style.getPropertyValue("--offer-box-head")).toBe("120px");
+        expect(offerBox().style.getPropertyValue("--offer-box-day")).toBe("48px");
+      } finally {
+        layout.restore();
+      }
+    });
+
+    it("draws the progress bar on the counts' line, under the box's heading", () => {
+      renderInFrench(<OfferBox box={box([entry("a"), entry("b", { state: "followed", applicationId: "app-b", followedAt: "2026-11-05T10:00:00.000Z" })])} />);
+      const line = within(offerBox()).getByRole("heading", { level: 2, name: "Offres à traiter" }).parentElement!;
+      expect(within(line).getByRole("progressbar", { name: "Traitées : 1 sur 2" })).toBeTruthy();
+      expect(within(line).getByText("1 traitée")).toBeTruthy();
+    });
+
+    it("brings the chosen source's chip into view in its row, which scrolls sideways within itself", () => {
+      const rects = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+        const at = (left: number, right: number) => ({ left, right, top: 0, bottom: 44, width: right - left, height: 44, x: left, y: 0, toJSON: () => ({}) }) as DOMRect;
+        if (this.classList.contains("offer-box-chips")) return at(100, 500);
+        if (this.getAttribute("aria-pressed") === "true") return at(620, 700);
+        return at(0, 0);
+      });
+      try {
+        renderInFrench(<JobSearchesPage box={box([entry("a", { sources: [{ source: "share", at: "2026-11-05T08:00:00.000Z" }] })])} source="partage" />);
+        const row = within(offerBox()).getByRole("group", { name: "Filtrer par source" });
+        expect(within(row).getByRole("button", { name: "Partage, 1 à traiter" }).getAttribute("aria-pressed")).toBe("true");
+        expect(row.scrollLeft).toBe(200);
+      } finally {
+        rects.mockRestore();
+      }
+    });
   });
 
   it("reads « Aujourd'hui » then « Précédemment », each by Importance tier, the arrival day on earlier entries, today's suivies folded", () => {

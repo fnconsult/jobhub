@@ -881,7 +881,7 @@ test.describe("Guest Capture and Match Score", () => {
       "</head>",
       `<link rel="icon" href="https://${pageHost}/favicon-${tag}.ico"><meta property="og:image" content="https://${pageHost}/og-${tag}.png"></head>`,
     );
-    await context.route(url, (route) => route.fulfill({ contentType: "text/html", body: html }));
+    await context.route(url, (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: html }));
 
     const stored = await context.request.post(`${origin}/api/job-offers`, {
       headers: { origin },

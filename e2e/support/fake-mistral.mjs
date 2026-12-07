@@ -104,7 +104,8 @@
 // between <pages> and </pages>, it writes the facts those pages give, as a model would, keyed by the site they come
 // from (e2e/support/fake-company-sources.mjs): Globex Robotics' with its CEO's name under "ceo", PersonLeak's with
 // a person in its headquarters and industry and a LinkedIn profile as its website, all of which the app must drop;
-// Bibendum's SIREN; Enseigne Logo's website (#1266). Anything else: no facts ("{}").
+// Bibendum's SIREN; Enseigne Logo's website (#1266); Triton Dynamics' and Atlantis Labs' websites. Anything else: no
+// facts ("{}").
 //
 // For the fields of a Job Offer read from its text (task offer_analysis, the second
 // phase of a Match Score, #94), it finds none ("{}"), unless the text holds
@@ -472,6 +473,7 @@ function factsInPages(prompt) {
   if (pages.includes("bibendum.example")) return { country: "France", siren: "552 100 557" };
   if (pages.includes("weitblick-energie.example")) return { country: "Allemagne", industry: "Énergie" };
   if (pages.includes("enseigne-logo.example")) return { country: "France", industry: "Mobilier", website: "https://www.enseigne-logo.example" };
+  if (pages.includes("triton-dynamics.example")) return { headquarters: "Atlantis", industry: "Robotique", website: "triton-dynamics.example" };
   if (pages.includes("atlantis-labs.example")) return { headquarters: "Atlantis", industry: "Robotique", website: "atlantis-labs.example" };
   if (pages.includes("globex-robotics.example")) {
     return {

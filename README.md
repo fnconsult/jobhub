@@ -56,7 +56,7 @@ npm run check:versions   # one Version: apps/web and apps/worker repeat the root
 npm run typecheck
 npm test            # worker integration tests run when DATABASE_URL is set
 npm run build
-npx playwright install chromium   # once
+npx playwright install chromium   # once (into $PLAYWRIGHT_BROWSERS_PATH when set, not ~/.cache/ms-playwright)
 npm run test:mobile # the app's Jest tests (apps/mobile), run in CI
 npm run test:e2e    # e2e: built web app (refused when older than its sources: build again), built extension, docker compose stack (E2E_SKIP_DOCKER=1 to skip)
 ```

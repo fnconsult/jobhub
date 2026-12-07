@@ -18,6 +18,8 @@ import { Pill } from "@/design/Pill";
 import { ToastProvider, useToast, type ToastMessage } from "@/design/Toast";
 import { routes } from "@/routes";
 import { EmployerFacts } from "@/components/EmployerFacts";
+import { OfferSourceLink } from "@/components/OfferSourceLink";
+import { jobOfferSite } from "@/job-offers/at-a-glance";
 import "./OfferBox.css";
 
 /**
@@ -25,6 +27,7 @@ import "./OfferBox.css";
  * conversation following it. Its header (« N à traiter », « k traitées », a progress bar) and the source chips stay at
  * the top while it scrolls; « Aujourd'hui » then « Précédemment », each by Importance tier, their headings staying under
  * the header too. Each line: its Match Score, title, employer, place, contract, source chips, posting age and Profile,
+ * « Voir l'offre sur <site> » when the Job Offer has an address of its own (the Exit Page, a new tab, #1295),
  * « Suivre » (its Application, « À postuler »), « Écarter » (its Dismissal reasons or « Écarter sans motif », then a toast
  * with « Annuler », which takes the keyboard focus, #816; an « Annuler » that fails says so above the entries) and « Lire
  * l'offre » (the Work Pane), and « Plus tard » (#817: away until Monday, a toast with « Annuler »). Its buttons wait,
@@ -563,6 +566,8 @@ function JobOfferLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; tod
   const offerHref = useContext(OfferHref);
   // The vendor it came from (France Travail, APEC, an ATS), with its Entity Logo (ADR-0126 point 5, #1271).
   const vendor = jobOfferVendor(jobOffer.url);
+  // Named as on the Job Offer's page: the name its page gave, else its address's host (#1295).
+  const site = jobOffer.site ?? jobOfferSite({ source: { url: jobOffer.url ?? undefined } });
   return (
     <li className="offer-box-entry" data-tier={tier} data-state={entry.state} aria-label={jobOffer.title}>
       <span className="offer-box-score" aria-label={entry.matchScore === null ? t("offerBox.noScore") : t("offerBox.score", { score: entry.matchScore })} role="img">
@@ -598,6 +603,14 @@ function JobOfferLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; tod
         ) : null}
         <span className="offer-box-profile">{entry.profile?.name ?? t("offerBox.unsorted")}</span>
       </p>
+      {/* The offer's own address, through the Exit Page, as the Job Offer's page links it (#1295); none without one. */}
+      {jobOffer.url && site ? (
+        <p className="offer-box-origin">
+          <OfferSourceLink url={jobOffer.url} site={site} aria-describedby={titleId}>
+            {t("jobOffer.sourceLink", { site })}
+          </OfferSourceLink>
+        </p>
+      ) : null}
       <div className="offer-box-actions">
         {entry.state === "followed" && entry.applicationId ? (
           <Link className={buttonClass({ size: "sm" })} href={routes.application(entry.applicationId)} aria-describedby={titleId}>

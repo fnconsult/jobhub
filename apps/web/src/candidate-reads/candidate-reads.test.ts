@@ -428,7 +428,7 @@ describe.skipIf(!connectionString)("The Candidate's reads over HTTP, the Jobbbox
       const byOffer = new Map(box.entries.map((entry) => [entry.jobOffer.id, entry]));
       expect(byOffer.get(found)).toEqual({
         id: expect.any(String),
-        jobOffer: { id: found, title: "DAF H/F", employer: "Acme Industrie", employerDomain: null, location: "Lyon", url: "https://carrieres.example.fr/daf/1", postedAt: null, expiredAt: null, contractType: "cdi" },
+        jobOffer: { id: found, title: "DAF H/F", employer: "Acme Industrie", employerDomain: null, location: "Lyon", url: "https://carrieres.example.fr/daf/1", site: "carrieres.example.fr", postedAt: null, expiredAt: null, contractType: "cdi" },
         profile: { id: daf, name: "DAF" },
         scoredWith: { id: daf, name: "DAF" },
         matchScore: 100,
@@ -515,6 +515,20 @@ describe.skipIf(!connectionString)("The Candidate's reads over HTTP, the Jobbbox
       expect(overHttp(offersToHandleResponseSchema, await reads.offersToHandle(marie))).toEqual({ toHandle: 1 });
       // It has no Job Offer to open in the Work Pane.
       expect(await reads.offerBoxOffer(marie, box.toCapture[0]!.id)).toBeNull();
+    });
+
+    it("gives each entry's site as « Voir l'offre sur <site> » names it, as the Job Offer's page does (#1295): added only, none before", async () => {
+      const daf = await createProfile(marie);
+      const found = await captureOffer();
+      await searched(marie, daf, [found]);
+
+      const box = overHttp(offerBoxResponseSchema, await reads.offerBox(marie));
+
+      expect(box.entries.map((entry) => [entry.jobOffer.url, entry.jobOffer.site])).toEqual([["https://carrieres.example.fr/daf/1", "carrieres.example.fr"]]);
+      // A web app built before sends none: an app reads it as no site, and names it by its address.
+      const { site: _sent, ...before } = box.entries[0]!.jobOffer;
+      void _sent;
+      expect(offerBoxResponseSchema.parse({ ...box, entries: [{ ...box.entries[0]!, jobOffer: before }] }).entries[0]!.jobOffer.site).toBeNull();
     });
 
     it("gives an « À capturer » entry's company as its email named it, `employer` (#1257): added only, none before", async () => {

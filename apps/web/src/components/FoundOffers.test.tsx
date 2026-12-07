@@ -12,7 +12,7 @@ const TODAY = "2026-11-05";
 function entry(id: string, matchScore: number, overrides: Partial<OfferBoxEntryRead> = {}): OfferBoxEntryRead {
   return {
     id,
-    jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: "nLighten", employerDomain: null, location: "Paris", url: null, postedAt: "2026-10-08T08:00:00.000Z", expiredAt: null, contractType: null },
+    jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: "nLighten", employerDomain: null, location: "Paris", url: null, site: null, postedAt: "2026-10-08T08:00:00.000Z", expiredAt: null, contractType: null },
     profile: { id: "p1", name: "HEAD OF BU" },
     scoredWith: { id: "p1", name: "HEAD OF BU" },
     matchScore,
@@ -71,9 +71,11 @@ describe("« Offres trouvées » as Recherches d'offres shows them", () => {
 
     const vendor = within(screen.getByRole("listitem", { name: "Offre a" })).getByText("Source : France Travail");
     expect(vendor.closest(".offer-box-vendor")!.querySelector("img")!.getAttribute("src")).toBe("/logos/d/francetravail.fr.png?s=64");
-    // Another site is no vendor of the catalogue: no logo, no third party's.
+    // Another site is no vendor of the catalogue: no « Source : », only its own logo beside « Voir l'offre sur » (#1295),
+    // served by Jobbbox, never a third party's.
     const other = screen.getByRole("listitem", { name: "Offre b" });
     expect(other.querySelector(".offer-box-vendor")).toBeNull();
-    expect(other.querySelector("img")).toBeNull();
+    expect([...other.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(["/logos/d/welcometothejungle.com.png?s=64"]);
+    expect(other.querySelector(".offer-box-origin img")).not.toBeNull();
   });
 });

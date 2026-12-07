@@ -13,6 +13,7 @@ import { signInWithMagicLink } from "./support/candidate";
 import { chooseInTopBarMore, unfoldedEntryOf } from "./support/conversation";
 import { newAddress } from "./support/mailbox";
 import { subscribe } from "./support/plan";
+import { entityLogosSettled, FIXTURE_LOGOS } from "./support/entity-logos";
 import { comparesScreenshots, SCREENSHOT_WIDTHS } from "./support/screenshots";
 import { expectTextContrast, showInTheme, themedName, THEMES } from "./support/theme";
 import { readCv } from "./support/onboarding-summary";
@@ -31,6 +32,9 @@ import { readCv } from "./support/onboarding-summary";
 //   saved Tailored CV in the Viewer, beside its aside). Dates are masked.
 // - Issue #808: Activity's history in the Fiche (a Profile's, one entry unfolded) and the home page's Activité column.
 //   Its times of day are set to one fixed time.
+// - Issue #1295: one card of the Boîte de réception, « Voir l'offre sur <site> » under its tags with its site's logo. The
+//   page's own shot above shows an empty Offer box (its Candidate's Job Search arrived before the box), so the card has
+//   its own baselines.
 const fr = JSON.parse(
   readFileSync("packages/shared/src/i18n/locales/fr.json", "utf8"),
 );
@@ -589,6 +593,59 @@ test.describe("the Candidate's pages in the Design System (#467)", () => {
     await expect(page.getByRole("region", { name: fr.conversationFirst.label }).locator(".offer-box")).toBeVisible();
     await settled(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "sideways scroll at 375px").toBe(0);
+    await context.close();
+  });
+
+  // Issue #1295: an Offer box card links to the offer's own address, « Voir l'offre sur <site> », its site's logo beside it.
+  // Its Candidate's own: an offer arrived and posted today, on a site of the reserved `.test` domain whose logo is the
+  // tests' fixture, kept in the logo store as the worker would. Nothing on it changes from run to run.
+  test("an Offer box card: « Voir l'offre sur <site> » under its tags, its site's logo beside it, at every width (#1295)", async ({ browser }) => {
+    const site = "emplois-captures.test";
+    const context = await browser.newContext({ baseURL: origin, locale: "fr-FR", colorScheme: "light" });
+    const page = await context.newPage();
+    await signInWithMagicLink(page, newAddress("candidate-pages-offer-card"));
+    const candidateId = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string;
+    const created = await page.request.post("/api/profiles", {
+      headers: { origin },
+      data: { masterCv, searchCriteria: { targetRole: "Contrôleuse de gestion", locations: ["Lyon"] } },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const logo = readFileSync(`${FIXTURE_LOGOS}/atelier-exemple.test.png`);
+    await query(
+      `INSERT INTO entity_logo (domain, status, png_64, png_128, source_url, fetched_at) VALUES ($1, 'ok', $2, $2, $3, now())
+       ON CONFLICT (domain) DO UPDATE SET status = 'ok', png_64 = EXCLUDED.png_64, png_128 = EXCLUDED.png_128, fetched_at = now()`,
+      [site, logo, `https://${site}/apple-touch-icon.png`],
+    );
+    const [offer] = await query<{ id: string }>(
+      `INSERT INTO job_offer (url_key, content_fingerprint, source_url, source_name, title, employer, location, content, posted_at)
+       VALUES ($1, $1, $2, $3, 'Contrôleuse de gestion senior', 'Rhône Industrie', 'Lyon (69)', 'Un poste.', now()) RETURNING id`,
+      [`offer-card-${tag}`, `https://www.${site}/offres/controleuse-de-gestion`, site],
+    );
+    await query(
+      `INSERT INTO offer_box_entry (candidate_id, job_offer_id, profile_id, first_arrival_at, arrival_sources)
+       VALUES ($1, $2, $3, now(), jsonb_build_object('job_search', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')))`,
+      [candidateId, offer!.id, (await created.json()).id],
+    );
+
+    for (const { name, width, height } of SCREENSHOT_WIDTHS) {
+      await page.setViewportSize({ width, height });
+      await page.goto("/recherches");
+      const card = page.getByRole("region", { name: fr.conversationFirst.label }).locator(".offer-box-entry");
+      await expect(card).toHaveCount(1, { timeout: 20_000 });
+      const link = card.getByRole("link", { name: fr.jobOffer.sourceLink.replace("{{site}}", site) });
+      await expect(link).toBeVisible();
+      await card.scrollIntoViewIfNeeded();
+      await entityLogosSettled(page);
+      for (const theme of THEMES) {
+        await showInTheme(page, theme);
+        await settled(page);
+        await expectNoAxeViolations(page, ".offer-box-entry");
+        if (comparesScreenshots()) {
+          await expect(card).toHaveScreenshot(`${themedName(`recherches-offer-card-${name}`, theme)}.png`);
+        }
+      }
+      await showInTheme(page, "light");
+    }
     await context.close();
   });
 

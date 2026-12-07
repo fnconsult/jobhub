@@ -87,16 +87,17 @@ async function showBadge(ctx: ContentScriptContext): Promise<void> {
     p:empty { display: none; }`;
   shadow.append(style, button, status);
 
-  const captureImpossible = () => {
-    status.textContent = t("extension.captureImpossible");
-    report({ errorCode: "captureImpossible", messageKey: "extension.captureImpossible", place: "page_button" });
+  const captureImpossible = (messageKey: "extension.captureImpossible" | "extension.noPostingIsolated" = "extension.captureImpossible") => {
+    status.textContent = t(messageKey);
+    report({ errorCode: "captureImpossible", messageKey, place: "page_button" });
   };
   button.addEventListener("click", async () => {
     try {
       status.textContent = "";
-      const { jobOffer } = readJobPage(snapshotPage(document));
-      // A posting's address with nothing to read yet (a page still loading, say): say so, as the Side Panel does.
-      if (!jobOffer) return captureImpossible();
+      const { jobOffer, noPostingIsolated } = readJobPage(snapshotPage(document));
+      // A posting's address with nothing to read yet (a page still loading, say), or no single posting told apart on it
+      // (#1303): say so, as the Side Panel does.
+      if (!jobOffer) return captureImpossible(noPostingIsolated ? "extension.noPostingIsolated" : "extension.captureImpossible");
       button.disabled = true;
       const reply = await browser.runtime
         .sendMessage<ExtensionMessage, AnalyseReply>({ type: "analyse", jobOffer })

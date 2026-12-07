@@ -105,6 +105,7 @@
     "db:backfill-consumption": "tsx --env-file-if-exists=../../.env scripts/backfill-consumption.ts",
     "db:retitle-job-offers": "tsx --env-file-if-exists=../../.env scripts/retitle-job-offers.ts",
     "db:purge-linkedin-job-offers": "tsx --env-file-if-exists=../../.env scripts/purge-linkedin-job-offers.ts",
+    "db:repair-job-offer-capture": "tsx --env-file-if-exists=../../.env scripts/repair-job-offer-capture.ts",
     "db:contact-person-request": "tsx --env-file-if-exists=../../.env scripts/contact-person-request.ts",
     "wf:record": "tsx --env-file-if-exists=../../.env scripts/record-agent-run.ts",
     "edge-pages": "tsx scripts/edge-pages.ts"

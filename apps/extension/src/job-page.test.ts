@@ -152,11 +152,15 @@ describe("reading a job page", () => {
     },
   );
 
-  it("captures a page by hand from its title when it has no heading, and keeps within what a Job Offer can hold", () => {
-    const read = readJobPage(page({ heading: "", title: "  DAF – Lyon  ", text: "x".repeat(150_000) }));
-
+  it("captures a page by hand from its title when it has no heading, and sends no abnormally long text (#1303)", () => {
+    const read = readJobPage(page({ heading: "", title: "  DAF – Lyon  ", text: "x".repeat(30_000) }));
     expect(read.jobOffer?.title).toBe("DAF – Lyon");
-    expect(read.jobOffer?.content).toHaveLength(100_000);
+    expect(read.jobOffer?.content).toHaveLength(30_000);
+
+    // More than one posting's text: nothing is sent, and the person is told no posting was told apart.
+    const long = readJobPage(page({ heading: "", title: "DAF – Lyon", text: "x".repeat(150_000) }));
+    expect(long.jobOffer).toBeNull();
+    expect(long.noPostingIsolated).toBe(true);
   });
 
   it("takes from a page's title the job title alone: not LinkedIn's employer and name, nor a count of notifications (#1188)", () => {

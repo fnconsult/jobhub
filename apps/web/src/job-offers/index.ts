@@ -3,7 +3,8 @@
  *
  * One deep module in front of Postgres. Callers get:
  *  - `createJobOffers(database)` — `capture` a posting (validated here; field
- *    errors come back, never an exception), `get` one by id, and
+ *    errors come back, never an exception; a text that is not one posting's, too
+ *    long or holding several, is refused: `postingContentProblem`, #1303), `get` one by id, and
  *    `findBySourceUrl` (so Job discovery does not fetch a known posting again).
  *  - `migrateJobOffers(database)` — creates / upgrades the table.
  * Capturing a posting already stored returns the stored Job Offer: postings
@@ -46,6 +47,7 @@ import {
   JOB_OFFER_SECTOR_MAX_CHARS,
   JOB_OFFER_SUMMARY_MAX_CHARS,
   joinProvenance,
+  postingContentProblem,
   readProvenance,
   REMOTE_WORK_OPTIONS,
   type JobOffer,
@@ -238,7 +240,7 @@ const sectorSchema = text
 
 interface JobOfferRow {
   id: string;
-  /** Set when the purge of #1224 emptied its text: its next Capture gives it back. */
+  /** Set when its text is to be captured again (the purge of #1224 emptied it, or it held a whole page's, #1303): its next Capture gives it back. */
   recapture_needed_at: Date | null;
   source_url: string | null;
   source_name: string | null;
@@ -282,6 +284,7 @@ function jobOfferFrom(row: JobOfferRow): JobOffer {
   if (row.summary !== null) jobOffer.summary = row.summary;
   if (row.sector !== null) jobOffer.sector = row.sector;
   if (row.subsector !== null) jobOffer.subsector = row.subsector;
+  if (row.recapture_needed_at !== null) jobOffer.recaptureNeeded = true;
   return jobOffer;
 }
 
@@ -325,12 +328,16 @@ const storable = (provenance: Provenance | undefined): string | null => {
 };
 
 /**
- * Whether a LinkedIn posting's stored text is to be replaced by the one just captured (#1210, #1224): it holds what the
- * extension read around the posting up to 0.2.4, or the purge emptied it (`recapture_needed_at`), and the new one is clean.
+ * Whether a posting's stored text is to be replaced by the one just captured from its address: it is marked to
+ * recapture (`recapture_needed_at`: emptied by the purge of #1224, or holding a whole page's text, #1303), it is not
+ * one posting's (`postingContentProblem`, stored before the guard, #1303), or it holds what LinkedIn shows around a
+ * posting, read by the extension up to 0.2.4 (#1210); and the new one is clean.
  */
-function capturedWithLinkedInSurroundings(stored: JobOfferRow, content: string): boolean {
-  if (!stored.source_url || !LINKEDIN_JOB_URL.test(stored.source_url) || holdsLinkedInSurroundings(content)) return false;
-  return stored.recapture_needed_at !== null || holdsLinkedInSurroundings(stored.content);
+function storedTextToReplace(stored: JobOfferRow, content: string): boolean {
+  const linkedIn = !!stored.source_url && LINKEDIN_JOB_URL.test(stored.source_url);
+  if (linkedIn && holdsLinkedInSurroundings(content)) return false;
+  if (stored.recapture_needed_at !== null || postingContentProblem(stored.content) !== null) return true;
+  return linkedIn && holdsLinkedInSurroundings(stored.content);
 }
 
 export interface JobOffersOptions {
@@ -406,6 +413,12 @@ export function createJobOffers(database: Pool, { queueLogo }: JobOffersOptions 
     const parsed = inputSchema.safeParse(input, { reportInput: true });
     if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error) };
     const offer = parsed.data;
+    // Never a whole page's text, whatever captured it (#1303): refused, never cut, and logged by its site alone.
+    const problem = postingContentProblem(offer.content);
+    if (problem) {
+      console.warn(`[job-offers] capture refused (${problem}) from ${offer.source.url ? siteName(offer.source.url) : "no address"}`);
+      return { ok: false, errors: [{ field: "content", code: problem === "too_long" ? "too_long" : "invalid" }] };
+    }
     let postedAt: Date | undefined;
     if (trusted.postedAt !== undefined) {
       const stated = postedAtSchema.safeParse(trusted.postedAt);
@@ -476,10 +489,10 @@ export function createJobOffers(database: Pool, { queueLogo }: JobOffersOptions 
       [...keys, privateTo],
     );
     const row = existing.rows[0]!;
-    // Captured from LinkedIn with what the site shows around the posting (#1210), or emptied by the purge (#1224): its text
+    // Captured with what the site shows around the posting (#1210, #1303), or marked to recapture (#1224, #1303): its text
     // becomes the posting's alone, and what an AI read from the old one (skills, years, summary) is read again. When another
     // Job Offer already has that text, it keeps a fingerprint of its own (`ownFingerprint`): its URL still finds it.
-    if (keys[0] !== null && capturedWithLinkedInSurroundings(row, offer.content)) {
+    if (keys[0] !== null && storedTextToReplace(row, offer.content)) {
       const replaced = await db.query<JobOfferRow>(
         `UPDATE job_offer SET content = $2,
                 content_fingerprint = CASE WHEN EXISTS (

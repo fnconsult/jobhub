@@ -1,3 +1,4 @@
+import { isPostingAddress } from "@jobhub/shared";
 import type { PageSnapshot } from "./job-page";
 
 /** The site's banner and menus: a heading there (a brand's slogan, « Doing what matters starts here ») is never the posting's. */
@@ -138,13 +139,6 @@ function isFurniture(element: Element): boolean {
 /** Below this much text, a block cut out of a page listing postings is not a posting: a feed's own heading, say. */
 const MIN_POSTING_CHARS = 200;
 
-/**
- * Query parameters and path segments that name one posting: a link with one, to another address than the page's, is
- * a link to another posting (a card in a list of results or recommendations, a similar offer).
- */
-const POSTING_QUERY = /^(job_?id|current_?job_?id|offer_?id|offre_?id|posting_?id|vacancy_?id|requisition_?id|vjk|jk|gh_jid|recommendation_?id)$/i;
-const POSTING_PATH = /\/(jobs?|job-?offers?|offres?|offres-d-emploi|emplois?|postes?|annonces?|careers?|carrieres?|vacanc(y|ies)|positions?|opportunit(y|ies)|stellen(angebote)?)\/[^/?#]+/i;
-
 /** The address of another posting a link leads to, or null when it leads elsewhere (or to the page itself). */
 function linkedPosting(link: Element, document: Document): string | null {
   let url: URL;
@@ -155,7 +149,7 @@ function linkedPosting(link: Element, document: Document): string | null {
   }
   url.hash = "";
   if (!/^https?:$/.test(url.protocol) || url.href === document.location.href.split("#")[0]) return null;
-  return POSTING_PATH.test(url.pathname) || [...url.searchParams.keys()].some((key) => POSTING_QUERY.test(key)) ? url.href : null;
+  return isPostingAddress(url) ? url.href : null;
 }
 
 /** The links to other postings in the page, each with the posting's address. */

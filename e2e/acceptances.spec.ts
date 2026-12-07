@@ -247,59 +247,59 @@ test.describe("Acceptances des CGU (#510)", () => {
       await page.context().close();
       await alive.context().close();
     });
-  });
 
-  test("a minor version asks no one again; a new substantial one is asked at the next sign-in, once", async ({ browser }) => {
-    const email = newAddress("accept-renew");
-    let server = await serveVersions([[FIRST, "substantielle"]]);
-    try {
+    // Last of this group: it stops the group's server to serve the next versions, one `next dev` at a time in apps/web.
+    test("a minor version asks no one again; a new substantial one is asked at the next sign-in, once", async ({ browser }) => {
+      const email = newAddress("accept-renew");
+      // The first version is accepted on the group's server, its routes already compiled by the tests above: a fresh
+      // `next dev` compiles every route of the sign-in again, cold, about 80 s on a loaded runner, and three of them
+      // left this test less than a minute of its 4 beside a busy worker spec, then none (#1308).
       const first = await signInOn(browser, server, email);
       await tickAndAccept(first, FIRST);
       await expect(first).toHaveURL(afterAccepting(server));
       await first.context().close();
-    } finally {
       await server.stop();
-    }
 
-    // A minor correction is a line in the history: the next sign-in goes straight on.
-    server = await serveVersions([[FIRST, "substantielle"], [MINOR, "mineure"]]);
-    try {
-      const minor = await signInOn(browser, server, email);
-      await expect(minor).not.toHaveURL(/\/acceptation/);
-      await minor.goto("/compte/preferences");
-      await expect(minor).toHaveURL(/\/compte\/preferences$/);
-      expect((await exportOf(minor)).acceptances.map((a) => a.version)).toEqual([FIRST]);
-      await minor.context().close();
-    } finally {
-      await server.stop();
-    }
+      // A minor correction is a line in the history: the next sign-in goes straight on.
+      let later = await serveVersions([[FIRST, "substantielle"], [MINOR, "mineure"]]);
+      try {
+        const minor = await signInOn(browser, later, email);
+        await expect(minor).not.toHaveURL(/\/acceptation/);
+        await minor.goto("/compte/preferences");
+        await expect(minor).toHaveURL(/\/compte\/preferences$/);
+        expect((await exportOf(minor)).acceptances.map((a) => a.version)).toEqual([FIRST]);
+        await minor.context().close();
+      } finally {
+        await later.stop();
+      }
 
-    // A substantial one is asked at the next sign-in, and only the version in effect is accepted.
-    server = await serveVersions([[FIRST, "substantielle"], [MINOR, "mineure"], [SECOND, "substantielle"]]);
-    try {
-      const again = await signInOn(browser, server, email);
-      await expect(again).toHaveURL(/\/acceptation(\?|$)/);
-      await expect(again.getByRole("checkbox", { name: fr.acceptance.box.replace("{{date}}", dayOnTheBox(SECOND)) })).not.toBeChecked();
-      expect((await acceptApi(again, { text: "cgu", version: FIRST, accepted: true })).status()).toBe(409);
-      expect((await exportOf(again)).acceptances.map((a) => a.version)).toEqual([FIRST]);
-      await tickAndAccept(again, SECOND);
-      await expect(again).toHaveURL(afterAccepting(server));
-      expect((await exportOf(again)).acceptances.map((a) => [a.version, a.channel])).toEqual([
-        [FIRST, "premiere_connexion"],
-        [SECOND, "nouvelle_acceptation"],
-      ]);
-      await again.context().close();
+      // A substantial one is asked at the next sign-in, and only the version in effect is accepted.
+      later = await serveVersions([[FIRST, "substantielle"], [MINOR, "mineure"], [SECOND, "substantielle"]]);
+      try {
+        const again = await signInOn(browser, later, email);
+        await expect(again).toHaveURL(/\/acceptation(\?|$)/);
+        await expect(again.getByRole("checkbox", { name: fr.acceptance.box.replace("{{date}}", dayOnTheBox(SECOND)) })).not.toBeChecked();
+        expect((await acceptApi(again, { text: "cgu", version: FIRST, accepted: true })).status()).toBe(409);
+        expect((await exportOf(again)).acceptances.map((a) => a.version)).toEqual([FIRST]);
+        await tickAndAccept(again, SECOND);
+        await expect(again).toHaveURL(afterAccepting(later));
+        expect((await exportOf(again)).acceptances.map((a) => [a.version, a.channel])).toEqual([
+          [FIRST, "premiere_connexion"],
+          [SECOND, "nouvelle_acceptation"],
+        ]);
+        await again.context().close();
 
-      // Once: the next sign-in after that goes straight on, and nothing more is written.
-      const third = await signInOn(browser, server, email);
-      await expect(third).not.toHaveURL(/\/acceptation/);
-      await third.goto("/compte/preferences");
-      await expect(third).toHaveURL(/\/compte\/preferences$/);
-      expect((await exportOf(third)).acceptances).toHaveLength(2);
-      await third.context().close();
-    } finally {
-      await server.stop();
-    }
+        // Once: the next sign-in after that goes straight on, and nothing more is written.
+        const third = await signInOn(browser, later, email);
+        await expect(third).not.toHaveURL(/\/acceptation/);
+        await third.goto("/compte/preferences");
+        await expect(third).toHaveURL(/\/compte\/preferences$/);
+        expect((await exportOf(third)).acceptances).toHaveLength(2);
+        await third.context().close();
+      } finally {
+        await later.stop();
+      }
+    });
   });
 
   test("deletion-reach.test.ts covers the Acceptances table: it passes, and names it", () => {

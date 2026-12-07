@@ -1,7 +1,22 @@
-import type { JobOfferDetails } from "@jobhub/shared";
+import type { JobOffer, JobOfferDetails } from "@jobhub/shared";
 import type { TFunction } from "i18next";
 
 type Glance = Pick<JobOfferDetails, "title" | "employer" | "location" | "contractType" | "salary">;
+
+/**
+ * The site the Job Offer was captured from, as « Voir l'offre sur <site> » names it on its page, its Application's, the
+ * search results and the Offer box (#1295): the name its page gave, else its address's host; none without an address,
+ * or with one that is not an address.
+ */
+export function jobOfferSite({ source }: Pick<JobOffer, "source">): string | null {
+  if (source.name) return source.name;
+  if (!source.url) return null;
+  try {
+    return new URL(source.url).hostname;
+  } catch {
+    return null;
+  }
+}
 
 /** The Job Offer's salary range in words ("De 90 000 à 110 000 € brut par an"), or null when it gives none. */
 export function jobOfferSalary({ salary }: Pick<JobOfferDetails, "salary">, t: TFunction, locale: string): string | null {

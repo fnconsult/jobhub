@@ -27,6 +27,8 @@ const LONG_EMPLOYER = `ÉTABLISSEMENTS_INDUSTRIELS_RÉUNIS_DE_LA_VALLÉE_DE_LA_L
 const LONG_DOMAIN = `recrutement.etablissements-industriels-reunis-loire-${tag}.test`;
 const LONG_ADDRESS = `https://carrieres.une-entreprise-au-nom-tres-long-${tag}.example/offres/responsable-des-achats-indirects-et-de-la-sous-traitance`;
 const LONG_SENDER = `alertes-emploi.un-site-d-offres-au-nom-tres-tres-long-${tag}.example`;
+/** A Job Offer's own address on a site with a very long name: « Voir l'offre sur <site> » on its card (#1295). */
+const LONG_SITE = `offres-d-emploi.un-site-de-recrutement-au-nom-vraiment-tres-long-${tag}.example`;
 
 test.use({ viewport: PHONE, userAgent, deviceScaleFactor, isMobile, hasTouch, baseURL: origin, locale: "fr-FR" });
 test.describe.configure({ timeout: 180_000 });
@@ -47,7 +49,8 @@ const masterCv = {
 /**
  * A Candidate whose Offer box holds, today and three days ago: Job Offers from France Travail and APEC (their vendor's
  * logo, « Source : … ») at an employer with a very long name and domain (its logo), one at an employer named by a long
- * address, one titled by an address; an « À capturer » link from a sender with a very long domain, its company named.
+ * address, one titled by an address on a site with a very long name (« Voir l'offre sur <site> », #1295); an « À capturer »
+ * link from a sender with a very long domain, its company named.
  */
 async function candidateWithLongNames(page: Page) {
   await signInWithMagicLink(page, newAddress("phone-width"));
@@ -67,7 +70,7 @@ async function candidateWithLongNames(page: Page) {
     const offers: Array<{ key: string; days: number; url: string; title: string; employer: string; domain: string | null; location: string }> = [
       { key: "ft", days: 0, url: `https://candidat.francetravail.fr/offres/recherche/detail/${tag}`, title: "Responsable des achats indirects et de la sous-traitance industrielle H/F", employer: LONG_EMPLOYER, domain: LONG_DOMAIN, location: "Saint-Herblain-sur-Loire-Atlantique (44)" },
       { key: "apec", days: 0, url: `https://www.apec.fr/candidat/recherche-emploi.html/emploi/detail-offre/${tag}`, title: "Acheteuse projets", employer: LONG_ADDRESS, domain: null, location: "Nantes (44)" },
-      { key: "address", days: 3, url: `https://emploi-e2e.example/${tag}/address`, title: LONG_ADDRESS, employer: "Atlantique Agro", domain: null, location: "Nantes (44)" },
+      { key: "address", days: 3, url: `https://${LONG_SITE}/${tag}/address`, title: LONG_ADDRESS, employer: "Atlantique Agro", domain: null, location: "Nantes (44)" },
       { key: "ft-earlier", days: 3, url: `https://candidat.francetravail.fr/offres/recherche/detail/${tag}-2`, title: "Acheteuse", employer: LONG_EMPLOYER, domain: LONG_DOMAIN, location: "Nantes (44)" },
     ];
     for (const offer of offers) {
@@ -174,6 +177,18 @@ test.describe("the Boîte de réception on a phone stays within the screen (#129
         const name = (await longEmployer.locator(".ds-entity-name__text").boundingBox())!;
         expect(name.x, `${at}: the name beside its logo`).toBeGreaterThanOrEqual(logo.x + logo.width);
         expect(name.height, `${at}: the name on several lines`).toBeGreaterThan(logo.height);
+
+        // « Voir l'offre sur <site> » with a very long site's name wraps after its logo, inside its entry (#1295).
+        // LONG_ADDRESS is also an employer's name and an « À capturer » link's: the entry is the one with that link.
+        const siteLinkName = fr.jobOffer.sourceLink.replace("{{site}}", LONG_SITE);
+        const siteEntry = page.locator(".offer-box-entry", { has: page.getByRole("link", { name: siteLinkName }) });
+        const siteLink = siteEntry.locator(".offer-box-origin").getByRole("link", { name: siteLinkName });
+        await expect(siteLink).toBeVisible();
+        const entry = (await siteEntry.boundingBox())!;
+        const linkBox = (await siteLink.boundingBox())!;
+        const siteLogo = (await siteEntry.locator(".offer-box-origin .ds-entity-logo").boundingBox())!;
+        expect(linkBox.x + linkBox.width, `${at}: the link within its entry`).toBeLessThanOrEqual(entry.x + entry.width + 0.5);
+        expect(linkBox.height, `${at}: the link on several lines`).toBeGreaterThan(siteLogo.height);
       }
     }
   });

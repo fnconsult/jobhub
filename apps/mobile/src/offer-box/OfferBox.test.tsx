@@ -14,7 +14,7 @@ const MONDAY = "2026-11-08T23:00:00.000Z";
 function entry(id: string, overrides: Partial<OfferBoxEntryRead> = {}): OfferBoxEntryRead {
   return {
     id,
-    jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: "Acme Industrie", employerDomain: null, location: "Lyon", url: `https://www.example.com/${id}`, postedAt: null, expiredAt: null, contractType: "cdi" },
+    jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: "Acme Industrie", employerDomain: null, location: "Lyon", url: `https://www.example.com/${id}`, site: "www.example.com", postedAt: null, expiredAt: null, contractType: "cdi" },
     profile: { id: "p1", name: "DAF" },
     scoredWith: { id: "p1", name: "DAF" },
     matchScore: 70,
@@ -349,19 +349,51 @@ describe("Recherches d'offres in the app: the Offer box (ADR-0090), on the web's
     expect(await screen.findByRole("button", { name: "Voir la candidature" })).toBeOnTheScreen();
   });
 
+  describe("« Voir l'offre sur <site> », the Job Offer's own address (#1295, as on the web)", () => {
+    const at = (id: string, url: string | null, overrides: Partial<OfferBoxEntryRead> = {}) => entry(id, { jobOffer: { ...entry(id).jobOffer, url, site: url ? "emplois-exemple.test" : null }, ...overrides });
+
+    it("opens the offer's address in the browser, named by its site as the Application's Fiche names it, and by the offer's title", async () => {
+      const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+      serve([at("a", "https://www.emplois-exemple.test/offres/42")]);
+      await renderInApp(<OfferBox />);
+      const line = await screen.findByLabelText("Offre a");
+
+      const link = within(line).getByRole("button", { name: "Voir l'offre sur emplois-exemple.test : Offre a" });
+      expect(within(link).getByText("Voir l'offre sur emplois-exemple.test")).toBeOnTheScreen();
+      await userEvent.setup().press(link);
+      expect(open).toHaveBeenCalledWith("https://www.emplois-exemple.test/offres/42");
+    });
+
+    it("an offer received by email opens the offer's address, not the email", async () => {
+      const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+      serve([at("a", "https://emplois-exemple.test/offres/7", { sources: [{ source: "email", at: "2026-11-05T08:00:00.000Z" }] })]);
+      await renderInApp(<OfferBox />);
+
+      await userEvent.setup().press(within(await screen.findByLabelText("Offre a")).getByRole("button", { name: /^Voir l'offre sur/ }));
+      expect(open).toHaveBeenCalledWith("https://emplois-exemple.test/offres/7");
+    });
+
+    it("none for an offer with no address of its own (a Private Job Offer, a pasted text)", async () => {
+      serve([at("a", null)]);
+      await renderInApp(<OfferBox />);
+
+      expect(within(await screen.findByLabelText("Offre a")).queryByRole("button", { name: /^Voir l'offre sur/ })).toBeNull();
+    });
+  });
+
   describe("the logos of the employers and of the sites (ADR-0126, #1267)", () => {
     const hidden = { includeHiddenElements: true } as const;
     const logoUris = (within_: ReturnType<typeof within>) => within_.queryAllByTestId("entity-logo-image", hidden).map((image) => image.props.source.uri);
 
-    it("leads a Job Offer's row with its employer's logo, served by Jobbbox for its Official domain", async () => {
+    it("leads a Job Offer's row with its employer's logo, served by Jobbbox for its Official domain, its site's on « Voir l'offre sur » (#1295)", async () => {
       serve([entry("a", { jobOffer: { ...entry("a").jobOffer, employer: "Acme Industrie", employerDomain: "acme-industrie.fr" } })]);
       await renderInApp(<OfferBox />);
       const line = within(await screen.findByLabelText("Offre a"));
-      expect(logoUris(line)).toEqual(["https://jobbbox.ai/logos/d/acme-industrie.fr.png?s=128"]);
+      expect(logoUris(line)).toEqual(["https://jobbbox.ai/logos/d/acme-industrie.fr.png?s=128", "https://jobbbox.ai/logos/d/example.com.png?s=128"]);
     });
 
     it("shows the Monogram of an employer with no Official domain, and no logo for a Job Offer naming none", async () => {
-      serve([entry("a"), entry("b", { jobOffer: { ...entry("b").jobOffer, employer: null } })]);
+      serve([entry("a"), entry("b", { jobOffer: { ...entry("b").jobOffer, employer: null, url: null, site: null } })]);
       await renderInApp(<OfferBox />);
       const named = within(await screen.findByLabelText("Offre a"));
       expect(named.getByText("AI", hidden)).toBeTruthy();

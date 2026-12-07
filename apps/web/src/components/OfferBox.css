@@ -314,6 +314,17 @@
   color: var(--color-text-secondary);
 }
 
+/* « Voir l'offre sur <site> » (#1295): in the text's column, under the tags, across that column like the hint above; a
+   long site's name wraps beside its logo (SiteName, EntityName), never widening the entry on a phone (#1290). */
+.offer-box .offer-box-entry > p.offer-box-origin {
+  grid-column: 2;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-meta);
+}
+
 .offer-box-source {
   padding: 0 var(--space-2);
   color: var(--color-text);

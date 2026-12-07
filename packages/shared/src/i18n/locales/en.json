@@ -6661,6 +6661,7 @@
     "toCaptureShareHint": "Its source could not be read, so no Match Score was calculated. Open the posting, then tap Share and choose « Share to Jobbbox »: once saved as an application, it is « Followed » here.",
     "openToCapture": "Open to capture",
     "openToCaptureLabel": "Open to capture: {{title}}",
+    "sourceLinkLabel": "See the job offer on {{site}}: {{title}}",
     "openToCaptureError": "The link could not be opened. Try again.",
     "score": "Match Score {{score}}",
     "noScore": "Match Score not computable",

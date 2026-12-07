@@ -198,10 +198,12 @@ test.describe("a capture keeps the posting's block only (#1303)", () => {
     expect(repair(clean.id, "--apply")).toContain("1 déjà marquées");
     expect((await offerAt(repairUrl))!.content).toBe(polluted);
 
+    // The panel already shows the Job Offer its Guest session keeps: it stays open until the new Capture is stored, or
+    // closing it would cut that Capture short.
     const again = await capture(repairUrl);
+    await expect.poll(async () => (await offerAt(repairUrl))!.recapture_needed_at, { timeout: 15_000 }).toBeNull();
     await expect(again.getByRole("heading", { level: 2, name: repairPosting.title })).toBeVisible();
     await again.close();
-    await expect.poll(async () => (await offerAt(repairUrl))!.recapture_needed_at).toBeNull();
     const repaired = (await offerAt(repairUrl))!;
     expect(repaired.content).toBe(clean.content);
     for (const around of [...SURROUNDINGS, "Offres similaires"]) expect(repaired.content, around).not.toContain(around);

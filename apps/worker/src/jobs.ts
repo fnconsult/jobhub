@@ -1158,7 +1158,7 @@ export function createJobs(deps: JobsDeps): Record<string, JobDefinition> {
         if (typeof domain !== "string" || logoDomain(domain) !== domain) return log(`[entity-logos] ignored a malformed job`);
         if (!deps.entityLogoFetch) return log(`[entity-logos] ${domain} not fetched: no fetch in this worker`);
         const report = await deps.entityLogoFetch.run(domain);
-        log(`[entity-logos] ${domain}: ${report.outcome === "ok" ? `ok (${report.sourceUrl})` : `none (${report.reasons.join(", ")})`}`);
+        log(`[entity-logos] ${domain}: ${report.outcome === "ok" ? `ok (${report.source === "logo_dev" ? "Logo.dev" : report.sourceUrl})` : `none (${report.reasons.join(", ")})`}`);
       },
     },
 

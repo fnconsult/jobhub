@@ -3,11 +3,14 @@
  * search takes, and how to read its jobs.
  *
  * From its API reference (developer.fantastic.jobs/api/new-jobs, read 2026-10-20,
- * docs/research/issue-243.md) and a real answer (fixtures/fantastic-jobs/active-ats.json).
+ * docs/research/issue-243.md) and a real answer (fixtures/fantastic-jobs/active-ats.json), its places
+ * reshaped as `locations_normalized` (docs/research/issue-1305.md): none of the fields retired on
+ * 2027-02-22 is required, and `locations_derived_structured` (retired 2026-12-21) is never read.
  * Only `active-ats` (ATS postings from employers' career pages) is used: `active-jb`
  * holds LinkedIn's postings, a Forbidden site, and recruiters' personal data.
  */
 import { MAX_POSTING_AGE_DAYS, type ContractType, type JobOfferDetails, type RemoteWork, type SalaryRange, type SearchCriteria } from "@jobhub/shared";
+import { searchLocation } from "./location";
 
 export const DEFAULT_API_URL = "https://data.fantastic.jobs/v1";
 /** The most jobs one answer gives. */
@@ -18,7 +21,7 @@ const isoSeconds = (date: Date) => date.toISOString().replace(/\.\d{3}Z$/, "Z");
 
 /**
  * The search for `criteria` near `location`, one of its locations (Job discovery searches it once a run, at its first,
- * ADR-0031; France when none): its title as a text search, posted in the last MAX_POSTING_AGE_DAYS days,
+ * ADR-0031; France when none), named in full as its filter names places (`searchLocation`, #1305): its title as a text search, posted in the last MAX_POSTING_AGE_DAYS days,
  * with its description as text, the first `max` jobs (at most MAX_LIMIT). `time_frame` is when Fantastic.jobs
  * indexed a job, its widest window, so that the Posting date alone decides. Contract types and remote work
  * are left to the Match Score: Fantastic.jobs' employment types say nothing of a CDI.
@@ -29,7 +32,7 @@ export function searchParams(
 ): URLSearchParams {
   return new URLSearchParams({
     title: criteria.targetRole.trim(),
-    location: location?.trim() || "France",
+    location: searchLocation(location),
     time_frame: "6m",
     date_posted_gte: isoSeconds(new Date(now.getTime() - MAX_POSTING_AGE_DAYS * 24 * 60 * 60 * 1000)),
     description_format: "text",
@@ -104,6 +107,17 @@ function postedAt(value: unknown): Date | undefined {
 }
 
 /**
+ * Where a job is, as Fantastic.jobs names its first place, in full: « Ville, Région, Pays »
+ * (`locations_normalized`, from geocode.earth, #1305), else `locations_derived` while the answer still holds it
+ * (retired on 2027-02-22), else the place as its ATS gave it (`locations_alt`). The Match Score compares it with
+ * the Search Criteria's locations as a text, so its region and country are kept. `locations_*_structured`,
+ * `ai_remote_location*` and the feed's logos (`organization_logo`, `org_logo_permalink`) are never read.
+ */
+function jobLocation(job: Json): string | undefined {
+  return strings(job.locations_normalized)[0] ?? strings(job.locations_derived)[0] ?? strings(job.locations_alt)[0];
+}
+
+/**
  * One job as a posting at its ATS page, or null without a URL, a title or a description. Only what a Job
  * Offer holds is read: the hiring manager's name and email (`ai_hiring_manager_*`) never are (GDPR minimisation).
  * With its organisation's URL when it states one (`organization_url`, #1263), as it states it.
@@ -115,7 +129,7 @@ function readJob(job: unknown): { url: string; details: JobOfferDetails; employe
   const details: JobOfferDetails = { title, content };
   const employer = str(job.organization);
   if (employer) details.employer = employer;
-  const location = strings(job.locations_derived)[0] ?? strings(job.locations_alt)[0];
+  const location = jobLocation(job);
   if (location) details.location = location;
   const contract = contractType(strings(job.ai_employment_type));
   if (contract) details.contractType = contract;

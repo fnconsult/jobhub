@@ -1179,6 +1179,31 @@ export const TOOLS = [
     },
   },
   {
+    // ADR-0126 point 3 (Q2, #1277): the fallback of « Logos des sites », asked by the worker only when a domain's own site
+    // gave no usable icon. Server-side, by domain only (never by name), its logo stored and served by Jobbbox like any
+    // other: never asked by a browser, the app or the extension, never when a page is viewed. Off by default.
+    id: "logo-dev",
+    name: "Logo.dev",
+    officialDomain: "logo.dev",
+    purpose: {
+      fr: "Secours des logos : quand le site d'une entreprise ou d'un site d'emploi ne donne aucune icône, le worker demande son logo à l'API de Logo.dev, par son domaine seulement, et Jobbbox le garde et l'affiche comme les autres. Seul le domaine est envoyé et enregistré.",
+      en: "The logos' fallback: when a company's or a job site's own site gives no icon, the worker asks Logo.dev's API for its logo, by its domain only, and Jobbbox keeps and shows it like the others. Only the domain is sent and recorded.",
+    },
+    category: "reference_data",
+    module: "apps/worker/src/entity-logo-fetch/logo-dev.ts",
+    runsIn: "worker",
+    keys: ["LOGO_DEV_SECRET_KEY"],
+    settings: [{ name: "LOGO_DEV_ENABLED", enabledWhen: ["true"] }],
+    usage: { table: "external_api_usage", provider: "logo_dev" },
+    // #1277's Research: Logodev, Inc. (Delaware), based in the United States, its API hosted by Vercel in the United States.
+    residency: "outside_eu",
+    receivesPersonalData: false,
+    residencyNote: {
+      fr: "Aux États-Unis (Logodev, Inc.) ; ne reçoit que des domaines d'entreprise ou de site, jamais une donnée personnelle.",
+      en: "In the United States (Logodev, Inc.); receives company and site domains only, never personal data.",
+    },
+  },
+  {
     id: "github",
     name: "GitHub",
     officialDomain: "github.com",

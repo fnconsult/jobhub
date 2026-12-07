@@ -121,6 +121,12 @@ interface Scenario {
   /** Jobs of runs sharing a tag are the same postings. Default: one per run. */
   tag?: string;
   env?: Record<string, string>;
+  /** The Search Criteria's locations. Default: Lyon. */
+  locations?: string[];
+  /** Where the fake puts the jobs' places (#1305): the fixture's `locations_normalized` by default. */
+  shape?: "old" | "both" | "alt";
+  /** The fake adds the feed's logos (`organization_logo`, `org_logo_permalink`) to the jobs. */
+  logos?: boolean;
 }
 
 /** One Job Search, worked by a fresh worker started as `scenario` says. */
@@ -129,7 +135,7 @@ async function jobSearchRun(page: Page, scenario: Scenario, label: string) {
   const requestLog = path.join(workDir, `requests-${runId}${label}.jsonl`);
   const envKey = scenario.envKey ?? ENV_KEY;
   await signInWithMagicLink(page, newAddress(`fj-${label}`));
-  const created = await page.request.post("/api/profiles", { headers: { origin }, data: { masterCv, searchCriteria } });
+  const created = await page.request.post("/api/profiles", { headers: { origin }, data: { masterCv, searchCriteria: { ...searchCriteria, locations: scenario.locations ?? searchCriteria.locations } } });
   expect(created.status(), await created.text()).toBe(201);
   const profileId = (await created.json()).id as string;
 
@@ -166,6 +172,8 @@ async function jobSearchRun(page: Page, scenario: Scenario, label: string) {
       E2E_DISCOVERY_FJ: scenario.fj,
       E2E_DISCOVERY_FJ_KEY: scenario.acceptedKey ?? envKey,
       E2E_DISCOVERY_FJ_COUNT: String(scenario.count ?? 3),
+      E2E_DISCOVERY_FJ_SHAPE: scenario.shape ?? "",
+      E2E_DISCOVERY_FJ_LOGOS: scenario.logos ? "1" : "",
       NODE_OPTIONS: `--import=${path.resolve("e2e/support/fake-job-sites.mjs")}`,
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -181,8 +189,8 @@ async function jobSearchRun(page: Page, scenario: Scenario, label: string) {
       .toBe("done");
     const [row] = await query<{ metrics: Metrics }>("SELECT metrics FROM job_search WHERE id = $1", [id]);
     const requests: LoggedRequest[] = existsSync(requestLog) ? readFileSync(requestLog, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
-    const stored = await query<{ source_url: string; title: string; employer: string | null; posted_at: Date | null }>(
-      "SELECT source_url, title, employer, posted_at FROM job_offer WHERE source_url LIKE $1 ORDER BY source_url",
+    const stored = await query<{ source_url: string; title: string; employer: string | null; location: string | null; posted_at: Date | null; row: string }>(
+      "SELECT source_url, title, employer, location, posted_at, row_to_json(job_offer)::text AS row FROM job_offer WHERE source_url LIKE $1 ORDER BY source_url",
       [`https://ats-e2e.example/fantastic/${tag}/%`],
     );
     return {
@@ -294,7 +302,8 @@ test.describe("Fantastic.jobs as a Job discovery source with its own Provider Se
     expect(new URL(search.url).pathname).toBe("/v1/active-ats");
     const params = new URL(search.url).searchParams;
     expect(params.get("title")).toBe("Directrice administrative et financière");
-    expect(params.get("location")).toBe("Lyon");
+    // Named in full, as its location filter names places since locations_normalized (#1305).
+    expect(params.get("location")).toBe("Lyon, Auvergne-Rhône-Alpes, France");
 
     expect(run.stored.map((offer) => offer.source_url)).toEqual([1, 2, 3].map((n) => `https://ats-e2e.example/fantastic/${run.tag}/${n}`));
     for (const offer of run.stored) {
@@ -436,5 +445,84 @@ test.describe("Fantastic.jobs as a Job discovery source with its own Provider Se
     } finally {
       await clearKey(office);
     }
+  });
+
+  // --- Fantastic.jobs' move to locations_normalized (#1305) -----------------------------------------------------
+
+  const FIXTURE = "apps/worker/src/job-discovery/fixtures/fantastic-jobs/active-ats.json";
+  const RETIRED_FIELDS = [
+    "locations_derived", "cities_derived", "counties_derived", "regions_derived", "countries_derived", "timezones_derived",
+    "lats_derived", "lngs_derived", "ai_remote_location_derived", "organization_logo", "locations_derived_structured",
+  ];
+  const unaccented = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "");
+
+  test("#1305 fixture: shaped like the answers after 2027-02-22, with invented ids and no real logo URL", () => {
+    const jobs = JSON.parse(readFileSync(FIXTURE, "utf8")) as Record<string, unknown>[];
+    expect(jobs.length).toBeGreaterThan(0);
+    for (const job of jobs) {
+      for (const field of RETIRED_FIELDS) expect(Object.keys(job), field).not.toContain(field);
+      expect(Array.isArray(job.locations_normalized), "locations_normalized").toBe(true);
+      expect(Array.isArray(job.locations_normalized_structured), "locations_normalized_structured").toBe(true);
+      expect(Object.keys(job)).toContain("ai_remote_location_normalized");
+      const logo = job.org_logo_permalink;
+      if (logo !== null) expect(String(logo)).toMatch(/^https:\/\/[^/]+\.invalid\//);
+    }
+    expect(JSON.stringify(jobs)).toContain("whosonfirst:locality:invented-");
+  });
+
+  test("#1305 Lecture des offres: the place is locations_normalized[0], else locations_derived[0], else locations_alt[0]; no retired field is required", async ({ page }) => {
+    const fixture = JSON.parse(readFileSync(FIXTURE, "utf8")) as { locations_normalized: string[] }[];
+    const normalized = [1, 2, 3].map((n) => fixture[(n - 1) % fixture.length]!.locations_normalized[0]!);
+    const expectations = [
+      { shape: undefined, label: "new fields alone", places: normalized },
+      { shape: "old" as const, label: "old fields alone", places: normalized.map(unaccented) },
+      { shape: "both" as const, label: "both: the new one wins", places: normalized },
+      { shape: "alt" as const, label: "locations_alt alone", places: normalized.map(() => "Rue de l'ATS, Ville de l'ATS") },
+    ];
+    for (const [index, each] of expectations.entries()) {
+      const run = await jobSearchRun(page, { fj: "ok", shape: each.shape }, `shape${index}`);
+      expect(run.stored, each.label).toHaveLength(3);
+      expect(run.stored.map((offer) => offer.location), each.label).toEqual(each.places);
+      // Only the search is called: no beta field asked for, no migration endpoint, no location override.
+      expect(run.fantasticJobsRequests.map((r) => new URL(r.url).pathname)).toEqual(["/v1/active-ats"]);
+      expect(new URL(run.fantasticJobsRequests[0]!.url).searchParams.has("include_beta")).toBe(false);
+      for (const offer of run.stored) expect(offer.row).not.toContain("locations_");
+      await page.context().clearCookies();
+    }
+  });
+
+  test("#1305 Filtre de recherche: the Candidate's location is sent in full, as the new engine names places, whatever its case and accents", async ({ page }) => {
+    const searched = [
+      { written: ["Lyon (69)"], sent: "Lyon, Auvergne-Rhône-Alpes, France" },
+      { written: ["LYON"], sent: "Lyon, Auvergne-Rhône-Alpes, France" },
+      { written: ["rhone"], sent: "Rhône, Auvergne-Rhône-Alpes, France" },
+      { written: ["Bretagne"], sent: "Brittany, France" },
+      { written: ["Île-de-France", "Lyon"], sent: "Île-de-France, France" },
+      { written: ["Genève"], sent: "Genève" },
+      { written: ["France"], sent: "France" },
+    ];
+    for (const [index, each] of searched.entries()) {
+      const run = await jobSearchRun(page, { fj: "ok", locations: each.written }, `where${index}`);
+      expect(run.fantasticJobsRequests, each.written.join()).toHaveLength(1);
+      expect(new URL(run.fantasticJobsRequests[0]!.url).searchParams.get("location"), each.written.join()).toBe(each.sent);
+      await page.context().clearCookies();
+    }
+  });
+
+  test("#1305 Logo: the feed's organization_logo and org_logo_permalink are never fetched nor stored", async ({ page }) => {
+    const run = await jobSearchRun(page, { fj: "ok", logos: true }, "logos");
+    expect(run.stored).toHaveLength(3);
+    expect(run.requests.filter((r) => r.url.includes("logos-e2e.invalid"))).toEqual([]);
+    for (const offer of run.stored) expect(offer.row).not.toContain("logos-e2e.invalid");
+    expect(await query<{ n: string }>("SELECT count(*) AS n FROM job_offer WHERE row_to_json(job_offer)::text LIKE '%logos-e2e.invalid%'")).toEqual([{ n: "0" }]);
+  });
+
+  test("#1305 Docs: the research note holds the conditions, the mapping and the decisions; no Release Note fragment, no migration script", () => {
+    const note = readFileSync("docs/research/issue-1305.md", "utf8");
+    for (const heading of ["## Conditions", "## Mapping retenu", "### Lieu affiché", "### Offres déjà stockées"]) expect(note).toContain(heading);
+    expect(note).toContain("locations_normalized");
+    expect(note).toContain("location-migration-ats");
+    expect(existsSync("packages/help/releases/unreleased/1305.md")).toBe(false);
+    expect(existsSync("scripts/migrate-fantastic-jobs-locations.ts")).toBe(false);
   });
 });

@@ -222,7 +222,7 @@ describe.skipIf(!connectionString)("the Tools' calls (needs Postgres: DATABASE_U
     expect(overview[0]!.rows.map((row) => row.tool.id)).toEqual(["anthropic", "anthropic-bedrock", "anthropic-vertex", "mistral", "openai"]);
     // The Entity Logos' fetch (ADR-0126, #1262), among the reference data: no key needed.
     const referenceData = overview.find((group) => group.category === "reference_data")!.rows;
-    expect(referenceData.map((row) => row.tool.id)).toEqual(["insee-naf", "rome-open-data", "entity-logos"]);
+    expect(referenceData.map((row) => row.tool.id)).toEqual(["insee-naf", "rome-open-data", "entity-logos", "logo-dev"]);
     expect(referenceData.find((row) => row.tool.id === "entity-logos")).toMatchObject({ status: "no_key_needed" });
   });
 

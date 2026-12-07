@@ -251,6 +251,20 @@ describe("Email intake's inbound secret", () => {
   });
 });
 
+describe("Logo.dev's secret key (#1277)", () => {
+  it("calls no one, nothing spent: it only checks the key is a secret key (sk_), never a publishable one, and records nothing", async () => {
+    const calls: ExternalApiCall[] = [];
+    const { fetch, requests } = fakeFetch(200);
+    const tester = createConnectionTester({ fetch, externalApis: { record: (call: ExternalApiCall) => void calls.push(call) } });
+
+    expect(await tester("logo-dev", { LOGO_DEV_SECRET_KEY: "sk_test_fake_0000" })).toEqual({ ok: true });
+    expect(await tester("logo-dev", { LOGO_DEV_SECRET_KEY: "pk_test_fake_0000" })).toEqual({ ok: false, detail: "LOGO_DEV_SECRET_KEY must be a secret key (sk_…), not a publishable one" });
+    expect(await tester("logo-dev", {})).toEqual({ ok: false, detail: "missing LOGO_DEV_SECRET_KEY" });
+    expect(requests).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+});
+
 describe("a connection test, as recorded", () => {
   const recorder = () => {
     const calls: ExternalApiCall[] = [];

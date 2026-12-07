@@ -32,30 +32,24 @@
     "source": "smartrecruiters",
     "source_domain": "jobs.smartrecruiters.com",
     "source_slug": null,
-    "organization_logo": null,
-    "cities_derived": [
-      "Colombes"
+    "org_logo_permalink": null,
+    "locations_normalized": [
+      "Colombes, Île-de-France, France"
     ],
-    "counties_derived": [
-      "Hauts-de-Seine"
-    ],
-    "regions_derived": [
-      "Ile-de-France"
-    ],
-    "countries_derived": [
-      "France"
-    ],
-    "locations_derived": [
-      "Colombes, Ile-de-France, France"
-    ],
-    "timezones_derived": [
-      "Europe/Paris"
-    ],
-    "lats_derived": [
-      48.9096355
-    ],
-    "lngs_derived": [
-      2.2349418
+    "locations_normalized_structured": [
+      {
+        "locality": "Colombes",
+        "locality_gid": "whosonfirst:locality:invented-colombes",
+        "county": "Hauts-de-Seine",
+        "county_gid": "whosonfirst:county:invented-hauts-de-seine",
+        "region": "Île-de-France",
+        "region_gid": "whosonfirst:region:invented-ile-de-france",
+        "country": "France",
+        "country_code": "FR",
+        "country_gid": "whosonfirst:country:invented-france",
+        "lat": 48.9096355,
+        "lng": 2.2349418
+      }
     ],
     "domain_derived": "biogaran.fr",
     "org_linkedin_slug": "biogaran",
@@ -69,7 +63,7 @@
     "ai_work_arrangement": "On-site",
     "ai_work_arrangement_office_days": null,
     "ai_remote_location": null,
-    "ai_remote_location_derived": null,
+    "ai_remote_location_normalized": null,
     "ai_key_skills": [
       "Quality Assurance",
       "Quality Management Systems",
@@ -163,28 +157,22 @@
     "source": "teamtailor",
     "source_domain": "recrutement.ividata.com",
     "source_slug": null,
-    "organization_logo": "https://images.teamtailor-cdn.com/images/s3/teamtailor-production/logotype-v3/image_uploads/fd305c85-e2a7-49bd-a37f-0d6e774c20b7/original.png",
-    "cities_derived": [
-      "Paris"
+    "org_logo_permalink": "https://logos.example.invalid/ividata.png",
+    "locations_normalized": [
+      "Paris, Île-de-France, France"
     ],
-    "counties_derived": null,
-    "regions_derived": [
-      "Ile-de-France"
-    ],
-    "countries_derived": [
-      "France"
-    ],
-    "locations_derived": [
-      "Paris, Ile-de-France, France"
-    ],
-    "timezones_derived": [
-      "Europe/Paris"
-    ],
-    "lats_derived": [
-      48.8737004
-    ],
-    "lngs_derived": [
-      2.3265785
+    "locations_normalized_structured": [
+      {
+        "locality": "Paris",
+        "locality_gid": "whosonfirst:locality:invented-paris",
+        "region": "Île-de-France",
+        "region_gid": "whosonfirst:region:invented-ile-de-france",
+        "country": "France",
+        "country_code": "FR",
+        "country_gid": "whosonfirst:country:invented-france",
+        "lat": 48.8737004,
+        "lng": 2.3265785
+      }
     ],
     "domain_derived": "ividata.com",
     "org_linkedin_slug": "ividata-ls",
@@ -198,7 +186,7 @@
     "ai_work_arrangement": "On-site",
     "ai_work_arrangement_office_days": null,
     "ai_remote_location": null,
-    "ai_remote_location_derived": null,
+    "ai_remote_location_normalized": null,
     "ai_key_skills": [
       "CMC Project Management",
       "Capital Expenditure Project Management",
@@ -302,28 +290,22 @@
     "source": "workable",
     "source_domain": "jobs.workable.com",
     "source_slug": null,
-    "organization_logo": "https://workablehr.s3.amazonaws.com/uploads/account/logo/350256/logo",
-    "cities_derived": [
-      "Paris"
+    "org_logo_permalink": "https://logos.example.invalid/sezane.png",
+    "locations_normalized": [
+      "Paris, Île-de-France, France"
     ],
-    "counties_derived": null,
-    "regions_derived": [
-      "Ile-de-France"
-    ],
-    "countries_derived": [
-      "France"
-    ],
-    "locations_derived": [
-      "Paris, Ile-de-France, France"
-    ],
-    "timezones_derived": [
-      "Europe/Paris"
-    ],
-    "lats_derived": [
-      48.8534951
-    ],
-    "lngs_derived": [
-      2.3483915
+    "locations_normalized_structured": [
+      {
+        "locality": "Paris",
+        "locality_gid": "whosonfirst:locality:invented-paris",
+        "region": "Île-de-France",
+        "region_gid": "whosonfirst:region:invented-ile-de-france",
+        "country": "France",
+        "country_code": "FR",
+        "country_gid": "whosonfirst:country:invented-france",
+        "lat": 48.8534951,
+        "lng": 2.3483915
+      }
     ],
     "domain_derived": "sezane.com",
     "org_linkedin_slug": "sezane",
@@ -337,7 +319,7 @@
     "ai_work_arrangement": "On-site",
     "ai_work_arrangement_office_days": null,
     "ai_remote_location": null,
-    "ai_remote_location_derived": null,
+    "ai_remote_location_normalized": null,
     "ai_key_skills": [
       "Digital Marketing",
       "Newsletter Management",

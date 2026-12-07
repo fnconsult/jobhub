@@ -78,8 +78,12 @@ _Avoid_: Company badge, logo-only avatar
 What an Entity Logo shows with no logo (ADR-0126, #1261): the first letter or figure of the name's first two words, in Inter, on one of the eight Design System colours `--color-monogram-1…8`, the text `--color-on-monogram`. The colour comes from a stable hash of the Official domain when there is one, else of the name (case and spaces ignored), so a company keeps its colour under different spellings. Initials are never taken from the domain. The rules are `monogramOf` and `entityInitials` in `@jobhub/shared`.
 
 **Logo store**:
-The `entity_logo` table (ADR-0126, ADR-0127): per **logo domain** (lower case, no `www.`, a valid public DNS name of at most 253 characters), two square PNGs (64 and 128 px) read from the entity's own site by the worker job `entity-logo-fetch` (Tool `entity-logos`, « Logos des sites »). Served at `/logos/d/<domain>.png` from the table only. Fetched again 90 days after a success and 30 days after a failure, one fetch at a time per domain; a failed refetch keeps the logo. A shared sending platform and Jobbbox's own domains get none.
+The `entity_logo` table (ADR-0126, ADR-0127): per **logo domain** (lower case, no `www.`, a valid public DNS name of at most 253 characters), two square PNGs (64 and 128 px) read from the entity's own site by the worker job `entity-logo-fetch` (Tool `entity-logos`, « Logos des sites »). Served at `/logos/d/<domain>.png` from the table only. Fetched again 90 days after a success and 30 days after a failure, one fetch at a time per domain; a failed refetch keeps the logo. A shared sending platform and Jobbbox's own domains get none. Each logo has a **Logo Source** (`source`: `site` for the entity's own site, `logo_dev` for the **Logo.dev fallback**), shown on the company sheet in the Back Office.
 _Avoid_: Logo cache, favicon store
+
+**Logo.dev fallback** (#1277):
+The secondary lookup of `entity-logo-fetch`, run only when the entity's own site gave no usable logo and never for a private address. The worker asks Logo.dev (Tool `logo-dev`, Platform Setting `LOGO_DEV_ENABLED`, off by default, Provider Secret `LOGO_DEV_SECRET_KEY`, a secret key: a publishable `pk_` key is refused) for the domain only, follows only download links on logo.dev (512 KB, 8 s), re-encodes the logo to PNG 64 and 128 and stores it with Logo Source `logo_dev`; a 404 or 202 leaves the logo absent. Only the worker names a logo.dev address (guarded by `logo-dev-server-only.test.ts`); Logo.dev is outside the EU and receives domains only.
+_Avoid_: Logo.dev cache, third-party logo
 
 **Site name**:
 A site shown with its logo beside the domain it is named by (`www.` removed): `SiteName` (ADR-0129). A host, a web address or an email address is read for its domain. With no logo stored it shows a Monogram, except a **Provenance site**, which keeps its 🌐 (a Provenance site never gets a Monogram). On the Exit Page the logo shows only when one is already stored.
@@ -400,7 +404,7 @@ What the Candidate sees once « Cela semble correct » has saved the Profile (AD
 ### Job offers
 
 **Job Offer**:
-A job posting, captured by the extension, read from a Job Offer link or found by the AI Coach's search. One Job Offer can be referenced by many Candidates. Its title is the posting's job title: its JobPosting's `title`, else the posting's own heading, never a heading or slogan of the site's banner (#1128); a Candidate who renames their Application on it sees their own title instead, the Job Offer keeping its title for everyone else (ADR-0117). Carries a Job Offer Summary and, read by the AI with it, its employer's sector and sub-sector (or domain).
+A job posting, captured by the extension, read from a Job Offer link or found by the AI Coach's search. One Job Offer can be referenced by many Candidates. Its title is the posting's job title: its JobPosting's `title`, else the posting's own heading, never a heading or slogan of the site's banner (#1128); a Candidate who renames their Application on it sees their own title instead, the Job Offer keeping its title for everyone else (ADR-0117). Carries a Job Offer Summary and, read by the AI with it, its employer's sector and sub-sector (or domain). One whose stored text holds more than the posting is marked to recapture (`recapture_needed_at`, on any site): the Candidate is invited to capture it again, which replaces its text and reads its summary, skills and years again (#1303).
 _Avoid_: Job, posting, ad, vacancy, offer (alone)
 
 **Private Job Offer**:
@@ -414,6 +418,10 @@ _Avoid_: Abstract, description
 **Capture**:
 The act of the browser extension turning the job page the person is viewing into a Job Offer, either detected automatically or triggered manually.
 _Avoid_: Scrape, import, clip
+
+**Capture guard**:
+The rule that a Capture's text holds one posting and nothing else (`postingContentProblem`, `packages/shared/src/posting-content.ts`). A text is refused, never truncated: too long (above 30,000 characters, what the AI reads of a page) or several postings (a heading of other offers such as « Offres similaires », « Voir l'offre » twice, « Postuler » four times). The extension checks it before sending and `JobOffers.capture` checks it on every path; the API answers 400 on `content` (#1303, ADR-0135).
+_Avoid_: Size limit, content filter
 
 **Job Offer link**:
 A link to one job posting the Candidate pastes in a Coach Conversation message. Once the Guardrails let the message through, Jobbbox reads the page the way Job discovery reads one (robots rules, as itself, giving up at bot protection or a sign-in), takes its JobPosting data or has the AI read its text as data, and stores it as a Job Offer like a Capture. The AI Coach answers with a set reply and a Job Offer card instead of its own reply. A Forbidden site is never read: the reply sends the Candidate to the extension, as it does for a page that cannot be read.
@@ -470,7 +478,7 @@ The AI Coach's search of the web for Job Offers matching a Profile's Search Crit
 _Avoid_: Scraping, crawling (alone)
 
 **Listing page**:
-A result page that lists several postings (a job board's search results, a careers site's openings) rather than describing one. Job discovery reads up to 5 of its postings on the same site, each checked like any result page. It is never a Job Offer itself.
+A result page that lists several postings (a job board's search results, a careers site's openings) rather than describing one. Job discovery reads up to 5 of its postings on the same site, each checked like any result page. It is never a Job Offer itself. The extension also treats as one a page where it cannot isolate a single posting (it says « aucune annonce isolable » and sends nothing), and the server reads a list served at an address where only `?jobId=` names the offer as one (#1303).
 _Avoid_: Results page, index page
 
 **Job Search**:

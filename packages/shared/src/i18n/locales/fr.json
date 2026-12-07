@@ -445,6 +445,7 @@
     "capturePage": "Capturer cette page",
     "capturing": "Capture de la page en cours…",
     "captureImpossible": "Cette page ne peut pas être capturée. Ouvrez la page de l'offre d'emploi et réessayez.",
+    "noPostingIsolated": "Jobbbox ne distingue pas une seule offre sur cette page : elle en liste plusieurs, ou bien plus que l'annonce. Ouvrez l'offre qui vous intéresse (cliquez dessus pour l'afficher seule), puis réessayez.",
     "unreachable": "Jobbbox est injoignable pour le moment. Vérifiez votre connexion et réessayez.",
     "installationNotRecognised": "Jobbbox ne reconnaît pas cette installation de l'extension : la page n'a pas été envoyée. Installez l'extension depuis le Chrome Web Store, puis réessayez.",
     "badge": "Analyser cette offre",
@@ -2856,7 +2857,8 @@
         "brevo": "Brevo",
         "email-intake": "Réception par email (MTA de Jobbbox)",
         "github": "GitHub",
-        "cal-com": "Cal.com"
+        "cal-com": "Cal.com",
+        "logo-dev": "Logo.dev"
       },
       "replaceLegend": "Remplacer {{name}}",
       "newValue": "Nouvelle valeur de {{name}}",
@@ -2917,6 +2919,7 @@
         "public_site": "Site public",
         "help_centre": "Centre d'aide",
         "coach_space": "Espace coach v2",
+        "logos": "Logos",
         "maintenance": "Maintenance"
       },
       "setting": "Réglage",
@@ -3197,7 +3200,8 @@
         "DELIVERY_STATUS_EMAIL_TO": "Destinataires de l'e-mail quotidien de Livraison",
         "CAL_COM_TEAM_ID": "Équipe Cal.com Jobbbox",
         "CAL_COM_REMINDERS_DISABLED": "Rappels et workflows Cal.com désactivés (confirmation opérateur)",
-        "COACH_SPACE_V2": "Espace coach v2 allumé (nouvel Espace coach, offres, réservation et paiement des coachs humains)"
+        "COACH_SPACE_V2": "Espace coach v2 allumé (nouvel Espace coach, offres, réservation et paiement des coachs humains)",
+        "LOGO_DEV_ENABLED": "Secours Logo.dev des logos (par domaine seulement, côté serveur)"
       },
       "aiTasks": {
         "providerDefault": "modèle par défaut",
@@ -4948,6 +4952,7 @@
       "siren": "SIREN",
       "currentLogo": "Logo actuel",
       "logoSource": "Lu depuis",
+      "logoFromLogoDev": "Fourni par Logo.dev (secours : le site n'a rien donné d'utilisable)",
       "fetchedAt": "Récupéré le",
       "failedAt": "Dernier échec le",
       "edit": "Modifier le domaine",
@@ -5210,6 +5215,8 @@
     "signInToSave": "Connectez-vous pour enregistrer cette offre",
     "createProfileToSave": "Créez un profil pour enregistrer cette offre",
     "expired": "Offre expirée : elle n'est plus publiée sur son site d'origine depuis le {{date}}.",
+    "recaptureNeeded": "Le texte de cette offre contient plus que l'annonce. Ouvrez-la sur son site et capturez-la de nouveau avec l'extension Jobbbox : son résumé et son score de correspondance porteront sur l'annonce seule.",
+    "recaptureTextRemoved": "Le texte de cette offre a été retiré. Ouvrez-la sur son site et capturez-la de nouveau avec l'extension Jobbbox : son texte, son résumé et son score de correspondance porteront sur l'annonce.",
     "postedAt": "Date de publication",
     "dateUnknown": "date inconnue",
     "summaryLabel": "Résumé par l'IA",

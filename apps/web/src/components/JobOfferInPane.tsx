@@ -2,7 +2,7 @@ import type { TFunction } from "i18next";
 import Link from "next/link";
 import type { JobOfferResult } from "@/components/JobOfferResults";
 import { SaveSearchResultButton } from "@/components/JobSearchControls";
-import { ExpiredJobOfferNotice, JobOfferTiles, JobOfferView } from "@/components/JobOfferView";
+import { ExpiredJobOfferNotice, JobOfferTiles, JobOfferView, RecaptureNotice } from "@/components/JobOfferView";
 import { ProfileMatchScore } from "@/components/MatchScoreWhy";
 import { matchScoreFigure, matchScoreReasons } from "@/components/job-search-words";
 import { buttonClass } from "@/design/button-class";
@@ -19,6 +19,7 @@ export function JobOfferInPane({ result, profile, t, locale }: { result: JobOffe
     <div className="job-offer-in-pane">
       <JobOfferTiles jobOffer={jobOffer} t={t} locale={locale} />
       <ExpiredJobOfferNotice jobOffer={jobOffer} t={t} locale={locale} />
+      <RecaptureNotice jobOffer={jobOffer} t={t} />
       <ProfileMatchScore profileName={profile.name} figure={matchScoreFigure(matchScore)} reasons={matchScoreReasons(matchScore, t, locale)} t={t} />
       <div className="btn-row">
         {applicationId ? (

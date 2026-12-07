@@ -12,7 +12,9 @@
  *  - its JobPosting data, else what the AI reads from its text (the `offer_analysis` task, which
  *    carries no personal data and is recorded in AI Usage, the page's text passed as data it cannot
  *    close: ADR-0022), is captured as the Candidate's through `jobOffers.capture`, with the same
- *    validation and dedupe as the extension's; "not_a_job_offer" for a listing or any other page.
+ *    validation and dedupe as the extension's; "not_a_job_offer" for a listing or any other page, for a page where no
+ *    single posting can be told apart (an app's shell, the list a talent space opens its posting over: `noIsolablePosting`),
+ *    and for a text that is not one posting's (`postingContentProblem`), never a whole page's text kept (#1303).
  * The Posting date the page states is trusted, as Job discovery's is; the Job Offer Summary and sector
  * are read only while `reading` (the "job-offer-reading" task Playbook) is served. The Job Offer's
  * analysis (its Match Score, At a glance) is left to its page, where the Candidate follows it.
@@ -24,8 +26,19 @@
  * gives back the private one they already have.
  */
 import { createProvenanceRecorder, readJobPage, type AiLayer, type ProvenanceRecorder, type TaskInstructions } from "@jobhub/ai";
-import { believablePostingDate, FORBIDDEN_SITES, isForbiddenSite, type JobOffer } from "@jobhub/shared";
-import { countJobPostings, createPoliteFetcher, DEFAULT_USER_AGENT, htmlToText, metaRobots, pageReadTool, readJobPosting, statedJobTitle, type Clock } from "@jobhub/shared/page-reading";
+import { believablePostingDate, FORBIDDEN_SITES, isForbiddenSite, postingContentProblem, type JobOffer } from "@jobhub/shared";
+import {
+  countJobPostings,
+  createPoliteFetcher,
+  DEFAULT_USER_AGENT,
+  htmlToText,
+  metaRobots,
+  noIsolablePosting,
+  pageReadTool,
+  readJobPosting,
+  statedJobTitle,
+  type Clock,
+} from "@jobhub/shared/page-reading";
 import type { JobOffers } from "../job-offers";
 
 export type JobOfferLinkResult = { ok: true; jobOffer: JobOffer } | { ok: false; reason: "forbidden_site" | "unreadable" | "not_a_job_offer" };
@@ -116,11 +129,14 @@ export function createJobOfferLinks(deps: JobOfferLinksDeps): JobOfferLinks {
         if (page.ok === "known") return await known(page.known);
         if (!page.ok) return { ok: false, reason: page.reason === "site_terms" ? "forbidden_site" : "unreadable" };
         if (metaRobots(page.html).some((value) => /\b(noindex|none)\b/.test(value))) return { ok: false, reason: "unreadable" };
+        // No single posting to tell apart (#1303): an app's shell, or the list a talent space opens its posting over.
+        if (noIsolablePosting(page.html, url)) return { ok: false, reason: "not_a_job_offer" };
         provenance?.site(page.url);
 
         let details = readJobPosting(page.html);
         if (!details && countJobPostings(page.html) <= 1) details = await readJobPage(reading.aiFor("read_job_page"), candidateId, htmlToText(page.html), (await deps.reading?.()) ?? null, statedJobTitle(page.html));
-        if (!details) return { ok: false, reason: "not_a_job_offer" };
+        // Never a whole page's text (#1303): what reads as more than one posting is no Job Offer.
+        if (!details || postingContentProblem(details.content)) return { ok: false, reason: "not_a_job_offer" };
 
         // What the server read from the page itself is trusted, as Job discovery's is: never a date from a browser.
         const { postedAt: stated, summary, sector, subsector, ...untrusted } = details;

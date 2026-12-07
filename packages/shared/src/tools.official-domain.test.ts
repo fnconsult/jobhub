@@ -34,6 +34,7 @@ describe("a Tool's Official domain (ADR-0126 point 4, #1271)", () => {
       microsoft: "microsoft.com",
       apns: "developer.apple.com",
       fcm: "firebase.google.com",
+      "logo-dev": "logo.dev",
       github: "github.com",
     });
     for (const domain of Object.values(domains)) expect(domain).toMatch(DOMAIN);
@@ -72,7 +73,7 @@ describe("a Tool's Official domain (ADR-0126 point 4, #1271)", () => {
     expect(new Set(domains).size).toBe(domains.length);
     expect(domains).toEqual(expect.arrayContaining(["anthropic.com", "francetravail.fr", "brevo.com", "hostinger.com", "scaleway.com"]));
     expect(domains).not.toContain(null);
-    expect(domains).toHaveLength(26 + HOSTS.length);
+    expect(domains).toHaveLength(27 + HOSTS.length);
   });
 });
 

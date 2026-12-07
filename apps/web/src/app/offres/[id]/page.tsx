@@ -7,7 +7,7 @@ import { getApplications } from "@/applications/server";
 import { getCurrentCandidate } from "@/auth/server";
 import { CandidateLayout } from "@/components/CandidateLayout";
 import { SaveJobOfferForm } from "@/components/ApplicationControls";
-import { ExpiredJobOfferNotice, JobOfferView } from "@/components/JobOfferView";
+import { ExpiredJobOfferNotice, JobOfferView, RecaptureNotice } from "@/components/JobOfferView";
 import { matchScoreFigure, matchScoreReasons } from "@/components/job-search-words";
 import { ProfileMatchScore } from "@/components/MatchScoreWhy";
 import { TextSizeControl } from "@/components/TextSizeControl";
@@ -51,6 +51,7 @@ export default async function JobOfferPage({ params, searchParams }: Params & Se
     <>
       {candidate ? null : <h1>{jobOffer.title}</h1>}
       <ExpiredJobOfferNotice jobOffer={jobOffer} t={t} locale={locale} />
+      <RecaptureNotice jobOffer={jobOffer} t={t} />
       <section className="stack" aria-labelledby="save-job-offer">
         <h2 id="save-job-offer">{t("jobOffer.saveTitle")}</h2>
         {candidate ? (

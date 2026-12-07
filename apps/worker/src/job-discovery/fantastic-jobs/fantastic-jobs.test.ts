@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createFantasticJobs, fantasticJobsFromEnv } from "./index";
 
-// A real `active-ats` answer captured on 2026-10-20 (#243): 3 jobs, its `ai_hiring_manager_*` cleared.
+// A real `active-ats` answer captured on 2026-10-20 (#243): 3 jobs, its `ai_hiring_manager_*` cleared. Reshaped as answers are
+// from 2027-02-22 (#1305): the retired fields removed (`*_derived` places, `organization_logo`, `ai_remote_location_derived`),
+// `locations_normalized`, `locations_normalized_structured` (its `*_gid` invented), `ai_remote_location_normalized` and an
+// invented `org_logo_permalink` added.
 const ACTIVE_ATS = readFileSync(new URL("../fixtures/fantastic-jobs/active-ats.json", import.meta.url), "utf8");
 
 const NOW = new Date("2026-10-20T12:00:00Z");
@@ -60,7 +63,7 @@ describe("Fantastic.jobs search", () => {
 
     expect(Object.fromEntries(api.request().url.searchParams)).toEqual({
       title: "Chef de projet",
-      location: "Paris",
+      location: "Paris, Île-de-France, France",
       time_frame: "6m",
       date_posted_gte: "2026-09-20T12:00:00Z",
       description_format: "text",
@@ -91,7 +94,7 @@ describe("Fantastic.jobs search", () => {
     await fantasticJobs.search({ ...criteria, locations: ["Paris", "Lyon"] }, { max: 10, now: NOW, location: "Lyon" });
     await fantasticJobs.search({ ...criteria, locations: [] }, { max: 10, now: NOW });
 
-    expect(api.requests.map((request) => request.url.searchParams.get("location"))).toEqual(["Lyon", "France"]);
+    expect(api.requests.map((request) => request.url.searchParams.get("location"))).toEqual(["Lyon, Auvergne-Rhône-Alpes, France", "France"]);
   });
 
   it("reads each job as a posting at its ATS page, dated by its posting, with what the answer states of it", async () => {
@@ -109,7 +112,7 @@ describe("Fantastic.jobs search", () => {
     expect(biogaran).toMatchObject({
       title: "Chef de projet Assurance Qualité Système (F/H)",
       employer: "BIOGARAN",
-      location: "Colombes, Ile-de-France, France",
+      location: "Colombes, Île-de-France, France",
       contractType: "cdd",
       remoteWork: "on_site",
       requiredExperienceYears: 5,
@@ -117,7 +120,7 @@ describe("Fantastic.jobs search", () => {
     });
     expect(biogaran?.content).toContain("Au sein du Département Assurance Qualité Systèmes");
     expect(biogaran?.skills).toContain("Quality Management Systems");
-    expect(ividata).toMatchObject({ employer: "Ividata Life Sciences", location: "Paris, Ile-de-France, France", postedAt: new Date("2026-10-20T09:25:09Z") });
+    expect(ividata).toMatchObject({ employer: "Ividata Life Sciences", location: "Paris, Île-de-France, France", postedAt: new Date("2026-10-20T09:25:09Z") });
     expect(ividata?.contractType).toBeUndefined();
     expect(sezane).toMatchObject({ contractType: "cdd", requiredExperienceYears: 0 });
     // The organisation's URL, as the feed states it (#1263): one on a job board is left to the Official domain to ignore.
@@ -126,6 +129,15 @@ describe("Fantastic.jobs search", () => {
       "https://recrutement.ividata.com",
       "https://jobs.workable.com/company/sq4Tu4aVXWxeyy6FNpHkWZ/jobs-at-s%C3%A9zane",
     ]);
+  });
+
+  it("never keeps a logo the feed gives: an employer's logo comes from its own site (ADR-0126, #1305)", async () => {
+    const { fantasticJobs } = setup();
+
+    const result = await fantasticJobs.search(criteria, { max: 30, now: NOW });
+
+    expect(JSON.stringify(ACTIVE_ATS)).toContain("logos.example.invalid");
+    expect(JSON.stringify(result)).not.toContain("logos.example.invalid");
   });
 
   it("never keeps the hiring manager's name or email (GDPR minimisation)", async () => {

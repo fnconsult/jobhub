@@ -324,8 +324,28 @@ const fjFixture = JSON.parse(readFileSync(new URL("../../apps/worker/src/job-dis
 // Official domain (#1263), when E2E_DISCOVERY_FJ_TAG_EMPLOYERS is set: each organisation's name ends with the run's tag, so its
 // company is its own; its organization_url stays the fixture's (none, a company's site, a job board's).
 const fjTagEmployers = process.env.E2E_DISCOVERY_FJ_TAG_EMPLOYERS === "1";
+// Where the jobs' places are (#1305), when E2E_DISCOVERY_FJ_SHAPE is set: "old" (before the move to locations_normalized: locations_derived and
+// its siblings, no locations_normalized), "both" (the two, saying different things: the new one must win), "alt" (the ATS's own text alone).
+// Default: the fixture's, as the answers are once the old fields are retired. E2E_DISCOVERY_FJ_LOGOS=1 adds the feed's logos, which must never be used.
+const fjShape = process.env.E2E_DISCOVERY_FJ_SHAPE ?? "";
+const fjLogos = process.env.E2E_DISCOVERY_FJ_LOGOS === "1";
+const unaccented = (text) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "");
+function fjShaped(job) {
+  const { locations_normalized: normalized = [], ...rest } = job;
+  delete rest.locations_normalized_structured;
+  const derived = { locations_derived: normalized.map(unaccented), cities_derived: ["Ville"], regions_derived: ["Region"], countries_derived: ["France"] };
+  if (fjShape === "old") return { ...rest, ...derived };
+  if (fjShape === "both") return { ...job, locations_derived: ["Ancienne, Ancienne Region, France"] };
+  if (fjShape === "alt") return { ...rest, locations_alt: ["Rue de l'ATS, Ville de l'ATS"] };
+  return job;
+}
+const fjWithLogos = (job) => ({
+  ...job,
+  organization_logo: "https://logos-e2e.invalid/organization_logo.png",
+  org_logo_permalink: "https://logos-e2e.invalid/org_logo_permalink.png",
+});
 const fjJob = (n) => {
-  const base = fjFixture[(n - 1) % fjFixture.length];
+  const base = (fjLogos ? fjWithLogos : (job) => job)(fjShaped(fjFixture[(n - 1) % fjFixture.length]));
   return {
     ...base,
     ...(fjTagEmployers && { organization: `${base.organization} ${tag}` }),

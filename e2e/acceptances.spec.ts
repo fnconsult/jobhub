@@ -57,20 +57,17 @@ async function serveVersions(versions: [string, "substantielle" | "mineure"][]):
   }
   const built = spawnSync("npm", ["run", "build", "-w", "@jobhub/help"], { encoding: "utf8" });
   expect(built.status, built.stdout + built.stderr).toBe(0);
-  const server = await startServer(510, {}, "dev");
-  await compiled(server);
-  return server;
+  return startServer(510, {}, "dev");
 }
 
 /** The routes a sign-in and an Acceptance go through here, which a fresh `next dev` compiles on their first request. */
 const SIGN_IN_ROUTES = ["/connexion", "/api/auth/get-session", "/compte", "/acceptation", "/profils/nouveau", "/compte/preferences", "/api/account/acceptances", "/api/account/export"];
 
 /**
- * Has `server` compile those routes all at once, as soon as it answers, rather than one at each step of the test: about
- * a third less time on a cold `next dev`, which each set of CGU versions needs (#1308). What they answer to a stranger
- * does not matter.
+ * Has a fresh `server` compile those routes all at once, rather than one at each step of the test: about a third less
+ * time on a cold `next dev`, which each set of CGU versions needs (#1308). What they answer to a stranger does not matter.
  */
-async function compiled(server: PlanPricesServer): Promise<void> {
+async function compileSignInRoutes(server: PlanPricesServer): Promise<void> {
   await Promise.all(SIGN_IN_ROUTES.map((route) => fetch(`${server.origin}${route}`, { redirect: "manual", signal: AbortSignal.timeout(120_000) })));
 }
 
@@ -277,6 +274,7 @@ test.describe("Acceptances des CGU (#510)", () => {
       // A minor correction is a line in the history: the next sign-in goes straight on.
       let later = await serveVersions([[FIRST, "substantielle"], [MINOR, "mineure"]]);
       try {
+        await compileSignInRoutes(later);
         const minor = await signInOn(browser, later, email);
         await expect(minor).not.toHaveURL(/\/acceptation/);
         await minor.goto("/compte/preferences");
@@ -290,6 +288,7 @@ test.describe("Acceptances des CGU (#510)", () => {
       // A substantial one is asked at the next sign-in, and only the version in effect is accepted.
       later = await serveVersions([[FIRST, "substantielle"], [MINOR, "mineure"], [SECOND, "substantielle"]]);
       try {
+        await compileSignInRoutes(later);
         const again = await signInOn(browser, later, email);
         await expect(again).toHaveURL(/\/acceptation(\?|$)/);
         await expect(again.getByRole("checkbox", { name: fr.acceptance.box.replace("{{date}}", dayOnTheBox(SECOND)) })).not.toBeChecked();

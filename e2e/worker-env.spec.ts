@@ -33,15 +33,8 @@ function shellEnv(): NodeJS.ProcessEnv {
 }
 
 function run(...args: string[]): string {
-  return runWith({}, ...args);
-}
-
-/** `run`, with these variables changed in the shell (undefined: unset). */
-function runWith(changes: NodeJS.ProcessEnv, ...args: string[]): string {
   const [bin, ...base] = compose;
-  const env = { ...shellEnv(), ...changes };
-  for (const key of Object.keys(changes)) if (changes[key] === undefined) delete env[key];
-  return execFileSync(bin!, [...base, "-p", project, ...args], { env, encoding: "utf8", stdio: "pipe" });
+  return execFileSync(bin!, [...base, "-p", project, ...args], { env: shellEnv(), encoding: "utf8", stdio: "pipe" });
 }
 
 /** `.env.example`, as copied by the README, with the given keys changed (or added). */
@@ -67,10 +60,7 @@ const validEnv = () =>
     PERPLEXITY_API_KEY: "e2e-worker-env-perplexity-key",
   });
 
-type ComposeConfig = {
-  services: Record<string, { environment?: Record<string, string | null>; build?: { secrets?: { source: string }[] } }>;
-  secrets?: Record<string, { file?: string }>;
-};
+type ComposeConfig = { services: Record<string, { environment?: Record<string, string | null> }> };
 const workerEnvironment = () =>
   (JSON.parse(run("config", "--format", "json")) as ComposeConfig).services.worker!.environment ?? {};
 
@@ -135,23 +125,6 @@ test.describe("compose worker reads the repo-root .env (issue #64)", () => {
     expect(run("ps", "--status", "running", "--services").split("\n")).toEqual(
       expect.arrayContaining(["postgres", "worker"]),
     );
-  });
-
-  test("docker compose config: the worker's npm install trusts the CA NODE_EXTRA_CA_CERTS names, none without it", () => {
-    // Behind an intercepting proxy (a company's, a sandbox's) npm ci in the image build fails its TLS checks unless it
-    // trusts the proxy's CA, which node on the host reads from NODE_EXTRA_CA_CERTS.
-    writeFileSync(rootEnv, validEnv());
-    const config = (changes: NodeJS.ProcessEnv) =>
-      JSON.parse(runWith(changes, "config", "--format", "json")) as ComposeConfig;
-    const workerBuildSecret = (c: ComposeConfig) => {
-      const source = c.services.worker!.build?.secrets?.find((s) => s.source === "extra_ca")?.source;
-      return source && c.secrets?.[source]?.file;
-    };
-
-    expect(workerBuildSecret(config({ NODE_EXTRA_CA_CERTS: "/etc/ssl/company-proxy-ca.pem" }))).toBe(
-      "/etc/ssl/company-proxy-ca.pem",
-    );
-    expect(workerBuildSecret(config({ NODE_EXTRA_CA_CERTS: undefined }))).toBe("/dev/null");
   });
 
   test("without a .env, docker compose up still starts the stack; job discovery runs without the web search, and says why (#399)", async () => {

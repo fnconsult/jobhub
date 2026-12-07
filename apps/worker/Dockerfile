@@ -9,11 +9,7 @@ COPY packages/coach-knowledge/package.json packages/coach-knowledge/
 COPY packages/help/package.json packages/help/
 COPY apps/web/package.json apps/web/
 COPY apps/worker/package.json apps/worker/
-# docker-compose.yml passes the CA its NODE_EXTRA_CA_CERTS names as the `extra_ca` secret, for an intercepting proxy;
-# empty or absent (the deploy workflow's build), npm trusts its usual CAs. The secret never lands in a layer.
-RUN --mount=type=secret,id=extra_ca,required=false \
-  if [ -s /run/secrets/extra_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca; fi \
-  && npm ci --workspace @jobhub/worker --include-workspace-root=false --ignore-scripts
+RUN npm ci --workspace @jobhub/worker --include-workspace-root=false --ignore-scripts
 COPY packages/shared packages/shared
 COPY packages/ai packages/ai
 # The AI Coach's Playbooks, read by the web app's modules below.

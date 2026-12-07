@@ -227,7 +227,8 @@ describe("the Tools", () => {
       runsIn: "worker",
       keys: ["LOGO_DEV_SECRET_KEY"],
       settings: [{ name: "LOGO_DEV_ENABLED", enabledWhen: ["true"] }],
-      residency: "unknown",
+      // #1277's Research: Logodev, Inc. (Delaware, United States), hosted by Vercel in the United States.
+      residency: "outside_eu",
       receivesPersonalData: false,
       usage: { table: "external_api_usage", provider: "logo_dev" },
     });

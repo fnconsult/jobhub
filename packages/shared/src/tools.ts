@@ -1195,12 +1195,12 @@ export const TOOLS = [
     keys: ["LOGO_DEV_SECRET_KEY"],
     settings: [{ name: "LOGO_DEV_ENABLED", enabledWhen: ["true"] }],
     usage: { table: "external_api_usage", provider: "logo_dev" },
-    // Not established from its terms yet (#1277's Research): « unknown » counts as outside the EU.
-    residency: "unknown",
+    // #1277's Research: Logodev, Inc. (Delaware), based in the United States, its API hosted by Vercel in the United States.
+    residency: "outside_eu",
     receivesPersonalData: false,
     residencyNote: {
-      fr: "Lieu de traitement non établi ; ne reçoit que des domaines d'entreprise ou de site, jamais une donnée personnelle.",
-      en: "Place of processing not established; receives company and site domains only, never personal data.",
+      fr: "Aux États-Unis (Logodev, Inc.) ; ne reçoit que des domaines d'entreprise ou de site, jamais une donnée personnelle.",
+      en: "In the United States (Logodev, Inc.); receives company and site domains only, never personal data.",
     },
   },
   {

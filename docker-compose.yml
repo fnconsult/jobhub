@@ -25,6 +25,11 @@ services:
     build:
       context: .
       dockerfile: apps/worker/Dockerfile
+      # A CA to trust while npm installs, for a network whose HTTPS goes through an intercepting proxy
+      # (a company proxy, a sandbox): the file NODE_EXTRA_CA_CERTS names, as node reads it on the host.
+      # Without it the secret is empty and npm trusts its usual CAs. Never written to the image.
+      secrets:
+        - extra_ca
     # The same repo-root .env as the web app (AI keys, providers). Optional, so
     # `docker compose up` still works without one.
     env_file:
@@ -40,3 +45,7 @@ services:
 
 volumes:
   postgres-data:
+
+secrets:
+  extra_ca:
+    file: ${NODE_EXTRA_CA_CERTS:-/dev/null}

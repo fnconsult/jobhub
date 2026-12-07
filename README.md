@@ -35,6 +35,8 @@ The Jobbbox app's builds (EAS: development, staging for TestFlight and Play inte
 
 The `worker` container reads the same repo-root `.env` (AI layer keys and providers, `APP_URL`, …), so Job Searches and job discovery work locally. Its `DATABASE_URL` is overridden to `postgres:5432` inside the compose network. The `.env` is optional: without it the stack still starts, and job discovery runs without the sources whose keys are missing (France Travail, Fantastic.jobs, the web search), each named in the worker log. After editing `.env`, run `docker compose up -d` again to recreate the worker with the new values.
 
+Behind a proxy that intercepts HTTPS (a company proxy, a sandbox), the worker image's `npm ci` trusts the CA file that `NODE_EXTRA_CA_CERTS` names in your shell: `docker-compose.yml` hands it to the build as the `extra_ca` secret, never written to the image. Unset, npm trusts its usual CAs.
+
 ## Agent Run log
 
 Delivery workflows (e.g. `wf-dev`) can record each Agent Run in the `workflow_agent_run` table (after `npm run db:migrate`):

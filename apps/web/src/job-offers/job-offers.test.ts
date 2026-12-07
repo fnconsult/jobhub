@@ -138,6 +138,43 @@ describe.skipIf(!connectionString)("Job Offers (needs Postgres: DATABASE_URL)", 
     expect(other.ok && other.jobOffer.content).toBe(`${posting.content}\nÀ propos de l'entreprise`);
   });
 
+  describe("a Job Offer holds one posting's text, never a whole page's (#1303)", () => {
+    /** Invented: a talent space's whole page around the posting, as a Capture read it before #1303. */
+    const talentSpace = { source: { url: "https://espace.talents-fictifs.example/talent/recommandations?jobId=J-2048&recommendationId=R-77" }, title: "Chargée de mission transition énergétique (F/H)", content: "Vous coordonnez le plan de sobriété énergétique des sites.\nProfil : trois ans d'expérience." };
+    const wholePage = `Mes candidatures\nRecommandé pour vous\nPoste recommandé fictif 1\nVoir l'offre\nPoste recommandé fictif 2\nVoir l'offre\n${talentSpace.content}\nMentions légales`;
+
+    it("refuses a text that reads as several postings, or an abnormally long one, naming the content", async () => {
+      expect(await jobOffers.capture({ ...talentSpace, content: wholePage })).toEqual({ ok: false, errors: [{ field: "content", code: "invalid" }] });
+      expect(await jobOffers.capture({ ...talentSpace, content: "Une ligne de plus. ".repeat(2000) })).toEqual({ ok: false, errors: [{ field: "content", code: "too_long" }] });
+      expect(await jobOffers.findBySourceUrl(talentSpace.source.url)).toBeNull();
+    });
+
+    /** A Job Offer stored with a whole page's text before the guard, as the reported one was. */
+    async function storedWholePage(): Promise<string> {
+      const stored = await jobOffers.capture(talentSpace);
+      if (!stored.ok) throw new Error("fixture Job Offer refused");
+      await throwaway.pool.query("UPDATE job_offer SET content = $2, summary = 'Un résumé de la page.', skills = ARRAY['Menus'] WHERE id = $1", [stored.jobOffer.id, wholePage]);
+      return stored.jobOffer.id;
+    }
+
+    it("replaces a stored whole page's text with the posting's when it is captured again from its address, and reads it again", async () => {
+      const id = await storedWholePage();
+      const again = await jobOffers.capture(talentSpace);
+      expect(again.ok && again.jobOffer).toEqual({ id, source: { url: talentSpace.source.url, name: "espace.talents-fictifs.example" }, title: talentSpace.title, content: talentSpace.content });
+    });
+
+    it("replaces the text of a Job Offer marked to recapture, on any site, when it is captured again from its address", async () => {
+      const first = await jobOffers.capture(posting);
+      if (!first.ok) throw new Error("fixture Job Offer refused");
+      await throwaway.pool.query("UPDATE job_offer SET recapture_needed_at = now() WHERE id = $1", [first.jobOffer.id]);
+      expect((await jobOffers.get(first.jobOffer.id))?.recaptureNeeded).toBe(true);
+
+      const again = await jobOffers.capture({ ...posting, content: `${posting.content}\nAvantages : douze jours de RTT.` });
+      expect(again.ok && again.jobOffer.content).toBe(`${posting.content}\nAvantages : douze jours de RTT.`);
+      expect(again.ok && again.jobOffer).not.toHaveProperty("recaptureNeeded");
+    });
+  });
+
   it("returns the same Job Offer when the same posting text is captured from another site", async () => {
     const first = await jobOffers.capture(posting);
     const elsewhere = await jobOffers.capture({

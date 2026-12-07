@@ -3,6 +3,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { signInWithMagicLink } from "./support/candidate";
 import { newAddress } from "./support/mailbox";
 import { showSystemPrompt, systemPromptShown } from "./support/system-prompt";
+import { storedBeforeTheGuard } from "./support/offer-stored-before-guard";
 
 // Issues #129 and #225: the AI Coach's replies draw on the Core Digest and on the advice of at most
 // two Playbook Agents it chose to consult. Driven through the public endpoint the Coach Panel uses
@@ -129,7 +130,8 @@ test.describe("the 12k-token cap", () => {
   test("keeps the advice and cuts the huge item In view", async ({ page }) => {
     await signInWithMagicLink(page, newAddress("pb-cap"));
     await createProfile(page);
-    const huge = await captureOffer(page, "Offre géante playbook", "Mission interminable. ".repeat(4_300));
+    // Longer than a capture accepts since #1303: a Job Offer stored before it.
+    const huge = await storedBeforeTheGuard(await captureOffer(page, "Offre géante playbook"), "Mission interminable. ".repeat(4_300));
     const prompt = await promptFor(page, `Que me conseillez-vous ? ${consult("cv-offer-fit-scoring")}`, { kind: "job_offer", id: huge });
     expect(tokens(prompt)).toBeLessThanOrEqual(12_000);
     expect(prompt).toContain("(la suite est coupée)");

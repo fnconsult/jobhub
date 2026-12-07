@@ -7,9 +7,10 @@
  * publishes exactly one schema.org JobPosting, or when its URL is a posting on
  * a major job board or career site (KNOWN_POSTING_PAGES, on JOB_SITES). A Capture uses the
  * JobPosting when there is one, and otherwise takes the page as it reads, so a
- * manual Capture works on any page.
+ * manual Capture works on any page: the posting's block alone (see `snapshotPage`), and nothing when what it reads is
+ * not one posting's text (`postingContentProblem`, #1303).
  */
-import { CONTRACT_TYPES, type ContractType, type JobOffer, type SalaryRange } from "@jobhub/shared";
+import { CONTRACT_TYPES, postingContentProblem, type ContractType, type JobOffer, type SalaryRange } from "@jobhub/shared";
 import { MatchPattern } from "wxt/utils/match-patterns";
 
 /** What the content script reads from the page (see `snapshotPage`). */
@@ -23,8 +24,13 @@ export interface PageSnapshot {
   siteName?: string;
   /** The text of each JSON-LD script on the page. */
   structuredData: string[];
-  /** The page's visible text. */
+  /** The page's visible text: the posting's block only, without what the site shows around it (#1303). */
   text: string;
+  /**
+   * The page lists several postings (results, recommendations) and none could be told apart from them with
+   * confidence: a Listing page, of which nothing is captured. `text` is then empty.
+   */
+  listingPage?: boolean;
 }
 
 /** A Job Offer as a Capture sends it: what the Job Offers API stores. */
@@ -35,6 +41,11 @@ export interface JobPage {
   detected: boolean;
   /** The Job Offer a Capture of this page sends; null when the page has nothing to capture. */
   jobOffer: CapturedJobOffer | null;
+  /**
+   * No Job Offer because no single posting could be told apart on the page (#1303): it lists several and none is open
+   * (a Listing page, see `PageSnapshot`), or what it reads is not one posting's text (`postingContentProblem`).
+   */
+  noPostingIsolated?: true;
 }
 
 /**
@@ -343,8 +354,12 @@ function fromPageText(page: PageSnapshot): CapturedJobOffer | null {
 export function readJobPage(page: PageSnapshot): JobPage {
   const postings = jobPostings(page.structuredData);
   const single = postings.length === 1 ? fromJobPosting(postings[0]!, page) : null;
+  const read = single ?? fromPageText(page);
+  // Never a whole page's text (#1303): what reads as more than one posting is not sent, and the person is told.
+  const jobOffer = read && postingContentProblem(read.content) === null ? read : null;
   return {
     detected: single !== null || isKnownPostingPage(page.url),
-    jobOffer: single ?? fromPageText(page),
+    jobOffer,
+    ...(!jobOffer && (read || page.listingPage) && { noPostingIsolated: true as const }),
   };
 }

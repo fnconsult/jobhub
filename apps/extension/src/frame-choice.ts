@@ -55,3 +55,12 @@ export function choosePage(frames: readonly FrameRead[]): { detected: boolean; j
   const chosen = candidates.sort(better)[0];
   return chosen ? { detected: chosen.detected, jobOffer: chosen.jobOffer } : null;
 }
+
+/**
+ * Whether the tab has nothing to capture because no single posting could be told apart on it (#1303): no frame gives
+ * a Job Offer, and the tab's own page lists several postings or reads as more than one. The Side Panel then says so,
+ * rather than that the page cannot be captured.
+ */
+export function noPostingIsolated(frames: readonly FrameRead[]): boolean {
+  return choosePage(frames) === null && frames.some(({ frameId, page }) => frameId === 0 && page?.noPostingIsolated === true);
+}

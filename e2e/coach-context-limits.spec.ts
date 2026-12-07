@@ -5,6 +5,7 @@ import { signInWithMagicLink } from "./support/candidate";
 import { emailsIn, newAddress } from "./support/mailbox";
 import { subscribe } from "./support/plan";
 import { showSystemPrompt, systemPromptShown } from "./support/system-prompt";
+import { storedBeforeTheGuard } from "./support/offer-stored-before-guard";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 
@@ -12,8 +13,9 @@ import path from "node:path";
 // Runs in the « plan-coach-context » project, after the web specs and the Quota Reductions' (playwright.config.ts): it
 // changes Free's limits for real for a few seconds, and Standard's reduction is scheduled and cancelled. Driven through
 // public doors only: the Back Office pages, POST /api/coach, GET /api/coach/conversations/[id], the Candidate's data
-// export. The AI Coach is faked inside the server (fake-mistral.mjs): it says how many messages it was sent, and prints
-// the system prompt it was sent on demand; every call reports 100 input tokens.
+// export, and the database for a Job Offer stored before #1303's guard. The AI Coach is faked inside the server
+// (fake-mistral.mjs): it says how many messages it was sent, and prints the system prompt it was sent on demand; every
+// call reports 100 input tokens.
 const fr = JSON.parse(readFileSync("packages/shared/src/i18n/locales/fr.json", "utf8"));
 const origin = process.env.E2E_WEB_ORIGIN!;
 const ADMINISTRATOR = "coach-limits-office@e2e.jobbbox.test";
@@ -146,8 +148,8 @@ test.describe("Coach context limits of a Plan (#731)", () => {
     await signInWithMagicLink(page, newAddress("ctx-limits-tokens"));
     const admin = await adminPage(browser, baseURL);
     try {
-      // A posting in view of some 25k jetons on its own.
-      const huge = await captureOffer(page, "Offre géante", "Mission interminable. ".repeat(4_300));
+      // A posting in view of some 25k jetons on its own: longer than a capture accepts since #1303, so stored before it.
+      const huge = await storedBeforeTheGuard(await captureOffer(page, "Offre géante", "Mission courte."), "Mission interminable. ".repeat(4_300));
 
       // Default: within 12 000.
       const byDefault = estimate(await systemPromptAbout(page, huge));

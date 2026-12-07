@@ -138,6 +138,39 @@ describe("reading a Job Offer from a link the Candidate pasted", () => {
     expect(captures).toEqual([]);
   });
 
+  describe("a signed-in talent space's posting, named by the address's query (#1303)", () => {
+    const TALENT_SPACE = "https://espace.talents-fictifs.example/talent/recommandations?jobId=J-2048&recommendationId=R-77";
+    const robots = { "https://espace.talents-fictifs.example/robots.txt": ROBOTS_ALLOW };
+    /** Invented: what the server is served there, an app's empty shell, or the feed of recommendations it opens over. */
+    const appShell = `<html><head><title>Espace talent | Talents Fictifs</title><script src="/static/app.js"></script></head><body><noscript>Activez JavaScript pour utiliser l'espace talent.</noscript><div id="root"></div></body></html>`;
+    const cards = Array.from({ length: 6 }, (_, i) => `<li><a href="/talent/recommandations?jobId=J-${2040 + i}&amp;recommendationId=R-${70 + i}"><h3>Poste recommandé fictif n°${i + 1}</h3></a><p>Entreprise inventée ${i + 1}</p><a href="/talent/recommandations?jobId=J-${2040 + i}&amp;recommendationId=R-${70 + i}">Voir l'offre</a></li>`).join("");
+    const feed = `<html><head><title>Recommandations | Talents Fictifs</title></head><body><header><nav><a href="/talent/candidatures">Mes candidatures</a></nav></header><main><h1>Recommandé pour vous</h1><ul>${cards}</ul></main><footer><a href="/mentions-legales">Mentions légales</a></footer></body></html>`;
+
+    it.each([
+      ["an app's empty shell", appShell],
+      ["the feed of recommendations the posting opens over", feed],
+    ])("says no posting can be told apart when it is served %s, with no AI call and nothing captured", async (_, body) => {
+      const { links, llm, captures } = setUp({ ...robots, [TALENT_SPACE]: { body } }, { reply: JSON.stringify({ isJobOffer: true, title: "Recommandé pour vous", content: "Mes candidatures\nRecommandé pour vous" }) });
+      expect(await links.read("cand-1", TALENT_SPACE)).toEqual({ ok: false, reason: "not_a_job_offer" });
+      expect(llm.calls).toEqual([]);
+      expect(captures).toEqual([]);
+    });
+
+    it("says the page could not be read when it is the sign-in page", async () => {
+      const signIn = `<html><head><title>Connexion</title></head><body><form><input type="email" name="email"><input type="password" name="password"><button>Se connecter</button></form></body></html>`;
+      const { links, llm } = setUp({ ...robots, [TALENT_SPACE]: { body: signIn } });
+      expect(await links.read("cand-1", TALENT_SPACE)).toEqual({ ok: false, reason: "unreadable" });
+      expect(llm.calls).toEqual([]);
+    });
+  });
+
+  it("captures nothing when what the AI read is a whole page's text, not one posting's (#1303)", async () => {
+    const wholePage = ["Mes candidatures", "Groupe Seb recrute son DAF à Lyon.", "Offres similaires", "Contrôleur de gestion", "Voir l'offre", "Comptable", "Voir l'offre"].join("\n");
+    const { links, captures } = setUp({ "https://carrieres.groupe-seb.fr/robots.txt": ROBOTS_ALLOW, [POSTING_URL]: { body: plainPage } }, { reply: JSON.stringify({ isJobOffer: true, title: "DAF H/F", content: wholePage }) });
+    expect(await links.read("cand-1", POSTING_URL)).toEqual({ ok: false, reason: "not_a_job_offer" });
+    expect(captures).toEqual([]);
+  });
+
   it("says a posting the Job Offers refuse is not a Job Offer", async () => {
     const { links } = setUp(
       { "https://carrieres.groupe-seb.fr/robots.txt": ROBOTS_ALLOW, [POSTING_URL]: { body: plainPage } },

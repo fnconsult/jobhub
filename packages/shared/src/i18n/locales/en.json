@@ -4951,6 +4951,7 @@
       "siren": "SIREN",
       "currentLogo": "Current logo",
       "logoSource": "Read from",
+      "logoFromLogoDev": "Provided by Logo.dev (fallback: the site gave nothing usable)",
       "fetchedAt": "Fetched on",
       "failedAt": "Last failure on",
       "edit": "Edit the domain",

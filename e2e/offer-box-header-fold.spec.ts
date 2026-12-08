@@ -96,13 +96,13 @@ test.describe("the Boîte de réception's header fold: defaults and scope (#1312
     // Kept across a reload, and at another size on the same device.
     await page.reload();
     await expect(filterIconOf(page)).toHaveAttribute("aria-expanded", "false");
-    expect(await visit(page, { width: 1024, height: 768 })).toHaveAttribute("aria-expanded", "false");
+    await expect(await visit(page, { width: 1024, height: 768 })).toHaveAttribute("aria-expanded", "false");
 
     // Another Candidate on the same browser: the default, not the first one's choice.
     await page.context().clearCookies();
     const second = await signedInCandidate(page);
     expect(second).not.toBe(first);
-    expect(await visit(page, { width: 1440, height: 900 })).toHaveAttribute("aria-expanded", "true");
+    await expect(await visit(page, { width: 1440, height: 900 })).toHaveAttribute("aria-expanded", "true");
     await expect(chipsOf(page)).toBeVisible();
   });
 

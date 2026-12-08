@@ -1,4 +1,5 @@
 import { SEARCH_PROVIDER_IDS } from "@jobhub/ai";
+import { toolEntity } from "@jobhub/shared";
 import type { Locale } from "@jobhub/shared/i18n";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -6,12 +7,13 @@ import type { JobDiscoveryDashboard } from "@/back-office-dashboard";
 import { ChartTips } from "@/components/ChartTips";
 import { ExplainableLabel, type ExplainedContext } from "@/components/ExplainableLabel";
 import { FigureCard, Stat, Stats } from "@/design/Card";
+import { EntityName } from "@/design/EntityLogo";
 import { getServerT } from "@/i18n/server";
 import { settingHref } from "@/platform-settings/parametres";
 import { routes } from "@/routes";
 import { BarList, scaleTop, TableView } from "./dashboard-charts";
 
-/** A Search provider's name as its brand writes it. */
+/** A Search provider's name as its brand writes it; its id is its Tool's, whose Entity Logo the legend shows (#1268). */
 const PROVIDER_NAMES: Record<string, string> = { perplexity: "Perplexity", brave: "Brave", tavily: "Tavily" };
 const providerName = (provider: string) => PROVIDER_NAMES[provider] ?? provider;
 /** A Search provider's colour follows the provider, never its rank: the catalog's order, any other last. */
@@ -168,7 +170,7 @@ export async function JobDiscoveryBlock({ figures, locale }: { figures: JobDisco
               {webSearch.providers.map((provider) => (
                 <li key={provider}>
                   <span className={`chart-swatch ${seriesOf(provider)}`} aria-hidden="true" />
-                  {providerName(provider)}
+                  <EntityName entity={toolEntity(provider)}>{providerName(provider)}</EntityName>
                 </li>
               ))}
             </ul>

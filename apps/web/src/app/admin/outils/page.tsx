@@ -1,10 +1,11 @@
-import { toolKeys } from "@jobhub/shared";
+import { entityOfTool, toolKeys } from "@jobhub/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { IntroPage } from "@/admin/page-intro";
 import { requireBackOffice } from "@/admin/server";
 import { BackOfficeLayout } from "@/components/BackOfficeLayout";
 import { PageIntro } from "@/components/PageIntro";
+import { EntityName } from "@/design/EntityLogo";
 import { Status } from "@/design/Pill";
 import { Table } from "@/design/Table";
 import { getRequestLocale, getServerT } from "@/i18n/server";
@@ -29,8 +30,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Super-admins and Support see every external tool the app calls (#233), by category: what it is
- * for, where it runs and processes data, whether it is configured, and its last 30 days' calls.
+ * Super-admins and Support see every external tool the app calls (#233), by category, each with its Entity Logo
+ * (#1268): what it is for, where it runs and processes data, whether it is configured, and its last 30 days' calls.
  * Read-only; a key is only said to be there or not, linked to its provider's sheet in Paramètres (#396) for those who read the Provider Secrets.
  * Its state accounts for its Platform Settings (#304): off, a setting missing, the « env » badge.
  */
@@ -68,7 +69,9 @@ export default async function ToolsPage() {
                   rowHeader: true,
                   cell: ({ tool }) => (
                     <>
-                      <Link href={routes.adminTool(tool.id)}>{tool.name}</Link>
+                      <EntityName entity={entityOfTool(tool)}>
+                        <Link href={routes.adminTool(tool.id)}>{tool.name}</Link>
+                      </EntityName>
                       <span className="section-meta">{t(`admin.tools.runsInValues.${tool.runsIn}`)}</span>
                     </>
                   ),

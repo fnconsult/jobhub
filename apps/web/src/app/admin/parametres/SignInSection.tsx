@@ -1,4 +1,6 @@
+import { toolById, type LogoEntity } from "@jobhub/shared";
 import { buttonClass } from "@/design/button-class";
+import { EntityName } from "@/design/EntityLogo";
 import { Note } from "@/design/Note";
 import { Checkbox, TextInput, Textarea } from "@/design/Field";
 import { Pill } from "@/design/Pill";
@@ -30,6 +32,16 @@ export const SIGN_IN_ERRORS = [
   "unknown_provider",
 ] as const satisfies readonly (SaveError | "unknown_provider")[];
 
+
+/**
+ * A Sign-in Provider as its title names it, after its Entity Logo (#1268): its display name, and its Tool's Official
+ * domain (Google's, Apple's, Microsoft's); a generic OpenID Connect provider has none, so its Monogram. The sign-in
+ * buttons themselves keep their name alone (ADR-0126 point 5).
+ */
+const signInEntity = (provider: Pick<SignInProviderStatus, "type" | "displayName">): LogoEntity => ({
+  name: provider.displayName,
+  domain: toolById(provider.type)?.officialDomain ?? null,
+});
 
 const TONE: Record<SignInSecretSource, "success" | "accent" | "danger"> = { database: "success", env: "accent", missing: "danger", unreadable: "danger" };
 
@@ -100,7 +112,7 @@ export function SignInSection({
         {providers.map((provider) => (
           <article key={provider.id} className="stack sign-in-provider" aria-labelledby={`provider-${provider.id}`}>
             <h3 id={`provider-${provider.id}`}>
-              {provider.displayName} <Pill tone={provider.enabled ? "success" : "accent"}>{t(provider.enabled ? "admin.signInProviders.enabled" : "admin.signInProviders.disabled")}</Pill>
+              <EntityName entity={signInEntity(provider)} size="md" /> <Pill tone={provider.enabled ? "success" : "accent"}>{t(provider.enabled ? "admin.signInProviders.enabled" : "admin.signInProviders.disabled")}</Pill>
             </h3>
             <dl>
               <dt>{t("admin.signInProviders.type")}</dt>

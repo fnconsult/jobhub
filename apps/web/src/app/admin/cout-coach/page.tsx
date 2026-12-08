@@ -1,11 +1,14 @@
 import { EUR_PER_USD } from "@jobhub/ai";
+import { aiProviderEntity } from "@jobhub/shared";
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import type { IntroPage } from "@/admin/page-intro";
 import { requireBackOffice } from "@/admin/server";
 import { COACH_MESSAGE_COST_TARGET_EUR } from "@/coach-conversations";
 import { coachCostOfLastDays, playbookAgentCostOfLastDays } from "@/coach-conversations/server";
 import { BackOfficeLayout } from "@/components/BackOfficeLayout";
 import { PageIntro } from "@/components/PageIntro";
+import { EntityName } from "@/design/EntityLogo";
 import { Table } from "@/design/Table";
 import { getRequestLocale, getServerT } from "@/i18n/server";
 import "../section.css";
@@ -15,6 +18,19 @@ const INTRO: IntroPage = "coachCost";
 
 /** How many days back the page looks. */
 const DAYS = 30;
+
+/**
+ * The models a day's replies or a Playbook Agent's consultations ran on, each after its provider's Entity Logo (#1268):
+ * « mistral mistral-large (12), anthropic claude-sonnet-5 (3) ».
+ */
+function Models({ models }: { models: readonly { provider: string; model: string; count: string }[] }) {
+  return models.map(({ provider, model, count }, index) => (
+    <Fragment key={`${provider} ${model}`}>
+      {index > 0 ? ", " : null}
+      <EntityName entity={aiProviderEntity(provider)}>{`${provider} ${model} (${count})`}</EntityName>
+    </Fragment>
+  ));
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   // Metadata renders apart from the page: without this, the 404 shown to
@@ -60,7 +76,7 @@ export default async function CoachCostPage() {
               { header: t("admin.coachCost.inputTokens"), numeric: true, cell: (day) => number.format(day.inputTokens) },
               { header: t("admin.coachCost.cachedInputTokens"), numeric: true, cell: (day) => number.format(day.cachedInputTokens) },
               { header: t("admin.coachCost.outputTokens"), numeric: true, cell: (day) => number.format(day.outputTokens) },
-              { header: t("admin.coachCost.models"), cell: (day) => day.models.map((model) => `${model.provider} ${model.model} (${number.format(model.messages)})`).join(", ") },
+              { header: t("admin.coachCost.models"), cell: (day) => <Models models={day.models.map((each) => ({ ...each, count: number.format(each.messages) }))} /> },
               {
                 header: t("admin.coachCost.playbooks"),
                 cell: (day) => day.playbooks.map((playbook) => `${playbook.id} ${playbook.version} (${number.format(playbook.messages)})`).join(", "),
@@ -85,7 +101,7 @@ export default async function CoachCostPage() {
                 { header: t("admin.coachCost.agents.median"), numeric: true, cell: (agent) => eur.format(agent.medianEur) },
                 {
                   header: t("admin.coachCost.agents.models"),
-                  cell: (agent) => agent.models.map((model) => `${model.provider} ${model.model} (${number.format(model.consultations)})`).join(", "),
+                  cell: (agent) => <Models models={agent.models.map((each) => ({ ...each, count: number.format(each.consultations) }))} />,
                 },
               ]}
               rows={agents}

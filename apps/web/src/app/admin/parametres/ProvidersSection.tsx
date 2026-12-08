@@ -1,7 +1,9 @@
 import type { AiTask } from "@jobhub/ai";
+import { entityOfTool } from "@jobhub/shared";
 import Link from "next/link";
 import { buttonClass } from "@/design/button-class";
 import { Card } from "@/design/Card";
+import { EntityName } from "@/design/EntityLogo";
 import { Note } from "@/design/Note";
 import { Pill, Status, type StatusTone } from "@/design/Pill";
 import { Table, type Column } from "@/design/Table";
@@ -96,7 +98,7 @@ export function LastTest({ ctx, keyState }: { ctx: Ctx; keyState: KeyState }) {
 /**
  * A provider tab (#396): the « Fournisseur actif » card (the active provider, or those in service, and the tab's
  * settings with their value, source, default and « Rétablir ») then « Fournisseurs possibles »: one row per Tool of the
- * tab's kind with its keys, last connection test, state, own settings, what it serves, its sheet and « Rendre actif ».
+ * tab's kind, after its Entity Logo (#1268), with its keys, last connection test, state, own settings, what it serves, its sheet and « Rendre actif ».
  */
 export function ProvidersSection({
   ctx,
@@ -123,14 +125,16 @@ export function ProvidersSection({
       rowHeader: true,
       cell: (row) => (
         <>
-          <Link
-            prefetch={false}
-            href={parametresHref(tab.id, { fournisseur: row.tool.id })}
-            aria-label={t("admin.platformSettings.providers.open", { name: row.tool.name })}
-            data-opens-sheet={row.tool.id}
-          >
-            {row.tool.name}
-          </Link>
+          <EntityName entity={entityOfTool(row.tool)}>
+            <Link
+              prefetch={false}
+              href={parametresHref(tab.id, { fournisseur: row.tool.id })}
+              aria-label={t("admin.platformSettings.providers.open", { name: row.tool.name })}
+              data-opens-sheet={row.tool.id}
+            >
+              {row.tool.name}
+            </Link>
+          </EntityName>
           {row.active ? (
             <>
               {" "}

@@ -118,4 +118,9 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
+
+  /* In a table, between its words only: a column sized to its content keeps them whole, not one letter a line (#1268). */
+  .ds-table .ds-entity-name__text {
+    overflow-wrap: break-word;
+  }
 }

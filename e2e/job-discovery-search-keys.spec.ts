@@ -178,10 +178,11 @@ test.describe("Brave's and Tavily's keys as Provider Secrets; a missing search k
 
   test("Back Office, Paramètres: on Brave's sheet, entering a key tests it with Brave and saves it; Tavily's sheet has its key too", async () => {
     await office.goto(sheetHref("tavily"));
-    await expect(sheetOf(office, "tavily").getByRole("heading", { level: 2 })).toHaveText(keys.providers.tavily);
+    // Its name after its Entity Logo (#1268): a Monogram's initials are hidden from screen readers.
+    await expect(sheetOf(office, "tavily").getByRole("heading", { level: 2 })).toHaveAccessibleName(keys.providers.tavily);
     await expect(keyRow(office, "TAVILY_API_KEY", "tavily")).toContainText(keys.sources.missing);
     await office.goto(SHEET);
-    await expect(sheetOf(office).getByRole("heading", { level: 2 })).toHaveText(keys.providers.brave);
+    await expect(sheetOf(office).getByRole("heading", { level: 2 })).toHaveAccessibleName(keys.providers.brave);
     await expect(keyRow(office)).toHaveCount(1);
     await expect(keyRow(office)).toContainText(keys.sources.missing);
 

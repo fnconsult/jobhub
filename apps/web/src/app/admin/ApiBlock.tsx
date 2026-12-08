@@ -1,9 +1,11 @@
+import { toolEntity } from "@jobhub/shared";
 import type { Locale } from "@jobhub/shared/i18n";
 import Link from "next/link";
 import type { ApiBlockRow } from "@/back-office-dashboard/api-block";
 import { ExplainableLabel, type ExplainedContext } from "@/components/ExplainableLabel";
 import { ExternalLink } from "@/components/ExternalLink";
 import { Stat, Stats } from "@/design/Card";
+import { EntityName } from "@/design/EntityLogo";
 import { Status, type StatusTone } from "@/design/Pill";
 import { getServerT } from "@/i18n/server";
 import { TableView } from "./dashboard-charts";
@@ -17,7 +19,7 @@ const TONE: Record<ApiBlockRow["state"], StatusTone> = { ok: "success", rate_lim
  * The Dashboard's « API » block (#1116): each configured Tool with a quota, its state (« OK », « limite atteinte »,
  * « quota épuisé »), since when and its renewal date when its provider gave one, with the « Quota atteint » banner's
  * links: where it is configured, its provider's billing page in a new tab (through the Exit Page). Every Administrator sees it, « OK » included.
- * Each Tool's name is an Explainable label (#407); its table view holds every row.
+ * Each Tool's name, after its Entity Logo (#1268), is an Explainable label (#407); its table view holds every row.
  */
 export async function ApiBlock({ rows, locale }: { rows: readonly ApiBlockRow[]; locale: Locale }) {
   const t = await getServerT(locale);
@@ -59,7 +61,9 @@ export async function ApiBlock({ rows, locale }: { rows: readonly ApiBlockRow[];
               <Stat
                 key={row.toolId}
                 label={
-                  <ExplainableLabel item={{ ...FIGURE, id: `tool_quota_state.${row.toolId}`, value: stateOf(row), state: metaOf(row) }}>{row.toolName}</ExplainableLabel>
+                  <EntityName entity={toolEntity(row.toolId)}>
+                    <ExplainableLabel item={{ ...FIGURE, id: `tool_quota_state.${row.toolId}`, value: stateOf(row), state: metaOf(row) }}>{row.toolName}</ExplainableLabel>
+                  </EntityName>
                 }
                 name={row.toolName}
                 value={<Status tone={TONE[row.state]}>{stateOf(row)}</Status>}
@@ -72,7 +76,7 @@ export async function ApiBlock({ rows, locale }: { rows: readonly ApiBlockRow[];
             t={t}
             caption={t("admin.dashboard.api.tableTitle")}
             columns={[
-              { header: t("admin.dashboard.api.tool"), rowHeader: true, cell: (row) => row.toolName },
+              { header: t("admin.dashboard.api.tool"), rowHeader: true, cell: (row) => <EntityName entity={toolEntity(row.toolId)}>{row.toolName}</EntityName> },
               { header: t("admin.dashboard.api.state"), cell: stateOf },
               { header: t("admin.dashboard.api.sinceColumn"), cell: (row) => (row.since ? time(row.since) : t("admin.dashboard.api.none")) },
               { header: t("admin.dashboard.api.renewsAtColumn"), cell: (row) => (row.renewsAt ? time(row.renewsAt) : t("admin.dashboard.api.none")) },

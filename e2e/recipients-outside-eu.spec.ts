@@ -18,7 +18,8 @@ test("a Tool in the EU that is switched on carries no warning, on its Outils pag
   await signInWithMagicLink(page, SUPER_ADMIN);
   // Mistral AI is configured (on) and in the EU.
   await page.goto("/admin/outils/mistral");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mistral AI");
+  // Its <h1> reads by its accessible name: the Monogram before it, with no stored logo, is hidden from screen readers but its initials join the heading's text (#1268).
+  await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Mistral AI");
   await expect(page.getByRole("definition").filter({ hasText: fr.admin.tools.residencies.eu })).toBeVisible();
   await expect(page.locator("[data-uncovered-recipient]")).toHaveCount(0);
   await expect(page.getByRole("alert").filter({ hasText: tr(uncovered.title, "Mistral AI") })).toHaveCount(0);

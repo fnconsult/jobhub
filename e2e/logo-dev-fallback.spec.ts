@@ -215,7 +215,8 @@ test.describe("Back Office and the browser (#1277)", () => {
 
     await row.getByRole("link", { name: "Logo.dev" }).click();
     await expect(page).toHaveURL(/\/admin\/outils\/logo-dev$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Logo.dev");
+    // The Tool page's title holds its EntityLogo (#1268): its Monogram's initials are text, so read the accessible name.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Logo.dev");
     await expect(page.getByRole("definition").filter({ hasText: tools.residencies.outside_eu })).toBeVisible();
     const calls = page.getByRole("table", { name: tools.callsCaption.replace("{{name}}", "Logo.dev") });
     await expect(calls.getByRole("row").filter({ hasText: `GET ${FOUND}` }).first()).toBeVisible();

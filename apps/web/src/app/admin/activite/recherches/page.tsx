@@ -1,5 +1,6 @@
-import { SKIP_REASONS, toolById, type DiscoveryMetrics, type FranceTravailMetrics } from "@jobhub/shared";
+import { SKIP_REASONS, toolById, toolEntity, type DiscoveryMetrics, type FranceTravailMetrics } from "@jobhub/shared";
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import type { BackOfficeResource, Permission } from "@/admin/access";
 import type { ActivityTabId } from "@/admin/activity";
@@ -7,6 +8,7 @@ import { requireBackOffice } from "@/admin/server";
 import { BackOfficeLayout } from "@/components/BackOfficeLayout";
 import { AddressDrawer } from "@/design/AddressDrawer";
 import { buttonClass } from "@/design/button-class";
+import { EntityName } from "@/design/EntityLogo";
 import { Checkbox, Field, Select } from "@/design/Field";
 import { Note } from "@/design/Note";
 import { Pill } from "@/design/Pill";
@@ -56,6 +58,21 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** A Search provider by its Tool's name; an id the catalog no longer has, as recorded. */
 const providerName = (id: string) => toolById(id)?.name ?? id;
+
+/** A Search provider by its name, after its Tool's Entity Logo (#1268). */
+function Provider({ id }: { id: string }) {
+  return <EntityName entity={toolEntity(id)}>{providerName(id)}</EntityName>;
+}
+
+/** A run's Search providers in the order it called them, each after its Entity Logo: « Brave → Tavily ». */
+function Providers({ ids }: { ids: readonly string[] }) {
+  return ids.map((id, index) => (
+    <Fragment key={index}>
+      {index > 0 ? " → " : null}
+      <Provider id={id} />
+    </Fragment>
+  ));
+}
 
 /** The list's address with `filter`, opening `run`'s panel (or none). */
 const hrefOf = (filter: DiscoveryRunFilter, run?: string) => routes.adminDiscoveryRuns({ trigger: filter.trigger, period: filter.period, fallback: filter.fallback, run });
@@ -152,7 +169,7 @@ export default async function DiscoveryRunsPage({ searchParams }: { searchParams
                   header: t("admin.discoveryRuns.provider"),
                   cell: (run) => (
                     <>
-                      {run.providers.length === 0 ? t("admin.discoveryRuns.noWebSearch") : run.providers.map(providerName).join(" → ")}
+                      {run.providers.length === 0 ? t("admin.discoveryRuns.noWebSearch") : <Providers ids={run.providers} />}
                       {run.fallback ? (
                         <>
                           {" "}
@@ -254,7 +271,7 @@ function RunPanel({
         ) : null}
       </p>
       <p>
-        {run.providers.length === 0 ? t("admin.discoveryRuns.noWebSearch") : run.providers.map(providerName).join(" → ")} · {seconds.format(run.durationMs / 1000)} · {eur.format(run.costEur)} ·{" "}
+        {run.providers.length === 0 ? t("admin.discoveryRuns.noWebSearch") : <Providers ids={run.providers} />} · {seconds.format(run.durationMs / 1000)} · {eur.format(run.costEur)} ·{" "}
         {t("admin.discoveryRuns.stoppedBy", { reason: t(`admin.discoveryRuns.stopReasons.${run.stopReason}`) })}
       </p>
       {run.fallback ? (
@@ -324,7 +341,7 @@ function RunPanel({
                 header: t("admin.discoveryRuns.provider"),
                 cell: ({ each }) => (
                   <>
-                    {providerName(each.provider)}
+                    <Provider id={each.provider} />
                     {each.fallback ? (
                       <>
                         {" "}

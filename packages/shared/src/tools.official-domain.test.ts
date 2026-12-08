@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOSTS, recipientList, toolLogoDomains, toolOfSite, TOOLS, type Tool, entityOfTool, jobOfferVendor, toolEntity } from "./tools";
+import { HOSTS, recipientList, toolLogoDomains, toolOfSite, TOOLS, type Tool, aiProviderEntity, entityOfTool, externalApiEntity, jobOfferVendor, toolEntity } from "./tools";
 
 /** A domain as the logo store keeps it (ADR-0126): lower case, no scheme, no path, no `www.`. */
 const DOMAIN = /^(?!www\.)[a-z0-9-]+(\.[a-z0-9-]+)+$/;
@@ -110,6 +110,23 @@ describe("the entity a Tool shows the Entity Logo of, beside its name (ADR-0126 
     expect(toolEntity("lusha")).toEqual({ name: "Lusha", domain: "lusha.com" });
     expect(toolEntity("applications")).toBeNull();
     expect(toolEntity("nobody")).toBeNull();
+  });
+});
+
+describe("the entity of a provider as a call is recorded, in the Back Office (#1268)", () => {
+  it("is an AI provider's, by the id AI Usage records (`anthropic`, `mistral`): its first AI Tool's name and Official domain", () => {
+    expect(aiProviderEntity("anthropic")).toEqual({ name: "Claude (Anthropic API)", domain: "anthropic.com" });
+    expect(aiProviderEntity("mistral")).toEqual({ name: "Mistral AI", domain: "mistral.ai" });
+    expect(aiProviderEntity("tavily")).toEqual({ name: "Tavily", domain: "tavily.com" });
+    expect(aiProviderEntity("nobody")).toBeNull();
+  });
+
+  it("is an external API's, by the provider its calls are recorded under, its Monogram where its Tool has no Official domain", () => {
+    expect(externalApiEntity("france_travail")).toEqual({ name: "France Travail", domain: "francetravail.fr" });
+    expect(externalApiEntity("lusha")).toEqual({ name: "Lusha", domain: "lusha.com" });
+    expect(externalApiEntity("anthropic_bedrock")).toEqual({ name: "Claude (AWS Bedrock)", domain: "aws.amazon.com" });
+    expect(externalApiEntity("recherche_entreprises")).toEqual({ name: "recherche-entreprises.api.gouv.fr", domain: null });
+    expect(externalApiEntity("nobody")).toBeNull();
   });
 });
 

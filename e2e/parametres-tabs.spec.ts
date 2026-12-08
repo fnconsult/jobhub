@@ -108,7 +108,8 @@ test.describe("Paramètres in tabs (#396)", () => {
     // behind is out of reach; Escape or « Fermer » close it, the address without it, the focus back on its link.
     const drawer = page.getByRole("dialog", { name: "Perplexity" });
     await expect(drawer).toHaveAttribute("data-sheet", "perplexity");
-    await expect(drawer.getByRole("heading", { level: 2 })).toHaveText("Perplexity");
+    // Its name after its Entity Logo (#1268): a Monogram's initials are hidden from screen readers.
+    await expect(drawer.getByRole("heading", { level: 2 })).toHaveAccessibleName("Perplexity");
     await expect(drawer.getByRole("link", { name: texts.sheet.toolPage })).toHaveAttribute("href", "/admin/outils/perplexity");
     for (let press = 0; press < 12; press++) {
       await page.keyboard.press("Tab");

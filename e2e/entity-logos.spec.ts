@@ -41,6 +41,11 @@ async function keepLogo(domain: string, red = 200) {
 }
 
 const logoRows = async (domain: string) => (await database.query("SELECT * FROM entity_logo WHERE domain = $1", [domain])).rows;
+// Other specs keep and queue logos in parallel, so a count of the whole table races them: a test compares only the
+// domains it asked for, and a row new since its snapshot for any other domain is another test's.
+const keptDomains = async () => new Set<string>((await database.query("SELECT domain FROM entity_logo")).rows.map((row) => row.domain));
+const newAmong = (before: Set<string>, after: Set<string>, asked: string[]) =>
+  [...after].filter((domain) => !before.has(domain) && asked.some((name) => name.toLowerCase() === domain.toLowerCase()));
 /** Fetch jobs queued for the worker (pg-boss), none when its tables do not exist yet. */
 async function queuedFetches(domain: string): Promise<number> {
   const exists = await database.query("SELECT to_regclass('pgboss.job') AS t");
@@ -88,7 +93,7 @@ test.describe("GET /logos/d/<domain>.png", () => {
     const kept = `kept-${unique()}.fr`;
     await keepLogo(kept);
     const jobsBefore = await queuedFetches(domain);
-    const rowsBefore = (await database.query("SELECT count(*)::int AS n FROM entity_logo")).rows[0].n;
+    const rowsBefore = await keptDomains();
 
     for (const path of [
       `/logos/d/${domain}.png`,
@@ -111,7 +116,7 @@ test.describe("GET /logos/d/<domain>.png", () => {
     }
     expect(await logoRows(domain)).toEqual([]);
     expect(await queuedFetches(domain)).toBe(jobsBefore);
-    expect((await database.query("SELECT count(*)::int AS n FROM entity_logo")).rows[0].n).toBe(rowsBefore);
+    expect(newAmong(rowsBefore, await keptDomains(), [domain, kept])).toEqual([]);
   });
 
   test("a domain whose fetch found no icon is a 404 too, and a request never queues its fetch again", async ({ request }) => {
@@ -124,13 +129,18 @@ test.describe("GET /logos/d/<domain>.png", () => {
 
   test("is never what queues a fetch: viewing the public pages and a missing logo leaves the store and the queue as they were", async ({ page }) => {
     const domain = `viewed-${unique()}.fr`;
-    const before = (await database.query("SELECT count(*)::int AS n FROM entity_logo")).rows[0].n;
+    const before = await keptDomains();
+    const shown = new Set<string>([domain]);
+    page.on("request", (request) => {
+      const match = /^\/logos\/d\/([^/]+)\.png$/.exec(new URL(request.url()).pathname);
+      if (match) shown.add(decodeURIComponent(match[1]));
+    });
     await page.goto("/");
     await page.goto("/connexion");
     expect((await page.goto(`/logos/d/${domain}.png`))?.status()).toBe(404);
     expect(await logoRows(domain)).toEqual([]);
-    expect(await queuedFetches(domain)).toBe(0);
-    expect((await database.query("SELECT count(*)::int AS n FROM entity_logo")).rows[0].n).toBe(before);
+    for (const name of shown) expect(await queuedFetches(name), name).toBe(0);
+    expect(newAmong(before, await keptDomains(), [...shown])).toEqual([]);
   });
 
   test("holds no Candidate's data: the table has no column of one, and a logo is the same for everyone, signed in or not", async ({ request, browser }) => {
@@ -197,14 +207,15 @@ test.describe("during maintenance", () => {
 
 test.describe("npm run logos:fetch -- <domain>", () => {
   test("refuses what no logo is kept for (a private name or address, a shared sending platform, Jobbbox's own), exits 2 and writes nothing", async () => {
-    const before = (await database.query("SELECT count(*)::int AS n FROM entity_logo")).rows[0].n;
-    for (const input of ["localhost", "127.0.0.1", "192.168.1.10", "jobs2web.com", "mjt.lu", "sendgrid.net"]) {
+    const refused = ["localhost", "127.0.0.1", "192.168.1.10", "jobs2web.com", "mjt.lu", "sendgrid.net"];
+    const before = await keptDomains();
+    for (const input of refused) {
       const run = fetchLogo(input);
       expect(run.status, `${input}: ${run.stdout}${run.stderr}`).toBe(2);
       expect(run.stderr).toContain("no logo is kept for it");
     }
     expect(fetchLogo("").status).toBe(2);
-    expect((await database.query("SELECT count(*)::int AS n FROM entity_logo")).rows[0].n).toBe(before);
+    expect(newAmong(before, await keptDomains(), refused)).toEqual([]);
   });
 
   test("a domain whose site cannot be read keeps no logo (status none, exit 1), serves a 404, and records its request under the domain alone", async ({ request }) => {
@@ -236,7 +247,7 @@ test.describe("Outils", () => {
 
     await row.getByRole("link", { name: "Logos des sites" }).click();
     await expect(page).toHaveURL(/\/admin\/outils\/entity-logos$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Logos des sites");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Logos des sites");
     await expect(page.getByRole("definition").filter({ hasText: tools.residencies.eu })).toBeVisible();
     const calls = page.getByRole("table", { name: tools.callsCaption.replace("{{name}}", "Logos des sites") });
     await expect(calls.getByRole("row").filter({ hasText: `GET ${domain}` }).first()).toBeVisible();

@@ -1,4 +1,5 @@
 import { pricesFromEnv, SEARCH_TASK, TEXT_TASKS } from "@jobhub/ai";
+import { aiProviderEntity, externalApiEntity } from "@jobhub/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { IntroPage } from "@/admin/page-intro";
@@ -9,6 +10,7 @@ import { BackOfficeLayout } from "@/components/BackOfficeLayout";
 import { PageIntro } from "@/components/PageIntro";
 import { buttonClass } from "@/design/button-class";
 import { Stat, Stats } from "@/design/Card";
+import { EntityName } from "@/design/EntityLogo";
 import { Field, Select } from "@/design/Field";
 import { Note } from "@/design/Note";
 import { Properties, Property } from "@/design/Properties";
@@ -30,6 +32,11 @@ const DAY_PERIODS = ["7d", "30d", "90d", "12m"] as const;
 const TASKS = [...Object.keys(TEXT_TASKS), SEARCH_TASK];
 type Task = keyof typeof TEXT_TASKS | typeof SEARCH_TASK;
 
+/** An AI provider as recorded (`mistral`), after its Entity Logo (#1268). */
+function AiProvider({ provider }: { provider: string }) {
+  return <EntityName entity={aiProviderEntity(provider)}>{provider}</EntityName>;
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   // Metadata renders apart from the page: without this, the 404 shown to
   // non-Administrators would still carry the back office's title.
@@ -40,7 +47,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Super-admins and Support follow what AI costs (#218): every AI call, the tools its model used
- * and the external API calls, over a period, in totals and per provider, endpoint and model, task and day
+ * and the external API calls, over a period, in totals and per provider (after its Entity Logo, #1268), endpoint and model, task and day
  * (or month), and its failed and warned calls per Failure Reason (#262): codes and their wording only,
  * never a technical reason. Read-only. A billed tool whose price is not known shows « prix inconnu » with its uses,
  * counted 0; a banner says when this month's web search spend reached its alert threshold (#403). « Origine » keeps the AI
@@ -195,7 +202,7 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
               <Table
                 label={t("admin.aiUsage.byModelCaption")}
                 columns={[
-                  { header: t("admin.aiUsage.provider"), rowHeader: true, cell: (row) => row.provider ?? t("admin.aiMessages.noProvider") },
+                  { header: t("admin.aiUsage.provider"), rowHeader: true, cell: (row) => (row.provider ? <AiProvider provider={row.provider} /> : t("admin.aiMessages.noProvider")) },
                   { header: t("admin.aiUsage.endpoint"), cell: (row) => row.endpoint ?? "—" },
                   { header: t("admin.aiUsage.model"), cell: (row) => row.model ?? "—" },
                   ...usageColumns,
@@ -247,7 +254,7 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
               <Table
                 label={t("admin.aiUsage.reasonsByModelCaption")}
                 columns={[
-                  { header: t("admin.aiUsage.provider"), rowHeader: true, cell: (row) => row.provider ?? t("admin.aiMessages.noProvider") },
+                  { header: t("admin.aiUsage.provider"), rowHeader: true, cell: (row) => (row.provider ? <AiProvider provider={row.provider} /> : t("admin.aiMessages.noProvider")) },
                   { header: t("admin.aiUsage.model"), cell: (row) => row.model ?? "—" },
                   ...(reasonColumns as Column<(typeof failureReasons.byModel)[number]>[]),
                 ]}
@@ -278,7 +285,7 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
               label={t("admin.aiUsage.toolsCaption")}
               columns={[
                 { header: t("admin.aiUsage.tool"), rowHeader: true, cell: (tool) => tool.name },
-                { header: t("admin.aiUsage.provider"), cell: (tool) => tool.provider },
+                { header: t("admin.aiUsage.provider"), cell: (tool) => <AiProvider provider={tool.provider} /> },
                 { header: t("admin.aiUsage.uses"), numeric: true, cell: (tool) => number.format(tool.calls) },
                 { header: t("admin.aiUsage.failures"), numeric: true, cell: (tool) => number.format(tool.failures) },
                 { header: t("admin.aiUsage.cost"), numeric: true, cell: (tool) => toolCost(tool) },
@@ -298,7 +305,7 @@ export default async function AiUsagePage({ searchParams }: { searchParams: Prom
             <Table
               label={t("admin.aiUsage.externalCaption")}
               columns={[
-                { header: t("admin.aiUsage.provider"), rowHeader: true, cell: (api) => api.provider },
+                { header: t("admin.aiUsage.provider"), rowHeader: true, cell: (api) => <EntityName entity={externalApiEntity(api.provider)}>{api.provider}</EntityName> },
                 { header: t("admin.aiUsage.operation"), cell: (api) => <code>{api.operation}</code> },
                 { header: t("admin.aiUsage.calls"), numeric: true, cell: (api) => number.format(api.calls) },
                 { header: t("admin.aiUsage.failures"), numeric: true, cell: (api) => `${number.format(api.failures)} (${rate(api.failures, api.calls)})` },

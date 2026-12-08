@@ -1,5 +1,5 @@
 import { EFFORTS, type AgentModelChoice, type Effort, type ProviderId } from "@jobhub/ai";
-import { TOOLS, type Tool } from "@jobhub/shared";
+import { aiProviderEntity, TOOLS, type Tool } from "@jobhub/shared";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { agentModelValue, outsideEu } from "@/admin/playbook-form";
@@ -9,6 +9,7 @@ import { parametresHref } from "@/platform-settings/parametres";
 import { routes } from "@/routes";
 import { restoreRoute, savePlaybookAgent, saveRoute } from "./actions";
 import { AddressDrawer } from "@/design/AddressDrawer";
+import { EntityName } from "@/design/EntityLogo";
 import { buttonClass } from "@/design/button-class";
 import { Select, TextInput } from "@/design/Field";
 import { Note } from "@/design/Note";
@@ -25,11 +26,16 @@ export interface ModelChoices {
 }
 
 /** A provider by its people's name: its first AI Tool's (Claude, Mistral…). */
-const providerName = (provider: ProviderId): string => (TOOLS as readonly Tool[]).find((tool) => tool.usage?.table === "ai_usage" && tool.usage.provider === provider)?.name ?? provider;
+const providerName = (provider: ProviderId): string => aiProviderEntity(provider)?.name ?? provider;
 
 /** « Mistral · mistral-small-latest », « Claude · modèle par défaut ». */
 function runsOn(ctx: Ctx, provider: ProviderId, model: string | null): string {
   return `${providerName(provider)} · ${model ?? ctx.t("admin.platformSettings.aiTasks.providerDefault")}`;
+}
+
+/** A « Fournisseur · modèle » cell: what a task or a Playbook Agent runs on, after its provider's Entity Logo (#1268). */
+function RunsOnCell({ ctx, provider, model }: { ctx: Ctx; provider: ProviderId; model: string | null }) {
+  return <EntityName entity={aiProviderEntity(provider)}>{runsOn(ctx, provider, model)}</EntityName>;
 }
 
 /** Where a task's provider and model come from: a Platform Setting's source, or a version of its task Playbook. */
@@ -78,7 +84,7 @@ export function SearchTasksSection({ ctx, rows, canEditPlaybooks }: { ctx: Ctx; 
   const columns: Column<SearchTaskRow>[] = [
     { key: "task", header: t("admin.platformSettings.aiTasks.columns.task"), rowHeader: true, cell: (row) => <span lang="fr">{row.title}</span> },
     { key: "role", header: t("admin.platformSettings.aiTasks.columns.role"), cell: (row) => t(`admin.platformSettings.aiTasks.roles.${row.id}`) },
-    { key: "runsOn", header: t("admin.platformSettings.aiTasks.columns.runsOn"), cell: (row) => runsOn(ctx, row.provider, row.model) },
+    { key: "runsOn", header: t("admin.platformSettings.aiTasks.columns.runsOn"), cell: (row) => <RunsOnCell ctx={ctx} provider={row.provider} model={row.model} /> },
     { key: "effort", header: t("admin.platformSettings.aiTasks.columns.effort"), cell: (row) => effortLabel(ctx, row.effort) },
     { key: "source", header: t("admin.platformSettings.aiTasks.columns.source"), cell: (row) => <SourceCell ctx={ctx} source={row.source} /> },
     { key: "key", header: t("admin.platformSettings.aiTasks.columns.key"), cell: (row) => <KeyState ctx={ctx} missing={row.keyMissing} /> },
@@ -137,7 +143,7 @@ export function AiTasksSection({
   const agentsCaption = t("admin.platformSettings.aiTasks.agentsTitle");
   const routeColumns: Column<AiTaskRoute>[] = [
     { key: "task", header: t("admin.platformSettings.aiTasks.columns.task"), rowHeader: true, cell: (route) => t(`admin.aiUsage.tasks.${route.task}`) },
-    { key: "runsOn", header: t("admin.platformSettings.aiTasks.columns.runsOn"), cell: (route) => runsOn(ctx, route.provider, route.model) },
+    { key: "runsOn", header: t("admin.platformSettings.aiTasks.columns.runsOn"), cell: (route) => <RunsOnCell ctx={ctx} provider={route.provider} model={route.model} /> },
     {
       key: "data",
       header: t("admin.platformSettings.aiTasks.columns.data"),
@@ -168,7 +174,7 @@ export function AiTasksSection({
     {
       key: "runsOn",
       header: t("admin.platformSettings.aiTasks.columns.runsOn"),
-      cell: (row) => (row.agent ? runsOn(ctx, row.agent.provider, row.agent.model) : t("admin.platformSettings.providers.none")),
+      cell: (row) => (row.agent ? <RunsOnCell ctx={ctx} provider={row.agent.provider} model={row.agent.model} /> : t("admin.platformSettings.providers.none")),
     },
     { key: "effort", header: t("admin.platformSettings.aiTasks.columns.effort"), cell: (row) => effortLabel(ctx, row.agent?.effort ?? null) },
     { key: "version", header: t("admin.platformSettings.aiTasks.columns.version"), cell: (row) => <VersionCell ctx={ctx} row={row} /> },

@@ -1342,6 +1342,23 @@ export function entityOfTool(tool: Tool | undefined): LogoEntity | null {
 export const toolEntity = (id: string): LogoEntity | null => entityOfTool(toolById(id));
 
 /**
+ * The entity of an AI provider as AI Usage records it (`anthropic`, `mistral`, `tavily`), where the Back Office names it
+ * (#1268): its first AI Tool's. None for a provider the catalogue does not have.
+ *
+ *   aiProviderEntity("mistral")   { name: "Mistral AI", domain: "mistral.ai" }
+ */
+export const aiProviderEntity = (provider: string): LogoEntity | null =>
+  entityOfTool((TOOLS as readonly Tool[]).find((tool) => tool.usage?.table === "ai_usage" && tool.usage.provider === provider));
+
+/**
+ * The entity of an external API as its calls are recorded (`france_travail`, `lusha`), where the Back Office names it
+ * (#1268): its Tool's, its Monogram where the Tool has no Official domain. None for a provider not registered.
+ *
+ *   externalApiEntity("france_travail")   { name: "France Travail", domain: "francetravail.fr" }
+ */
+export const externalApiEntity = (provider: string): LogoEntity | null => entityOfTool(toolOfUsage({ table: "external_api_usage", provider }));
+
+/**
  * The vendor of a Job Offer, by the address it was captured from (`source.url`): the Tool whose Official domain it is
  * on (France Travail, APEC, an ATS), wherever its source is shown, web and app (#1271). None for any other site.
  *

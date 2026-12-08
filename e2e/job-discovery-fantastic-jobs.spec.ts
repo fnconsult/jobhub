@@ -239,7 +239,8 @@ test.describe("Fantastic.jobs as a Job discovery source with its own Provider Se
   test("Back Office, Paramètres: Fantastic.jobs' sheet has its FANTASTIC_JOBS_API_KEY, with source, fingerprint and who changed it when", async () => {
     await office.goto(SHEET);
     await expect(keyRow(office)).toHaveCount(1);
-    await expect(sheetOf(office).getByRole("heading", { level: 2 })).toHaveText(keys.providers["fantastic-jobs"]);
+    // Its name after its Entity Logo (#1268): a Monogram's initials are hidden from screen readers.
+    await expect(sheetOf(office).getByRole("heading", { level: 2 })).toHaveAccessibleName(keys.providers["fantastic-jobs"]);
     await expect(keyRow(office)).toContainText(keys.sources.missing);
     await expect(keyRow(office)).toContainText(keys.missingHelp);
     expect(keys.intro).toContain("Fantastic.jobs");

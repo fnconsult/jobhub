@@ -12,7 +12,7 @@ import type { EvalRun, GuardrailCaseResult, JudgedCaseResult } from "@/evals";
 import { getEvals } from "@/evals/server";
 import { getRequestLocale, getServerT } from "@/i18n/server";
 import { routes } from "@/routes";
-import { agentText, evalRunFormat } from "../run-views";
+import { AgentName, evalRunFormat } from "../run-views";
 import "../../section.css";
 
 /** The language Jobbbox's team writes Playbooks, Eval Cases and their rules in. */
@@ -96,7 +96,7 @@ export default async function EvalRunPage({ params }: { params: Params }) {
             <Property term={t("admin.evals.runs.startedBy")}>{t("admin.evals.run.startedBy", { author: run.startedBy, date: format.at(run.startedAt) })}</Property>
             {subject.kind === "coaching_playbook" ? (
               <Property term={t("admin.evals.run.agent")}>
-                {agentText(t, subject.agent)} ({t(subject.asSaved ? "admin.evals.runs.asSaved" : "admin.evals.runs.tried")})
+                <AgentName t={t} agent={subject.agent} asSaved={subject.asSaved} />
               </Property>
             ) : null}
             {subject.kind === "guardrails" ? (

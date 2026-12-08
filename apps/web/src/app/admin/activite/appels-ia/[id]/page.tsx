@@ -1,4 +1,5 @@
 import type { AiTask } from "@jobhub/ai";
+import { aiProviderEntity } from "@jobhub/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,6 +8,7 @@ import { AI_TASKS } from "@/ai-usage/message-log";
 import { getAiMessageLogs } from "@/ai-usage/server";
 import { BackOfficeLayout } from "@/components/BackOfficeLayout";
 import { Card } from "@/design/Card";
+import { EntityName } from "@/design/EntityLogo";
 import { Note } from "@/design/Note";
 import { Properties, Property } from "@/design/Properties";
 import { getRequestLocale, getServerT } from "@/i18n/server";
@@ -57,7 +59,9 @@ export default async function AiMessagePage({ params }: Params) {
         <Card title={t("admin.aiMessages.details")}>
           <Properties label={t("admin.aiMessages.details")}>
             <Property term={t("admin.aiMessages.task")}>{AI_TASKS.includes(log.task) ? t(`admin.aiUsage.tasks.${log.task as Task}`) : log.task}</Property>
-            <Property term={t("admin.aiMessages.provider")}>{log.provider ? `${log.provider} ${log.model ?? ""}` : t("admin.aiMessages.noProvider")}</Property>
+            <Property term={t("admin.aiMessages.provider")}>
+              {log.provider ? <EntityName entity={aiProviderEntity(log.provider)}>{`${log.provider} ${log.model ?? ""}`}</EntityName> : t("admin.aiMessages.noProvider")}
+            </Property>
             <Property term={t("admin.aiMessages.candidate")}>{log.candidate?.email ?? t(log.test ? "admin.aiMessages.test" : "admin.aiMessages.guest")}</Property>
             <Property term={t("admin.aiUsage.surface")}>{t(`admin.aiUsage.surfaces.${log.surface ?? "unknown"}`)}</Property>
             <Property term={t("admin.aiMessages.result")}>

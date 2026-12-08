@@ -78,7 +78,8 @@ test.describe("Tools (Outils)", () => {
 
     await mistral.getByRole("link", { name: "Mistral AI" }).click();
     await expect(page).toHaveURL(/\/admin\/outils\/mistral$/);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mistral AI");
+    // Its name, after its Entity Logo (#1268): a Monogram's initials are hidden from screen readers.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Mistral AI");
     await expect(page.getByRole("definition").filter({ hasText: tools.residencies.eu })).toBeVisible();
     const calls = page.getByRole("table", { name: tr(tools.callsCaption, { name: "Mistral AI" }) });
     // Each call's own cost, not a 30-day figure.
@@ -96,7 +97,7 @@ test.describe("Tools (Outils)", () => {
 
     // Another Tool's page, and an id that is no Tool.
     await page.goto("/admin/outils/stripe");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Stripe");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName("Stripe");
     expect((await page.goto("/admin/outils/linkedin"))?.status()).toBe(404);
   });
 

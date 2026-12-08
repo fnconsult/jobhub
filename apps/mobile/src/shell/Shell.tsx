@@ -176,6 +176,7 @@ export function Shell({
                   <Control
                     key={action.id}
                     label={action.wideLabel ?? action.label}
+                    accessibleName={action.accessibleName}
                     icon={action.icon}
                     iconOnly={action.iconOnly}
                     look={action.look}

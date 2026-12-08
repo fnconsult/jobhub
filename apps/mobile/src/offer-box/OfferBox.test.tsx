@@ -589,16 +589,41 @@ describe("Recherches d'offres in the app: the Offer box (ADR-0090), on the web's
       focusedOn(focus, THE_ICON);
     });
 
-    it("keeps its header in the box with columns, and offers no filter icon", async () => {
+    it("keeps its header in the box with columns, unfolded, the filter icon on the wide bar pressed", async () => {
       setWindow(TABLET);
       serve(entries());
       await renderInApp(page());
 
       expect(await screen.findByText("4 à traiter · 0 traitée")).toBeOnTheScreen();
       expect(screen.getByRole("button", { name: "Toutes, 4 à traiter" })).toBeOnTheScreen();
-      expect(screen.queryByRole("button", { name: /^Filtrer les offres à traiter/ })).toBeNull();
+      expect(icon().props.accessibilityState).toMatchObject({ expanded: true });
+      expect(screen.queryByTestId("offer-box-filter-panel")).toBeNull();
       expect(screen.queryByText(/arrivées aujourd'hui/)).toBeNull();
       expect(screen.queryByTestId("offer-box-tier-row")).toBeNull();
+    });
+
+    it("with columns, the filter icon folds the header to its count and unfolds it, as the web does on a computer (#1312); a source chosen stays on the icon", async () => {
+      setWindow(TABLET);
+      serve(entries());
+      const user = userEvent.setup();
+      await renderInApp(page());
+      await screen.findByText("4 à traiter · 0 traitée");
+
+      await user.press(screen.getByRole("button", { name: "Email, 1 à traiter" }));
+      await user.press(icon("Filtrer les offres à traiter : 4 à traiter, source Email"));
+
+      const folded = icon("Filtrer les offres à traiter : 4 à traiter, source Email");
+      expect(folded.props.accessibilityState).toMatchObject({ expanded: false });
+      expect(within(folded).getByTestId("control-badge", { includeHiddenElements: true })).toBeTruthy();
+      expect(screen.getByText("4 à traiter · 0 traitée")).toBeOnTheScreen();
+      expect(screen.queryByRole("button", { name: "Toutes, 4 à traiter" })).toBeNull();
+      expect(screen.queryByTestId("offer-box-filter-panel")).toBeNull();
+      expect(screen.queryByRole("link", { name: "Offre b · Acme Industrie" })).toBeNull();
+
+      // Unfolded by the icon: the chips back.
+      await user.press(folded);
+      expect(icon("Filtrer les offres à traiter : 4 à traiter, source Email").props.accessibilityState).toMatchObject({ expanded: true });
+      expect(screen.getByRole("button", { name: "Email, 1 à traiter" })).toBeOnTheScreen();
     });
 
     it("opens on the chip its address's `source=` chooses (#1231, ADR-0124): the icon says so, the box shows its entries alone", async () => {

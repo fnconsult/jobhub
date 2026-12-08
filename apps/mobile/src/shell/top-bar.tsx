@@ -51,7 +51,7 @@ export function arrangeTopBar(actions: readonly TopBarAction[]): { shown: TopBar
 }
 
 /** A screen's own main action, as it offers it (useTopBarPrimary). */
-export type TopBarPrimary = Pick<TopBarAction, "label" | "accessibleName" | "badge" | "icon" | "run" | "expanded">;
+export type TopBarPrimary = Pick<TopBarAction, "label" | "accessibleName" | "badge" | "icon" | "run" | "expanded" | "iconOnly">;
 
 /** Offers `action` for the screen `key` (useId), or takes its own back with null. */
 type Offer = (key: string, action: TopBarAction | null) => void;
@@ -109,11 +109,12 @@ export function useTopBarPrimary(action: TopBarPrimary | null) {
   const expanded = action?.expanded;
   const accessibleName = action?.accessibleName;
   const badge = action?.badge;
+  const iconOnly = action?.iconOnly;
   useEffect(() => {
     if (!offered || label === undefined || icon === undefined) return;
-    offer(key, { id: PAGE_ACTION, rank: TOP_BAR_RANK.page, label, accessibleName, badge, icon, expanded, run: () => run.current?.() });
+    offer(key, { id: PAGE_ACTION, rank: TOP_BAR_RANK.page, label, accessibleName, badge, icon, iconOnly, expanded, run: () => run.current?.() });
     return () => offer(key, null);
-  }, [offer, key, offered, label, accessibleName, badge, icon, expanded]);
+  }, [offer, key, offered, label, accessibleName, badge, icon, iconOnly, expanded]);
 }
 
 /**

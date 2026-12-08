@@ -1,9 +1,12 @@
 /* The Offer box (« Offres à traiter », ADR-0090, variant B of the prototype): the page itself, before the menu's
    conversation. Its header and source chips stay at the top of the page's column while it scrolls, the current day's
-   heading under them and the current tier's under that. On a phone (#898) the header is behind the Top Bar's filter
-   icon, and only the tier stays pinned. Beside its component, as the Design System's own CSS is (ADR-0053). */
+   heading under them and the current tier's under that. On a computer or an iPad (#1310) the header is two lines: the
+   heading, the counts and the progress bar, then the chips, on one row that scrolls sideways within itself. On a phone
+   (#898) the header is behind the Top Bar's filter icon, and only the tier stays pinned. Beside its component, as the
+   Design System's own CSS is (ADR-0053). */
 .offer-box {
-  --offer-box-head: 8rem;
+  /* The header's and the day's heading's heights, until OfferBox.tsx measures them (usePinnedHeights). */
+  --offer-box-head: 6.5rem;
   --offer-box-day: 2.5rem;
   /* The very top of the page's scrolling column: a sticky top of 0 stops under its top padding, where entries scrolled
      by above the header (#898). */
@@ -22,11 +25,12 @@
   z-index: 4;
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-3) 0;
+  padding: var(--space-2) 0;
   background: var(--color-background);
   box-shadow: 0 1px 0 var(--color-border);
 }
 
+/* The heading, the counts and the progress bar on one line, at the text's size: the page has its own title. */
 .offer-box-count {
   display: flex;
   flex-wrap: wrap;
@@ -37,7 +41,7 @@
 
 .offer-box-count h2 {
   margin: 0;
-  font-size: var(--font-size-h2);
+  font-size: var(--font-size-lead);
 }
 
 .offer-box-count p {
@@ -50,7 +54,7 @@
 }
 
 .offer-box-count b {
-  font-size: var(--font-size-h2);
+  font-size: var(--font-size-lead);
   color: var(--color-text);
 }
 
@@ -58,8 +62,9 @@
   content: "· ";
 }
 
-/* The progress bar to zero, its figure said in its label. */
+/* The progress bar to zero, its figure said in its label: the rest of the counts' line. */
 .offer-box-progress {
+  flex: 1 1 6rem;
   height: 6px;
   overflow: hidden;
   background: var(--color-hover);
@@ -108,6 +113,26 @@
   color: var(--color-text-meta);
 }
 
+/* A computer or an iPad (#1310): the chips on one row, never two; past the column's width it scrolls sideways within
+   itself, never the page, and a chip's focus ring is drawn inside it, where the row does not clip it. */
+@media (width >= 40rem) {
+  .offer-box-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+
+  .offer-box-chip {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .offer-box-chip:focus-visible {
+    outline-offset: -3px;
+  }
+}
+
 .offer-box-day {
   margin-top: var(--space-4);
 }
@@ -117,7 +142,7 @@
   top: calc(var(--offer-box-top) + var(--offer-box-head));
   z-index: 3;
   box-sizing: border-box;
-  min-height: var(--offer-box-day);
+  min-height: 2.5rem;
   padding: var(--space-2) 0;
   margin: 0;
   font-size: var(--font-size-h3);
@@ -434,6 +459,17 @@
 }
 
 @media (width < 40rem) {
+  /* In the open panel, as before #1310: the heading and the count at a heading's size, the progress bar on a line of its
+     own under them. */
+  .offer-box-count h2,
+  .offer-box-count b {
+    font-size: var(--font-size-h2);
+  }
+
+  .offer-box-progress {
+    flex-basis: 100%;
+  }
+
   /* The header behind the Top Bar's filter icon (#898): out of the page, its heading kept for screen readers. */
   .offer-box-head:not([data-open]) {
     position: static;
@@ -586,6 +622,7 @@
 }
 
 .offer-box--found .offer-box-day-heading {
+  min-height: var(--offer-box-day);
   font-size: var(--font-size-lead);
 }
 

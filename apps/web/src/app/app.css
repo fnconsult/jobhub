@@ -3749,6 +3749,20 @@ html[data-in-app] :is(.sidebar-docked, .sidebar-drawer, .topbar .menu-toggle, .t
   }
 }
 
+/* A page's own action on a wider screen (useTopBarPrimary, #1312): its icon at the end of the title, before the page's
+   buttons, at the Top Bar's right; drawn before the page knows its width too, and then not shown on a phone, where the
+   compact bar's icon is. A 44 px target (ADR-0009) over the bar's padding, so the bar keeps its height. */
+.topbar-title > .topbar-primary {
+  margin-block: calc(-1 * var(--space-1));
+  margin-left: auto;
+}
+
+@media (width < 40rem) {
+  .topbar-compactable .topbar-title > .topbar-primary {
+    display: none;
+  }
+}
+
 .topbar-compact-actions {
   display: flex;
   flex: none;

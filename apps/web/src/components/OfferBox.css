@@ -2,8 +2,8 @@
    conversation. Its header and source chips stay at the top of the page's column while it scrolls, the current day's
    heading under them and the current tier's under that. On a computer or an iPad (#1310) the header is two lines: the
    heading, the counts and the progress bar, then the chips, on one row that scrolls sideways within itself. On a phone
-   (#898) the header is behind the Top Bar's filter icon, and only the tier stays pinned. Beside its component, as the
-   Design System's own CSS is (ADR-0053). */
+   (#898) the header is behind the Top Bar's filter icon, and only the tier stays pinned; wider, the same icon folds it
+   to its first line (#1312). Beside its component, as the Design System's own CSS is (ADR-0053). */
 .offer-box {
   /* The header's and the day's heading's heights, until OfferBox.tsx measures them (usePinnedHeights). */
   --offer-box-head: 6.5rem;
@@ -130,6 +130,30 @@
 
   .offer-box-chip:focus-visible {
     outline-offset: -3px;
+  }
+}
+
+/* A computer or an iPad (#1312): the header right under the Top Bar, no empty band above it: the page's column without its
+   top padding, and Job Search notifications' empty live region without its margin. Folded by the Top Bar's filter icon,
+   only its first line is left, the chips hidden; until the page knows the Candidate's choice (the server's HTML), folded
+   on an iPad held upright as the default is (offer-box-fold.ts), unfolded wider. */
+@media (width >= 40rem) {
+  .workspace > .page:has(> .page-conversation > .offer-box) {
+    --page-padding-top: 0px;
+  }
+
+  .workspace > .page:has(> .page-conversation > .offer-box) > .job-search-notifications:empty {
+    margin: 0;
+  }
+
+  .offer-box-head[data-fold="folded"] > .offer-box-chips {
+    display: none;
+  }
+}
+
+@media (40rem <= width < 64rem) {
+  .offer-box-head:not([data-fold]) > .offer-box-chips {
+    display: none;
   }
 }
 

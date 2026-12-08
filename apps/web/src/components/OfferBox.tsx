@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import { Icons } from "@/components/icons";
+import { useOfferBoxHeaderFold, type HeaderFold } from "@/components/offer-box-fold";
 import { compactTopBarPlaceOf, narrowScreen, useTopBarPrimary } from "@/components/top-bar";
 import { buttonClass } from "@/design/button-class";
 import { EmptyState } from "@/design/EmptyState";
@@ -43,8 +44,10 @@ import "./OfferBox.css";
  * On a phone (#898) the header leaves the page for the filter icon of the compact Top Bar (OfferBoxTopBarTitle), which
  * opens it as a panel under the bar, wherever the column is scrolled, over a scrim that dims the entries and closes it
  * when touched; « Aujourd'hui » says how many arrived today and how many are à traiter, and only the tier in view stays
- * pinned, named with its day, on one line. At every width the header sticks to the very top of the
- * page's scrolling column: no entry shows above it.
+ * pinned, named with its day, on one line. On a computer or an iPad (#1312) the same icon, at the end of the Top Bar's
+ * title, folds the header to its first line (the heading, the counts, the progress bar) and unfolds it, in place: folded
+ * by default on an iPad held upright, the Candidate's choice kept on the device (offer-box-fold). At every width the
+ * header sticks to the very top of the page's scrolling column, there right under the Top Bar: no entry shows above it.
  */
 /**
  * What a line's « Écarter » or « Plus tard », or a tier's « Tout écarter », needs from the page once its own button is
@@ -63,14 +66,18 @@ const OfferBoxPageHandle = createContext<{ returnFocus: NonNullable<ToastMessage
 const OfferHref = createContext<(jobOfferId: string) => string>(routes.offerBoxOffer);
 
 /**
- * The source chip and, on a phone, whether the header is open as a panel under the Top Bar (#898): shared by the box and
- * its filter icon in the Top Bar when OfferBoxFilterProvider holds them both. `toHandle` names the icon.
+ * The source chip and, on a phone, whether the header is open as a panel under the Top Bar (#898), wider, whether it is
+ * folded (#1312): shared by the box and its filter icon in the Top Bar when OfferBoxFilterProvider holds them both.
+ * `toHandle` names the icon.
  */
 type OfferBoxFilterState = {
   filter: OfferBoxFilter;
   setFilter: (filter: OfferBoxFilter) => void;
   open: boolean;
   setOpen: Dispatch<SetStateAction<boolean>>;
+  /** On a computer or an iPad: the header folded to its first line, or not; null while not known (OfferBox.css decides). */
+  fold: HeaderFold;
+  toggleFold: () => void;
   /** The header's id, the panel the icon controls. */
   panelId: string;
   toHandle: number;
@@ -82,7 +89,8 @@ function useFilterState(toHandle: number, chosen: OfferBoxFilter | null = null):
   const [filter, setFilter] = useState<OfferBoxFilter>(chosen ?? "all");
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  return { filter, setFilter, open, setOpen, panelId, toHandle };
+  // The box alone, without the Top Bar's icon to fold it (OfferBoxFilterProvider holds the Candidate's fold): unfolded.
+  return { filter, setFilter, open, setOpen, fold: "unfolded", toggleFold: () => {}, panelId, toHandle };
 }
 
 /** `filter`'s key written in the address's `source=` (none for « Toutes »), in place: no navigation, no new history entry. */
@@ -105,10 +113,12 @@ function useOfferBoxFilter(toHandle: number): OfferBoxFilterState {
  * the Top Bar, the box in the page. `toHandle`: the box's « N à traiter », from the server's read. `source`: the address's
  * `source=` (#1231, ADR-0124), which chooses a chip when the page opens, or when a link brings it to the page already
  * open; an unknown value is ignored. A chip chosen then writes its key there, without loading the page again.
+ * `candidateId`: the Candidate signed in, whose header fold this device keeps (#1312).
  */
-export function OfferBoxFilterProvider({ toHandle, source, children }: { toHandle: number; source?: string | readonly string[]; children: ReactNode }) {
+export function OfferBoxFilterProvider({ candidateId, toHandle, source, children }: { candidateId: string; toHandle: number; source?: string | readonly string[]; children: ReactNode }) {
   const chosen = offerBoxFilterOf(source);
   const state = useFilterState(toHandle, chosen);
+  const { fold, toggle: toggleFold } = useOfferBoxHeaderFold(candidateId);
   const { setFilter } = state;
   // A link to the page already open, with another `source=`: its chip, chosen as the address changes.
   const [read, setRead] = useState(chosen);
@@ -120,15 +130,16 @@ export function OfferBoxFilterProvider({ toHandle, source, children }: { toHandl
     setFilter(filter);
     writeSource(filter);
   };
-  return <OfferBoxFilterContext.Provider value={{ ...state, setFilter: choose }}>{children}</OfferBoxFilterContext.Provider>;
+  return <OfferBoxFilterContext.Provider value={{ ...state, setFilter: choose, fold, toggleFold }}>{children}</OfferBoxFilterContext.Provider>;
 }
 
 /**
  * Recherches d'offres' title in the Top Bar (#898), then, offered to the compact Top Bar through useTopBarPrimary, the
  * Offer box's filter icon: named by the count and the source (« Filtrer les offres à traiter : 184 à traiter, toutes les
  * sources »), a dot while a source is chosen, it opens the box's header as a panel under the bar, and looks pressed
- * while it is open. Before the page knows its width, its icon is drawn here, in the server's HTML, where the compact bar
- * draws it once hydrated.
+ * while it is open. On a computer or an iPad (#1312), drawn here at the end of the title, it folds the header and
+ * unfolds it, looking pressed while it is unfolded. Before the page knows its width, both are drawn here, in the server's
+ * HTML, app.css showing the one for the screen's width, where the bar draws it once hydrated.
  */
 export function OfferBoxTopBarTitle({ title }: { title: string }) {
   const { t } = useTranslation();
@@ -149,6 +160,7 @@ export function OfferBoxTopBarTitle({ title }: { title: string }) {
           controls: state.panelId,
         }
       : null,
+    state ? { run: state.toggleFold, expanded: state.fold === null ? undefined : state.fold === "unfolded" } : null,
   );
   return (
     <>
@@ -209,7 +221,7 @@ export function OfferBox({ box }: { box: OfferBoxResponse }) {
 
 function OfferBoxPage({ box }: { box: OfferBoxResponse }) {
   const { t } = useTranslation();
-  const { filter, setFilter, open, setOpen, panelId } = useOfferBoxFilter(box.toHandle);
+  const { filter, setFilter, open, setOpen, fold, panelId } = useOfferBoxFilter(box.toHandle);
   const view = offerBoxView(box, filter);
   const titleId = useId();
   const root = useRef<HTMLElement>(null);
@@ -270,6 +282,7 @@ function OfferBoxPage({ box }: { box: OfferBoxResponse }) {
           id={panelId}
           className="offer-box-head"
           data-open={open || undefined}
+          data-fold={fold ?? undefined}
           onKeyDown={(event) => {
             if (event.key !== "Escape" || !open) return;
             event.preventDefault();

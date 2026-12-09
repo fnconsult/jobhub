@@ -1,4 +1,4 @@
-import type { MatchScore } from "@jobhub/shared";
+import { NO_APPLICATIONS_FILTER, type MatchScore } from "@jobhub/shared";
 import { describe, expect, it } from "vitest";
 import type { FollowUpNotice } from "../follow-ups";
 import type { ApplicationSummary } from "./index";
@@ -88,9 +88,37 @@ describe("Mes candidatures as its menu conversation's card and its Sidebar objec
     expect(hidden.rows.map((row) => row.id)).toEqual(["a1"]);
     expect(hidden.archivedHidden).toBe(2);
 
-    const shown = applicationsMenu({ applications, notices: [], matchScores: new Map(), showArchived: true });
+    const shown = applicationsMenu({ applications, notices: [], matchScores: new Map(), filter: { ...NO_APPLICATIONS_FILTER, showArchived: true } });
     expect(shown.rows.map((row) => row.id)).toEqual(["a1", "a2", "a3"]);
     expect(shown.archivedHidden).toBe(0);
+  });
+
+  it("lists only what the filter chosen shows, an end state showing its Archived Applications, and counts its chips (#1314)", () => {
+    const consultante = { id: "p2", name: "Consultante", archived: false };
+    const applications = [
+      application("a1", { status: "applied" }),
+      application("a2", { status: "rejected" }),
+      application("a3", { status: "applied", profile: consultante }),
+      application("a4", { status: "interview" }),
+    ];
+    const menu = (filter: Partial<typeof NO_APPLICATIONS_FILTER>) => applicationsMenu({ applications, notices: [], matchScores: new Map(), filter: { ...NO_APPLICATIONS_FILTER, ...filter } });
+
+    expect(menu({ status: "applied" }).rows.map((row) => row.id)).toEqual(["a1", "a3"]);
+    expect(menu({ status: "rejected" }).rows.map((row) => row.id)).toEqual(["a2"]);
+    expect(menu({ status: "rejected" }).archivedHidden).toBe(0);
+    expect(menu({ profileId: "p2" }).rows.map((row) => row.id)).toEqual(["a3"]);
+    expect(menu({}).archivedHidden).toBe(1);
+
+    const header = menu({ status: "applied" }).filter;
+    expect(header).toMatchObject({ inProgress: 3, ended: 1, archived: 0, active: true });
+    expect(header.statuses.find((chip) => chip.status === "applied")?.count).toBe(2);
+    expect(header.profiles.map(({ id, count }) => [id, count])).toEqual([[null, 2], ["p2", 1], ["p1", 1]]);
+  });
+
+  it("keeps the Sidebar's objects whatever the filter: the Applications not archived", () => {
+    const applications = [application("a1", { status: "applied" }), application("a2", { status: "rejected" })];
+    const menu = applicationsMenu({ applications, notices: [], matchScores: new Map(), filter: { ...NO_APPLICATIONS_FILTER, status: "rejected" } });
+    expect(menu.sidebar.shown.map((each) => each.id)).toEqual(["a1"]);
   });
 
   it("gives the Sidebar the Applications it lists, each to its page, named by employer and title, à traiter when a Follow-up or an « Abandonnée » suggestion waits", () => {

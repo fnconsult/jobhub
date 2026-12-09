@@ -15,7 +15,7 @@ import type { Meeting } from "@jobhub/shared/coaching-meeting";
  * which the route answers 404. A session pending its second step never reaches it: the proxy answers it 401
  * `second_step_required` (ADR-0075), and getCurrentCandidate gives no Candidate for it.
  */
-import { matchScoreReliability, takesMessages, type JobOffer, type MatchScore } from "@jobhub/shared";
+import { matchScoreReliability, NO_APPLICATIONS_FILTER, takesMessages, type JobOffer, type MatchScore } from "@jobhub/shared";
 import type {
   AgendaItemRead,
   AgendaResponse,
@@ -336,7 +336,7 @@ export function createCandidateReads(deps: CandidateReadsDeps): CandidateReads {
         deps.followUps.notices(candidateId),
         deps.applications.matchScores(candidateId),
       ]);
-      const menu = applicationsMenu({ applications: listed, notices, matchScores, showArchived });
+      const menu = applicationsMenu({ applications: listed, notices, matchScores, filter: { ...NO_APPLICATIONS_FILTER, showArchived } });
       const byId = new Map(listed.map((application) => [application.id, application]));
       const today = now();
       return {
@@ -354,6 +354,8 @@ export function createCandidateReads(deps: CandidateReadsDeps): CandidateReads {
             expired: row.expired,
             reportedByYou: row.reportedByYou,
             archived: application.profile.archived,
+            profileId: application.profile.id,
+            profileName: application.profile.name,
           };
         }),
         toHandle: menu.toHandle,

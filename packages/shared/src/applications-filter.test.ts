@@ -9,6 +9,7 @@ import {
   type ApplicationsFilter,
   type FilteredApplication,
 } from "./applications-filter";
+import { applicationsResponseSchema } from "./reads";
 
 const DAF = { profileId: "p-daf", profileName: "DAF", profileArchived: false };
 const CONSULTANTE = { profileId: "p-cons", profileName: "Consultante", profileArchived: false };
@@ -144,5 +145,10 @@ describe("Mes candidatures' filter (#1314)", () => {
     const chosen = { status: "abandoned", profileId: "p-cons", showArchived: true } as const;
     expect(applicationsFilterParams(chosen)).toEqual({ statut: "abandoned", profil: "p-cons", archivees: "1" });
     expect(applicationsFilterOf(applicationsFilterParams(chosen))).toEqual(chosen);
+  });
+
+  it("reads an Application's row from a web app built before it with no Profile, which the app's filter offers none for", () => {
+    const row = { id: "a", title: "DAF", employer: null, status: "applied", matchScore: null, toHandle: null, nextDeadline: null, expired: false, reportedByYou: false, archived: false };
+    expect(applicationsResponseSchema.parse({ applications: [row], toHandle: 0, archivedHidden: 0 }).applications[0]).toMatchObject({ profileId: null, profileName: null });
   });
 });

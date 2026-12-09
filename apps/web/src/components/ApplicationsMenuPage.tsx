@@ -1,4 +1,4 @@
-import type { ApplicationStatus } from "@jobhub/shared";
+import { NO_APPLICATIONS_FILTER, type ApplicationStatus } from "@jobhub/shared";
 import Link from "next/link";
 import { applicationsMenu, type ApplicationsMenuRow } from "@/applications/menu";
 import { getApplications } from "@/applications/server";
@@ -48,7 +48,7 @@ export async function ApplicationsMenuPage({ candidateId, showArchived }: { cand
     getApplications().matchScores(candidateId),
     getCoachConversations().ofSubject(candidateId, SUBJECT),
   ]);
-  const menu = applicationsMenu({ applications, notices, matchScores, showArchived });
+  const menu = applicationsMenu({ applications, notices, matchScores, filter: { ...NO_APPLICATIONS_FILTER, showArchived } });
   const conversationId = subject.ok ? (subject.conversation?.id ?? null) : null;
   const toHandle = menu.rows.flatMap((row) => (row.toHandle ? [{ applicationId: row.id, title: row.title, kind: row.toHandle }] : []));
   return (

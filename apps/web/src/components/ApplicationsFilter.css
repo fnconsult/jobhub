@@ -1,0 +1,41 @@
+/* Mes candidatures' filter (#1314): its header is FilterHeader's (FilterHeader.css); its own layout only. As wide as the
+   conversation it leads. */
+.applications-filter {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 46rem;
+  padding-bottom: var(--space-2);
+  margin-inline: auto;
+}
+
+/* The Profiles and « Archivées » on the header's second line, « Archivées » at its end; on a phone, in the panel, on as
+   many lines as they need. */
+.applications-filter-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.applications-filter-more > .filter-chips {
+  min-width: 0;
+}
+
+.applications-filter-more > .applications-filter-archived {
+  margin-left: auto;
+}
+
+/* A computer or an iPad: one line, the Profiles' row scrolling sideways within itself, never the page. */
+@media (width >= 40rem) {
+  .applications-filter-more {
+    flex-wrap: nowrap;
+  }
+
+  .applications-filter-more > .filter-chips:not(.applications-filter-archived) {
+    flex: 1 1 auto;
+  }
+
+  .applications-filter-more > .applications-filter-archived {
+    flex: none;
+  }
+}

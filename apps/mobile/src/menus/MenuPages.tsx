@@ -1,5 +1,4 @@
 import {
-  applicationsResponseSchema,
   jobSearchesResponseSchema,
   type ApplicationRow,
 } from "@jobhub/shared/reads";
@@ -12,7 +11,7 @@ import {
   Search,
   type LucideIcon,
 } from "lucide-react-native";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { AgendaList } from "../agenda/AgendaList";
@@ -27,6 +26,7 @@ import { shareLinkAction } from "../navigation/links";
 import { paths } from "../navigation/pages";
 import { OfferBox } from "../offer-box/OfferBox";
 import { OfferBoxFilterArea } from "../offer-box/filter";
+import { ApplicationsFilterArea, ApplicationsHeader, applicationsHeaderView, applicationsShown, useAllApplications, useApplicationsFilter } from "../applications/filter";
 import { ReadState } from "../screens/ReadState";
 import { radius, space, useTheme } from "../theme/theme";
 import { AppText, CappedTextScale, ROW_MAX_SCALE } from "../ui/AppText";
@@ -48,8 +48,8 @@ const SUBJECTS = {
   humanCoaches: menu("humanCoaches"),
 } as const;
 
-/** The read of Mes candidatures with the Archived Applications in it: kept apart from the one without. */
-const ARCHIVED_SHOWN = "archivees";
+/** A heading kept for screen readers, drawn nowhere. */
+const VISUALLY_HIDDEN = { position: "absolute", width: 1, height: 1, overflow: "hidden", opacity: 0 } as const;
 
 /** How many of the Applications à traiter are suggested, the most recent first (as on the web). */
 const SUGGESTED_TO_HANDLE = 2;
@@ -198,47 +198,68 @@ function Line({ label, meta, to }: { label: string; meta?: string; to: string })
 }
 
 /**
- * Mes candidatures: the list of Applications (status, Match Score, à traiter), each to its conversation. The Archived
- * Applications are left out until the Candidate asks for them (« Les afficher », `GET /api/applications?archivees=1`),
- * as on the web.
+ * Mes candidatures: led by its filter's header (#1314, as the web's: on a phone behind the Top Bar's filter icon), the
+ * list of Applications the filter shows (status, Match Score, à traiter), each to its conversation. The Archived
+ * Applications are left out until « Archivées » or an end state is chosen, as on the web; all of them are read once
+ * (`GET /api/applications?archivees=1`) and filtered here. `params`: the address's (`statut=`, `profil=`, `archivees=1`).
  */
-export function ApplicationsMenu() {
+export function ApplicationsMenu({ params = {} }: { params?: { statut?: string | string[]; profil?: string | string[]; archivees?: string | string[] } }) {
+  return (
+    <ApplicationsFilterArea params={params}>
+      <ApplicationsConversation />
+    </ApplicationsFilterArea>
+  );
+}
+
+function ApplicationsConversation() {
   const { t } = useTranslation();
   const router = useRouter();
-  const [showArchived, setShowArchived] = useState(false);
-  const read = useRead(
-    "applications",
-    showArchived ? "/api/applications?archivees=1" : "/api/applications",
-    applicationsResponseSchema,
-    showArchived ? [ARCHIVED_SHOWN] : [],
-  );
+  const { filter, choose, inTopBar, folded } = useApplicationsFilter();
+  const read = useAllApplications();
   const label = (row: ApplicationRow) =>
     [row.title, row.employer].filter(Boolean).join(" · ");
-  const toHandle = read.data?.applications.filter((row) => row.toHandle) ?? [];
+  const all = read.data?.applications ?? [];
+  const shown = applicationsShown(all, filter);
+  const archivedHidden = applicationsShown(all, { ...filter, showArchived: true }).length - shown.length;
+  const toHandle = shown.filter((row) => row.toHandle);
   return (
     <CoachConversation
       conversationId={null}
       subject={SUBJECTS.applications}
       route={paths.applications}
+      lead={
+        read.data ? (
+          inTopBar ? (
+            // Behind the filter icon: its heading alone, for screen readers, drawn nowhere.
+            <View style={VISUALLY_HIDDEN}>
+              <AppText variant="h2" heading>
+                {t("applicationsFilter.title")}
+              </AppText>
+            </View>
+          ) : (
+            <ApplicationsHeader view={applicationsHeaderView(all, filter)} filter={filter} onChoose={choose} folded={folded} />
+          )
+        ) : undefined
+      }
       introduction={<AppText>{t("applicationsMenu.introduction")}</AppText>}
       card={
         <MenuCard
           title={t("applicationsMenu.count", {
-            count: read.data?.applications.length ?? 0,
+            count: shown.length,
           })}
         >
           <Loaded read={read}>
-            {(data) =>
-              data.applications.length === 0 ? (
-                <AppText>{t("applications.none")}</AppText>
+            {() =>
+              shown.length === 0 ? (
+                <AppText>{all.length > 0 ? t("applicationsFilter.none") : t("applications.none")}</AppText>
               ) : (
                 <>
-                  {data.toHandle > 0 ? (
+                  {toHandle.length > 0 ? (
                     <AppText tone="warn">
-                      {t("applicationsMenu.toHandle", { count: data.toHandle })}
+                      {t("applicationsMenu.toHandle", { count: toHandle.length })}
                     </AppText>
                   ) : null}
-                  {data.applications.map((row) => {
+                  {shown.map((row) => {
                     const open = () =>
                       router.navigate(paths.application(row.id));
                     return (
@@ -281,27 +302,13 @@ export function ApplicationsMenu() {
               )
             }
           </Loaded>
-          {read.data && read.data.archivedHidden > 0 ? (
-            <View style={{ gap: space[1], alignItems: "flex-start" }}>
-              <AppText tone="secondary">
-                {t("applications.archivedHidden", {
-                  count: read.data.archivedHidden,
-                })}
-              </AppText>
-              <Control
-                label={t("applicationsMenu.showArchived")}
-                look="secondary"
-                onPress={() => setShowArchived(true)}
-              />
-            </View>
-          ) : showArchived && read.data ? (
-            <View style={{ alignItems: "flex-start" }}>
-              <Control
-                label={t("applicationsMenu.hideArchived")}
-                look="secondary"
-                onPress={() => setShowArchived(false)}
-              />
-            </View>
+          {/* The Archived Applications « Archivées » would add, in the filter's header. */}
+          {read.data && archivedHidden > 0 ? (
+            <AppText tone="secondary">
+              {t("applications.archivedHidden", {
+                count: archivedHidden,
+              })}
+            </AppText>
           ) : null}
         </MenuCard>
       }

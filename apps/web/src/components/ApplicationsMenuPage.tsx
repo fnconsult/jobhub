@@ -1,7 +1,9 @@
-import type { ApplicationStatus } from "@jobhub/shared";
+import type { ApplicationsFilter, ApplicationStatus } from "@jobhub/shared";
 import Link from "next/link";
+import type { ApplicationSummary } from "@/applications";
 import { applicationsMenu, type ApplicationsMenuRow } from "@/applications/menu";
 import { getApplications } from "@/applications/server";
+import { ApplicationsFilterHeader } from "@/components/ApplicationsFilter";
 import { getCoachConversations } from "@/coach-conversations/server";
 import { ApplicationsMenuSuggestions } from "@/components/ApplicationsMenuSuggestions";
 import { CoachConversationPage } from "@/components/CoachConversationPage";
@@ -37,18 +39,18 @@ const STATUS_TONES: Record<ApplicationStatus, Tone> = {
 /**
  * Mes candidatures under « Conversation au centre » (#604, ADR-0070): the menu's conversation, one per Candidate, as the
  * page. Its Introduction says what the page is for; the list of Applications (status, Match Score, à traiter) is a card in
- * the thread, each line to its Application; Archived Applications are left out until asked for (`showArchived`). The
- * suggestions above the box: the Applications à traiter, « Ajouter une candidature », « Chercher des offres ».
+ * the thread, each line to its Application, those the filter shows (#1314): its header leads the page (`lead`), and
+ * Archived Applications are left out until asked for. The suggestions above the box: the Applications à traiter,
+ * « Ajouter une candidature », « Chercher des offres ». `applications`: the Candidate's, latest saved first.
  */
-export async function ApplicationsMenuPage({ candidateId, showArchived }: { candidateId: string; showArchived: boolean }) {
-  const [t, applications, notices, matchScores, subject] = await Promise.all([
+export async function ApplicationsMenuPage({ candidateId, applications, filter }: { candidateId: string; applications: readonly ApplicationSummary[]; filter: ApplicationsFilter }) {
+  const [t, notices, matchScores, subject] = await Promise.all([
     getServerT(),
-    getApplications().list(candidateId),
     getFollowUps().notices(candidateId),
     getApplications().matchScores(candidateId),
     getCoachConversations().ofSubject(candidateId, SUBJECT),
   ]);
-  const menu = applicationsMenu({ applications, notices, matchScores, showArchived });
+  const menu = applicationsMenu({ applications, notices, matchScores, filter });
   const conversationId = subject.ok ? (subject.conversation?.id ?? null) : null;
   const toHandle = menu.rows.flatMap((row) => (row.toHandle ? [{ applicationId: row.id, title: row.title, kind: row.toHandle }] : []));
   return (
@@ -57,14 +59,18 @@ export async function ApplicationsMenuPage({ candidateId, showArchived }: { cand
       conversationId={conversationId}
       subject={SUBJECT}
       introduction={<p>{t("applicationsMenu.introduction")}</p>}
-      card={<ApplicationsCard rows={menu.rows} toHandle={menu.toHandle} archivedHidden={menu.archivedHidden} showArchived={showArchived} t={t} />}
+      lead={<ApplicationsFilterHeader view={menu.filter} filter={filter} />}
+      card={<ApplicationsCard rows={menu.rows} toHandle={menu.toHandle} archivedHidden={menu.archivedHidden} hasAny={applications.length > 0} t={t} />}
       suggestions={<ApplicationsMenuSuggestions toHandle={toHandle} />}
     />
   );
 }
 
-/** The list of Applications, a card in the menu's thread. */
-function ApplicationsCard({ rows, toHandle, archivedHidden, showArchived, t }: { rows: ApplicationsMenuRow[]; toHandle: number; archivedHidden: number; showArchived: boolean; t: T }) {
+/**
+ * The list of Applications, a card in the menu's thread: those the filter shows. Empty, it says why: no Application yet
+ * (`hasAny` false), or none the filter shows; then how many Archived Applications « Archivées » would add.
+ */
+function ApplicationsCard({ rows, toHandle, archivedHidden, hasAny, t }: { rows: ApplicationsMenuRow[]; toHandle: number; archivedHidden: number; hasAny: boolean; t: T }) {
   const columns: Column<ApplicationsMenuRow>[] = [
     {
       key: "offer",
@@ -117,21 +123,18 @@ function ApplicationsCard({ rows, toHandle, archivedHidden, showArchived, t }: {
       headingId={CARD_TITLE_ID}
       actions={toHandle > 0 ? <Pill tone="warn">{t("applicationsMenu.toHandle", { count: toHandle })}</Pill> : undefined}
     >
-      {rows.length === 0 ? (
+      {rows.length > 0 ? (
+        <Table label={t("applications.title")} columns={columns} rows={rows} rowKey={(row) => row.id} data-row-links="" />
+      ) : hasAny ? (
+        <p>{t("applicationsFilter.none")}</p>
+      ) : (
         <>
           <p>{t("applications.none")}</p>
-          {archivedHidden === 0 ? <MicroAnimation id="extension-side-panel" /> : null}
+          <MicroAnimation id="extension-side-panel" />
         </>
-      ) : <Table label={t("applications.title")} columns={columns} rows={rows} rowKey={(row) => row.id} data-row-links="" />}
-      {archivedHidden > 0 ? (
-        <p className="applications-menu-card__archived">
-          {t("applications.archivedHidden", { count: archivedHidden })} <Link href={`${routes.applications}?archivees=1`}>{t("applicationsMenu.showArchived")}</Link>
-        </p>
-      ) : showArchived ? (
-        <p className="applications-menu-card__archived">
-          <Link href={routes.applications}>{t("applicationsMenu.hideArchived")}</Link>
-        </p>
-      ) : null}
+      )}
+      {/* The Archived Applications « Archivées » would add, in the filter's header (#1314). */}
+      {archivedHidden > 0 ? <p className="applications-menu-card__archived">{t("applications.archivedHidden", { count: archivedHidden })}</p> : null}
     </Card>
   );
 }

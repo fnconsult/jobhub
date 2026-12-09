@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useOfferBoxHeaderFold } from "./offer-box-fold";
+import { HEADER_FOLD_KEYS, useHeaderFold, useOfferBoxHeaderFold } from "./header-fold";
 
 /** A screen `width` px wide (1rem = 16px), its media queries answered as the browser would. */
 function screenOf(width: number) {
@@ -75,5 +75,22 @@ describe("the Boîte de réception's header folded behind the filter icon on a c
     }
     renderToString(createElement(Probe));
     expect(seen).toBeNull();
+  });
+});
+
+describe("Mes candidatures' header folded behind its filter icon (#1314)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.localStorage.clear();
+  });
+
+  it("is kept apart from the Boîte de réception's, under a key of its own", () => {
+    screenOf(1440);
+    const applications = renderHook(() => useHeaderFold(HEADER_FOLD_KEYS.applications("c1")));
+    act(() => applications.result.current.toggle());
+
+    expect(applications.result.current.fold).toBe("folded");
+    expect(window.localStorage.getItem("jobbbox.applicationsHeader.c1")).toBe("folded");
+    expect(renderHook(() => useOfferBoxHeaderFold("c1")).result.current.fold).toBe("unfolded");
   });
 });

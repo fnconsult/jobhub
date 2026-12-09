@@ -4,11 +4,11 @@ import { entryTitle, importanceTier, isToCapture, jobOfferVendor, offerBoxFilter
 import { DISMISSAL_REASONS, type DismissalReason, type OfferBoxEntryRead, type OfferBoxResponse, type OfferBoxToCaptureRead } from "@jobhub/shared/reads";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { Icons } from "@/components/icons";
-import { useOfferBoxHeaderFold, type HeaderFold } from "@/components/offer-box-fold";
-import { compactTopBarPlaceOf, narrowScreen, useTopBarPrimary } from "@/components/top-bar";
+import { closeFilterPanel, FilterChips, FilterCount, FilterHeader, FilterTopBarTitle, useFilterHeaderState, type FilterHeaderState } from "@/components/FilterHeader";
+import { HEADER_FOLD_KEYS } from "@/components/header-fold";
+import { compactTopBarPlaceOf, narrowScreen } from "@/components/top-bar";
 import { buttonClass } from "@/design/button-class";
 import { EmptyState } from "@/design/EmptyState";
 import { EntityName } from "@/design/EntityLogo";
@@ -46,8 +46,9 @@ import "./OfferBox.css";
  * when touched; « Aujourd'hui » says how many arrived today and how many are à traiter, and only the tier in view stays
  * pinned, named with its day, on one line. On a computer or an iPad (#1312) the same icon, at the end of the Top Bar's
  * title, folds the header to its first line (the heading, the counts, the progress bar) and unfolds it, in place: folded
- * by default on an iPad held upright, the Candidate's choice kept on the device (offer-box-fold). At every width the
+ * by default on an iPad held upright, the Candidate's choice kept on the device (header-fold). At every width the
  * header sticks to the very top of the page's scrolling column, there right under the Top Bar: no entry shows above it.
+ * That header, its count line, its chips and its icon are FilterHeader's, shared with Mes candidatures (#1314).
  */
 /**
  * What a line's « Écarter » or « Plus tard », or a tier's « Tout écarter », needs from the page once its own button is
@@ -73,24 +74,17 @@ const OfferHref = createContext<(jobOfferId: string) => string>(routes.offerBoxO
 type OfferBoxFilterState = {
   filter: OfferBoxFilter;
   setFilter: (filter: OfferBoxFilter) => void;
-  open: boolean;
-  setOpen: Dispatch<SetStateAction<boolean>>;
-  /** On a computer or an iPad: the header folded to its first line, or not; null while not known (OfferBox.css decides). */
-  fold: HeaderFold;
-  toggleFold: () => void;
-  /** The header's id, the panel the icon controls. */
-  panelId: string;
+  header: FilterHeaderState;
   toHandle: number;
 };
 
 const OfferBoxFilterContext = createContext<OfferBoxFilterState | null>(null);
 
-function useFilterState(toHandle: number, chosen: OfferBoxFilter | null = null): OfferBoxFilterState {
+/** `candidateId`: whose fold this device keeps; null, the box alone, without the Top Bar's icon to fold it: unfolded. */
+function useFilterState(toHandle: number, candidateId: string | null, chosen: OfferBoxFilter | null = null): OfferBoxFilterState {
   const [filter, setFilter] = useState<OfferBoxFilter>(chosen ?? "all");
-  const [open, setOpen] = useState(false);
-  const panelId = useId();
-  // The box alone, without the Top Bar's icon to fold it (OfferBoxFilterProvider holds the Candidate's fold): unfolded.
-  return { filter, setFilter, open, setOpen, fold: "unfolded", toggleFold: () => {}, panelId, toHandle };
+  const header = useFilterHeaderState(candidateId === null ? null : HEADER_FOLD_KEYS.offerBox(candidateId));
+  return { filter, setFilter, header, toHandle };
 }
 
 /** `filter`'s key written in the address's `source=` (none for « Toutes »), in place: no navigation, no new history entry. */
@@ -104,7 +98,7 @@ function writeSource(filter: OfferBoxFilter) {
 /** The box's filter: the page's, shared with the Top Bar, under OfferBoxFilterProvider; its own otherwise. */
 function useOfferBoxFilter(toHandle: number): OfferBoxFilterState {
   const shared = useContext(OfferBoxFilterContext);
-  const own = useFilterState(toHandle);
+  const own = useFilterState(toHandle, null);
   return shared ?? own;
 }
 
@@ -117,8 +111,7 @@ function useOfferBoxFilter(toHandle: number): OfferBoxFilterState {
  */
 export function OfferBoxFilterProvider({ candidateId, toHandle, source, children }: { candidateId: string; toHandle: number; source?: string | readonly string[]; children: ReactNode }) {
   const chosen = offerBoxFilterOf(source);
-  const state = useFilterState(toHandle, chosen);
-  const { fold, toggle: toggleFold } = useOfferBoxHeaderFold(candidateId);
+  const state = useFilterState(toHandle, candidateId, chosen);
   const { setFilter } = state;
   // A link to the page already open, with another `source=`: its chip, chosen as the address changes.
   const [read, setRead] = useState(chosen);
@@ -130,7 +123,7 @@ export function OfferBoxFilterProvider({ candidateId, toHandle, source, children
     setFilter(filter);
     writeSource(filter);
   };
-  return <OfferBoxFilterContext.Provider value={{ ...state, setFilter: choose, fold, toggleFold }}>{children}</OfferBoxFilterContext.Provider>;
+  return <OfferBoxFilterContext.Provider value={{ ...state, setFilter: choose }}>{children}</OfferBoxFilterContext.Provider>;
 }
 
 /**
@@ -145,38 +138,15 @@ export function OfferBoxTopBarTitle({ title }: { title: string }) {
   const { t } = useTranslation();
   const state = useContext(OfferBoxFilterContext);
   const source = state && state.filter !== "all" ? t("offerBox.filterSource", { source: t(`offerBox.sources.${state.filter}`) }) : t("offerBox.filterAll");
-  const on = !!state && state.filter !== "all";
-  const glyph = useMemo(() => <FilterGlyph on={on} />, [on]);
-  const icon = useTopBarPrimary(
-    state
-      ? {
-          id: "offer-box-filter",
-          label: t("offerBox.filter"),
-          name: t("offerBox.filterName", { count: state.toHandle, source }),
-          icon: Icons.filter,
-          glyph,
-          run: () => state.setOpen((open) => !open),
-          expanded: state.open,
-          controls: state.panelId,
-        }
-      : null,
-    state ? { run: state.toggleFold, expanded: state.fold === null ? undefined : state.fold === "unfolded" } : null,
-  );
   return (
-    <>
-      <h1>{title}</h1>
-      {icon}
-    </>
-  );
-}
-
-/** The filter icon, drawn in the accent while its panel is open (OfferBox.css); while a source is chosen, a dot on it. */
-function FilterGlyph({ on }: { on: boolean }) {
-  return (
-    <span className="offer-box-filter-glyph">
-      <Icons.filter />
-      {on ? <i className="offer-box-filter-dot" aria-hidden /> : null}
-    </span>
+    <FilterTopBarTitle
+      title={title}
+      header={state?.header ?? null}
+      id="offer-box-filter"
+      label={t("offerBox.filter")}
+      name={t("offerBox.filterName", { count: state?.toHandle ?? 0, source })}
+      on={!!state && state.filter !== "all"}
+    />
   );
 }
 
@@ -203,14 +173,6 @@ function usePinnedHeights(root: RefObject<HTMLElement | null>, head: RefObject<H
   }, [root, head, hasDays]);
 }
 
-/** Scrolls `row` sideways, no further than needed, to show the whole of `chip`, one of its own. */
-function revealInRow(row: Element, chip: Element) {
-  const bounds = row.getBoundingClientRect();
-  const { left, right } = chip.getBoundingClientRect();
-  if (right > bounds.right) row.scrollLeft += right - bounds.right;
-  else if (left < bounds.left) row.scrollLeft -= bounds.left - left;
-}
-
 export function OfferBox({ box }: { box: OfferBoxResponse }) {
   return (
     <ToastProvider>
@@ -221,7 +183,8 @@ export function OfferBox({ box }: { box: OfferBoxResponse }) {
 
 function OfferBoxPage({ box }: { box: OfferBoxResponse }) {
   const { t } = useTranslation();
-  const { filter, setFilter, open, setOpen, fold, panelId } = useOfferBoxFilter(box.toHandle);
+  const { filter, setFilter, header } = useOfferBoxFilter(box.toHandle);
+  const { open, panelId } = header;
   const view = offerBoxView(box, filter);
   const titleId = useId();
   const root = useRef<HTMLElement>(null);
@@ -244,89 +207,44 @@ function OfferBoxPage({ box }: { box: OfferBoxResponse }) {
   }));
   const total = view.toHandle + view.treated;
 
-  // Opened as a panel under the Top Bar (a phone, #898), wherever the column is scrolled: pinned to the column's top, the
-  // bar's bottom, before it is drawn; then the focus on the source chosen, the column left where it was.
-  useLayoutEffect(() => {
-    if (!open) return;
-    const column = root.current?.closest("main");
-    if (column) root.current?.style.setProperty("--offer-box-panel-top", `${column.getBoundingClientRect().top}px`);
-    head.current?.querySelector<HTMLElement>('.offer-box-chip[aria-pressed="true"]')?.focus({ preventScroll: true });
-  }, [open]);
-
-  /** Closes the panel, the focus back where the Top Bar has the filter (its icon, or « … »). */
-  function close() {
-    setOpen(false);
-    compactTopBarPlaceOf(panelId)?.focus({ preventScroll: true });
-  }
-
+  // A source chosen: on a phone, the panel closes, the focus back where the Top Bar has the filter (its icon, or « … »).
   function choose(source: OfferBoxFilter) {
     setFilter(source);
-    if (open) close();
+    if (open) closeFilterPanel(header);
   }
 
   usePinnedHeights(root, head, !(box.entries.length === 0 && box.toCapture.length === 0));
-  const chips = useRef<HTMLDivElement>(null);
-  // The chosen source's chip in view in its row, which scrolls sideways within itself on a computer or an iPad (#1310):
-  // chosen by a link's `source=`, « Partage » may lie past the row's end.
-  useLayoutEffect(() => {
-    const row = chips.current;
-    const chip = row?.querySelector('[aria-pressed="true"]');
-    if (row && chip) revealInRow(row, chip);
-  }, [filter]);
 
   return (
     <OfferBoxPageHandle.Provider value={handle}>
       <section ref={root} className="offer-box" aria-labelledby={titleId}>
-        <div
-          ref={head}
-          id={panelId}
-          className="offer-box-head"
-          data-open={open || undefined}
-          data-fold={fold ?? undefined}
-          onKeyDown={(event) => {
-            if (event.key !== "Escape" || !open) return;
-            event.preventDefault();
-            close();
-          }}
-        >
-          {/* On a computer or an iPad, one line (#1310): the heading, the counts, the progress bar. */}
-          <div className="offer-box-count">
-            <h2 id={titleId} ref={heading} tabIndex={-1}>
-              {t("offerBox.title")}
-            </h2>
-            <p aria-live="polite">
-              <b>{view.toHandle}</b> {t("offerBox.toHandle")}
-              <span>{t("offerBox.treated", { count: view.treated })}</span>
-            </p>
-            <div
-              className="offer-box-progress"
-              role="progressbar"
-              aria-label={t("offerBox.progress", { treated: view.treated, total })}
-              aria-valuemin={0}
-              aria-valuemax={total}
-              aria-valuenow={view.treated}
-            >
-              <i style={{ width: `${total === 0 ? 100 : Math.round((100 * view.treated) / total)}%` }} />
-            </div>
-          </div>
-          <div ref={chips} className="offer-box-chips" role="group" aria-label={t("offerBox.chips")}>
-            {view.chips.map(({ source, toHandle }) => (
-              <button
-                key={source}
-                type="button"
-                className="offer-box-chip"
-                aria-pressed={filter === source}
-                aria-label={t("offerBox.chipCount", { source: t(`offerBox.sources.${source}`), count: toHandle })}
-                onClick={() => choose(source)}
-              >
-                {t(`offerBox.sources.${source}`)}
-                <span className="offer-box-chip-count">{toHandle}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-        {/* Under the open panel (a phone, #898): the entries dimmed, out of reach; touched, it closes the panel. */}
-        {open ? <div className="offer-box-scrim" aria-hidden onClick={close} /> : null}
+        {/* On a computer or an iPad, the count line (#1310): the heading, the counts, the progress bar; then the chips, the
+            chosen one brought into view in its row (chosen by a link's `source=`, « Partage » may lie past its end). */}
+        <FilterHeader state={header} className="offer-box-head" headRef={head}>
+          <FilterCount
+            title={t("offerBox.title")}
+            titleId={titleId}
+            titleRef={heading}
+            counts={
+              <>
+                <b>{view.toHandle}</b> {t("offerBox.toHandle")}
+                <span>{t("offerBox.treated", { count: view.treated })}</span>
+              </>
+            }
+            progress={{ value: view.treated, max: total, label: t("offerBox.progress", { treated: view.treated, total }) }}
+          />
+          <FilterChips
+            label={t("offerBox.chips")}
+            chips={view.chips.map(({ source, toHandle }) => ({
+              key: source,
+              label: t(`offerBox.sources.${source}`),
+              count: toHandle,
+              name: t("offerBox.chipCount", { source: t(`offerBox.sources.${source}`), count: toHandle }),
+              pressed: filter === source,
+            }))}
+            onChoose={choose}
+          />
+        </FilterHeader>
 
         {undoFailed ? (
           <p className="field-error" role="alert">

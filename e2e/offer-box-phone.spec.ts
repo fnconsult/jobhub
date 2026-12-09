@@ -81,7 +81,7 @@ const dayOf = (page: Page, name: string) => boxOf(page).getByRole("region", { na
 /** « Précédemment »'s last tier, and its entries. */
 const LAST_EARLIER_TIER = "section.offer-box-day ~ section.offer-box-day .offer-box-tier:last-of-type";
 /** The scrim under the open panel. */
-const scrimOf = (page: Page) => page.locator(".offer-box-scrim");
+const scrimOf = (page: Page) => page.locator(".filter-scrim");
 const scrollTopOf = (page: Page) => page.locator("main").evaluate((main) => main.scrollTop);
 /** `token`'s color, as the browser computes it, to compare with an element's. */
 const tokenColor = (page: Page, token: string) =>
@@ -194,7 +194,7 @@ test.describe("« Offres à traiter » on a phone (#898)", () => {
     // As the prototype's « filtre ouvert »: the icon pressed, the entries dimmed under the panel.
     expect(await icon.evaluate((button) => getComputedStyle(button).backgroundColor)).toBe(await tokenColor(page, "--color-accent-soft"));
     expect(await icon.evaluate((button) => getComputedStyle(button).borderColor)).toBe(await tokenColor(page, "--color-accent"));
-    expect(await icon.locator(".offer-box-filter-glyph").evaluate((glyph) => getComputedStyle(glyph).color)).toBe(await tokenColor(page, "--color-accent"));
+    expect(await icon.locator(".filter-glyph").evaluate((glyph) => getComputedStyle(glyph).color)).toBe(await tokenColor(page, "--color-accent"));
     await expect(scrimOf(page)).toBeVisible();
     const axe = await new AxeBuilder({ page }).include(".topbar").include(".offer-box-head").analyze();
     expect(axe.violations).toEqual([]);
@@ -213,14 +213,14 @@ test.describe("« Offres à traiter » on a phone (#898)", () => {
     await expect(icon).toHaveAttribute("aria-expanded", "false");
     await expect(icon).toBeFocused();
     await expect(icon).toHaveAccessibleName(filterName(toHandle, fr.offerBox.filterSource.replace("{{source}}", fr.offerBox.sources.email)));
-    await expect(icon.locator(".offer-box-filter-dot")).toBeVisible();
+    await expect(icon.locator(".filter-dot")).toBeVisible();
     await expect(boxOf(page).locator(".offer-box-day .offer-box-entry")).toHaveCount(email);
 
     // « Toutes » again, with the pointer: no dot.
     await icon.click();
     await all.click();
     await expect(icon).toHaveAccessibleName(filterName(toHandle, fr.offerBox.filterAll));
-    await expect(icon.locator(".offer-box-filter-dot")).toHaveCount(0);
+    await expect(icon.locator(".filter-dot")).toHaveCount(0);
     await expect(boxOf(page).locator(".offer-box-day .offer-box-entry")).toHaveCount(toHandle);
   });
 
@@ -254,7 +254,7 @@ test.describe("« Offres à traiter » on a phone (#898)", () => {
     expect(scrim.y).toBeCloseTo(scrollportTop, 0);
     expect(scrim.y + scrim.height).toBeCloseTo(PHONE.height, 0);
     const below = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.className ?? "", [PHONE.width / 2, PHONE.height - 40]);
-    expect(below).toBe("offer-box-scrim");
+    expect(below).toBe("filter-scrim");
     await page.mouse.move(PHONE.width / 2, PHONE.height - 40);
     await page.mouse.wheel(0, -600);
     await page.waitForTimeout(200);

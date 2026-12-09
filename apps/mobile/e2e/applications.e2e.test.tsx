@@ -215,17 +215,62 @@ describe("An Application's Fiche, at a large system text size", () => {
   });
 });
 
-describe("Mes candidatures, the Archived Applications", () => {
-  it("leaves them out of the list until asked for, as the web does, and hides them again", async () => {
+describe("Mes candidatures' filter (#1314, as the web's)", () => {
+  it("on a phone, behind the Top Bar's filter icon: « Archivées » shows the Archived Applications, and hides them again", async () => {
+    setWindow(PHONE);
     await launch("/candidatures");
     expect(await screen.findByText("1 candidature archivée est masquée.")).toBeOnTheScreen();
     expect(screen.queryByText(/Cheffe de quai/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Archivées, 1 candidature" })).toBeNull();
     const user = userEvent.setup();
-    await user.press(button("Les afficher"));
+    const icon = () => button(/^Filtrer les candidatures : 2 en cours, /);
+    expect(icon().props.accessibilityState).toMatchObject({ expanded: false });
+    await user.press(icon());
+    expect(icon().props.accessibilityState).toMatchObject({ expanded: true });
+    await user.press(button("Archivées, 1 candidature"));
     expect(await screen.findByRole("link", { name: "Cheffe de quai · Transports Martin" })).toBeOnTheScreen();
     expect(screen.getByText("3 candidatures")).toBeOnTheScreen();
-    await user.press(button("Masquer les candidatures archivées"));
+    expect(screen.queryByTestId("applications-filter-panel")).toBeNull();
+    await user.press(icon());
+    await user.press(button("Archivées, 1 candidature"));
     await waitFor(() => expect(screen.queryByText(/Cheffe de quai/)).toBeNull());
+  });
+
+  // Mes candidatures stays mounted under the Application's page (a Stack's): its filter icon is taken back there, so the
+  // compact Top Bar shows the page's « Fiche » (Maestro, iPhone SE).
+  it("on a phone, leaves the Top Bar to an Application opened from the list: its « Fiche » is there", async () => {
+    setWindow(PHONE);
+    await launch("/candidatures");
+    const user = userEvent.setup();
+    expect(await screen.findByRole("button", { name: /^Filtrer les candidatures/ })).toBeOnTheScreen();
+    await user.press(link("Responsable logistique · Rhône Distribution"));
+    expect(screen).toHavePathname("/candidatures/app_rhone");
+    expect(await screen.findByRole("button", { name: "Fiche" })).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: /^Filtrer les candidatures/ })).toBeNull();
+  });
+
+  it("with columns, leads the list: its counts, its status chips and Profiles filter it; a link opens it filtered, an end state its archived", async () => {
+    setWindow(IPAD_LANDSCAPE);
+    await launch("/candidatures?statut=rejected");
+    expect(await screen.findByRole("link", { name: "Cheffe de quai · Transports Martin" })).toBeOnTheScreen();
+    expect(screen.getByText("2 en cours · 1 terminée")).toBeOnTheScreen();
+    expect(screen.queryByText(/Responsable qualité/)).toBeNull();
+    expect(button("Refusée, 1 candidature").props.accessibilityState).toMatchObject({ selected: true });
+
+    const user = userEvent.setup();
+    await user.press(button("Toutes, 2 candidatures"));
+    expect(await screen.findByText("2 candidatures")).toBeOnTheScreen();
+    expect(screen.queryByText(/Cheffe de quai/)).toBeNull();
+    await user.press(button("Supply chain à Lyon, 1 candidature"));
+    await waitFor(() => expect(screen.queryByText(/Responsable qualité/)).toBeNull());
+    expect(screen.getByText("1 candidature")).toBeOnTheScreen();
+
+    // The wide bar's icon folds the header to its count line, and unfolds it.
+    await user.press(button(/^Filtrer les candidatures : 1 en cours, profil Supply chain à Lyon/));
+    expect(screen.queryByRole("button", { name: /^Toutes,/ })).toBeNull();
+    expect(screen.getByText("1 en cours · 1 terminée")).toBeOnTheScreen();
+    await user.press(button(/^Filtrer les candidatures/));
+    expect(button("Toutes, 1 candidature")).toBeOnTheScreen();
   });
 });
 

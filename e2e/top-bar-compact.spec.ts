@@ -90,7 +90,8 @@ test.describe("the compact Top Bar on a phone (#897)", () => {
     const pages: Array<{ path: string; shown: string; more: string[] }> = [
       { path: "/", shown: fr.aiActivity.label, more: [fr.contextBar.clear] },
       { path: `/profils/${profile}`, shown: fr.fiche.label, more: [fr.fiche.activity, fr.fiche.views.documents, fr.contextBar.clear] },
-      { path: "/candidatures", shown: fr.aiActivity.label, more: [fr.contextBar.clear] },
+      // Mes candidatures' filter icon (#1314), as the Boîte de réception's.
+      { path: "/candidatures", shown: fr.applicationsFilter.filter, more: [fr.fiche.activity, fr.contextBar.clear] },
       { path: "/recherches", shown: fr.offerBox.filter, more: [fr.fiche.activity, fr.contextBar.clear] },
       { path: "/agenda", shown: fr.aiActivity.label, more: [fr.contextBar.clear] },
       { path: "/compte", shown: fr.aiActivity.label, more: [fr.conversationFirst.help] },

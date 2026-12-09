@@ -207,7 +207,11 @@ test.describe("Applications", () => {
     await page.goto("/candidatures");
     await expect(page.getByText(fr.applications.archivedHidden_one.replace("{{count}}", "1"))).toBeVisible();
     await expect(listOf(page).getByRole("link", { name: /Contrôleur/ })).toHaveCount(0);
-    await page.getByRole("link", { name: fr.applicationsMenu.showArchived }).click();
+    // « Archivées » in the filter's header (#1314), unfolded where it is folded by default, opened on a phone.
+    const filterIcon = page.getByRole("banner").getByRole("button", { name: /^Filtrer les candidatures/ });
+    await expect(filterIcon).not.toHaveAttribute("aria-disabled", "true");
+    if ((await filterIcon.getAttribute("aria-expanded")) === "false") await filterIcon.click();
+    await page.getByRole("group", { name: fr.applicationsFilter.archivedGroup }).getByRole("button").click();
     await expect(page).toHaveURL(`${origin}/candidatures?archivees=1`);
     await expect(listOf(page).getByRole("row", { name: /Contrôleur/ })).toContainText(fr.applicationStatuses.abandoned);
 

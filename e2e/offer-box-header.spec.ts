@@ -253,14 +253,14 @@ test.describe("the Boîte de réception's header folded behind the Top Bar's fil
       await icon.click();
       await expect(chips).toBeHidden();
       await expect(icon).toHaveAccessibleName(fr.offerBox.filterName.replace("{{count}}", String(5 * ARRIVAL_SOURCES.length)).replace("{{source}}", fr.offerBox.filterSource.replace("{{source}}", fr.offerBox.sources.email)));
-      await expect(icon.locator(".offer-box-filter-dot"), `${at}: a filter on, shown on the icon`).toBeVisible();
+      await expect(icon.locator(".filter-dot"), `${at}: a filter on, shown on the icon`).toBeVisible();
 
       // Kept from one visit to the next on this device: folded still, on « Email » (its address).
       await page.reload();
       await expect(icon).not.toHaveAttribute("aria-disabled", "true");
       await expect(icon, `${at}: still folded`).toHaveAttribute("aria-expanded", "false");
       await expect(chips).toBeHidden();
-      await expect(icon.locator(".offer-box-filter-dot")).toBeVisible();
+      await expect(icon.locator(".filter-dot")).toBeVisible();
 
       // Back to « Toutes », unfolded, for the next size.
       await icon.click();

@@ -688,7 +688,15 @@ The stage an Application is at: À postuler → Postulée → Relancée → Entr
 _Avoid_: State, stage
 
 **Archived Application**:
-An Application at an end state (Acceptée, Refusée, Abandonnée) or whose Profile is archived. Kept, but left out of Mes candidatures until the Candidate asks to see them.
+An Application at an end state (Acceptée, Refusée, Abandonnée) or whose Profile is archived. Kept, but left out of Mes candidatures until the Candidate turns on the « Archivées » chip of the Applications filter (an end state shows its archived Applications, whatever the other choices; ADR-0137).
+
+**Applications filter**:
+Mes candidatures' filter section (« Vos candidatures »), built on the Offer box's header (ADR-0137; the two share one FilterHeader). It counts « N en cours · M terminées », offers one chip per Application Status with its number, a second row of chips for the Profile (only with Applications on several Profiles) and the toggle chip « Archivées ». The choices are in the address (`statut=`, `profil=`, `archivees=1`), replaced at each choice; a list emptied by them says « Aucune candidature ne correspond à ce filtre. ». The bar shows terminées out of the total. **En cours** is an Application not at an end state; **terminées** are Acceptée, Refusée and Abandonnée; both are counted within the Profile chosen.
+_Avoid_: Application search, status tabs
+
+**Applications filter icon**:
+The counterpart of the Offer box filter icon on Mes candidatures (« Filtrer les candidatures »): in the Top Bar it folds the Applications filter's header on a computer or an iPad and opens it as a panel on a phone. Its fold choice is kept per Candidate on the device (`jobbbox.applicationsHeader.<candidateId>`, the Offer box's being `jobbbox.offerBoxHeader.<candidateId>`).
+_Avoid_: Filter button, funnel
 _Avoid_: Closed application, old application
 
 **Interview**:

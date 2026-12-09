@@ -35,6 +35,8 @@ const row = (id: string, toHandle: ApplicationRow["toHandle"], archived = false)
   expired: false,
   reportedByYou: false,
   archived,
+  profileId: null,
+  profileName: null,
 });
 const applications = (rows: ApplicationRow[]): ApplicationsResponse => ({ applications: rows, toHandle: rows.filter((r) => r.toHandle).length, archivedHidden: 0 });
 

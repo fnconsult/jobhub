@@ -36,7 +36,7 @@ export const TO_HANDLE_KINDS = ["follow_up", "abandon_suggestion"] as const;
  * One Application on Mes candidatures' card: its Job Offer, its status, its Match Score, what waits for the Candidate
  * there, and its next deadline (`nextDeadline`: the next Interview not cancelled, from now on; null when none).
  * `expired`: its Job Offer expired or the Candidate reported it unavailable (`reportedByYou`). `archived`: its Profile is
- * archived (an Archived Application, listed only when asked for).
+ * archived (an Archived Application, listed only when asked for), `profileId` and `profileName` naming it.
  */
 export const applicationRowSchema = z.object({
   id: z.string(),
@@ -51,6 +51,9 @@ export const applicationRowSchema = z.object({
   expired: z.boolean(),
   reportedByYou: z.boolean(),
   archived: z.boolean(),
+  /** Its Profile, for Mes candidatures' filter (#1314); added without a new API Version: none from a web app built before. */
+  profileId: z.string().nullable().default(null),
+  profileName: z.string().nullable().default(null),
 });
 export type ApplicationRow = z.infer<typeof applicationRowSchema>;
 

@@ -1,14 +1,12 @@
 import { offerBoxFilterOf, offerBoxView, type OfferBoxFilter, type OfferBoxView } from "@jobhub/shared";
 import { Funnel } from "lucide-react-native";
-import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ComponentRef, type Dispatch, type ReactNode, type Ref, type SetStateAction } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type Dispatch, type ReactNode, type Ref, type SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
-import { AccessibilityInfo, BackHandler, Pressable, ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { useOfferBox } from "../api/reads";
-import { useKeyCommand } from "../keyboard/key-commands";
 import { useCompactTopBar, useFocusTopBarPrimary, useTopBarPrimary } from "../shell/top-bar";
-import { radius, space, useTheme } from "../theme/theme";
-import { AppText } from "../ui/AppText";
-import { Control } from "../ui/Control";
+import { space } from "../theme/theme";
+import { FilterChipRow, FilterCountLine, FilterPanel, useHeaderFold } from "../ui/FilterHeader";
 
 /**
  * The Offer box's source chip and, on a phone, whether its header is open as a panel under the Top Bar (#899, as the
@@ -24,27 +22,9 @@ type FilterState = {
   toggleFolded: () => void;
 };
 
-/** Whether the header is folded with columns, kept while the app runs, from one visit of the page to the next (#1312). */
-let foldedNow = false;
-const foldListeners = new Set<() => void>();
-function subscribeToFold(listener: () => void) {
-  foldListeners.add(listener);
-  return () => foldListeners.delete(listener);
-}
-const readFold = () => foldedNow;
-function toggleFold() {
-  foldedNow = !foldedNow;
-  for (const listener of foldListeners) listener();
-}
-
-/**
- * With columns, the header folded to its count or not: unfolded until the Candidate folds it, as the web's on a computer
- * or an iPad held sideways (an iPad held upright has no columns: its header is behind the compact bar's icon, as the
- * web's is folded there); the choice holds while the app runs.
- */
-function useHeaderFold(): [boolean, () => void] {
-  return [useSyncExternalStore(subscribeToFold, readFold, readFold), toggleFold];
-}
+/** The panel's and its scrim's test ids. */
+const PANEL_TEST_ID = "offer-box-filter-panel";
+const SCRIM_TEST_ID = "offer-box-scrim";
 
 const FilterContext = createContext<FilterState | null>(null);
 
@@ -72,7 +52,7 @@ export function OfferBoxFilterArea({ source, children }: { source?: string | rea
   const chosen = offerBoxFilterOf(source);
   const [filter, setFilter] = useState<OfferBoxFilter>(chosen ?? "all");
   const [open, setOpen] = useState(false);
-  const [folded, toggleFolded] = useHeaderFold();
+  const [folded, toggleFolded] = useHeaderFold("offerBox");
   // A link to the page already open, with another `source=`: its chip, chosen as the address changes.
   const [read, setRead] = useState(chosen);
   if (chosen !== read) {
@@ -101,7 +81,6 @@ export function OfferBoxFilterArea({ source, children }: { source?: string | rea
  */
 function OfferBoxFilterPanel() {
   const { t } = useTranslation();
-  const { colors } = useTheme();
   const state = useContext(FilterContext)!;
   const compact = useCompactTopBar();
   const focusPrimary = useFocusTopBarPrimary();
@@ -129,48 +108,17 @@ function OfferBoxFilterPanel() {
     state.setFilter(filter);
     close();
   };
-  // Échap on a hardware keyboard, Android's back: the panel closes, the focus back on the icon.
-  useKeyCommand("closePane", open ? close : null);
-  useEffect(() => {
-    if (!open) return;
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      close();
-      return true;
-    });
-    return () => subscription.remove();
-  });
-  // Opened, the focus on the chip chosen.
-  useEffect(() => {
-    if (open && chosen.current) AccessibilityInfo.sendAccessibilityEvent(chosen.current, "focus");
-  }, [open]);
   // Back to a wider window, or the box gone: closed, so it does not open again by itself.
   const { setOpen } = state;
   useEffect(() => {
     if (!shown) setOpen(false);
   }, [shown, setOpen]);
 
-  if (!open || !view) return null;
+  // Échap on a hardware keyboard, Android's back, the scrim: the panel closes, the focus back on the icon.
   return (
-    <View testID="offer-box-filter-panel" style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}>
-      {/* The scrim: a touch closes the panel; the icon, a chip, Échap and Android's back are the ways for everyone. */}
-      <Pressable accessible={false} testID="offer-box-scrim" onPress={close} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.scrim }} />
-      <View
-        onAccessibilityEscape={close}
-        style={{
-          maxHeight: "100%",
-          backgroundColor: colors.background,
-          borderBottomLeftRadius: radius.card,
-          borderBottomRightRadius: radius.card,
-          borderWidth: 1,
-          borderTopWidth: 0,
-          borderColor: colors.border,
-        }}
-      >
-        <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: space[3], paddingBottom: space[4] }}>
-          <OfferBoxHeader view={view} filter={state.filter} onChoose={choose} chosenRef={chosen} />
-        </ScrollView>
-      </View>
-    </View>
+    <FilterPanel open={open && view !== null} onClose={close} chosen={chosen} testID={PANEL_TEST_ID} scrimTestID={SCRIM_TEST_ID}>
+      {view ? <OfferBoxHeader view={view} filter={state.filter} onChoose={choose} chosenRef={chosen} /> : null}
+    </FilterPanel>
   );
 }
 
@@ -193,31 +141,21 @@ export function OfferBoxHeader({
   folded?: boolean;
 }) {
   const { t } = useTranslation();
-  const { colors } = useTheme();
-  const done = view.toHandle + view.treated === 0 ? 100 : Math.round((100 * view.treated) / (view.toHandle + view.treated));
   return (
     <View style={{ gap: space[2] }}>
-      <AppText variant="h2" heading>
-        {t("offerBox.title")}
-      </AppText>
-      <AppText tone="secondary">{`${view.toHandle} ${t("offerBox.toHandle")} · ${t("offerBox.treated", { count: view.treated })}`}</AppText>
-      <View style={{ height: 6, borderRadius: radius.md, backgroundColor: colors.hover, overflow: "hidden" }}>
-        <View style={{ height: 6, width: `${done}%`, backgroundColor: colors.success }} />
-      </View>
+      <FilterCountLine title={t("offerBox.title")} line={`${view.toHandle} ${t("offerBox.toHandle")} · ${t("offerBox.treated", { count: view.treated })}`} value={view.treated} max={view.toHandle + view.treated} />
       {folded ? null : (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space[1] }} aria-label={t("offerBox.chips")}>
-          {view.chips.map(({ source, toHandle }) => (
-            <Control
-              key={source}
-              ref={filter === source ? chosenRef : undefined}
-              label={`${t(`offerBox.sources.${source}`)} ${toHandle}`}
-              accessibleName={t("offerBox.chipCount", { source: t(`offerBox.sources.${source}`), count: toHandle })}
-              look="secondary"
-              selected={filter === source}
-              onPress={() => onChoose(source)}
-            />
-          ))}
-        </View>
+        <FilterChipRow
+          label={t("offerBox.chips")}
+          chips={view.chips.map(({ source, toHandle }) => ({
+            key: source,
+            label: `${t(`offerBox.sources.${source}`)} ${toHandle}`,
+            name: t("offerBox.chipCount", { source: t(`offerBox.sources.${source}`), count: toHandle }),
+            selected: filter === source,
+          }))}
+          onChoose={onChoose}
+          chosenRef={chosenRef}
+        />
       )}
     </View>
   );

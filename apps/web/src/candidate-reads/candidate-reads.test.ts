@@ -296,6 +296,9 @@ describe.skipIf(!connectionString)("The Candidate's reads over HTTP, the Jobbbox
         nextDeadline: "2026-11-12T13:30:00.000Z",
         expired: false,
         archived: false,
+        // Its Profile, for the app's filter by Profile (#1314).
+        profileId,
+        profileName: expect.any(String),
       });
       expect(card.applications[1]).toMatchObject({ status: "to_apply", nextDeadline: null });
       expect(card).toMatchObject({ toHandle: 0, archivedHidden: 0 });

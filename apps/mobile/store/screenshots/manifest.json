@@ -5,7 +5,7 @@
   },
   "app-store-iphone-6.9/2-candidatures.png": {
     "source": "maestro/captures/iphone-se/light/candidatures.png",
-    "sha256": "9b69360d1fcb3153f553ebad0860cb5b1066d5e25f70d9c89db8fc4cb19ddbfd"
+    "sha256": "a96af6f25abff38f37e16b63440a917d8ff9574dbfd81ce881fa6eff976d2045"
   },
   "app-store-iphone-6.9/3-fiche.png": {
     "source": "maestro/captures/iphone-se/light/fiche.png",
@@ -25,7 +25,7 @@
   },
   "app-store-ipad-13/2-candidatures.png": {
     "source": "maestro/captures/ipad-landscape/light/candidatures.png",
-    "sha256": "10d71fe5d78960d4ca188cae2bc7afd007d5495c44295ce136c152490ee4a276"
+    "sha256": "53ffd681f0570b06c3b025b18fae6f971e8bc979861ae024e76a6591c184546b"
   },
   "app-store-ipad-13/3-fiche.png": {
     "source": "maestro/captures/ipad-landscape/light/fiche.png",
@@ -45,7 +45,7 @@
   },
   "google-play-phone/2-candidatures.png": {
     "source": "maestro/captures/foldable-folded/light/candidatures.png",
-    "sha256": "d01bd5ac4c63307f004c72b7366d3d6319d537711ead682b5a8ebff294a2d489"
+    "sha256": "aa7c165d67e91f1e437ad6a495dfefb98df6858cfd5a94862884a2329ed7ef44"
   },
   "google-play-phone/3-fiche.png": {
     "source": "maestro/captures/foldable-folded/light/fiche.png",
@@ -65,7 +65,7 @@
   },
   "google-play-tablet/2-candidatures.png": {
     "source": "maestro/captures/android-tablet/light/candidatures.png",
-    "sha256": "0871747c88d95ba57018171c80c7398f987e80bb99cc6d3207cecb96bf9a720c"
+    "sha256": "437065ead86f2d1d6213c8e6c932be96c721d01d23094a947001a863e0ee2184"
   },
   "google-play-tablet/3-fiche.png": {
     "source": "maestro/captures/android-tablet/light/fiche.png",

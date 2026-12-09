@@ -440,7 +440,8 @@ The page of « Boîte de réception », the main menu's entry that replaced « R
 _Avoid_: Inbox, feed, offer list
 
 **Offer box filter icon**:
-On a phone, the page's main action in the Top Bar on the Boîte de réception (the « … » menu keeps « Activité » and « Effacer »). It opens and closes the Offer box's header under the bar, where the Arrival source is chosen (a dot on the icon while one is); choosing one or Échap closes it (in the app, Android's back too, #899). It is drawn with the first paint, so the bar does not shift (ADR-0101).
+At every width, the page's main action in the Top Bar on the Boîte de réception (on a phone, the « … » menu keeps « Activité » and « Effacer »; from 40rem it sits at the end of the title, before « Activité »). It opens and closes the Offer box's header under the bar, where the Arrival source is chosen (a dot on the icon while one is); choosing one or Échap closes it (in the app, Android's back too, #899). It is drawn with the first paint, so the bar does not shift (ADR-0101).
+On a computer or an iPad it folds the header (« replié / déplié ») to its first line (heading, count, progress bar), the chips hidden: folded by default below 64rem, unfolded from 64rem, the choice kept per Candidate in the browser (`jobbbox.offerBoxHeader.<candidateId>`). In the app with columns, the fold lasts only while the app is open.
 _Avoid_: Filter button, funnel
 
 **Offer box entry**:

@@ -57,7 +57,7 @@ export function OfferBox() {
  */
 export function OfferBoxList({ box, decisions }: { box: OfferBoxResponse; decisions: OfferBoxDecisions }) {
   const { t } = useTranslation();
-  const { filter, setFilter, inTopBar } = useOfferBoxFilter();
+  const { filter, setFilter, inTopBar, folded } = useOfferBoxFilter();
   const focusPrimary = useFocusTopBarPrimary();
   const view = offerBoxView(box, filter);
   const { decisions: lineDecisions, notice } = useDismissalNotice(decisions, inTopBar ? focusPrimary : undefined);
@@ -74,7 +74,7 @@ export function OfferBoxList({ box, decisions }: { box: OfferBoxResponse; decisi
             </AppText>
           </View>
         ) : (
-          <OfferBoxHeader view={view} filter={filter} onChoose={setFilter} />
+          <OfferBoxHeader view={view} filter={filter} onChoose={setFilter} folded={folded} />
         )}
         {notice}
         {box.entries.length === 0 && box.toCapture.length === 0 ? (

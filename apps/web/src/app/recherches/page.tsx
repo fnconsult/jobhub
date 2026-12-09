@@ -26,8 +26,8 @@ function paneOf(params: { profils?: string; offre?: string }): JobSearchesPane {
  * menu's conversation following it (see JobSearchesMenuPage); « Recherches par Profil » and an entry's Job Offer open
  * in the Work Pane at their own addresses; `source=` chooses a source chip (`?source=email`). The former « Reçues par
  * email » address, `?recues=1`, leads to the « Email » chip, where those offers are now (#1234). On a phone, the Offer
- * box's header is behind the filter icon of the Top Bar, beside the title (#898): its filter is held around the layout,
- * for the Top Bar and the page.
+ * box's header is behind the filter icon of the Top Bar, beside the title (#898); wider, the icon folds it (#1312): its
+ * filter and the Candidate's fold are held around the layout, for the Top Bar and the page.
  */
 export default async function JobSearchesPage({ searchParams }: { searchParams: Promise<{ profils?: string; recues?: string; offre?: string; source?: string | string[] }> }) {
   const params = await searchParams;
@@ -36,7 +36,7 @@ export default async function JobSearchesPage({ searchParams }: { searchParams: 
   if (!candidate) return signInRedirect();
   const [t, box] = await Promise.all([getServerT(), readOfferBox(candidate.id)]);
   return (
-    <OfferBoxFilterProvider toHandle={box.toHandle} source={params.source}>
+    <OfferBoxFilterProvider candidateId={candidate.id} toHandle={box.toHandle} source={params.source}>
       <CandidateLayout candidateId={candidate.id} title={<OfferBoxTopBarTitle title={t("sidebar.jobSearches")} />}>
         <JobSearchesMenuPage candidateId={candidate.id} pane={paneOf(params)} />
       </CandidateLayout>

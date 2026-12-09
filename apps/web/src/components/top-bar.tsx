@@ -163,13 +163,22 @@ export function useTopBarAction(action: TopBarAction | null): ReactNode {
 
 /**
  * A page's own main action (#897), shown in the compact Top Bar ahead of « Fiche » and « Activité »: Recherches
- * d'offres' filter (#898). On a wider screen the page shows it itself (useTopBarMode). Returns, as useTopBarAction does,
- * its icon while the width is not known, for its caller to render in the Top Bar, in the page's title
- * (OfferBoxTopBarTitle): app.css shows it on a phone in the compact Top Bar's place and hides the page's buttons' icons
- * for it, so the first paint is the bar hydration leaves.
+ * d'offres' filter (#898). Returns what its caller renders in the Top Bar, in the page's title (OfferBoxTopBarTitle):
+ * as useTopBarAction does, its icon while the width is not known, which app.css shows on a phone in the compact Top
+ * Bar's place, hiding the page's buttons' icons for it, so the first paint is the bar hydration leaves. `wide`: on a
+ * wider screen, the same icon at the end of the title, which does `wide.run` and shows `wide.expanded` there (the Offer
+ * box's header folded, #1312); drawn too while the width is not known, which app.css shows from 40rem. Null: none there.
  */
-export function useTopBarPrimary(action: Omit<TopBarAction, "rank"> | null): ReactNode {
-  return useTopBarAction(action ? { ...action, rank: TOP_BAR_RANK.page } : null);
+export function useTopBarPrimary(action: Omit<TopBarAction, "rank"> | null, wide: Pick<TopBarAction, "run" | "expanded"> | null = null): ReactNode {
+  const mode = useContext(Mode);
+  const phone = useTopBarAction(action ? { ...action, rank: TOP_BAR_RANK.page } : null);
+  if (!action || !wide || mode === "compact") return phone;
+  return (
+    <>
+      {phone}
+      <ActionIcon action={{ ...action, ...wide, rank: TOP_BAR_RANK.page }} className="topbar-icon topbar-primary" beforeHydration={mode === "both"} />
+    </>
+  );
 }
 
 /**

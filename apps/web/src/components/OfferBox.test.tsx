@@ -74,11 +74,14 @@ function Activity({ running }: { running: boolean }) {
   return <>{useTopBarAction({ id: "activity", rank: TOP_BAR_RANK.activity, label: "Activité", icon: Icons.activity, run: () => {}, running, controls: "activity-column", expanded: false })}</>;
 }
 
-/** The Boîte de réception as SidebarShell lays it out: its title and the compact Top Bar's actions, then the page (#898); `source`, its address's `source=`. */
-function JobSearchesPage({ box: read, running = false, source }: { box: OfferBoxResponse; running?: boolean; source?: string | string[] }) {
+/**
+ * The Boîte de réception as SidebarShell lays it out: its title and the compact Top Bar's actions, then the page (#898);
+ * `source`, its address's `source=`; `candidateId`, the Candidate signed in.
+ */
+function JobSearchesPage({ box: read, running = false, source, candidateId = "c1" }: { box: OfferBoxResponse; running?: boolean; source?: string | string[]; candidateId?: string }) {
   const state = useTopBarState(true);
   return (
-    <OfferBoxFilterProvider toHandle={read.toHandle} source={source}>
+    <OfferBoxFilterProvider candidateId={candidateId} toHandle={read.toHandle} source={source}>
       <TopBarActionsProvider state={state}>
         <header>
           <OfferBoxTopBarTitle title="Boîte de réception" />
@@ -93,9 +96,17 @@ function JobSearchesPage({ box: read, running = false, source }: { box: OfferBox
   );
 }
 
+/** A screen `width` px wide (1rem = 16px), its `(width < Nrem)` media queries answered as the browser would. */
+function screenOf(width: number) {
+  vi.stubGlobal("matchMedia", (query: string) => {
+    const rem = Number(/^\(width < (\d+)rem\)$/.exec(query)?.[1]);
+    return { matches: Number.isFinite(rem) && width < rem * 16, addEventListener: () => {}, removeEventListener: () => {} };
+  });
+}
+
 /** A phone's width: below 40rem, the Top Bar is compact. */
 function onAPhone() {
-  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(width < 40rem)", addEventListener: () => {}, removeEventListener: () => {} }));
+  screenOf(375);
 }
 
 const filterIcon = (name: string | RegExp = /^Filtrer les offres à traiter/) => within(screen.getByRole("banner")).getByRole("button", { name });
@@ -105,6 +116,7 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     refresh.mockReset();
+    window.localStorage.clear();
   });
 
   it("heads with « N à traiter », « k traitées » and a progress bar, then the source chips each with its count", () => {
@@ -727,6 +739,123 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
       const byId = (id: string) => container.querySelector(`[id="${id}"]`)!;
       expect(byId(icon.getAttribute("aria-labelledby")!).textContent).toBe("Filtrer les offres à traiter : 3 à traiter, toutes les sources");
       expect(byId(icon.getAttribute("aria-controls")!).className).toContain("offer-box-head");
+    });
+  });
+
+  describe("on a computer or an iPad, folded behind the Top Bar's filter icon (#1312)", () => {
+    const read = () => box([entry("a", { sources: [{ source: "email", at: "2026-11-05T08:00:00.000Z" }] }), entry("b"), earlier("old", 70)]);
+    const header = (icon: HTMLElement) => document.getElementById(icon.getAttribute("aria-controls")!)!;
+
+    it("on a computer, the icon, named by the count and the source, folds the header to its first line and unfolds it, the focus staying on it", async () => {
+      screenOf(1440);
+      renderInFrench(<JobSearchesPage box={read()} />);
+
+      const icon = filterIcon("Filtrer les offres à traiter : 3 à traiter, toutes les sources");
+      expect(icon.getAttribute("title")).toBe("Filtrer les offres à traiter");
+      expect(header(icon).className).toContain("offer-box-head");
+      expect(icon.getAttribute("aria-expanded")).toBe("true");
+      expect(header(icon).getAttribute("data-fold")).toBe("unfolded");
+
+      await userEvent.click(icon);
+      expect(icon.getAttribute("aria-expanded")).toBe("false");
+      expect(header(icon).getAttribute("data-fold")).toBe("folded");
+      expect(document.activeElement).toBe(icon);
+      // Folded, its first line is left: the heading, the counts and the progress bar; no panel, no scrim.
+      expect(within(header(icon)).getByRole("heading", { name: "Offres à traiter" })).toBeTruthy();
+      expect(within(header(icon)).getByRole("progressbar")).toBeTruthy();
+      expect(header(icon).hasAttribute("data-open")).toBe(false);
+      expect(offerBox().querySelector(".offer-box-scrim")).toBeNull();
+
+      // From the keyboard, too.
+      await userEvent.keyboard("{Enter}");
+      expect(icon.getAttribute("aria-expanded")).toBe("true");
+      expect(header(icon).getAttribute("data-fold")).toBe("unfolded");
+    });
+
+    it("on an iPad held upright, the header is folded until the Candidate unfolds it; held sideways, unfolded", () => {
+      screenOf(768);
+      const upright = renderInFrench(<JobSearchesPage box={read()} />);
+      expect(filterIcon().getAttribute("aria-expanded")).toBe("false");
+      expect(header(filterIcon()).getAttribute("data-fold")).toBe("folded");
+      upright.unmount();
+
+      screenOf(1024);
+      renderInFrench(<JobSearchesPage box={read()} />);
+      expect(filterIcon().getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("is kept from one visit to the next on this device, each Candidate their own", async () => {
+      screenOf(1440);
+      const first = renderInFrench(<JobSearchesPage box={read()} candidateId="ines" />);
+      await userEvent.click(filterIcon());
+      first.unmount();
+
+      const again = renderInFrench(<JobSearchesPage box={read()} candidateId="ines" />);
+      expect(filterIcon().getAttribute("aria-expanded")).toBe("false");
+      again.unmount();
+      renderInFrench(<JobSearchesPage box={read()} candidateId="paul" />);
+      expect(filterIcon().getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("a source chosen filters the box without folding it, and stays shown on the icon once folded", async () => {
+      screenOf(1440);
+      renderInFrench(<JobSearchesPage box={read()} />);
+
+      await userEvent.click(within(offerBox()).getByRole("button", { name: "Email, 1 à traiter" }));
+      expect(filterIcon().getAttribute("aria-expanded")).toBe("true");
+      await userEvent.click(filterIcon());
+
+      const icon = filterIcon("Filtrer les offres à traiter : 3 à traiter, source Email");
+      expect(icon.getAttribute("aria-expanded")).toBe("false");
+      expect(icon.querySelector(".offer-box-filter-dot")).not.toBeNull();
+      expect(within(offerBox()).getAllByRole("listitem").map((line) => line.getAttribute("aria-label"))).toEqual(["Offre a"]);
+    });
+
+    it("the toast closed gives the focus to the box's heading, in view on its first line, folded or not", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 204 })));
+      screenOf(1440);
+      renderInFrench(<JobSearchesPage box={read()} />);
+      await userEvent.click(filterIcon());
+
+      await userEvent.click(within(within(offerBox()).getByRole("listitem", { name: "Offre old" })).getByRole("button", { name: "Écarter" }));
+      await userEvent.click(within(offerBox()).getByRole("button", { name: "Écarter sans motif" }));
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Annuler" })));
+      await userEvent.keyboard("{Escape}");
+
+      expect(document.activeElement).toBe(within(offerBox()).getByRole("heading", { name: "Offres à traiter" }));
+    });
+
+    it("is drawn in the Top Bar from the server's HTML for a wider screen too, the fold left to the screen's width until the page knows it", () => {
+      const container = document.createElement("div");
+      container.innerHTML = renderToString(
+        <I18nProvider locale="fr">
+          <JobSearchesPage box={read()} />
+        </I18nProvider>,
+      );
+
+      const byId = (id: string) => container.querySelector(`[id="${id}"]`)!;
+      // Its icons: the phone's, and the wider screen's; « Activité »'s is not one of them.
+      const icons = [...container.querySelectorAll<HTMLButtonElement>("header button[aria-controls]")].filter((icon) => byId(icon.getAttribute("aria-controls")!)?.classList.contains("offer-box-head"));
+      expect(icons.map((icon) => icon.className)).toEqual(["topbar-icon topbar-first-paint", "topbar-icon topbar-primary"]);
+      const wide = icons[1]!;
+      expect(wide.getAttribute("aria-disabled")).toBe("true");
+      expect(byId(wide.getAttribute("aria-labelledby")!).textContent).toBe("Filtrer les offres à traiter : 3 à traiter, toutes les sources");
+      expect(byId(wide.getAttribute("aria-controls")!).hasAttribute("data-fold")).toBe(false);
+    });
+
+    it("on a phone, the icon still opens the header as a panel, whatever was chosen wider (#898)", async () => {
+      screenOf(1440);
+      const wide = renderInFrench(<JobSearchesPage box={read()} />);
+      await userEvent.click(filterIcon());
+      wide.unmount();
+
+      onAPhone();
+      renderInFrench(<JobSearchesPage box={read()} />);
+      const icon = filterIcon();
+      expect(icon.getAttribute("aria-expanded")).toBe("false");
+      await userEvent.click(icon);
+      expect(icon.getAttribute("aria-expanded")).toBe("true");
+      expect(header(icon).hasAttribute("data-open")).toBe(true);
     });
   });
 

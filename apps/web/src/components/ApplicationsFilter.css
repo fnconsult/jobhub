@@ -4,7 +4,6 @@
   box-sizing: border-box;
   width: 100%;
   max-width: 46rem;
-  padding-bottom: var(--space-2);
   margin-inline: auto;
 }
 
@@ -25,8 +24,13 @@
   margin-left: auto;
 }
 
-/* A computer or an iPad: one line, the Profiles' row scrolling sideways within itself, never the page. */
+/* A computer or an iPad: a little room under the header; one line, the Profiles' row scrolling sideways within itself,
+   never the page. A phone's header is behind the Top Bar's icon: nothing above the conversation. */
 @media (width >= 40rem) {
+  .applications-filter {
+    padding-bottom: var(--space-2);
+  }
+
   .applications-filter-more {
     flex-wrap: nowrap;
   }

@@ -175,16 +175,16 @@ test.describe("Signalement from a conversation (#345, #608)", () => {
     await page.keyboard.press("Escape");
     expect(await exportedSignalements(page)).toEqual([expect.objectContaining({ type: "idee", message: "Pouvoir exporter mes conversations avec le coach.", attachedQuestion: null })]);
 
-    // On a phone: the Top Bar holds Menu, the title, « Activité » (its tooltip « Activité IA », #809) and « … », which has
-    // « Effacer la conversation » (#897); the icon in the drawer is the way in, and the form opens over the conversation,
-    // full screen (#608).
+    // On a phone: the Top Bar holds Menu, the title, Mes candidatures' filter icon (« Filtrer les candidatures », #1314, in
+    // the place « Activité » has on a page without a filter, #809) and « … », which has « Activité » and « Effacer la
+    // conversation » (#897); the icon in the drawer is the way in, and the form opens over the conversation, full screen (#608).
     await page.setViewportSize({ width: 375, height: 812 });
     const topbar = page.locator(".topbar");
     // Polled: the compact Top Bar is drawn once the page hears its new width (matchMedia's `change`, at the browser's next
     // rendering step, then React's render), after setViewportSize returns; until then app.css already hides the wide
     // bar's buttons, and a single read finds none (#1029).
     const names = () => topbar.locator("button:visible, a:visible").evaluateAll((elements) => elements.map((element) => element.getAttribute("title") ?? (element as HTMLElement).innerText.trim()));
-    await expect.poll(names).toEqual([fr.sidebar.menu, fr.aiActivity.label, fr.sidebar.moreActions]);
+    await expect.poll(names).toEqual([fr.sidebar.menu, fr.applicationsFilter.filter, fr.sidebar.moreActions]);
     await expect(topbar.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(topbar.getByRole("button", { name: s.open })).toHaveCount(0);
     await page.getByRole("button", { name: fr.sidebar.menu, exact: true }).click();

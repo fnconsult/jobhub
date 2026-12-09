@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { catalogueStrings, fromCatalogue, renderedTexts } from "./support/accessibility";
+import { catalogueStrings, fontFloorOf, fromCatalogue, renderedTexts } from "./support/accessibility";
 import { signInWithMagicLink } from "./support/candidate";
 import { newAddress } from "./support/mailbox";
 import { accountButtonName } from "./support/account-menu";
@@ -120,16 +120,20 @@ test.describe("the sidebar layout of the Candidate's pages", () => {
     await expect(page).toHaveURL(`${origin}/candidatures`);
     await expect(sidebarNav(page).getByRole("link", { name: fr.nav.applications })).toHaveAttribute("aria-current", "page");
 
-    // Only catalogue strings, at the ADR-0009 floor: the interface's, their numbers filled in, and the Help Articles'
-    // titles the empty conversation offers (#342), written by the Jobbbox team.
+    // Only catalogue strings, at the ADR-0009 floor (16 px, 13 px for metadata, as fontFloorOf reads it): the interface's,
+    // their numbers filled in, and the Help Articles' titles the empty conversation offers (#342), written by the Jobbbox team.
     const inCatalogue = fromCatalogue(fr);
     const allowed = new Set(catalogueStrings(fr));
     // The Usage Meter's percentage, a catalogue string with the week's number in it.
     allowed.add(fr.usageMeter.percent.replace("{{percent}}", "0"));
+    // Mes candidatures' filter header (#1314), this Candidate having no Application: « 0 en cours · 0 terminée », the count
+    // en cours in bold apart from its words, and the count terminée, a catalogue string too short to be read as a template.
+    allowed.add("0");
+    allowed.add(fr.applicationsFilter.ended_one.replace("{{count}}", "0"));
     for (const file of readdirSync("packages/help/articles/fr")) allowed.add(/^title: (.+)$/m.exec(readFileSync(`packages/help/articles/fr/${file}`, "utf8"))![1]!);
     for (const t of await renderedTexts(page)) {
       expect.soft(allowed.has(t.text) || inCatalogue(t.text), `"${t.text}" comes from the catalogue`).toBe(true);
-      expect.soft(t.fontSizePx, `font size of "${t.text}"`).toBeGreaterThanOrEqual(16);
+      expect.soft(t.fontSizePx, `font size of "${t.text}"`).toBeGreaterThanOrEqual(fontFloorOf(t));
       expect.soft(t.contrast, `contrast of "${t.text}"`).toBeGreaterThanOrEqual(4.5);
     }
   });
@@ -223,7 +227,7 @@ test.describe("the sidebar layout of the Candidate's pages", () => {
     expect(main.x + main.width).toBeLessThanOrEqual(box.x + 1);
 
     for (const t of await renderedTexts(page)) {
-      expect.soft(t.fontSizePx, `font size of "${t.text}"`).toBeGreaterThanOrEqual(16);
+      expect.soft(t.fontSizePx, `font size of "${t.text}"`).toBeGreaterThanOrEqual(fontFloorOf(t));
       expect.soft(t.contrast, `contrast of "${t.text}"`).toBeGreaterThanOrEqual(4.5);
     }
 

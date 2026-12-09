@@ -131,7 +131,8 @@ for (const viewport of [
 async function expectRenewalOnOneLineUnderTheBar(page: Page, sentence: string) {
   const renews = page.locator(".usage-meter-renews").locator("visible=true");
   await expect(renews).toHaveText(sentence);
-  const bar = (await page.getByRole("progressbar").locator("visible=true").boundingBox())!;
+  // The Usage Meter's own bar: the page may have others (Mes candidatures' filter header, #1314).
+  const bar = (await page.locator(".usage-meter").getByRole("progressbar").locator("visible=true").boundingBox())!;
   const box = (await renews.boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
   const style = await renews.evaluate((el) => {

@@ -131,7 +131,7 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
     );
 
     expect(within(offerBox()).getByRole("heading", { level: 2 }).textContent).toContain("Offres à traiter");
-    expect(within(offerBox()).getByText("2", { selector: ".offer-box-count b" })).toBeTruthy();
+    expect(within(offerBox()).getByText("2", { selector: ".filter-count b" })).toBeTruthy();
     expect(within(offerBox()).getByText("1 traitée")).toBeTruthy();
     expect(within(offerBox()).getByRole("progressbar", { name: "Traitées : 1 sur 3" }).getAttribute("aria-valuenow")).toBe("1");
     const chips = within(offerBox()).getByRole("group", { name: "Filtrer par source" });
@@ -187,7 +187,7 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
     it("brings the chosen source's chip into view in its row, which scrolls sideways within itself", () => {
       const rects = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
         const at = (left: number, right: number) => ({ left, right, top: 0, bottom: 44, width: right - left, height: 44, x: left, y: 0, toJSON: () => ({}) }) as DOMRect;
-        if (this.classList.contains("offer-box-chips")) return at(100, 500);
+        if (this.classList.contains("filter-chips")) return at(100, 500);
         if (this.getAttribute("aria-pressed") === "true") return at(620, 700);
         return at(0, 0);
       });
@@ -472,7 +472,7 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
     it("folds the entries « Plus tard » apart, each saying when it comes back, still counted, with « Suivre » and « Écarter »", () => {
       renderInFrench(<OfferBox box={box([entry("a"), entry("b", later)])} />);
 
-      expect(within(offerBox()).getByText("2", { selector: ".offer-box-count b" })).toBeTruthy();
+      expect(within(offerBox()).getByText("2", { selector: ".filter-count b" })).toBeTruthy();
       expect(within(day("Aujourd'hui")).getAllByRole("listitem").map((line) => line.getAttribute("aria-label"))).toEqual(["Offre a"]);
       const block = within(offerBox()).getByText("Plus tard (1)").closest("details")!;
       expect(block.hasAttribute("open")).toBe(false);
@@ -493,7 +493,7 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
       };
       renderInFrench(<OfferBox box={monday} />);
 
-      expect(within(offerBox()).getByText("2", { selector: ".offer-box-count b" })).toBeTruthy();
+      expect(within(offerBox()).getByText("2", { selector: ".filter-count b" })).toBeTruthy();
       expect(within(day("Aujourd'hui")).getAllByRole("listitem").map((line) => line.getAttribute("aria-label"))).toEqual(["Offre back"]);
       expect(within(day("Précédemment")).queryByRole("listitem")).toBeNull();
       const block = within(offerBox()).getByText("Plus tard (1)").closest("details")!;
@@ -503,7 +503,7 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
     it("folds « Expirées sans décision » apart, out of the count, where « Écarter » is still offered", () => {
       renderInFrench(<OfferBox box={box([entry("a"), earlier("old", 85, { state: "expired" })])} />);
 
-      expect(within(offerBox()).getByText("1", { selector: ".offer-box-count b" })).toBeTruthy();
+      expect(within(offerBox()).getByText("1", { selector: ".filter-count b" })).toBeTruthy();
       const block = within(offerBox()).getByText("Expirées sans décision (1)").closest("details")!;
       expect(block.hasAttribute("open")).toBe(false);
       const line = within(block).getByRole("listitem", { name: "Offre old" });
@@ -601,13 +601,13 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
       expect(icon.getAttribute("aria-expanded")).toBe("false");
       expect(document.getElementById(icon.getAttribute("aria-controls")!)!.hasAttribute("data-open")).toBe(false);
       expect(document.activeElement).toBe(icon);
-      expect(icon.querySelector(".offer-box-filter-dot")).not.toBeNull();
+      expect(icon.querySelector(".filter-dot")).not.toBeNull();
       expect(within(offerBox()).getAllByRole("listitem").map((line) => line.getAttribute("aria-label"))).toEqual(["Offre a"]);
 
       // « Toutes » again: no filter, no dot.
       await userEvent.click(icon);
       await userEvent.click(within(offerBox()).getByRole("button", { name: "Toutes, 3 à traiter" }));
-      expect(filterIcon("Filtrer les offres à traiter : 3 à traiter, toutes les sources").querySelector(".offer-box-filter-dot")).toBeNull();
+      expect(filterIcon("Filtrer les offres à traiter : 3 à traiter, toutes les sources").querySelector(".filter-dot")).toBeNull();
     });
 
     it("Escape closes the panel, the focus back on the icon; the icon closes it too", async () => {
@@ -686,16 +686,16 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
       renderInFrench(<JobSearchesPage box={read()} />);
       const icon = filterIcon();
       const box = offerBox();
-      expect(box.querySelector(".offer-box-scrim")).toBeNull();
+      expect(box.querySelector(".filter-scrim")).toBeNull();
 
       await userEvent.click(icon);
-      const scrim = box.querySelector<HTMLElement>(".offer-box-scrim")!;
+      const scrim = box.querySelector<HTMLElement>(".filter-scrim")!;
       expect(scrim.getAttribute("aria-hidden")).toBe("true");
       await userEvent.click(scrim);
 
       expect(icon.getAttribute("aria-expanded")).toBe("false");
       expect(document.getElementById(icon.getAttribute("aria-controls")!)!.hasAttribute("data-open")).toBe(false);
-      expect(box.querySelector(".offer-box-scrim")).toBeNull();
+      expect(box.querySelector(".filter-scrim")).toBeNull();
       expect(document.activeElement).toBe(icon);
     });
 
@@ -764,7 +764,7 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
       expect(within(header(icon)).getByRole("heading", { name: "Offres à traiter" })).toBeTruthy();
       expect(within(header(icon)).getByRole("progressbar")).toBeTruthy();
       expect(header(icon).hasAttribute("data-open")).toBe(false);
-      expect(offerBox().querySelector(".offer-box-scrim")).toBeNull();
+      expect(offerBox().querySelector(".filter-scrim")).toBeNull();
 
       // From the keyboard, too.
       await userEvent.keyboard("{Enter}");
@@ -807,7 +807,7 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
 
       const icon = filterIcon("Filtrer les offres à traiter : 3 à traiter, source Email");
       expect(icon.getAttribute("aria-expanded")).toBe("false");
-      expect(icon.querySelector(".offer-box-filter-dot")).not.toBeNull();
+      expect(icon.querySelector(".filter-dot")).not.toBeNull();
       expect(within(offerBox()).getAllByRole("listitem").map((line) => line.getAttribute("aria-label"))).toEqual(["Offre a"]);
     });
 
@@ -863,7 +863,7 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
     it("show « À capturer », the link's title, the sender's domain and day, no Match Score, « Email » and « Non classée », in « Peu adaptées », counted", () => {
       renderInFrench(<OfferBox box={box([entry("a", { matchScore: 85 })], [link("x")])} />);
 
-      expect(within(offerBox()).getByText("2", { selector: ".offer-box-count b" })).toBeTruthy();
+      expect(within(offerBox()).getByText("2", { selector: ".filter-count b" })).toBeTruthy();
       const tier = within(day("Aujourd'hui")).getByRole("region", { name: /Peu adaptées/ });
       const line = within(tier).getByRole("listitem", { name: "Annonce x" });
       expect(within(line).getByText("À capturer")).toBeTruthy();

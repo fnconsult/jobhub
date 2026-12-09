@@ -167,7 +167,7 @@ test.describe("« Conversation au centre »: Recherches d'offres, Agenda, Mes co
     await page.goto("/recherches");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(fr.sidebar.jobSearches);
     const box = conversation(page).getByRole("region", { name: fr.offerBox.title });
-    await expect(box.locator(".offer-box-count b")).toHaveText("3");
+    await expect(box.locator(".filter-count b")).toHaveText("3");
     // French counts 0 in the singular: « 0 traitée ».
     await expect(box.getByText(tr(fr.offerBox.treated_one, { count: 0 }))).toBeVisible();
     const chips = box.getByRole("group", { name: fr.offerBox.chips });
@@ -205,7 +205,7 @@ test.describe("« Conversation au centre »: Recherches d'offres, Agenda, Mes co
     // « Suivre » makes its Application « À postuler »: the entry is « Suivie », folded under « Suivies aujourd'hui ».
     await notToMiss.getByRole("button", { name: fr.offerBox.follow }).click();
     await expect(today.getByText(tr(fr.offerBox.followedToday, { count: 1 }))).toBeVisible();
-    await expect(box.locator(".offer-box-count b")).toHaveText("2");
+    await expect(box.locator(".filter-count b")).toHaveText("2");
     const applications = await page.request.get("/api/applications");
     expect((await applications.json()).applications).toEqual([expect.objectContaining({ title: "DAF H/F", status: "to_apply" })]);
 

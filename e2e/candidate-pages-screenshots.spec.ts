@@ -479,7 +479,7 @@ test.describe("the Candidate's pages in the Design System (#467)", () => {
       path: () => "/recherches",
       // The Offer box is the page (ADR-0090, #815), its conversation after it.
       ready: (page: Page) => page.getByRole("region", { name: fr.conversationFirst.label }).locator(".offer-box"),
-      component: "#main .offer-box .offer-box-chip",
+      component: "#main .offer-box .filter-chip",
       target: "#main",
       mask: () => [] as string[],
     },

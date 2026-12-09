@@ -236,6 +236,19 @@ describe("Mes candidatures' filter (#1314, as the web's)", () => {
     await waitFor(() => expect(screen.queryByText(/Cheffe de quai/)).toBeNull());
   });
 
+  // Mes candidatures stays mounted under the Application's page (a Stack's): its filter icon is taken back there, so the
+  // compact Top Bar shows the page's « Fiche » (Maestro, iPhone SE).
+  it("on a phone, leaves the Top Bar to an Application opened from the list: its « Fiche » is there", async () => {
+    setWindow(PHONE);
+    await launch("/candidatures");
+    const user = userEvent.setup();
+    expect(await screen.findByRole("button", { name: /^Filtrer les candidatures/ })).toBeOnTheScreen();
+    await user.press(link("Responsable logistique · Rhône Distribution"));
+    expect(screen).toHavePathname("/candidatures/app_rhone");
+    expect(await screen.findByRole("button", { name: "Fiche" })).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: /^Filtrer les candidatures/ })).toBeNull();
+  });
+
   it("with columns, leads the list: its counts, its status chips and Profiles filter it; a link opens it filtered, an end state its archived", async () => {
     setWindow(IPAD_LANDSCAPE);
     await launch("/candidatures?statut=rejected");

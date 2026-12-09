@@ -8,8 +8,9 @@ import {
   type FilteredApplication,
 } from "@jobhub/shared";
 import { applicationsResponseSchema, type ApplicationRow } from "@jobhub/shared/reads";
+import { useFocusEffect } from "expo-router";
 import { Funnel } from "lucide-react-native";
-import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { useRead } from "../api/reads";
@@ -118,7 +119,10 @@ function ApplicationsFilterPanel() {
   const named = view
     ? { label: t("applicationsFilter.filter"), accessibleName: t("applicationsFilter.filterName", { count: view.inProgress, filter: parts.length > 0 ? parts.join(", ") : t("applicationsFilter.filterNone") }), badge: view.active, icon: Funnel }
     : null;
-  useTopBarPrimary(named ? (compact ? { ...named, expanded: state.open, run: () => state.setOpen((was) => !was) } : { ...named, iconOnly: true, expanded: !state.folded, run: state.toggleFolded }) : null);
+  // Under an Application's page opened from the list (a Stack's), the screen stays mounted: its icon is taken back, the
+  // page's « Fiche » in its place (useTopBarPrimary).
+  const focused = useFocused();
+  useTopBarPrimary(named && focused ? (compact ? { ...named, expanded: state.open, run: () => state.setOpen((was) => !was) } : { ...named, iconOnly: true, expanded: !state.folded, run: state.toggleFolded }) : null);
 
   const close = () => {
     state.setOpen(false);
@@ -139,6 +143,18 @@ function ApplicationsFilterPanel() {
       {view ? <ApplicationsHeader view={view} filter={state.filter} onChoose={choose} chosenRef={chosen} /> : null}
     </FilterPanel>
   );
+}
+
+/** Whether the screen is the one shown: false while another is pushed over it in its Stack. */
+function useFocused() {
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
+  return focused;
 }
 
 const ALL = "all";

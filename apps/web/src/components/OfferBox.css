@@ -19,14 +19,6 @@
   margin-inline: auto;
 }
 
-/* A computer or an iPad (#1312): the header right under the Top Bar (FilterHeader.css), and Job Search notifications'
-   empty live region without its margin. */
-@media (width >= 40rem) {
-  .workspace > .page:has(> .page-conversation > .offer-box) > .job-search-notifications:empty {
-    margin: 0;
-  }
-}
-
 .offer-box-day {
   margin-top: var(--space-4);
 }

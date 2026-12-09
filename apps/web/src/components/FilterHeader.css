@@ -126,12 +126,16 @@
 }
 
 /* A computer or an iPad (#1312): the header right under the Top Bar, no empty band above it: the page's column without its
-   top padding. Folded by the Top Bar's filter icon, only its count line is left, the chips hidden; until the page knows
+   top padding, and Job Search notifications' empty live region without its margin. Folded by the Top Bar's filter icon, only its count line is left, the chips hidden; until the page knows
    the Candidate's choice (the server's HTML), folded on an iPad held upright as the default is (header-fold.ts),
    unfolded wider. */
 @media (width >= 40rem) {
   .workspace > .page:has(> .page-conversation > * > .filter-head) {
     --page-padding-top: 0px;
+  }
+
+  .workspace > .page:has(> .page-conversation > * > .filter-head) > .job-search-notifications:empty {
+    margin: 0;
   }
 
   .filter-head[data-fold="folded"] > :not(.filter-count) {

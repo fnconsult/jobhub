@@ -123,6 +123,8 @@ export function serveApplications(web: ReturnType<typeof fakeWebApp>, email: str
         expired: application.jobOffer.expiredAt !== null || application.reportedUnavailableAt !== null,
         reportedByYou: application.reportedUnavailableAt !== null,
         archived: profileArchived === true,
+        profileId: application.profile.id,
+        profileName: application.profile.name,
       })),
       toHandle: shown.filter((each) => each.toHandle).length,
       archivedHidden: showArchived ? 0 : route.held.filter(isArchived).length,

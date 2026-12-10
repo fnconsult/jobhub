@@ -129,11 +129,11 @@ test.describe("The employer's logo beside its name (#1265, ADR-0126)", () => {
       expect(added.ok(), await added.text()).toBe(true);
     }
 
-    // Mes candidatures: each line, small.
+    // Mes candidatures: each card, small, as in the Boîte de réception (#1325).
     await page.goto("/candidatures");
-    const row = (employer: string) => page.getByRole("row").filter({ hasText: employer });
-    await expectLogo(row(KNOWN.employer).locator(".ds-entity-logo"), KNOWN.domain, "sm");
-    await expectMonogram(row(UNKNOWN.employer).locator(".ds-entity-logo"), "sm");
+    const card = (employer: string) => page.locator("#main li.offer-box-entry", { hasText: employer });
+    await expectLogo(card(KNOWN.employer).locator(".offer-box-facts .ds-entity-logo"), KNOWN.domain, "sm");
+    await expectMonogram(card(UNKNOWN.employer).locator(".offer-box-facts .ds-entity-logo"), "sm");
 
     // The Application's card, large: its domain's logo now (#1261 showed the Monogram only).
     await page.goto(`/candidatures/${applications[known]}`);

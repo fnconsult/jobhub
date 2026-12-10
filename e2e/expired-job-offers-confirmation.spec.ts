@@ -216,12 +216,13 @@ test.describe("Expired Job Offers: confirmation, scope and Reported Unavailable"
       const title = titleOf("twiceGone");
       const noticeStart = t.jobOffer.expired.split("{{date}}")[0];
 
-      // Mes candidatures' list (#604); the board went with the page it was on.
+      // Mes candidatures' list (#604), one card per Application (#1325); the board went with the page it was on.
       await page.goto("/candidatures");
-      const row = page.getByRole("row", { name: new RegExp(title) });
+      const entries = page.locator("#main").getByRole("list", { name: t.applications.title });
+      const row = entries.getByRole("listitem", { name: new RegExp(title) });
       await expect(row.getByText(t.applications.expired, { exact: true })).toBeVisible();
       await expect(row).toContainText(t.applicationStatuses.interview);
-      await expect(page.getByRole("row", { name: new RegExp(titleOf("stable")) }).getByText(t.applications.expired, { exact: true })).toHaveCount(0);
+      await expect(entries.getByRole("listitem", { name: new RegExp(titleOf("stable")) }).getByText(t.applications.expired, { exact: true })).toHaveCount(0);
 
       // The Application's Fiche (#603).
       await page.goto(`/candidatures/${applications.twiceGone.id}`);

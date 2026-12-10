@@ -3,6 +3,7 @@ import { Square } from "lucide-react-native";
 import { useState } from "react";
 import { AccessibilityInfo, Animated, BackHandler, Platform, Pressable, StyleSheet, Text } from "react-native";
 import { fakeNetwork } from "../offline/testing";
+import { reduceMotion } from "../testing-device";
 import { hardwareKeyboard, renderInApp, setWindow } from "../testing";
 import { CoachConversation } from "../coach/CoachConversation";
 import { fakeCoachWeb } from "../coach/testing";
@@ -168,7 +169,7 @@ describe("Shell, « Vers le coach » where the panes open full page (#1333, ADR-
 
   it("closes the Fiche as the conversation rises over it, the Fiche staying until it has risen", async () => {
     setWindow(PHONE);
-    jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
+    reduceMotion(false);
     await renderShell();
     const user = userEvent.setup();
     await user.press(button("Fiche"));
@@ -182,7 +183,7 @@ describe("Shell, « Vers le coach » where the panes open full page (#1333, ADR-
 
   it("draws the conversation over the Fiche while it rises, then leaves it at rest", async () => {
     setWindow(PHONE);
-    jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
+    reduceMotion(false);
     await renderShell();
     const user = userEvent.setup();
     await user.press(button("Fiche"));
@@ -199,7 +200,7 @@ describe("Shell, « Vers le coach » where the panes open full page (#1333, ADR-
 
   it("fades the conversation in rather than sliding it, with « Réduire les animations »", async () => {
     setWindow(PHONE);
-    jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
+    reduceMotion(true);
     await renderShell();
     const user = userEvent.setup();
     await user.press(button("Fiche"));
@@ -215,7 +216,7 @@ describe("Shell, « Vers le coach » where the panes open full page (#1333, ADR-
 
   it("slides the conversation down to show the Fiche opened from the Top Bar, in 200 ms", async () => {
     setWindow(PHONE);
-    jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
+    reduceMotion(false);
     await renderShell();
     const held = holdMotions();
     await userEvent.setup().press(button("Fiche"));

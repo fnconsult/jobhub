@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { AccessibilityInfo, Animated, Easing } from "react-native";
+import { reduceMotion } from "../testing-device";
 import { coachMotionTiming, useConversationMotion, useReduceMotion } from "./coach-motion";
 
 afterEach(() => jest.restoreAllMocks());
@@ -23,7 +24,7 @@ describe("the conversation's motion on a phone (ADR-0138, #1333)", () => {
   });
 
   it("follows the system's « Réduire les animations », as it is and as it changes", async () => {
-    jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(true);
+    reduceMotion(true);
     let changed: ((reduced: boolean) => void) | undefined;
     jest.spyOn(AccessibilityInfo, "addEventListener").mockImplementation((event, handler) => {
       if (event === "reduceMotionChanged") changed = handler as (reduced: boolean) => void;
@@ -36,7 +37,7 @@ describe("the conversation's motion on a phone (ADR-0138, #1333)", () => {
   });
 
   it("plays a motion, then what follows it; the conversation is drawn over the column meanwhile only", async () => {
-    jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
+    reduceMotion(false);
     const timing = jest.spyOn(Animated, "timing");
     const { result } = await renderHook(() => useConversationMotion(844));
     expect(result.current.playing).toBeNull();
@@ -51,7 +52,7 @@ describe("the conversation's motion on a phone (ADR-0138, #1333)", () => {
   });
 
   it("starts the rise from below the screen, or transparent with reduced motion", async () => {
-    const reduced = jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
+    reduceMotion(false);
     const playingStyle = async () => {
       const { result } = await renderHook(() => useConversationMotion(844));
       await act(async () => {});
@@ -62,7 +63,7 @@ describe("the conversation's motion on a phone (ADR-0138, #1333)", () => {
       return JSON.parse(JSON.stringify(result.current.style)) as Record<string, unknown>;
     };
     expect(await playingStyle()).toMatchObject({ transform: [{ translateY: 844 }] });
-    reduced.mockResolvedValue(true);
+    reduceMotion(true);
     const faded = await playingStyle();
     expect(faded).toMatchObject({ opacity: 0 });
     expect(faded.transform).toBeUndefined();

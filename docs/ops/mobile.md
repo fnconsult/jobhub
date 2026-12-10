@@ -1,6 +1,6 @@
 # L'app Jobbbox : builds, canaux, mise à jour imposée
 
-_ADR-0076, ADR-0063, #704. Termes : **Version**, **Beta**, **Promotion**, **Release Note**, **API Version** (`CONTEXT.md`)._
+_ADR-0076, ADR-0063, ADR-0139, #704. Termes : **Version**, **Beta**, **Promotion**, **Release Note**, **API Version** (`CONTEXT.md`)._
 
 L'app (`apps/mobile`, Expo) est construite et envoyée aux stores par **EAS Build** et **EAS Submit**, et reçoit ses correctifs JavaScript par **EAS Update**. Tout passe par le workflow `.github/workflows/mobile.yml`, lancé à la main par le product owner.
 

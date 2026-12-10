@@ -69,12 +69,6 @@ th[aria-sort] .applications-sort__mark {
   align-items: flex-start;
 }
 
-.applications-flags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
 /* The select takes the width of its longest Application Status, never squeezed by the table. */
 .applications-status .ds-input {
   width: auto;

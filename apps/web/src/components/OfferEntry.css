@@ -149,11 +149,9 @@
   margin: 0;
 }
 
-
 .offer-box-entry[data-state="dismissed"] {
   background: var(--color-surface);
 }
-
 
 /* « À ne pas manquer », still à traiter: a border turning slowly around it, still when the system asks for less motion. */
 @property --offer-box-angle {
@@ -182,7 +180,6 @@
   }
 }
 
-
 /* The vendor a Job Offer came from, its Entity Logo before its name (#1271): on one line when the line has room for it,
    its name wrapping beside the logo when it alone is wider than the entry, never widening it (#1290). */
 .offer-box-vendor {
@@ -190,7 +187,6 @@
   max-width: 100%;
   color: var(--color-text-secondary);
 }
-
 
 /* A card that opens as a whole (`linked`, Mes candidatures, #1325): its title's link stretched over it, for the pointer;
    one tab stop, the focus ring drawn round the card; its other links and buttons above the stretched link, their own. */

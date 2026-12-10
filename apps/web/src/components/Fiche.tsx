@@ -20,6 +20,7 @@ import { useTranslation } from "react-i18next";
 import { AiActivityButton, AiActivityContent } from "@/components/AiActivity";
 import { ActivityColumnControl, type ActivityColumn } from "@/components/activity-column";
 import { playCoachMotion } from "@/components/coach-motion";
+import { ColumnCoachBoxPlace } from "@/components/column-coach-box";
 import { ColumnHead } from "@/components/ColumnHead";
 import { ContextBar } from "@/components/ContextBar";
 import { useConversationFirst } from "@/components/conversation-first";
@@ -155,10 +156,11 @@ type Control = {
   /** The width its handle sets and remembers: the side panel's, or the first welcome's split's. */
   widthSpec: PanelWidthSpec;
   /**
-   * Its ✕ (and Escape on a phone): closes it, the focus back on the Top Bar's icon that opened it. Toward the coach
-   * (`toCoach`), once the conversation has risen over it, the page behind out of reach meanwhile.
+   * Its ✕ (and Escape on a phone): closes it, the focus back on the Top Bar's icon that opened it, or on `focusTo`'s
+   * element when given (the conversation's box, once a message sent from its foot, #1331). Toward the coach (`toCoach`),
+   * once the conversation has risen over it, the page behind out of reach meanwhile.
    */
-  close: () => void;
+  close: (focusTo?: () => HTMLElement | null) => void;
   /** « Largeur du volet par défaut »: counted, so the handle goes back to the default width each time. */
   resetWidth: () => void;
   widthReset: number;
@@ -211,13 +213,17 @@ export function FicheProvider({
   // What opened the panel: the focus goes back to it when its ✕ closes it (#608).
   const opener = useRef<HTMLElement | null>(null);
   const focusBack = useRef(false);
+  // Where the focus goes instead of the opener, when the close asked (`close`'s `focusTo`).
+  const focusTo = useRef<(() => HTMLElement | null) | null>(null);
   // While the conversation rises over the panel to close it (#1330): what stops it, the panel left open.
   const rising = useRef<(() => void) | null>(null);
   useEffect(() => () => rising.current?.(), []);
   useEffect(() => {
     if (state.view !== null || !focusBack.current) return;
     focusBack.current = false;
-    const back = opener.current?.isConnected ? opener.current : document.getElementById(MAIN_ID);
+    const asked = focusTo.current?.() ?? null;
+    focusTo.current = null;
+    const back = asked ?? (opener.current?.isConnected ? opener.current : document.getElementById(MAIN_ID));
     opener.current = null;
     back?.focus();
   }, [state.view]);
@@ -262,11 +268,14 @@ export function FicheProvider({
       toCoach,
       split,
       widthSpec,
-      close: () => {
+      close: (to) => {
         if (rising.current) return;
+        // Called from a button or a menu item, it is given their event: only a function says where the focus goes.
+        const goesTo = typeof to === "function" ? to : null;
         const closed = () => {
           rising.current = null;
           focusBack.current = true;
+          focusTo.current = goesTo;
           setChanged({ view: null });
         };
         if (toCoach) rising.current = playCoachMotion("rise", closed);
@@ -410,7 +419,7 @@ function PanelMenu() {
           <DropdownMenu.Item className="menu-item" onSelect={control.resetWidth}>
             {t("fiche.resetWidth")}
           </DropdownMenu.Item>
-          <DropdownMenu.Item className="menu-item" onSelect={control.close}>
+          <DropdownMenu.Item className="menu-item" onSelect={() => control.close()}>
             <Icons.close />
             {t("fiche.close")}
           </DropdownMenu.Item>
@@ -493,6 +502,8 @@ export function Fiche({ content }: { content: FicheContent | null }) {
         {view === "offer" && content?.offer ? <div className="panel-offer">{content.offer}</div> : null}
         {view === "results" && content ? (content.offers ?? (results.length > 0 ? links(results) : <p className="hint">{t("fiche.noResults")}</p>)) : null}
       </div>
+      {/* On a phone, over the conversation: its foot holds the object's coach box (#1331, ADR-0138). */}
+      {control.toCoach && !control.givenWay ? <ColumnCoachBoxPlace close={control.close} /> : null}
     </aside>
   );
 }

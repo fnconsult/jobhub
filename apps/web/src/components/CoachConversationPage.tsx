@@ -18,6 +18,7 @@ import type { ConversationSummary } from "@/components/CoachConversationList";
 import { focusFirstSuggestion, HelpForUnanswered, HelpIntro, HelpSuggestions, ReplyFeedback } from "@/components/CoachHelp";
 import { CoachBadge, CoachComposer, SendButton, WelcomePanel } from "@/components/CoachBox";
 import { CoachMemoryProposals } from "@/components/CoachMemory";
+import { CoachBoxInColumn, useColumnFoot, type ColumnFoot } from "@/components/column-coach-box";
 import { CoachJobOfferCard } from "@/components/CoachJobOfferCard";
 import { CoachRedirectLink } from "@/components/CoachRedirectLink";
 import { readTypedRedirect, type TypedRedirect } from "@/coach-actions/redirect-line";
@@ -255,6 +256,9 @@ export function CoachConversationPage(page: PagePlacement) {
   const messagesEnd = useRef<HTMLDivElement>(null);
   // Its foot, the box, stays at the bottom of the screen over the thread.
   const foot = useRef<HTMLDivElement>(null);
+  // On a phone, an object's box goes to the foot of the column over its conversation (#1331, ADR-0138): the same box, its
+  // one draft; what it sends there closes the column, the conversation rising with the message in it.
+  const columnFoot = useColumnFoot(subject !== null && subject.kind !== "menu" && !page.closed);
   // The replies the thread shows, for its Activity's history (ADR-0086, #808): with their questions and cards.
   const replies = useMemo(() => threadReplies(messages), [messages]);
   const showInActivity = useShowInActivity();
@@ -471,6 +475,8 @@ export function CoachConversationPage(page: PagePlacement) {
     setMessages(shown);
     setDraft("");
     setStatus("sending");
+    // Sent from a column's foot: the conversation rises over it, the reply under way, the focus in its box.
+    columnFoot?.close(() => input.current);
     setFailure(null);
     setUnanswered(null);
     // The Help Article read last goes with this message only: the AI Coach is told its title (#342).
@@ -764,88 +770,96 @@ export function CoachConversationPage(page: PagePlacement) {
           <div ref={messagesEnd} aria-hidden="true" />
           {conversation ? <CoachMemoryProposals key={conversation.id} conversationId={conversation.id} /> : null}
         </div>
-        <div className="page-conversation-foot" ref={foot}>
-          <div role="status">{notice?.kind === "status" ? <p className="notice">{notice.text}</p> : null}</div>
-          {notice?.kind === "alert" ? (
-            <p className="notice" role="alert">
-              {notice.text}
-            </p>
-          ) : null}
-          {showSuggestions ? (
-            <div className="page-conversation-suggestions" role="group" aria-label={t("conversationFirst.suggestions")}>
-              {page.suggestions}
-            </div>
-          ) : null}
-          {/* A conversation that takes no message (ADR-0124) says so where its box would be. */}
-          {page.closed ? <Note>{page.closed}</Note> : null}
-          {/* The message box, Send (« Arrêter » while a reply is on its way) and the « Coach IA » badge in it, and what goes with the message. */}
-          {page.closed ? null : (
-          <form className="coach-panel-form coach-panel-form-inline" onSubmit={send}>
-            <HelpSuggestions articles={suggestions} onOpen={showArticle} onBack={() => input.current?.focus()} />
-            {/* « 2 articles dans l'aide »: heard as they change, never moving the focus. */}
-            <p className="visually-hidden" aria-live="polite">
-              {suggestions.length > 0 ? t("coachPanel.help.found", { count: suggestions.length }) : ""}
-            </p>
-            <label className="visually-hidden" htmlFor={`${id}-message`}>
-              {t("coachPanel.messageLabel")}
-            </label>
-            {/* The Send button sits inside the message box; a click anywhere in the box writes in it. One line at every
-                width, the badge and Send always on its row (#933, #1249): on a wide column in words while it is empty and
-                their icons while the Candidate writes, on a narrow one their icons always; it grows with the text. */}
-            <CoachComposer
-              inputRef={input}
-              // While the Candidate writes, the badge and Send shrink to their icons (#933). « Arrêter » keeps its words;
-              // on a narrow column the badge stays « IA » beside it (#1249).
-              writing={draft !== "" && status !== "sending"}
-              textarea={
-                <textarea
-                  id={`${id}-message`}
-                  ref={input}
-                  rows={1}
-                  placeholder={t("coachPanel.messageLabel")}
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  onKeyDown={(event) => {
-                    // ↓ at the end of the draft goes to the help's suggestions (#342).
-                    const box = event.currentTarget;
-                    if (event.key === "ArrowDown" && suggestions.length > 0 && box.selectionStart === box.value.length && focusFirstSuggestion(box)) {
-                      event.preventDefault();
-                      return;
-                    }
-                    if (event.key === "Enter" && !event.shiftKey) {
-                      event.preventDefault();
-                      event.currentTarget.form?.requestSubmit();
-                    }
-                  }}
-                />
-              }
-              badge={
-                // Opens the welcome panel again, in a dialog: who answers, what it sees, how the page works.
-                <CoachBadge open={welcomeAsked} onOpenChange={setWelcomeAsked}>
-                  {page.introduction}
-                  {helpIntro((article) => {
-                    setWelcomeAsked(false);
-                    showArticle(article);
-                  })}
-                </CoachBadge>
-              }
-              action={
-                // While a reply is on its way « Envoyer » becomes « Arrêter » (#328), the same button, so focus stays on it.
-                status === "sending" ? (
-                  <button key="send" className={`${buttonClass()} composer-stop`} type="button" onClick={() => stopper.current?.abort()}>
-                    {t("coachPanel.stop")}
-                  </button>
-                ) : (
-                  <SendButton disabled={restoring} />
-                )
-              }
-            />
-          </form>
-          )}
-        </div>
+        {/* Drawn at a column's foot on a phone (#1331), the box is still the conversation's: only its place changes. */}
+        <BoxPlace foot={columnFoot}>
+          <div className="page-conversation-foot" ref={foot}>
+            <div role="status">{notice?.kind === "status" ? <p className="notice">{notice.text}</p> : null}</div>
+            {notice?.kind === "alert" ? (
+              <p className="notice" role="alert">
+                {notice.text}
+              </p>
+            ) : null}
+            {showSuggestions ? (
+              <div className="page-conversation-suggestions" role="group" aria-label={t("conversationFirst.suggestions")}>
+                {page.suggestions}
+              </div>
+            ) : null}
+            {/* A conversation that takes no message (ADR-0124) says so where its box would be. */}
+            {page.closed ? <Note>{page.closed}</Note> : null}
+            {/* The message box, Send (« Arrêter » while a reply is on its way) and the « Coach IA » badge in it, and what goes with the message. */}
+            {page.closed ? null : (
+            <form className="coach-panel-form coach-panel-form-inline" onSubmit={send}>
+              <HelpSuggestions articles={suggestions} onOpen={showArticle} onBack={() => input.current?.focus()} />
+              {/* « 2 articles dans l'aide »: heard as they change, never moving the focus. */}
+              <p className="visually-hidden" aria-live="polite">
+                {suggestions.length > 0 ? t("coachPanel.help.found", { count: suggestions.length }) : ""}
+              </p>
+              <label className="visually-hidden" htmlFor={`${id}-message`}>
+                {t("coachPanel.messageLabel")}
+              </label>
+              {/* The Send button sits inside the message box; a click anywhere in the box writes in it. One line at every
+                  width, the badge and Send always on its row (#933, #1249): on a wide column in words while it is empty and
+                  their icons while the Candidate writes, on a narrow one their icons always; it grows with the text. */}
+              <CoachComposer
+                inputRef={input}
+                // While the Candidate writes, the badge and Send shrink to their icons (#933). « Arrêter » keeps its words;
+                // on a narrow column the badge stays « IA » beside it (#1249).
+                writing={draft !== "" && status !== "sending"}
+                textarea={
+                  <textarea
+                    id={`${id}-message`}
+                    ref={input}
+                    rows={1}
+                    placeholder={t("coachPanel.messageLabel")}
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      // ↓ at the end of the draft goes to the help's suggestions (#342).
+                      const box = event.currentTarget;
+                      if (event.key === "ArrowDown" && suggestions.length > 0 && box.selectionStart === box.value.length && focusFirstSuggestion(box)) {
+                        event.preventDefault();
+                        return;
+                      }
+                      if (event.key === "Enter" && !event.shiftKey) {
+                        event.preventDefault();
+                        event.currentTarget.form?.requestSubmit();
+                      }
+                    }}
+                  />
+                }
+                badge={
+                  // Opens the welcome panel again, in a dialog: who answers, what it sees, how the page works.
+                  <CoachBadge open={welcomeAsked} onOpenChange={setWelcomeAsked}>
+                    {page.introduction}
+                    {helpIntro((article) => {
+                      setWelcomeAsked(false);
+                      showArticle(article);
+                    })}
+                  </CoachBadge>
+                }
+                action={
+                  // While a reply is on its way « Envoyer » becomes « Arrêter » (#328), the same button, so focus stays on it.
+                  status === "sending" ? (
+                    <button key="send" className={`${buttonClass()} composer-stop`} type="button" onClick={() => stopper.current?.abort()}>
+                      {t("coachPanel.stop")}
+                    </button>
+                  ) : (
+                    <SendButton disabled={restoring} />
+                  )
+                }
+              />
+            </form>
+            )}
+          </div>
+        </BoxPlace>
       </section>
     </BoxControl.Provider>
   );
+}
+
+/** The conversation's foot, in its place, or at the foot of the column over it (`foot`). */
+function BoxPlace({ foot, children }: { foot: ColumnFoot | null; children: ReactNode }) {
+  return foot ? <CoachBoxInColumn foot={foot}>{children}</CoachBoxInColumn> : children;
 }
 
 /** The Candidate's message an AI Coach reply answers: the one just before it. */

@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type CoachMotion, playCoachMotion } from "./coach-motion";
+import { type CoachMotion, playCoachMotion, SETTLE_MS, useCoachMotion } from "./coach-motion";
 
 const root = () => document.documentElement;
 const motion = () => root().dataset.coachMotion;
+/** The first frame after the motion is set (the fake timers draw one every 16 ms), then the fallback's whole delay. */
+const FRAME_THEN_SETTLE_MS = 16 + SETTLE_MS;
 
 /** An `animationend` or `animationcancel` of `name`, fired on `target` and bubbling up to <html>, as a browser does. */
 function animation(type: "animationend" | "animationcancel", name: string, target: Element) {
@@ -78,9 +81,69 @@ describe("playCoachMotion: only the motion's own keyframes end it (#1330, ADR-01
     const then = vi.fn();
     playCoachMotion("rise", then);
 
-    vi.advanceTimersByTime(400);
+    vi.advanceTimersByTime(FRAME_THEN_SETTLE_MS);
 
     expect(then).toHaveBeenCalledOnce();
     expect(motion()).toBeUndefined();
+  });
+
+  it("a long task before the first frame (the side panel mounting as « fall » starts) does not end it unplayed", () => {
+    let drawFrame: FrameRequestCallback = () => {};
+    const frames = vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+      drawFrame = callback;
+      return 1;
+    });
+    const then = vi.fn();
+    playCoachMotion("fall", then);
+
+    // No frame drawn yet: however long it takes, the motion is still there for the first frame to start it.
+    vi.advanceTimersByTime(SETTLE_MS * 3);
+    expect(then).not.toHaveBeenCalled();
+    expect(motion()).toBe("fall");
+
+    drawFrame(performance.now());
+    vi.advanceTimersByTime(SETTLE_MS);
+    expect(then).toHaveBeenCalledOnce();
+    expect(motion()).toBeUndefined();
+    frames.mockRestore();
+  });
+});
+
+describe("useCoachMotion: the motion playing, for what moves with the conversation (#1331)", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    delete root().dataset.coachMotion;
+  });
+
+  it("is null at rest, the motion while it plays, null again once it has played", () => {
+    const { result } = renderHook(() => useCoachMotion());
+    expect(result.current).toBeNull();
+
+    act(() => {
+      playCoachMotion("rise");
+    });
+    expect(result.current).toBe("rise");
+
+    act(() => {
+      vi.advanceTimersByTime(FRAME_THEN_SETTLE_MS);
+    });
+    expect(result.current).toBeNull();
+  });
+
+  it("follows a motion replaced by another, and one stopped", () => {
+    const { result } = renderHook(() => useCoachMotion());
+
+    act(() => {
+      playCoachMotion("rise");
+    });
+    let stop = () => {};
+    act(() => {
+      stop = playCoachMotion("fall");
+    });
+    expect(result.current).toBe("fall");
+
+    act(() => stop());
+    expect(result.current).toBeNull();
   });
 });

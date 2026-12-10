@@ -62,6 +62,10 @@ async function horizontalOverflowIn(column: Locator): Promise<string[]> {
     const edge = root.getBoundingClientRect().right;
     for (const el of [root, ...root.querySelectorAll<HTMLElement>("*")]) {
       if (!(el instanceof HTMLElement) || el.offsetParent === null) continue;
+      // The coach box at a phone column's foot (#1331, ADR-0141) is the conversation's own box, lent: the box itself must
+      // fit the column, but what is inside it (its suggestions on one row that scrolls sideways, ADR-0070, its labels
+      // hidden for screen readers) is the conversation's and is checked by its own specs (conversation-phone-a11y).
+      if (el.closest(".column-coach-box") && !el.matches(".column-coach-box")) continue;
       const style = getComputedStyle(el);
       const name = `${el.tagName.toLowerCase()}.${el.className}`;
       if (style.overflowX !== "visible" && el.scrollWidth > el.clientWidth + 1) over.push(`${name} ${style.overflowX === "auto" || style.overflowX === "scroll" ? "scrolls" : "is cut"}`);

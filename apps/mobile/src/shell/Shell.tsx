@@ -120,6 +120,9 @@ export function Shell({
   const toCoachShown = (pane: ShownPane) => page.pane !== null && fullPages[0] === pane;
   const toCoach = (pane: ShownPane, then?: () => void) => {
     if (motion.playing === "rise" || page.pane === null) return;
+    // The focus goes to the button of the page's column, « Fiche » or « Activité », whatever full page closes: the Work
+    // Pane opened over the conversation (a Help Article, a Signalement) has no button in the Top Bar, and that column's
+    // is the Top Bar's way back to what was over the conversation.
     const paneButton = page.pane;
     motion.play("rise", () => {
       afterRise.current = then ?? (() => place.current?.(paneButton));

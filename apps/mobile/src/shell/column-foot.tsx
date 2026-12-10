@@ -81,6 +81,14 @@ export function CoachBoxInColumn({ children }: { children: ReactNode }) {
 /**
  * The foot of the full page over the conversation: the grab handle, then the box a conversation lent, kept above the
  * keyboard; nothing while none is lent (a conversation of no object keeps its box).
+ *
+ * The box is drawn here, in the shell, outside the providers between the shell and the conversation's screen: the Stack's
+ * navigation, the Top Bar's (TopBarPrimaryProvider) and the thread's scroll (Conversation). It reads none of them: what it
+ * does with the conversation (send, the help's articles, « + », the Signalement links) are the conversation's own
+ * functions, lent with it, and the one context it reads from there, CoachBox, the conversation provides again around it
+ * (CoachConversation). What it reads otherwise (the theme, i18n, the API and its reads, the network) is provided above
+ * the shell (app-providers.tsx), the Work Pane by the shell: the same here as in the conversation. A context added between the shell and the screen
+ * that the box reads must be provided again around it, as CoachBox is.
  */
 export function ColumnFootPlace() {
   const { colors } = useTheme();

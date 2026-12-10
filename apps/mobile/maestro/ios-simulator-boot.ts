@@ -7,7 +7,10 @@
  * that run.ts never boots it a second time to take the language (`bootSetup`, devices.ts). A first boot that fails, or
  * ends on « Data Migration Failed » (the iPad's, on the runtime just downloaded: runs 42700565743, 42888727550,
  * 45842667708), has the simulator deleted and made anew, once: French too. The one made anew used to boot in English,
- * and the second boot run.ts gave it left the first run on it failing (#1170).
+ * and the second boot run.ts gave it left the first run on it failing (#1170). Its keyboard predicts and corrects
+ * nothing (`com.apple.Preferences.plist`, written beforehand too): it learnt what a run typed, and its predictions, taken
+ * in the next run's typing on the same simulator, mixed « E2E Depuis la fiche » into « E2E Depuis la fihec » (#1333,
+ * run 48646491057, the dark runs of 8-vers-le-coach.yaml after the light ones).
  */
 import { spawnSync } from "node:child_process";
 import { SIMULATOR } from "./devices";
@@ -52,13 +55,30 @@ function setFrench(udid: string, home: string, tools: BootTools) {
   if (!written) throw new Error(`The simulator ${udid} could not be set to French before its first boot`);
 }
 
-/** Creates the simulator `SIMULATOR` of `model` (on `runtime`, if one is named), French, and boots it: its UDID. */
+/**
+ * The simulator's keyboard predicts and corrects nothing: what Maestro types stays as it typed it, in each run on the
+ * simulator. Predictions off, the inline ones go too.
+ */
+function setKeyboardPlain(udid: string, home: string, tools: BootTools) {
+  const prefs = `${home}/Library/Developer/CoreSimulator/Devices/${udid}/data/Library/Preferences/com.apple.Preferences.plist`;
+  const written = [
+    ["plutil", "-create", "binary1", prefs],
+    ...KEYBOARD_OFF.map((key) => ["plutil", "-insert", key, "-bool", "NO", prefs]),
+  ].every((command) => tools.run(command).ok);
+  if (!written) throw new Error(`The keyboard of the simulator ${udid} could not be set before its first boot`);
+}
+
+/** The keyboard's settings that `setKeyboardPlain` turns off: « Prédiction » and « Correction automatique ». */
+export const KEYBOARD_OFF = ["KeyboardPrediction", "KeyboardAutocorrection"] as const;
+
+/** Creates the simulator `SIMULATOR` of `model` (on `runtime`, if one is named), French, its keyboard plain, and boots it: its UDID. */
 export function bootIOSSimulator({ model, runtime, home }: { model: string; runtime: string; home: string }, tools: BootTools = system): string {
   for (let attempt = 1; ; attempt++) {
     const created = tools.run(["xcrun", "simctl", "create", SIMULATOR, model, ...(runtime ? [runtime] : [])]);
     const udid = created.stdout.trim();
     if (!created.ok || !UUID.test(udid)) throw new Error(`The simulator ${model} could not be created`);
     setFrench(udid, home, tools);
+    setKeyboardPlain(udid, home, tools);
 
     // `bootstatus` ends well even on « Data Migration Failed »: its output tells.
     const status = tools.run(["xcrun", "simctl", "boot", SIMULATOR]).ok ? tools.run(["xcrun", "simctl", "bootstatus", SIMULATOR, "-b"]) : null;

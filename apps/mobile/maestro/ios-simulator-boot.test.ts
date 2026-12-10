@@ -1,4 +1,4 @@
-import { bootIOSSimulator, type BootTools } from "./ios-simulator-boot";
+import { bootIOSSimulator, KEYBOARD_OFF, type BootTools } from "./ios-simulator-boot";
 import { SIMULATOR } from "./devices";
 
 const HOME = "/Users/runner";
@@ -9,12 +9,13 @@ type Boot = "booted" | "migration failed" | "failed";
 
 /**
  * A Mac whose simulators boot as `boots` says, one after the other: CoreSimulator's devices (each one's
- * `.GlobalPreferences.plist`, as `plutil` writes it) and what each boot found there.
+ * `.GlobalPreferences.plist` and `com.apple.Preferences.plist`, as `plutil` writes them) and what each boot found there.
  */
 function mac(boots: Boot[], { plutilFails = false } = {}) {
   const created: string[] = [];
-  const prefs = new Map<string, { AppleLanguages?: string[]; AppleLocale?: string }>();
+  const prefs = new Map<string, { AppleLanguages?: string[]; AppleLocale?: string; [key: string]: unknown }>();
   const booted: { udid: string; languages?: string[]; locale?: string }[] = [];
+  const keyboards: Record<string, unknown>[] = [];
   const events: string[] = [];
   const warnings: string[] = [];
   const current = () => created.at(-1)!;
@@ -29,6 +30,7 @@ function mac(boots: Boot[], { plutilFails = false } = {}) {
         if (args[0] === "-create") prefs.set(path, {});
         else if (args[1] === "AppleLanguages") prefs.get(path)!.AppleLanguages = JSON.parse(args[3]!) as string[];
         else if (args[1] === "AppleLocale") prefs.get(path)!.AppleLocale = args[3];
+        else if (args[2] === "-bool") prefs.get(path)![args[1]!] = args[3] === "YES";
         return { ok: true, stdout: "", output: "" };
       }
       const [, verb] = args;
@@ -43,6 +45,8 @@ function mac(boots: Boot[], { plutilFails = false } = {}) {
       if (verb === "boot") {
         const seen = prefs.get(`${HOME}/Library/Developer/CoreSimulator/Devices/${current()}/data/Library/Preferences/.GlobalPreferences.plist`);
         booted.push({ udid: current(), languages: seen?.AppleLanguages, locale: seen?.AppleLocale });
+        const keyboard = prefs.get(`${HOME}/Library/Developer/CoreSimulator/Devices/${current()}/data/Library/Preferences/com.apple.Preferences.plist`);
+        keyboards.push({ udid: current(), ...keyboard });
         return { ok: outcome !== "failed", stdout: "", output: "" };
       }
       if (verb === "bootstatus") {
@@ -54,7 +58,7 @@ function mac(boots: Boot[], { plutilFails = false } = {}) {
     pause: (seconds) => void events.push(`pause ${seconds}`),
     warn: (message) => void warnings.push(message),
   };
-  return { tools, created, booted, events, warnings };
+  return { tools, created, booted, keyboards, events, warnings };
 }
 
 const french = { languages: ["fr-FR"], locale: "fr_FR" };
@@ -118,5 +122,18 @@ describe("the iOS simulator's first boot in CI (#1170)", () => {
     const { tools, booted } = mac(["booted"], { plutilFails: true });
     expect(() => bootIOSSimulator({ model: "iPad Pro 13-inch (M4)", runtime: "", home: HOME }, tools)).toThrow("French");
     expect(booted).toEqual([]);
+  });
+
+  // Run 48646491057 (#1333): the dark run of 8-vers-le-coach.yaml typed « E2E Depuis la fiche » on the simulator whose
+  // light run had typed it; the keyboard's predictions, learnt, came into the typing: « E2E Depuis la fihec ».
+  it("turns the keyboard's prediction and autocorrection off before each first boot, the simulator made anew's too", () => {
+    const { tools, keyboards } = mac(["migration failed", "booted"]);
+    bootIOSSimulator({ model: "iPad Pro 13-inch (M4)", runtime: "", home: HOME }, tools);
+    const plain = { KeyboardPrediction: false, KeyboardAutocorrection: false };
+    expect(keyboards).toEqual([
+      { udid: UDIDS[0], ...plain },
+      { udid: UDIDS[1], ...plain },
+    ]);
+    expect(KEYBOARD_OFF).toEqual(["KeyboardPrediction", "KeyboardAutocorrection"]);
   });
 });

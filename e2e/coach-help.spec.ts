@@ -189,7 +189,8 @@ test.describe("a conversation's single box: help first, the AI Coach for the res
     expect(box.height).toBe(812);
     // The page behind is out of reach until it closes.
     await expect(page.locator("main")).toHaveAttribute("inert", "");
-    await cardOf(page, QUOTA_FAQ).getByRole("button", { name: fr.conversationFirst.close }).click();
+    // Closing it leads back to the conversation: « Vers le coach » (#1330).
+    await cardOf(page, QUOTA_FAQ).getByRole("button", { name: fr.conversationFirst.toCoach, exact: true }).click();
     await expect(cardOf(page, QUOTA_FAQ)).toHaveCount(0);
     await expect(page.locator("main")).not.toHaveAttribute("inert", "");
   });

@@ -266,6 +266,22 @@ export interface JobOffer extends JobOfferDetails {
    * from its site; that Capture replaces its text.
    */
   recaptureNeeded?: true;
+  /**
+   * Its Job board alias (ADR-0136): the link of the job board an alert gave for it, when an Employer lookup found it at
+   * its employer's (`foundBy` « employer ») or at the recruiting firm the alert named (« intermediary »). Its page says
+   * « Trouvée sur le site de l'employeur » (« du recruteur ») with « Voir l'annonce reçue ». Absent where it was not read.
+   */
+  jobBoardAlias?: JobBoardAlias;
+}
+
+/** Who an Employer lookup found a Job Offer at (ADR-0136): its employer, or the recruiting firm an alert named instead. */
+export const EMPLOYER_LOOKUP_FINDERS = ["employer", "intermediary"] as const;
+export type EmployerLookupFinder = (typeof EMPLOYER_LOOKUP_FINDERS)[number];
+
+/** A job board's link kept as another address of the Job Offer an Employer lookup found (CONTEXT.md: Job board alias). */
+export interface JobBoardAlias {
+  url: string;
+  foundBy: EmployerLookupFinder;
 }
 
 /**

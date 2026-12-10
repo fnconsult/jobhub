@@ -40,6 +40,8 @@
  * (`TrustedFacts.provenance`), then the reading that wrote its summary later, if one did.
  * Like the Job Offer, it names no Candidate. None for an offer captured before it was
  * kept, or by the extension: « modèle non enregistré ».
+ * A shared Job Offer an Employer lookup found at its employer (ADR-0136) keeps the job board's link of the alert as
+ * its Job board alias (`keepJobBoardAlias`, read with it by `get`; `findByJobBoardAlias` finds it by that link).
  */
 import { createHash } from "node:crypto";
 import {
@@ -50,6 +52,9 @@ import {
   postingContentProblem,
   readProvenance,
   REMOTE_WORK_OPTIONS,
+  EMPLOYER_LOOKUP_FINDERS,
+  type EmployerLookupFinder,
+  type JobBoardAlias,
   type JobOffer,
   type Provenance,
 } from "@jobhub/shared";
@@ -194,6 +199,13 @@ export interface JobOffers {
   provenance(id: string): Promise<Provenance | null>;
   /** Each of `ids`'s Provenance, as `provenance` reads it, in one read: what AI Activity lists for a page of Job Offers. */
   provenances(ids: readonly string[]): Promise<Map<string, Provenance | null>>;
+  /**
+   * Keeps the job board's link `url` an alert gave as a Job board alias of the shared Job Offer an Employer lookup found
+   * (ADR-0136), at its employer or at the recruiting firm the alert named (`foundBy`). A link kept already stays as it is.
+   */
+  keepJobBoardAlias(id: string, url: string, foundBy: EmployerLookupFinder): Promise<void>;
+  /** The shared Job Offer a job board's link is the Job board alias of (ignoring tracking parameters), or null. */
+  findByJobBoardAlias(url: string): Promise<JobOffer | null>;
 }
 
 /** Drops NUL characters: text scraped from a page can carry them, and Postgres cannot store them in text columns. */
@@ -263,6 +275,10 @@ interface JobOfferRow {
 
 const COLUMNS = `id, source_url, source_name, title, content, employer, location, contract_type, remote_work,
   salary_min, salary_max, skills, required_experience_years, posted_at, expired_at, summary, sector, subsector, recapture_needed_at`;
+
+/** SQL: the first Job board alias of the Job Offer of the row (ADR-0136), as `JobBoardAlias`; null for none. */
+const JOB_BOARD_ALIAS = `(SELECT json_build_object('url', a.url, 'foundBy', a.found_by) FROM job_board_alias a
+  WHERE a.job_offer_id = job_offer.id ORDER BY a.created_at, a.url_key LIMIT 1) AS job_board_alias`;
 
 function jobOfferFrom(row: JobOfferRow): JobOffer {
   const jobOffer: JobOffer = { id: row.id, source: {}, title: row.title, content: row.content };
@@ -564,7 +580,33 @@ export function createJobOffers(database: Pool, { queueLogo }: JobOffersOptions 
 
     async get(id, candidateId = null) {
       if (!UUID.test(id)) return null;
-      const { rows } = await database.query<JobOfferRow>(`SELECT ${COLUMNS} FROM job_offer WHERE id = $1 AND ${visibleTo("$2")}`, [id, candidateId]);
+      const { rows } = await database.query<JobOfferRow & { job_board_alias: JobBoardAlias | null }>(
+        `SELECT ${COLUMNS}, ${JOB_BOARD_ALIAS} FROM job_offer WHERE id = $1 AND ${visibleTo("$2")}`,
+        [id, candidateId],
+      );
+      const row = rows[0];
+      if (!row) return null;
+      const jobOffer = jobOfferFrom(row);
+      if (row.job_board_alias) jobOffer.jobBoardAlias = row.job_board_alias;
+      return jobOffer;
+    },
+
+    async keepJobBoardAlias(id, url, foundBy) {
+      if (!UUID.test(id) || !URL.canParse(url) || !EMPLOYER_LOOKUP_FINDERS.includes(foundBy)) return;
+      await database.query(
+        `INSERT INTO job_board_alias (url_key, url, job_offer_id, found_by)
+         SELECT $1, $2, id, $4 FROM job_offer WHERE id = $3 AND private_to_candidate_id IS NULL
+         ON CONFLICT (url_key) DO NOTHING`,
+        [urlKey(url), url, id, foundBy],
+      );
+    },
+
+    async findByJobBoardAlias(url) {
+      if (!URL.canParse(url)) return null;
+      const { rows } = await database.query<JobOfferRow>(
+        `SELECT ${COLUMNS} FROM job_offer WHERE id = (SELECT job_offer_id FROM job_board_alias WHERE url_key = $1) AND private_to_candidate_id IS NULL`,
+        [urlKey(url)],
+      );
       return rows[0] ? jobOfferFrom(rows[0]) : null;
     },
 
@@ -688,5 +730,15 @@ export async function migrateJobOffers(database: Pool): Promise<void> {
     CREATE INDEX IF NOT EXISTS job_offer_private_to_candidate_id ON job_offer (private_to_candidate_id) WHERE private_to_candidate_id IS NOT NULL;
     -- The domain of the company URL its job board's feed gave (ADR-0126, #1263): its employer's domain when no company gives one.
     ALTER TABLE job_offer ADD COLUMN IF NOT EXISTS employer_domain text;
+    -- Its Job board aliases (ADR-0136): the job board's link of an alert whose offer an Employer lookup found at its
+    -- employer's (or the recruiting firm's), by its url_key; gone with the Job Offer. A shared Job Offer's only.
+    CREATE TABLE IF NOT EXISTS job_board_alias (
+      url_key text PRIMARY KEY,
+      url text NOT NULL,
+      job_offer_id uuid NOT NULL REFERENCES job_offer (id) ON DELETE CASCADE,
+      found_by text NOT NULL CHECK (found_by IN (${EMPLOYER_LOOKUP_FINDERS.map((finder) => `'${finder}'`).join(", ")})),
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS job_board_alias_job_offer ON job_board_alias (job_offer_id);
   `);
 }

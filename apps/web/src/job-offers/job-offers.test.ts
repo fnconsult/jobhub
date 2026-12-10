@@ -636,4 +636,41 @@ describe.skipIf(!connectionString)("Job Offers (needs Postgres: DATABASE_URL)", 
       expect(await jobOffers.provenances([])).toEqual(new Map());
     });
   });
+
+  describe("its Job board alias (ADR-0136): the job board's link an Employer lookup found it from", () => {
+    const board = "https://www.linkedin.com/jobs/view/4099000001/";
+
+    it("is kept for a shared Job Offer, read with it, and finds it by the link however tracked", async () => {
+      const captured = await jobOffers.capture(posting);
+      if (!captured.ok) throw new Error("fixture refused");
+      expect((await jobOffers.get(captured.jobOffer.id))?.jobBoardAlias).toBeUndefined();
+
+      await jobOffers.keepJobBoardAlias(captured.jobOffer.id, board, "employer");
+
+      expect((await jobOffers.get(captured.jobOffer.id))?.jobBoardAlias).toEqual({ url: board, foundBy: "employer" });
+      expect((await jobOffers.findByJobBoardAlias(`${board}?trk=eml-email_job_alert_digest`))?.id).toBe(captured.jobOffer.id);
+      expect(await jobOffers.findByJobBoardAlias("https://www.linkedin.com/jobs/view/4099000002/")).toBeNull();
+      expect(await jobOffers.findByJobBoardAlias("pas un lien")).toBeNull();
+    });
+
+    it("an intermediary's: the Job Offer was found at the recruiter's; kept once, the first one standing", async () => {
+      const captured = await jobOffers.capture(posting);
+      if (!captured.ok) throw new Error("fixture refused");
+
+      await jobOffers.keepJobBoardAlias(captured.jobOffer.id, board, "intermediary");
+      await jobOffers.keepJobBoardAlias(captured.jobOffer.id, board, "employer");
+
+      expect((await jobOffers.get(captured.jobOffer.id))?.jobBoardAlias).toEqual({ url: board, foundBy: "intermediary" });
+    });
+
+    it("goes with its Job Offer", async () => {
+      const captured = await jobOffers.capture(posting);
+      if (!captured.ok) throw new Error("fixture refused");
+      await jobOffers.keepJobBoardAlias(captured.jobOffer.id, board, "employer");
+
+      await throwaway.pool.query("DELETE FROM job_offer WHERE id = $1", [captured.jobOffer.id]);
+
+      expect(await jobOffers.findByJobBoardAlias(board)).toBeNull();
+    });
+  });
 });

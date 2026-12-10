@@ -1,0 +1,121 @@
+import type { JobOfferDetails } from "@jobhub/shared";
+import { describe, expect, it } from "vitest";
+import { matchEmployerPosting, sameJobTitle, type FoundPosting } from "./employer-match";
+
+/** Société Exemple Industrie's careers site, invented: each posting at its own address. */
+const posting = (slug: string, details: Partial<JobOfferDetails> & { title: string }): FoundPosting => ({
+  url: `https://carrieres.exemple-industrie.test/offres/${slug}`,
+  details: { content: `${details.title}. Rejoignez Société Exemple Industrie.`, ...details },
+});
+
+const receivedAt = new Date("2026-11-20T08:00:00Z");
+const now = new Date("2026-11-20T09:00:00Z");
+const when = { receivedAt, now };
+
+describe("matchEmployerPosting: an alert's offer found among its employer's postings, by rules only (ADR-0136)", () => {
+  describe("the same title once both are normalised", () => {
+    it("ignores case, accents, punctuation, « H/F » and gender marks, and the words that tell no jobs apart", () => {
+      expect(sameJobTitle("Contrôleur de gestion industriel H/F", "controleur gestion industriel")).toBe(true);
+      expect(sameJobTitle("Contrôleur de Gestion Industriel (F/H)", "Contrôleur de gestion - industriel")).toBe(true);
+      expect(sameJobTitle("Responsable comptable (H/F/X)", "RESPONSABLE COMPTABLE")).toBe(true);
+      expect(sameJobTitle("Comptable F/H - CDI", "Comptable")).toBe(true);
+      expect(sameJobTitle("Ingénieur(e) méthodes", "Ingénieur méthodes")).toBe(true);
+      expect(sameJobTitle("Technicien·ne de maintenance", "Technicien de maintenance")).toBe(true);
+    });
+
+    it("tells different jobs apart", () => {
+      expect(sameJobTitle("Contrôleur de gestion industriel", "Contrôleur de gestion")).toBe(false);
+      expect(sameJobTitle("Responsable comptable", "Comptable")).toBe(false);
+      expect(sameJobTitle("Chef de projet", "Chef de produit")).toBe(false);
+    });
+
+    it("finds the one posting whose title is the email's", () => {
+      const wanted = posting("1", { title: "Contrôleur de gestion industriel F/H", location: "Lyon" });
+      const postings = [posting("2", { title: "Comptable fournisseurs", location: "Lyon" }), wanted, posting("3", { title: "Contrôleur de gestion", location: "Lyon" })];
+
+      expect(matchEmployerPosting({ title: "Contrôleur de gestion industriel H/F", location: "Lyon" }, postings, when)).toEqual({ found: wanted });
+      expect(matchEmployerPosting({ title: "Directeur financier", location: "Lyon" }, postings, when)).toEqual({ notFound: "no_posting" });
+    });
+  });
+
+  describe("the same place", () => {
+    const at = (location: string | undefined, extra: Partial<JobOfferDetails> = {}) => [posting("1", { title: "Comptable", ...(location ? { location } : {}), ...extra })];
+
+    it("the same commune, however written (postcode, département, arrondissement, country)", () => {
+      for (const location of ["Lyon", "69003 Lyon", "Lyon (69)", "Lyon 3e", "Lyon, Auvergne-Rhône-Alpes, France"]) {
+        expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, at(location), when)).toMatchObject({ found: expect.anything() });
+      }
+      expect(matchEmployerPosting({ title: "Comptable", location: "Saint-Priest (69)" }, at("St Priest"), when)).toMatchObject({ found: expect.anything() });
+    });
+
+    it("another commune, even in the same département, is not the offer", () => {
+      expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, at("Villeurbanne"), when)).toEqual({ notFound: "no_posting" });
+      expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, at("Paris"), when)).toEqual({ notFound: "no_posting" });
+    });
+
+    it("the same département when the email names only a département or a région", () => {
+      expect(matchEmployerPosting({ title: "Comptable", location: "Rhône (69)" }, at("69130 Écully"), when)).toMatchObject({ found: expect.anything() });
+      expect(matchEmployerPosting({ title: "Comptable", location: "Rhône" }, at("Villeurbanne"), when)).toMatchObject({ found: expect.anything() });
+      expect(matchEmployerPosting({ title: "Comptable", location: "Auvergne-Rhône-Alpes" }, at("Grenoble"), when)).toMatchObject({ found: expect.anything() });
+      expect(matchEmployerPosting({ title: "Comptable", location: "Rhône" }, at("Marseille"), when)).toEqual({ notFound: "no_posting" });
+      expect(matchEmployerPosting({ title: "Comptable", location: "Île-de-France" }, at("Lyon"), when)).toEqual({ notFound: "no_posting" });
+      // A posting whose commune tells no département cannot be placed in one.
+      expect(matchEmployerPosting({ title: "Comptable", location: "Rhône" }, at("Écully"), when)).toEqual({ notFound: "no_posting" });
+    });
+
+    it("no place on either side is no evidence: not the offer", () => {
+      expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, at(undefined), when)).toEqual({ notFound: "no_posting" });
+      expect(matchEmployerPosting({ title: "Comptable" }, at("Lyon"), when)).toEqual({ notFound: "no_posting" });
+    });
+  });
+
+  describe("télétravail", () => {
+    it("a fully remote posting matches an email saying télétravail, and only one", () => {
+      const remote = [posting("1", { title: "Comptable", remoteWork: "full_remote", location: "France" })];
+      expect(matchEmployerPosting({ title: "Comptable", location: "Télétravail" }, remote, when)).toMatchObject({ found: expect.anything() });
+      expect(matchEmployerPosting({ title: "Comptable", location: "France", excerpt: "Poste en full remote" }, remote, when)).toMatchObject({ found: expect.anything() });
+      expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, remote, when)).toEqual({ notFound: "no_posting" });
+      const onSite = [posting("2", { title: "Comptable", remoteWork: "on_site", location: "Lyon" })];
+      expect(matchEmployerPosting({ title: "Comptable", location: "Télétravail" }, onSite, when)).toEqual({ notFound: "no_posting" });
+    });
+  });
+
+  describe("the date", () => {
+    const dated = (postedAt: Date | undefined) => [posting("1", { title: "Comptable", location: "Lyon", ...(postedAt ? { postedAt } : {}) })];
+
+    it("published no later than the email was received, and within 30 days", () => {
+      expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, dated(new Date("2026-11-18T00:00:00Z")), when)).toMatchObject({ found: expect.anything() });
+      expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, dated(undefined), when)).toMatchObject({ found: expect.anything() });
+      // Published after the email: another posting than the one it announced (a repost).
+      expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, dated(new Date("2026-11-20T08:30:00Z")), when)).toEqual({ notFound: "no_posting" });
+      // More than 30 days ago: too old, as any offer.
+      expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, dated(new Date("2026-10-10T00:00:00Z")), when)).toEqual({ notFound: "no_posting" });
+    });
+  });
+
+  describe("one posting or none", () => {
+    it("several matching postings (reposts, the same job twice) give none", () => {
+      const postings = [posting("1", { title: "Comptable H/F", location: "Lyon" }), posting("2", { title: "Comptable", location: "Lyon 7e" })];
+
+      expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, postings, when)).toEqual({ notFound: "several_postings" });
+    });
+
+    it("the same posting listed twice is one", () => {
+      const once = posting("1", { title: "Comptable", location: "Lyon" });
+
+      expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, [once, { ...once }], when)).toEqual({ found: once });
+    });
+
+    it("the same job in several cities: only the email's city matches", () => {
+      const lyon = posting("1", { title: "Comptable", location: "Lyon" });
+      const postings = [lyon, posting("2", { title: "Comptable", location: "Paris" }), posting("3", { title: "Comptable", location: "Nantes" })];
+
+      expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, postings, when)).toEqual({ found: lyon });
+      expect(matchEmployerPosting({ title: "Comptable", location: "France" }, postings, when)).toEqual({ notFound: "no_posting" });
+    });
+
+    it("no posting at all", () => {
+      expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, [], when)).toEqual({ notFound: "no_posting" });
+    });
+  });
+});

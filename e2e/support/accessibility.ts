@@ -21,11 +21,15 @@ export type RenderedText = {
  * Back Office section, a chart's axis and threshold labels (whose values the table under each chart also gives), the
  * detail under a Fiche's link (a version's date, a Job Offer's Match Score), the Context bar's message and jeton
  * counts (#603, #607), AI Activity's tokens and times, its Total's in the text colour (#608: AI Activity is in the
- * Fiche, measured with the page), and a filter header's chips, drawn small inside their 44px targets (the Boîte de
- * réception's, #1310, Mes candidatures', #1314).
+ * Fiche, measured with the page), a filter header's chips, drawn small inside their 44px targets (the Boîte de
+ * réception's, #1310, Mes candidatures', #1314), and « Trier » before its select (#1325); an entry card's lines under its
+ * title, its employer, its dates and chips, « Voir l'offre sur … » (OfferEntry: the Boîte de réception's, Mes
+ * candidatures', #1325).
  */
-const METADATA =
-  ".provenance-line, .live-action-spent, .chat-stopped-spent, .sidebar-count, .chart-axis, .chart-x, .chart-threshold-label, .fiche-link-detail, .context-bar-figures, .ai-activity-measure, .filter-chip";
+const METADATA = [
+  ".provenance-line, .live-action-spent, .chat-stopped-spent, .sidebar-count, .chart-axis, .chart-x, .chart-threshold-label, .fiche-link-detail, .context-bar-figures, .ai-activity-measure, .filter-chip",
+  ".applications-filter-sort > span, .offer-box-facts, .offer-box-tags, .offer-box-origin",
+].join(", ");
 
 /** The smallest body and metadata text of each Density, in px (ADR-0009 and its amendments). */
 const FLOORS = { confort: { body: 16, meta: 13 }, compact: { body: 14, meta: 12.5 } } as const;

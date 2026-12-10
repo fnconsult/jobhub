@@ -91,7 +91,8 @@ async function candidateWithApplications(page: Page) {
 const filterIconOf = (page: Page) => page.getByRole("banner").getByRole("button", { name: /^Filtrer les candidatures/ });
 const headerOf = (page: Page) => page.getByRole("region", { name: fr.applicationsFilter.title, exact: true });
 const statusesOf = (page: Page) => headerOf(page).getByRole("group", { name: fr.applicationsFilter.statuses });
-const listOf = (page: Page) => page.getByRole("table", { name: fr.applications.title });
+// The Applications as cards (#1325): a list, one card each.
+const listOf = (page: Page) => page.getByRole("list", { name: fr.applications.title });
 const chip = (group: Locator, label: string) => group.getByRole("button", { name: new RegExp(`^${label},`) });
 
 /** The header in view: unfolded by its icon where it is folded, opened as a panel on a phone; once the page is hydrated. */
@@ -148,7 +149,7 @@ test.describe("Mes candidatures' filter section (#1314)", () => {
       // « Postulée »: the list holds the two Applications at Postulée, the address says so.
       await chip(statusesOf(page), fr.applicationStatuses.applied).click();
       await expect(page).toHaveURL(`${origin}/candidatures?statut=applied`);
-      await expect(listOf(page).getByRole("row")).toHaveCount(3);
+      await expect(listOf(page).getByRole("listitem")).toHaveCount(2);
       await expect(listOf(page)).toContainText("Responsable achats indirects");
       await expect(listOf(page)).toContainText("Acheteuse export Afrique");
       await page.screenshot({ path: testInfo.outputPath(`${size.width}x${size.height}-applied.png`) });
@@ -157,7 +158,7 @@ test.describe("Mes candidatures' filter section (#1314)", () => {
       await headerShown(page);
       await chip(statusesOf(page), fr.applicationStatuses.rejected).click();
       await expect(page).toHaveURL(`${origin}/candidatures?statut=rejected`);
-      await expect(listOf(page).getByRole("row")).toHaveCount(2);
+      await expect(listOf(page).getByRole("listitem")).toHaveCount(1);
       await expect(listOf(page)).toContainText("Acheteuse matières premières");
 
       // A Profile chosen, the address shared: the same view opens again.
@@ -178,7 +179,7 @@ test.describe("Mes candidatures' filter section (#1314)", () => {
       await headerShown(page);
       await headerOf(page).getByRole("group", { name: fr.applicationsFilter.archivedGroup }).getByRole("button").click();
       await expect(page).toHaveURL(`${origin}/candidatures?archivees=1`);
-      await expect(listOf(page).getByRole("row")).toHaveCount(8);
+      await expect(listOf(page).getByRole("listitem")).toHaveCount(7);
       await page.goto("/candidatures");
     }
   });
@@ -241,7 +242,7 @@ test.describe("Mes candidatures' filter section (#1314)", () => {
       await chip(statusesOf(page), fr.applicationStatuses.to_apply).focus();
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(`${origin}/candidatures?statut=to_apply`);
-      await expect(listOf(page).getByRole("row")).toHaveCount(3);
+      await expect(listOf(page).getByRole("listitem")).toHaveCount(2);
 
       // Folded by the keyboard: its count line left, the chips gone.
       await icon.focus();

@@ -33,7 +33,8 @@ async function openOfferSection(page: Page) {
 /** The Application's status and Profile, changed in place on its Fiche (#603). */
 const statusOf = (page: Page) => ficheOf(page).getByLabel(fr.application.statusLabel);
 /** Mes candidatures' list, a card in its conversation (#604). */
-const listOf = (page: Page) => page.getByRole("table", { name: fr.applications.title });
+// Mes candidatures' cards (#1325): a list, each Application a card named by its title, its employer and its status.
+const listOf = (page: Page) => page.getByRole("list", { name: fr.applications.title });
 
 const unique = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -191,7 +192,7 @@ test.describe("Applications", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(fr.applications.title);
 
     // The list on the card gives each status; it is changed by hand on the Application's Fiche (#603, #604).
-    const row = listOf(page).getByRole("row", { name: /DAF groupe industriel/ });
+    const row = listOf(page).getByRole("listitem", { name: /DAF groupe industriel/ });
     await expect(row).toContainText(fr.applicationStatuses.to_apply);
     await row.getByRole("link", { name: /DAF groupe industriel/ }).click();
     await expect(page).toHaveURL(/\/candidatures\/[0-9a-f-]{36}$/);
@@ -213,7 +214,7 @@ test.describe("Applications", () => {
     if ((await filterIcon.getAttribute("aria-expanded")) === "false") await filterIcon.click();
     await page.getByRole("group", { name: fr.applicationsFilter.archivedGroup }).getByRole("button").click();
     await expect(page).toHaveURL(`${origin}/candidatures?archivees=1`);
-    await expect(listOf(page).getByRole("row", { name: /Contrôleur/ })).toContainText(fr.applicationStatuses.abandoned);
+    await expect(listOf(page).getByRole("listitem", { name: /Contrôleur/ })).toContainText(fr.applicationStatuses.abandoned);
 
     // The list's text meets the accessibility floor (ADR-0009).
     for (const t of await renderedTexts(page)) {
@@ -415,7 +416,7 @@ test.describe("Applications", () => {
     await expect(statusOf(page)).toHaveValue("offer_received");
     // Mes candidatures' list says it too.
     await page.goto("/candidatures");
-    await expect(listOf(page).getByRole("row", { name: /Responsable consolidation/ })).toContainText(fr.applicationStatuses.offer_received);
+    await expect(listOf(page).getByRole("listitem", { name: /Responsable consolidation/ })).toContainText(fr.applicationStatuses.offer_received);
 
     // A status outside the Application Statuses is refused.
     const refused = await page.request.patch(`/api/applications/${applicationId}`, { data: { status: "hired" }, headers: { origin } });

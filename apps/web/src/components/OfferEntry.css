@@ -223,6 +223,14 @@
   z-index: 1;
 }
 
+/* « Voir l'offre sur <site> » beside a card that opens as a whole: a 44px target of its own (ADR-0009), never a sliver of
+   text the pointer would miss for the card's link. */
+.offer-box-entry[data-linked] .offer-box-origin a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 @media (width < 40rem) {
   .offer-box-entry {
     grid-template-columns: 2.75rem minmax(0, 1fr);

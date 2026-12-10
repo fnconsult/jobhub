@@ -42,7 +42,7 @@ describe("matchEmployerPosting: an alert's offer found among its employer's post
     const at = (location: string | undefined, extra: Partial<JobOfferDetails> = {}) => [posting("1", { title: "Comptable", ...(location ? { location } : {}), ...extra })];
 
     it("the same commune, however written (postcode, département, arrondissement, country)", () => {
-      for (const location of ["Lyon", "69003 Lyon", "Lyon (69)", "Lyon 3e", "Lyon, Auvergne-Rhône-Alpes, France"]) {
+      for (const location of ["Lyon", "69003 Lyon", "Lyon (69007)", "Lyon (69)", "Lyon 3e", "Lyon, Auvergne-Rhône-Alpes, France"]) {
         expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, at(location), when)).toMatchObject({ found: expect.anything() });
       }
       expect(matchEmployerPosting({ title: "Comptable", location: "Saint-Priest (69)" }, at("St Priest"), when)).toMatchObject({ found: expect.anything() });

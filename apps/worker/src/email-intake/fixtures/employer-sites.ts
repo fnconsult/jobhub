@@ -1,0 +1,91 @@
+/**
+ * Employers' Careers sites for the Employer lookup's tests (ADR-0136), all invented: « Société Exemple Industrie »
+ * (its board on Greenhouse), « Exemple Mécanique » (its careers page on its own domain, its postings in JSON-LD) and
+ * « Cabinet Fictif Conseil » (a recruiting firm with its own board). No real company, posting or email.
+ */
+
+const DAY = 86_400_000;
+
+/** A Greenhouse board API job, as `boards-api.greenhouse.io` answers it. */
+export const greenhouseJob = (board: string, id: number, title: string, location: string, publishedAt: Date) => ({
+  id,
+  title,
+  absolute_url: `https://job-boards.greenhouse.io/${board}/jobs/${id}`,
+  company_name: "Société Exemple Industrie",
+  location: { name: location },
+  first_published: publishedAt.toISOString(),
+  content: `&lt;p&gt;${title} à ${location}. Société Exemple Industrie conçoit des machines spéciales.&lt;/p&gt;`,
+});
+
+/** A posting page carrying its JobPosting in JSON-LD. */
+export function jsonLdPostingPage(posting: { title: string; locality: string; postalCode?: string; datePosted: string; employer: string }): string {
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "JobPosting",
+    title: posting.title,
+    description: `<p>${posting.title} chez ${posting.employer}. Vous rejoignez une équipe de 20 personnes.</p>`,
+    datePosted: posting.datePosted,
+    employmentType: "FULL_TIME",
+    hiringOrganization: { "@type": "Organization", name: posting.employer },
+    jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: posting.locality, ...(posting.postalCode ? { postalCode: posting.postalCode } : {}), addressCountry: "FR" } },
+  };
+  return `<!doctype html><html><head><title>${posting.title}</title><script type="application/ld+json">${JSON.stringify(data)}</script></head><body><h1>${posting.title}</h1></body></html>`;
+}
+
+/** A careers page listing postings by their links (a listing page). */
+export function careersListingPage(links: { href: string; title: string }[]): string {
+  return `<!doctype html><html><head><title>Nos offres</title></head><body><h1>Nos offres</h1><ul>${links.map((link) => `<li><a href="${link.href}">${link.title}</a></li>`).join("")}</ul></body></html>`;
+}
+
+const json = (data: unknown) => ({ body: JSON.stringify(data), headers: { "content-type": "application/json" } });
+const html = (body: string) => ({ body, headers: { "content-type": "text/html; charset=utf-8" } });
+
+/** Pages by URL, as `fakeWeb` serves them. */
+export type FakePages = Record<string, { body: string; headers?: Record<string, string> } | "down">;
+
+/** The invented employers' sites, as of `now`. */
+export function employerSites(now: Date): FakePages {
+  const daysAgo = (days: number) => new Date(now.getTime() - days * DAY);
+  return {
+    // Société Exemple Industrie: its board on Greenhouse.
+    "https://boards-api.greenhouse.io/v1/boards/exemple-industrie/jobs?content=true": json({
+      jobs: [
+        greenhouseJob("exemple-industrie", 7001, "Contrôleur de gestion industriel (H/F)", "Lyon", daysAgo(4)),
+        greenhouseJob("exemple-industrie", 7002, "Comptable fournisseurs", "Lyon", daysAgo(2)),
+        greenhouseJob("exemple-industrie", 7003, "Responsable consolidation", "Paris", daysAgo(6)),
+        greenhouseJob("exemple-industrie", 7004, "Responsable consolidation", "Paris 8e", daysAgo(1)),
+      ],
+    }),
+    // Exemple Mécanique: its careers page on its own domain, each posting in JSON-LD.
+    "https://www.exemple-mecanique.test/carrieres": html(
+      careersListingPage([
+        { href: "/carrieres/offres/101-controleur-de-gestion-industriel", title: "Contrôleur de gestion industriel" },
+        { href: "/carrieres/offres/102-technicien-de-maintenance", title: "Technicien de maintenance" },
+        { href: "/carrieres/offres/103-acheteur-industriel", title: "Acheteur industriel" },
+      ]),
+    ),
+    "https://www.exemple-mecanique.test/carrieres/offres/101-controleur-de-gestion-industriel": html(
+      jsonLdPostingPage({ title: "Contrôleur de gestion industriel F/H", locality: "Lyon", postalCode: "69007", datePosted: daysAgo(3).toISOString().slice(0, 10), employer: "Exemple Mécanique" }),
+    ),
+    "https://www.exemple-mecanique.test/carrieres/offres/102-technicien-de-maintenance": html(
+      jsonLdPostingPage({ title: "Technicien de maintenance", locality: "Vénissieux", postalCode: "69200", datePosted: daysAgo(5).toISOString().slice(0, 10), employer: "Exemple Mécanique" }),
+    ),
+    "https://www.exemple-mecanique.test/carrieres/offres/103-acheteur-industriel": html(
+      jsonLdPostingPage({ title: "Acheteur industriel", locality: "Lyon", datePosted: daysAgo(8).toISOString().slice(0, 10), employer: "Exemple Mécanique" }),
+    ),
+  };
+}
+
+/** A pretend Internet answering `pages` by URL ("down": a network failure), robots.txt allowing everything, and the URLs asked. */
+export function fakeWeb(pages: FakePages) {
+  const fetched: string[] = [];
+  const fetch = async (input: string | URL | Request) => {
+    const url = String(input);
+    if (url.endsWith("/robots.txt")) return new Response("User-agent: *\nAllow: /\n", { headers: { "content-type": "text/plain" } });
+    fetched.push(url);
+    const page = pages[url];
+    if (page === "down") throw new TypeError("fetch failed");
+    return page ? new Response(page.body, { headers: page.headers ?? { "content-type": "text/html" } }) : new Response("introuvable", { status: 404 });
+  };
+  return { fetch: fetch as typeof globalThis.fetch, fetched };
+}

@@ -2236,6 +2236,52 @@ button.coach-panel-badge:hover {
   }
 }
 
+/* The coach box at a column's foot (#1331, ADR-0138): on a phone, the side panel and the Work Pane over an object's
+   conversation hold its box under what scrolls, fixed at the bottom as the conversation's is, under a grab handle that,
+   swiped up, shows the conversation. Empty (another page's conversation keeps its box), it takes no room. */
+.column-coach-box:empty {
+  display: none;
+}
+
+.column-coach-box {
+  flex: none;
+  padding: 0 var(--space-4) env(safe-area-inset-bottom, 0px);
+  background: var(--color-background);
+  border-top: 1px solid var(--color-border);
+}
+
+.column-coach-box .page-conversation-foot {
+  position: static;
+  padding-top: 0;
+}
+
+/* The safe area goes under the box, not under the column's body above it. */
+.fiche:has(> .column-coach-box:not(:empty)) > .fiche-body {
+  padding-bottom: var(--space-4);
+}
+
+.work-pane:has(> .column-coach-box:not(:empty)) {
+  padding-bottom: 0;
+}
+
+/* A 44px band (ADR-0009) with its short bar in the middle; the swipe is its own, never the page's scroll. */
+.coach-box-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.coach-box-handle::before {
+  width: 2.5rem;
+  height: 0.25rem;
+  content: "";
+  background: var(--color-border-strong);
+  border-radius: 999px;
+}
+
 /* « Mémoire du coach » under « Coach », a button among the Free conversations' links, like « Coach » itself. */
 .sidebar-memory {
   width: 100%;

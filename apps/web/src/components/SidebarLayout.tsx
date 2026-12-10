@@ -18,6 +18,7 @@ import { PageHelpProvider } from "@/components/page-help";
 import { Fiche, FicheButtons, FicheProvider, panelViews, useColumnOverPage, type FicheContent } from "@/components/Fiche";
 import { accountLink, sidebarNav, subscriptionLink, type SidebarNavKey } from "@/components/sidebar-nav";
 import { CURRENT, SidebarShell } from "@/components/SidebarShell";
+import { ColumnCoachBoxProvider } from "@/components/column-coach-box";
 import { routes } from "@/routes";
 
 export type SidebarProfile = { id: string; name: string; archived: boolean };
@@ -183,7 +184,9 @@ export function SidebarLayout({
       <WorkPaneProvider version={version}>
         <PageHelpProvider>
           <FicheProvider object={fiche !== null} split={split} views={panelViews(fiche)}>
-            <ColumnsOverPage>{shell}</ColumnsOverPage>
+            <ColumnCoachBoxProvider>
+              <ColumnsOverPage>{shell}</ColumnsOverPage>
+            </ColumnCoachBoxProvider>
           </FicheProvider>
         </PageHelpProvider>
       </WorkPaneProvider>

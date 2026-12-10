@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 
 /**
@@ -21,6 +22,28 @@ const KEYFRAMES: Record<CoachMotion, readonly string[]> = {
   fall: ["coach-fall", "coach-fade-out"],
 };
 
+/** What follows the motion playing: told each time one starts or ends. */
+const watchers = new Set<() => void>();
+const tell = () => {
+  for (const watcher of watchers) watcher();
+};
+const watch = (watcher: () => void) => {
+  watchers.add(watcher);
+  return () => {
+    watchers.delete(watcher);
+  };
+};
+const playing = (): CoachMotion | null => (document.documentElement.dataset.coachMotion as CoachMotion | undefined) ?? null;
+const atRest = () => null;
+
+/**
+ * The motion playing, null at rest: for what moves with the conversation rather than with the column, the coach box held
+ * at a column's foot (#1331), which goes back to the conversation while it rises or falls.
+ */
+export function useCoachMotion(): CoachMotion | null {
+  return useSyncExternalStore(watch, playing, atRest);
+}
+
 /** Stops the motion playing, if one is, without what was to follow it. */
 let stopPlaying: (() => void) | null = null;
 
@@ -33,6 +56,7 @@ export function playCoachMotion(motion: CoachMotion, then?: () => void): () => v
   stopPlaying?.();
   const root = document.documentElement;
   root.dataset.coachMotion = motion;
+  tell();
   const detach = () => {
     clearTimeout(timer);
     root.removeEventListener("animationend", ended);
@@ -40,7 +64,9 @@ export function playCoachMotion(motion: CoachMotion, then?: () => void): () => v
     if (stopPlaying === cancel) stopPlaying = null;
   };
   const leave = () => {
-    if (root.dataset.coachMotion === motion) delete root.dataset.coachMotion;
+    if (root.dataset.coachMotion !== motion) return;
+    delete root.dataset.coachMotion;
+    tell();
   };
   const finish = () => {
     detach();

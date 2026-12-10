@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type CoachMotion, playCoachMotion } from "./coach-motion";
+import { type CoachMotion, playCoachMotion, useCoachMotion } from "./coach-motion";
 
 const root = () => document.documentElement;
 const motion = () => root().dataset.coachMotion;
@@ -82,5 +83,44 @@ describe("playCoachMotion: only the motion's own keyframes end it (#1330, ADR-01
 
     expect(then).toHaveBeenCalledOnce();
     expect(motion()).toBeUndefined();
+  });
+});
+
+describe("useCoachMotion: the motion playing, for what moves with the conversation (#1331)", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    delete root().dataset.coachMotion;
+  });
+
+  it("is null at rest, the motion while it plays, null again once it has played", () => {
+    const { result } = renderHook(() => useCoachMotion());
+    expect(result.current).toBeNull();
+
+    act(() => {
+      playCoachMotion("rise");
+    });
+    expect(result.current).toBe("rise");
+
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(result.current).toBeNull();
+  });
+
+  it("follows a motion replaced by another, and one stopped", () => {
+    const { result } = renderHook(() => useCoachMotion());
+
+    act(() => {
+      playCoachMotion("rise");
+    });
+    let stop = () => {};
+    act(() => {
+      stop = playCoachMotion("fall");
+    });
+    expect(result.current).toBe("fall");
+
+    act(() => stop());
+    expect(result.current).toBeNull();
   });
 });

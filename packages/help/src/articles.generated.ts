@@ -6841,9 +6841,7 @@ export const ARTICLES: Record<HelpLocale, readonly HelpArticle[]> = {
       "synonyms": [
         "inbox",
         "found on the employer's site",
-        "found on the recruiter's site",
         "see the posting received",
-        "employer lookup",
         "fold",
         "unfold",
         "fold the filters",

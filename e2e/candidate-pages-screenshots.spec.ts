@@ -35,8 +35,14 @@ import { readCv } from "./support/onboarding-summary";
 // - Issue #1295: one card of the Boîte de réception, « Voir l'offre sur <site> » under its tags with its site's logo. The
 //   page's own shot above shows an empty Offer box (its Candidate's Job Search arrived before the box), so the card has
 //   its own baselines.
+// - Issue #1316 (ADR-0136): a Job Offer an Employer lookup found at its employer, its page (the Profile and its Match
+//   Score, « Trouvée sur le site de l'employeur » and « Voir l'annonce reçue ») and its Offer box card, in French and in
+//   English. The company, the offer and both links are invented.
 const fr = JSON.parse(
   readFileSync("packages/shared/src/i18n/locales/fr.json", "utf8"),
+);
+const en = JSON.parse(
+  readFileSync("packages/shared/src/i18n/locales/en.json", "utf8"),
 );
 const origin = process.env.E2E_WEB_ORIGIN!;
 /** One run's Job Offers, kept apart from another run's in the same database. */
@@ -1039,4 +1045,76 @@ test.describe("the onboarding's search in Activity (#1001)", () => {
       await page.context().clearCookies();
     }
   });
+});
+
+// Issue #1316 (ADR-0136): an alert's offer on LinkedIn, found by the Employer lookup on its employer's Greenhouse board,
+// is a shared Job Offer at the employer's address that keeps the alert's link as its Job board alias. Seeded as the
+// worker leaves it (e2e/email-intake-employer-lookup.spec.ts drives the worker itself): the Job Offer, its alias, and the
+// Candidate's Offer box entry arrived by email. Its page shows the Profile with its Match Score, and beside « Voir l'offre
+// sur <site> » the line « Trouvée sur le site de l'employeur · Voir l'annonce reçue »; its card shows the same line. In
+// French and in English, light and dark, at every width. Every name and link is invented.
+test.describe("a Job Offer found at its employer by the Employer lookup (#1316, ADR-0136)", () => {
+  for (const [language, words] of [["fr", fr], ["en", en]] as const) {
+    test(`its page and its Offer box card: the Profile's Match Score, « ${words.jobOffer.foundAt.employer} » and « ${words.jobOffer.receivedPosting} » (${language})`, async ({ browser }) => {
+      const context = await browser.newContext({ baseURL: origin, locale: language === "fr" ? "fr-FR" : "en-US", colorScheme: "light" });
+      const page = await context.newPage();
+      await signInWithMagicLink(page, newAddress(`candidate-pages-found-at-employer-${language}`));
+      if (language === "en") {
+        const switched = await page.request.post("/api/auth/update-user", { data: { interfaceLanguage: "en" }, headers: { origin } });
+        expect(switched.status(), await switched.text()).toBe(200);
+      }
+      const candidateId = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string;
+      const created = await page.request.post("/api/profiles", {
+        headers: { origin },
+        data: { masterCv, searchCriteria: { targetRole: "Directrice administrative et financière", locations: ["Lyon"], contractTypes: ["cdi"] } },
+      });
+      expect(created.status(), await created.text()).toBe(201);
+      const profile = (await created.json()) as { id: string; name: string };
+      const [offer] = await query<{ id: string }>(
+        `INSERT INTO job_offer (url_key, content_fingerprint, source_url, source_name, title, employer, location, contract_type, remote_work,
+           salary_min, salary_max, skills, required_experience_years, content, posted_at)
+         VALUES ($1, $1, 'https://job-boards.greenhouse.io/exemple-industrie/jobs/7005', NULL, 'Directrice administrative et financière (H/F)',
+           'Société Exemple Industrie', 'Lyon', 'cdi', 'hybrid', 95000, 120000, $2, 12,
+           'Société Exemple Industrie recrute sa directrice administrative et financière. Vos missions : piloter la clôture et la consolidation, encadrer l''équipe.', now())
+         RETURNING id`,
+        [`found-at-employer-${tag}-${language}`, ["IFRS", "Consolidation", "SAP"]],
+      );
+      await query(`INSERT INTO job_board_alias (url_key, url, job_offer_id, found_by) VALUES ($1, 'https://www.linkedin.com/jobs/view/4000000001/', $2, 'employer')`, [
+        `linkedin.com/jobs/view/found-at-employer-${tag}-${language}`,
+        offer!.id,
+      ]);
+      await query(
+        `INSERT INTO offer_box_entry (candidate_id, job_offer_id, profile_id, first_arrival_at, arrival_sources)
+         VALUES ($1, $2, $3, now(), jsonb_build_object('email', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')))`,
+        [candidateId, offer!.id, profile.id],
+      );
+
+      for (const { name, width, height } of SCREENSHOT_WIDTHS) {
+        await page.setViewportSize({ width, height });
+        // The Job Offer's page: the Profile to save it with and its Match Score, then the source and the line.
+        await page.goto(`/offres/${offer!.id}`);
+        const main = page.locator("#main");
+        const found = main.locator(".job-offer-found-at");
+        await expect(found).toContainText(words.jobOffer.foundAt.employer, { timeout: 20_000 });
+        await expect(found.getByRole("link", { name: words.jobOffer.receivedPosting })).toBeVisible();
+        await expect(main.getByLabel(words.jobOffer.profileLabel)).toHaveValue(profile.id);
+        await expect(main.locator(".profile-match .score")).toHaveText(/\d/);
+        await entityLogosSettled(page);
+        await check(page, main, "#main", `found-at-employer-offer-${language}-${name}`, width);
+
+        // Its card in the Boîte de réception: the Match Score, the Profile and the same line.
+        await page.setViewportSize({ width, height });
+        await page.goto("/recherches");
+        const card = page.getByRole("region", { name: words.conversationFirst.label }).locator(".offer-box-entry");
+        await expect(card).toHaveCount(1, { timeout: 20_000 });
+        const line = card.locator(".offer-box-found-at");
+        await expect(line).toContainText(words.jobOffer.foundAt.employer);
+        await expect(line.getByRole("link", { name: words.offerBox.receivedPostingLabel.replace("{{title}}", "Directrice administrative et financière (H/F)") })).toBeVisible();
+        await card.scrollIntoViewIfNeeded();
+        await entityLogosSettled(page);
+        await check(page, card, ".offer-box-entry", `found-at-employer-card-${language}-${name}`, width, false);
+      }
+      await context.close();
+    });
+  }
 });

@@ -715,7 +715,6 @@ export function createApplications(
         ApplicationRow & {
           title: string;
           employer: string | null;
-          employer_domain: string | null;
           location: string | null;
           expired_at: Date | null;
           posted_at: Date | null;
@@ -726,7 +725,7 @@ export function createApplications(
         }
       >(
         `SELECT a.id, a.job_offer_id, a.profile_id, a.status, a.status_changed_at, a.created_at, a.reported_unavailable_at,
-                COALESCE(a.job_title, o.title) AS title, o.employer, o.employer_domain, o.location, o.expired_at, o.posted_at, o.source_url, o.source_name,
+                COALESCE(a.job_title, o.title) AS title, o.employer, o.location, o.expired_at, o.posted_at, o.source_url, o.source_name,
                 p.name AS profile_name, p.archived_at IS NOT NULL AS profile_archived
            FROM application a
            JOIN job_offer o ON o.id = a.job_offer_id
@@ -739,7 +738,6 @@ export function createApplications(
       return rows.map((row) => {
         const jobOffer: ApplicationSummary["jobOffer"] = { id: row.job_offer_id, title: row.title, source: {} };
         if (row.employer !== null) jobOffer.employer = row.employer;
-        if (row.employer_domain !== null) jobOffer.employerDomain = row.employer_domain;
         if (row.location !== null) jobOffer.location = row.location;
         if (row.expired_at !== null) jobOffer.expiredAt = row.expired_at;
         if (row.posted_at !== null) jobOffer.postedAt = row.posted_at;

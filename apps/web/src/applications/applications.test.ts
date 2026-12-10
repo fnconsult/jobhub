@@ -265,11 +265,11 @@ describe.skipIf(!connectionString)("Applications (needs Postgres: DATABASE_URL)"
     ]);
   });
 
-  it("lists each Application with its Job Offer's Posting date and its employer's Official domain, for its card (#1325)", async () => {
+  it("lists each Application with its Job Offer's Posting date and its own address, for its card (#1325)", async () => {
     const captured = await jobOffers.capture(
       { source: { url: "https://emplois.example.org/offre/7", name: "Emplois Exemple" }, title: "Responsable comptable", content: "Responsable comptable à Lyon, groupe industriel.", employer: "Sorelis" },
       "candidate",
-      { postedAt: new Date("2026-10-02T23:30:00Z"), employerUrl: "https://www.sorelis.example.com/" },
+      { postedAt: new Date("2026-10-02T23:30:00Z") },
     );
     if (!captured.ok) throw new Error("fixture Job Offer refused");
     const dated = await save({ jobOfferId: captured.jobOffer.id, profileId });
@@ -281,7 +281,7 @@ describe.skipIf(!connectionString)("Applications (needs Postgres: DATABASE_URL)"
     expect(first!.jobOffer).not.toHaveProperty("postedAt");
     expect(second).toMatchObject({
       id: dated.id,
-      jobOffer: { postedAt: new Date("2026-10-02T23:30:00Z"), employerDomain: "sorelis.example.com", source: { url: "https://emplois.example.org/offre/7", name: "Emplois Exemple" } },
+      jobOffer: { postedAt: new Date("2026-10-02T23:30:00Z"), source: { url: "https://emplois.example.org/offre/7", name: "Emplois Exemple" } },
     });
   });
 

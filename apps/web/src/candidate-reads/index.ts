@@ -356,6 +356,10 @@ export function createCandidateReads(deps: CandidateReadsDeps): CandidateReads {
             archived: application.profile.archived,
             profileId: application.profile.id,
             profileName: application.profile.name,
+            postedAt: row.postedAt,
+            savedAt: row.savedAt,
+            url: row.url,
+            site: row.site,
           };
         }),
         toHandle: menu.toHandle,

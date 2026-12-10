@@ -1,0 +1,86 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type CoachMotion, playCoachMotion } from "./coach-motion";
+
+const root = () => document.documentElement;
+const motion = () => root().dataset.coachMotion;
+
+/** An `animationend` or `animationcancel` of `name`, fired on `target` and bubbling up to <html>, as a browser does. */
+function animation(type: "animationend" | "animationcancel", name: string, target: Element) {
+  const event = new Event(type, { bubbles: true });
+  Object.defineProperty(event, "animationName", { value: name });
+  target.dispatchEvent(event);
+}
+
+/** The keyframes app.css plays for each motion, with and without reduced motion. */
+const KEYFRAMES: Record<CoachMotion, readonly string[]> = {
+  rise: ["coach-rise", "coach-fade-in"],
+  fall: ["coach-fall", "coach-fade-out"],
+};
+
+describe("playCoachMotion: only the motion's own keyframes end it (#1330, ADR-0138)", () => {
+  let page: HTMLElement;
+  let word: HTMLElement;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    page = document.createElement("main");
+    page.className = "page";
+    word = document.createElement("span");
+    word.className = "coach-word";
+    page.append(word);
+    document.body.append(page);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    page.remove();
+    delete root().dataset.coachMotion;
+  });
+
+  for (const played of ["rise", "fall"] as const) {
+    for (const type of ["animationend", "animationcancel"] as const)
+      it(`a reply's word reveal (coach-word-in) behind the column, its ${type}, does not end « ${played} »`, () => {
+        const then = vi.fn();
+        playCoachMotion(played, then);
+
+        animation(type, "coach-word-in", word);
+
+        expect(then).not.toHaveBeenCalled();
+        expect(motion()).toBe(played);
+      });
+
+    for (const name of KEYFRAMES[played])
+      it(`« ${played} » ends on its own ${name}, then runs what follows`, () => {
+        const then = vi.fn();
+        playCoachMotion(played, then);
+
+        animation("animationend", name, page);
+
+        expect(then).toHaveBeenCalledOnce();
+        expect(motion()).toBeUndefined();
+      });
+  }
+
+  it("the cancel of the motion it replaces does not end the new one: « fall » outlives the cancelled coach-rise", () => {
+    const thenRise = vi.fn();
+    const thenFall = vi.fn();
+    playCoachMotion("rise", thenRise);
+    playCoachMotion("fall", thenFall);
+
+    animation("animationcancel", "coach-rise", page);
+
+    expect(thenRise).not.toHaveBeenCalled();
+    expect(thenFall).not.toHaveBeenCalled();
+    expect(motion()).toBe("fall");
+  });
+
+  it("with no animationend at all, the motion still ends once it has had time to play", () => {
+    const then = vi.fn();
+    playCoachMotion("rise", then);
+
+    vi.advanceTimersByTime(400);
+
+    expect(then).toHaveBeenCalledOnce();
+    expect(motion()).toBeUndefined();
+  });
+});

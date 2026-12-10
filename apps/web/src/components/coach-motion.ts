@@ -11,8 +11,15 @@ export type CoachMotion = "rise" | "fall";
 
 /** Long enough for the longest motion, and a late frame: when no `animationend` comes (no CSS, or none applied). */
 const SETTLE_MS = 400;
-/** The keyframes app.css names `coach-…`: only their end ends a motion. */
-const KEYFRAMES_PREFIX = "coach-";
+/**
+ * The keyframes app.css plays for each motion, with and without reduced motion: only their end ends it. Not any `coach-…`
+ * name: a reply's word reveal (`coach-word-in`, #788) keeps running in the conversation behind the column, its events
+ * bubbling up to <html>, and the motion this one replaced fires its own `animationcancel` once this one has started.
+ */
+const KEYFRAMES: Record<CoachMotion, readonly string[]> = {
+  rise: ["coach-rise", "coach-fade-in"],
+  fall: ["coach-fall", "coach-fade-out"],
+};
 
 /** Stops the motion playing, if one is, without what was to follow it. */
 let stopPlaying: (() => void) | null = null;
@@ -45,7 +52,7 @@ export function playCoachMotion(motion: CoachMotion, then?: () => void): () => v
     leave();
   };
   const ended = (event: AnimationEvent) => {
-    if (event.animationName.startsWith(KEYFRAMES_PREFIX)) finish();
+    if (KEYFRAMES[motion].includes(event.animationName)) finish();
   };
   root.addEventListener("animationend", ended);
   root.addEventListener("animationcancel", ended);

@@ -217,6 +217,8 @@ export default defineConfig({
         `--import=${path.resolve("e2e/support/fake-geo-api.mjs")}`,
         `--import=${path.resolve("e2e/support/fake-reference-data.mjs")}`,
         `--import=${path.resolve("e2e/support/fake-france-travail.mjs")}`,
+        // The mobile stack's timings (#1326, apps/mobile/maestro/start-stack.sh): its slow requests and stalls, in its log.
+        ...(process.env.E2E_SERVER_TIMING ? [`--import=${path.resolve("e2e/support/server-timing.mjs")}`] : []),
       ].join(" "),
       STRIPE_SECRET_KEY: "sk_test_fake",
       STRIPE_WEBHOOK_SECRET: "whsec_test_fake",

@@ -1,4 +1,8 @@
-import { bootSetup, CI_HARDWARE, DEVICES, runsOn, SIMULATOR, type Run } from "./devices";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { bootSetup, CI_HARDWARE, DEVICES, runsOn, SIMULATOR, STOP_PUSH_DAEMON, type Run } from "./devices";
 
 const ids = (runs: Run[]) => runs.map((run) => `${run.device.id} ${run.theme} ${run.textSize}`);
 const run = (device: string, theme: Run["theme"], textSize: Run["textSize"]) => {
@@ -92,8 +96,72 @@ describe("the devices the Maestro flows run on (#705)", () => {
   });
 
   describe("sets the device up before the run", () => {
+    // On the CI runner the simulator's push daemon cannot get its certificate and reconnects to APNs three times a
+    // second, logging 780 lines a second, which the system's log daemons relay: a core of the runner's three, and the
+    // iPad's stalls (#1326). The flows use no push notifications: it is stopped first, and checked gone, before each run,
+    // and so after the reboot of a driver's recovery too (ios-driver-recovery.ts restores the run's set-up).
+    it("stops an iOS simulator's push daemon first, then checks it is gone", () => {
+      for (const device of ["iphone-se", "ipad-landscape", "ipad-portrait"]) {
+        for (const theme of ["light", "dark"] as const) expect(run(device, theme, "default").setup[0]).toEqual(STOP_PUSH_DAEMON);
+      }
+      expect(STOP_PUSH_DAEMON).toEqual([
+        "sh",
+        "-c",
+        [
+          "xcrun simctl spawn booted launchctl disable system/com.apple.apsd",
+          "xcrun simctl spawn booted launchctl bootout system/com.apple.apsd 2>/dev/null",
+          // Gone: read the simulator's services first, a list that cannot be read failing the check.
+          "services=$(xcrun simctl spawn booted launchctl list) && ! printf '%s\\n' \"$services\" | grep -q '[[:space:]]com\\.apple\\.apsd$'",
+        ].join("; "),
+      ]);
+      for (const device of ["android-tablet", "foldable-folded"]) expect(run(device, "light", "default").setup).not.toContainEqual(STOP_PUSH_DAEMON);
+    });
+
+    // The command itself, run against a fake `xcrun` whose launchctl answers as the simulator's did on the runner.
+    describe("the push daemon's stop, run", () => {
+      /** Runs STOP_PUSH_DAEMON: `bootout` answering `bootout`, `list` printing `services` (or failing): its status. */
+      function stop({ bootout, services }: { bootout: number; services: string | null }) {
+        const dir = mkdtempSync(join(tmpdir(), "apsd-"));
+        try {
+          const xcrun = join(dir, "xcrun");
+          writeFileSync(
+            xcrun,
+            `#!/bin/bash
+case "$5" in
+  disable) exit 0 ;;
+  bootout) exit ${bootout} ;;
+  list) ${services === null ? "exit 1" : `printf '%b\\n' ${JSON.stringify(services)}`} ;;
+esac
+`,
+          );
+          chmodSync(xcrun, 0o755);
+          return spawnSync(STOP_PUSH_DAEMON[0]!, STOP_PUSH_DAEMON.slice(1), { env: { ...process.env, PATH: `${dir}:${process.env.PATH}` } }).status;
+        } finally {
+          rmSync(dir, { recursive: true, force: true });
+        }
+      }
+      const others = "-\t0\tcom.apple.aps.tcpdump.en0\n4276\t0\tcom.apple.Maps.mapssyncd";
+
+      it("ends well once apsd is gone, its other aps services left", () => {
+        expect(stop({ bootout: 0, services: others })).toBe(0);
+      });
+
+      it("ends well when an earlier run had already stopped it, nothing left to boot out", () => {
+        expect(stop({ bootout: 3, services: others })).toBe(0);
+      });
+
+      it("fails when apsd is still running", () => {
+        expect(stop({ bootout: 0, services: `${others}\n1236\t0\tcom.apple.apsd` })).not.toBe(0);
+      });
+
+      it("fails when the simulator's services cannot be read", () => {
+        expect(stop({ bootout: 0, services: null })).not.toBe(0);
+      });
+    });
+
     it("sets an iOS simulator's theme, text size and status bar", () => {
       expect(run("ipad-landscape", "dark", "default").setup).toEqual([
+        STOP_PUSH_DAEMON,
         ["xcrun", "simctl", "ui", "booted", "appearance", "dark"],
         ["xcrun", "simctl", "ui", "booted", "content_size", "large"],
         ["xcrun", "simctl", "status_bar", "booted", "override", "--time", "09:41", "--batteryState", "charged", "--batteryLevel", "100", "--cellularBars", "4", "--wifiBars", "3"],

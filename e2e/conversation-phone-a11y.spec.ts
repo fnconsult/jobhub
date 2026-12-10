@@ -16,6 +16,8 @@ import {
 // conversation to the columns. Runs on a server of its own; the AI Coach is faked inside it (fake-mistral.mjs).
 // Issue #1330 (ADR-0138): there, a column whose closing shows the conversation says so, « Vers le coach », and the
 // conversation rises over it as it closes, falls away as the Fiche opens again; a fade alone under reduced motion.
+// Issue #1331 (ADR-0138): the object's coach box stays at the Fiche's foot, the same box; sending from it (a suggestion
+// too) closes the Fiche, the conversation rising with the message in it; its grab handle, swiped up, does so unsent.
 const fr = JSON.parse(
   readFileSync("packages/shared/src/i18n/locales/fr.json", "utf8"),
 );
@@ -71,6 +73,30 @@ const ficheButton = (page: Page) =>
   topBar(page).getByRole("button", { name: fiche.label, exact: true });
 const toCoachOf = (page: Page) =>
   ficheOf(page).getByRole("button", { name: texts.toCoach, exact: true });
+const messageBoxOf = (region: ReturnType<Page["locator"]>) =>
+  region.getByRole("textbox", { name: fr.coachPanel.messageLabel, exact: true });
+const sendOf = (region: ReturnType<Page["locator"]>) =>
+  region.getByRole("button", { name: fr.coachPanel.send, exact: true });
+const profileSuggestion = fr.profilePage.conversation.suggestions.improveCv;
+
+/** The Fiche opened from the Top Bar on a phone, once the conversation has fallen away from over it. */
+async function openFicheOver(page: Page) {
+  await ficheButton(page).click();
+  await expect(ficheOf(page)).toBeVisible();
+  await expect(page.locator("html")).not.toHaveAttribute("data-coach-motion");
+}
+
+/** The Fiche closed by what was sent from its foot: the conversation risen, the message in it, the focus in its box. */
+async function sentToTheCoach(page: Page, message: string, width: number) {
+  await expect(ficheOf(page)).toHaveCount(0);
+  await expect(page.locator("html")).not.toHaveAttribute("data-coach-motion");
+  await expect(conversation(page)).toBeInViewport();
+  await expect(conversation(page).locator(".chat-candidate").filter({ hasText: message })).toBeVisible();
+  await expect(messageBoxOf(conversation(page))).toBeFocused();
+  await expect(messageBoxOf(conversation(page))).toHaveValue("");
+  await expect(page.locator("textarea")).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+}
 
 /** The conversation's motions on <html> (#1330), from now on: each keyframes' name, and whether one of them moves it. */
 async function recordMotions(page: Page) {
@@ -307,6 +333,82 @@ test.describe("« Conversation au centre »: the phone and the accessibility of 
     await context.close();
   });
 
+  test("390×844: the coach box at the Fiche's foot, written in and sent: the conversation rises with the message (#1331)", async ({ browser }) => {
+    const context = await browser.newContext({ baseURL: server.origin, locale: "en-US" });
+    const page = await context.newPage();
+    const profileId = await withProfile(page, { width: 390, height: 844 });
+    await page.goto(`/profils/${profileId}`);
+    await openFicheOver(page);
+
+    // The conversation's own box, drawn once, at the Fiche's foot, on the screen.
+    const box = messageBoxOf(ficheOf(page));
+    await expect(box).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("textarea")).toHaveCount(1);
+    await expect(ficheOf(page).getByRole("button", { name: profileSuggestion.label, exact: true })).toBeVisible();
+
+    // Writing there does not leave the Fiche.
+    await box.fill("Quels postes viser à Lyon ?");
+    await expect(ficheOf(page)).toBeVisible();
+    await expect(page.locator("html")).not.toHaveAttribute("data-coach-motion");
+
+    await sendOf(ficheOf(page)).click();
+    await sentToTheCoach(page, "Quels postes viser à Lyon ?", 390);
+    await context.close();
+  });
+
+  test("390×844: a suggestion at the Fiche's foot is sent the same way, the conversation rising with it (#1331)", async ({ browser }) => {
+    const context = await browser.newContext({ baseURL: server.origin, locale: "en-US" });
+    const page = await context.newPage();
+    const profileId = await withProfile(page, { width: 390, height: 844 });
+    await page.goto(`/profils/${profileId}`);
+    await openFicheOver(page);
+
+    await ficheOf(page).getByRole("button", { name: profileSuggestion.label, exact: true }).click();
+
+    await sentToTheCoach(page, profileSuggestion.message, 390);
+    await context.close();
+  });
+
+  test("390×844: the box keeps its label and 44px targets; its grab handle, hidden from assistive technologies, swiped up shows the conversation unsent (#1331, ADR-0009)", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ baseURL: server.origin, locale: "en-US" });
+    const page = await context.newPage();
+    const profileId = await withProfile(page, { width: 390, height: 844 });
+    await page.goto(`/profils/${profileId}`);
+
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
+      await openFicheOver(page);
+      const fiche = ficheOf(page);
+      await messageBoxOf(fiche).fill(`Un brouillon ${colorScheme}`);
+
+      const handle = fiche.locator(".coach-box-handle");
+      await expect(handle).toHaveAttribute("aria-hidden", "true");
+      for (const target of [handle, sendOf(fiche), fiche.getByRole("button", { name: texts.welcomeOpen, exact: true })]) {
+        const { width, height } = (await target.boundingBox())!;
+        expect(height).toBeGreaterThanOrEqual(44);
+        expect(width).toBeGreaterThanOrEqual(44);
+      }
+      const results = await new AxeBuilder({ page }).include(".fiche").withTags(["wcag2a", "wcag2aa"]).analyze();
+      expect(results.violations, colorScheme).toEqual([]);
+
+      // Swiped up, the handle does what « Vers le coach » does: nothing sent, the draft in the conversation's box.
+      const at = (await handle.boundingBox())!;
+      await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(at.x + at.width / 2, at.y - 120, { steps: 6 });
+      await page.mouse.up();
+      await expect(ficheOf(page)).toHaveCount(0);
+      await expect(page.locator("html")).not.toHaveAttribute("data-coach-motion");
+      await expect(messageBoxOf(conversation(page))).toHaveValue(`Un brouillon ${colorScheme}`);
+      await expect(conversation(page).locator(".chat-candidate")).toHaveCount(0);
+      await expect(ficheButton(page)).toBeFocused();
+    }
+    await context.close();
+  });
+
   test("wide screen: each column is a named region, the Tab order runs from the conversation to the Fiche, replies are announced", async ({
     browser,
   }) => {
@@ -323,6 +425,9 @@ test.describe("« Conversation au centre »: the phone and the accessibility of 
     await expect(
       page.getByRole("navigation", { name: fr.sidebar.label }).first(),
     ).toBeVisible();
+    // Beside the conversation nothing changes (#1331): the box stays in the conversation, the Fiche holds none.
+    await expect(messageBoxOf(conversation(page))).toBeVisible();
+    await expect(ficheOf(page).locator("textarea, .coach-box-handle")).toHaveCount(0);
 
     // Replies are announced as they were: the message list is a polite live region.
     await expect(

@@ -2,6 +2,7 @@ import path from "node:path";
 import { readFileSync } from "node:fs";
 import AxeBuilder from "./support/axe";
 import { expect, test, type Page } from "@playwright/test";
+import { renderedTexts } from "./support/accessibility";
 import { newAddress } from "./support/mailbox";
 import {
   signInByEmail,
@@ -13,6 +14,8 @@ import {
 // over it and close with ✕, the Sidebar stays a drawer; each column is a named region, focus enters the Work Pane when it
 // opens and returns to its opener when it closes, the replies are announced as before, and the Tab order runs from the
 // conversation to the columns. Runs on a server of its own; the AI Coach is faked inside it (fake-mistral.mjs).
+// Issue #1330 (ADR-0138): there, a column whose closing shows the conversation says so, « Vers le coach », and the
+// conversation rises over it as it closes, falls away as the Fiche opens again; a fade alone under reduced motion.
 const fr = JSON.parse(
   readFileSync("packages/shared/src/i18n/locales/fr.json", "utf8"),
 );
@@ -66,6 +69,42 @@ const ficheOf = (page: Page) =>
 const topBar = (page: Page) => page.getByRole("banner");
 const ficheButton = (page: Page) =>
   topBar(page).getByRole("button", { name: fiche.label, exact: true });
+const toCoachOf = (page: Page) =>
+  ficheOf(page).getByRole("button", { name: texts.toCoach, exact: true });
+
+/** The conversation's motions on <html> (#1330), from now on: each keyframes' name, and whether one of them moves it. */
+async function recordMotions(page: Page) {
+  await page.evaluate(() => {
+    const seen: { name: string; moves: boolean; fades: boolean }[] = [];
+    (window as unknown as { coachMotions: typeof seen }).coachMotions = seen;
+    document.documentElement.addEventListener("animationstart", (event) => {
+      if (!event.animationName.startsWith("coach-")) return;
+      const keyframes = (event.target as Element)
+        .getAnimations()
+        .filter((animation) => (animation as CSSAnimation).animationName === event.animationName)
+        .flatMap((animation) => (animation.effect as KeyframeEffect).getKeyframes());
+      seen.push({
+        name: event.animationName,
+        moves: keyframes.some((frame) => frame.transform !== undefined && frame.transform !== "none"),
+        fades: keyframes.some((frame) => frame.opacity !== undefined),
+      });
+    });
+  });
+}
+const motionsOf = (page: Page) =>
+  page.evaluate(() => (window as unknown as { coachMotions: { name: string; moves: boolean; fades: boolean }[] }).coachMotions);
+
+/** « Vers le coach » or Escape closes the Fiche: the conversation shown again, the focus on « Fiche », nothing sideways. */
+async function backToTheCoach(page: Page, width: number, how: "button" | "escape") {
+  if (how === "button") await toCoachOf(page).click();
+  else await page.keyboard.press("Escape");
+  await expect(ficheOf(page)).toHaveCount(0);
+  await expect(conversation(page)).toBeInViewport();
+  await expect(page.locator("main")).not.toHaveAttribute("inert", "");
+  await expect(ficheButton(page)).toBeFocused();
+  await expect(page.locator("html")).not.toHaveAttribute("data-coach-motion");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+}
 
 test.describe("« Conversation au centre »: the phone and the accessibility of the columns (#608)", () => {
   test.beforeAll(async () => {
@@ -130,7 +169,8 @@ test.describe("« Conversation au centre »: the phone and the accessibility of 
       0, 0, 375, 812,
     ]);
     await expect(page.locator("main")).toHaveAttribute("inert", "");
-    await ficheOf(page).getByRole("button", { name: texts.close }).click();
+    // Its ✕ says where it leads: « Vers le coach » (#1330).
+    await ficheOf(page).getByRole("button", { name: texts.toCoach, exact: true }).click();
     await expect(ficheOf(page)).toHaveCount(0);
     await expect(page.locator("main")).not.toHaveAttribute("inert", "");
 
@@ -147,11 +187,13 @@ test.describe("« Conversation au centre »: the phone and the accessibility of 
     expect([paneBox.x, paneBox.y, paneBox.width, paneBox.height]).toEqual([
       0, 0, 375, 812,
     ]);
+    // Closing it shows the Fiche again, not the coach: ✕ « Fermer ».
+    await expect(pane.getByRole("button", { name: texts.toCoach })).toHaveCount(0);
     await pane.getByRole("button", { name: texts.close }).click();
     await expect(page).toHaveURL(`${server.origin}/profils/${profileId}`);
     await expect(pane).toHaveCount(0);
-    // The Fiche it was opened from is under it, still open: ✕ closes it too.
-    await ficheOf(page).getByRole("button", { name: texts.close }).click();
+    // The Fiche it was opened from is under it, still open: « Vers le coach » closes it too.
+    await ficheOf(page).getByRole("button", { name: texts.toCoach, exact: true }).click();
     await expect(ficheOf(page)).toHaveCount(0);
 
     // The Sidebar stays a drawer: a dialog opened from the Menu button, not a column.
@@ -166,6 +208,102 @@ test.describe("« Conversation au centre »: the phone and the accessibility of 
     expect(drawerBox.width).toBeLessThan(375);
     await page.keyboard.press("Escape");
     await expect(drawer).toHaveCount(0);
+    await context.close();
+  });
+
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 375, height: 667 },
+  ])
+    test(`${size.width}×${size.height}: « Vers le coach » closes the Fiche, the conversation rising over it; Escape too (#1330)`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({ baseURL: server.origin, locale: "en-US" });
+      const page = await context.newPage();
+      const profileId = await withProfile(page, size);
+      await page.goto(`/profils/${profileId}`);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+      await recordMotions(page);
+
+      // Opened from the Top Bar, the conversation falls away from over the Fiche; its ✕ says where it leads.
+      await ficheButton(page).click();
+      await expect(ficheOf(page)).toBeVisible();
+      await expect(toCoachOf(page)).toBeVisible();
+      await expect(toCoachOf(page)).toHaveText(texts.toCoach);
+      await expect(ficheOf(page).getByRole("button", { name: fiche.close })).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
+      await backToTheCoach(page, size.width, "button");
+
+      await ficheButton(page).click();
+      await expect(toCoachOf(page)).toBeVisible();
+      await backToTheCoach(page, size.width, "escape");
+
+      // It fell twice and rose twice, sliding: 240 ms up, 200 ms down (app.css).
+      const motions = await motionsOf(page);
+      expect(motions.map(({ name }) => name).filter((name, at, all) => all.indexOf(name) === at).sort()).toEqual(["coach-fall", "coach-rise"]);
+      expect(motions.every(({ moves }) => moves)).toBe(true);
+      await context.close();
+    });
+
+  test("reduced motion: the conversation fades in and out over the Fiche, nothing slides (#1330)", async ({ browser }) => {
+    const context = await browser.newContext({ baseURL: server.origin, locale: "en-US", reducedMotion: "reduce" });
+    const page = await context.newPage();
+    const profileId = await withProfile(page, { width: 390, height: 844 });
+    await page.goto(`/profils/${profileId}`);
+    await recordMotions(page);
+
+    await ficheButton(page).click();
+    await expect(toCoachOf(page)).toBeVisible();
+    await backToTheCoach(page, 390, "button");
+    await ficheButton(page).click();
+    await expect(toCoachOf(page)).toBeVisible();
+    await backToTheCoach(page, 390, "escape");
+
+    const motions = await motionsOf(page);
+    expect(motions.length).toBeGreaterThan(0);
+    expect(new Set(motions.map(({ name }) => name))).toEqual(new Set(["coach-fade-in", "coach-fade-out"]));
+    expect(motions.some(({ moves }) => moves)).toBe(false);
+    expect(motions.every(({ fades }) => fades)).toBe(true);
+    await context.close();
+  });
+
+  test("« Vers le coach » at the « Grand » text size, 375px wide: a 44px target, whole, readable in light and dark (#1330, ADR-0009)", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ baseURL: server.origin, locale: "en-US" });
+    const page = await context.newPage();
+    const profileId = await withProfile(page, { width: 375, height: 667 });
+    await page.evaluate(() => localStorage.setItem("jobbbox.textSize", "xlarge"));
+    await page.goto(`/profils/${profileId}`);
+
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
+      await ficheButton(page).click();
+      const button = toCoachOf(page);
+      await expect(button).toBeVisible();
+      await expect(page.locator("html")).not.toHaveAttribute("data-coach-motion");
+      const box = (await button.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(375);
+      // Its words on one line, the head no wider than the screen.
+      const lines = await button.evaluate((element) => {
+        const style = getComputedStyle(element);
+        const line = parseFloat(style.lineHeight) || 1.5 * parseFloat(style.fontSize);
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return Math.round(range.getBoundingClientRect().height / line);
+      });
+      expect(lines).toBe(1);
+      expect(await ficheOf(page).locator(".column-head").evaluate((head) => head.scrollWidth <= head.clientWidth)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+      const words = (await renderedTexts(page)).filter(({ text }) => text === texts.toCoach);
+      expect(words, `« ${texts.toCoach} » in ${colorScheme}`).toHaveLength(1);
+      expect(words[0]!.contrast, `« ${texts.toCoach} » in ${colorScheme}: ${words[0]!.color} on ${words[0]!.background}`).toBeGreaterThanOrEqual(4.5);
+      await backToTheCoach(page, 375, "button");
+    }
     await context.close();
   });
 

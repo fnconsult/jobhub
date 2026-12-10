@@ -158,9 +158,34 @@ export function bootSetup(hardwareId: HardwareId): string[][] {
   ];
 }
 
-/** The booted simulator's appearance, Dynamic Type size and a fixed status bar, so captures do not change with the clock. */
+/**
+ * Stops the booted simulator's push daemon, apsd, and checks it is gone (#1326). On CI's virtualized Mac the simulator
+ * cannot get apsd its certificate (« Client is not supported »): apsd reconnects to APNs three times a second, logs some
+ * 780 lines a second and wakes some twenty daemons each time; the system's log daemons relaying it (`diagnosticd`, `log`,
+ * `notifyd`) took a core of the runner's three, and on the iPad the machine stalled for tens of seconds: the stack
+ * answered the sign-in in 15 s, a screenshot timed out, Maestro's driver died. The flows use no push notifications (the
+ * app asks for a token only once they are allowed). Disabled, launchd does not start it again; the check makes a set-up
+ * that left it running fail, and ios-driver-recovery.ts runs it again after its reboot.
+ */
+export const STOP_PUSH_DAEMON: string[] = [
+  "sh",
+  "-c",
+  [
+    "xcrun simctl spawn booted launchctl disable system/com.apple.apsd",
+    // Already stopped by an earlier run's set-up: nothing to boot out, which is no failure.
+    "xcrun simctl spawn booted launchctl bootout system/com.apple.apsd 2>/dev/null",
+    // Gone: read the simulator's services first, a list that cannot be read failing the check.
+    "services=$(xcrun simctl spawn booted launchctl list) && ! printf '%s\\n' \"$services\" | grep -q '[[:space:]]com\\.apple\\.apsd$'",
+  ].join("; "),
+];
+
+/**
+ * The booted simulator quiet (its push daemon stopped), its appearance, Dynamic Type size and a fixed status bar, so
+ * captures do not change with the clock.
+ */
 function iosSetup(theme: Theme, textSize: TextSize): string[][] {
   return [
+    STOP_PUSH_DAEMON,
     ["xcrun", "simctl", "ui", "booted", "appearance", theme],
     ["xcrun", "simctl", "ui", "booted", "content_size", textSize === "largest" ? "accessibility-extra-extra-extra-large" : "large"],
     ["xcrun", "simctl", "status_bar", "booted", "override", "--time", "09:41", "--batteryState", "charged", "--batteryLevel", "100", "--cellularBars", "4", "--wifiBars", "3"],

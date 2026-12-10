@@ -528,7 +528,8 @@ function ToCaptureLine({ entry, showDay }: { entry: OfferBoxToCaptureRead; showD
 
 /**
  * One Job Offer's entry. Its title and « Lire l'offre » open its Job Offer, « Voir la candidature » its Application: on a
- * phone, the list's coach box leaving, the Application on its Fiche (#1332, CardLink).
+ * phone, from the Boîte de réception, the list's coach box leaving, the Application on its Fiche (#1332, CardLink). In
+ * « Offres trouvées », on a Job Search's or a Job Digest's Fiche, they are plain links: the Application on its conversation.
  */
 function JobOfferLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; today: string; showDay: boolean }) {
   const { t, i18n } = useTranslation();

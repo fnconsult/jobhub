@@ -20,10 +20,10 @@ vi.mock("next/navigation", () => ({
 }));
 
 const FICHE = {
-  card: <p>Ledger · Paris</p>,
+  card: <p>Exemplum Logistique · Paris</p>,
   sections: [{ href: "/candidatures/a1/offre", label: "L'offre" }],
   results: [],
-  offer: <p>Responsable logistique chez Ledger</p>,
+  offer: <p>Responsable logistique chez Exemplum Logistique</p>,
 };
 
 /** A conversation registered as CoachConversationPage does, with its box at the foot of the page. */
@@ -88,6 +88,19 @@ function boxLeft() {
   act(() => {
     box.dispatchEvent(ended);
   });
+}
+
+/** Taps `link`: whether the tap was held (its default prevented), read once React has handled it, the browser's own
+ * navigation then stopped (jsdom has none). */
+function tapHeld(link: HTMLElement, init?: MouseEventInit): boolean {
+  let held = false;
+  const read = (event: Event) => {
+    held = event.defaultPrevented;
+    event.preventDefault();
+  };
+  document.addEventListener("click", read, { once: true });
+  fireEvent.click(link, init);
+  return held;
 }
 
 /** Taps the card on Mes candidatures, its box leaves, then the Application's page opens in its place. */
@@ -210,15 +223,7 @@ describe("on a phone, a card of Mes candidatures opens its Application on its Fi
     renderInFrench(<ApplicationsList />);
 
     // Its navigation left to Next's Link: nothing held, no box leaving.
-    const link = cardLink();
-    let held = false;
-    link.addEventListener("click", (event) => {
-      held = event.defaultPrevented;
-      event.preventDefault();
-    });
-    fireEvent.click(link);
-
-    expect(held).toBe(false);
+    expect(tapHeld(cardLink())).toBe(false);
     expect(leaving()).toBeUndefined();
     expect(router.push).not.toHaveBeenCalled();
   });
@@ -227,15 +232,7 @@ describe("on a phone, a card of Mes candidatures opens its Application on its Fi
     screenOf({ wide: false });
     renderInFrench(<ApplicationsList />);
 
-    const link = cardLink();
-    let held = false;
-    link.addEventListener("click", (event) => {
-      held = event.defaultPrevented;
-      event.preventDefault();
-    });
-    fireEvent.click(link, { metaKey: true });
-
-    expect(held).toBe(false);
+    expect(tapHeld(cardLink(), { metaKey: true })).toBe(false);
     expect(leaving()).toBeUndefined();
   });
 
@@ -247,7 +244,7 @@ describe("on a phone, a card of Mes candidatures opens its Application on its Fi
         <CardLink href="/recherches?offre=o1">Responsable logistique</CardLink>
         <Conversation />
         {offer ? (
-          <InWorkPane kind="section" title="Responsable logistique chez Ledger" href="/recherches?offre=o1" back="/recherches">
+          <InWorkPane kind="section" title="Responsable logistique chez Exemplum Logistique" href="/recherches?offre=o1" back="/recherches">
             <p>L'offre</p>
           </InWorkPane>
         ) : null}
@@ -262,27 +259,58 @@ describe("on a phone, a card of Mes candidatures opens its Application on its Fi
 
     rerender(<I18nProvider locale="fr">{box(true)}</I18nProvider>);
 
-    expect(screen.getByRole("complementary", { name: "Responsable logistique chez Ledger" })).toBeTruthy();
+    expect(screen.getByRole("complementary", { name: "Responsable logistique chez Exemplum Logistique" })).toBeTruthy();
     expect(leaving()).toBeUndefined();
   });
 
-  it("does not hold a link inside a column (« Offres trouvées » in the side panel): no list's box to see leave", () => {
+  it("leaves a link inside a column (« Offres trouvées » on a Job Search's Fiche) as any link: not held, nothing remembered", () => {
     screenOf({ wide: false });
-    renderInFrench(
+    pathname.current = "/recherches/s1";
+    const column = renderInFrench(
       <aside className="fiche">
         <CardLink href="/candidatures/a1">Responsable logistique</CardLink>
       </aside>,
     );
 
-    const link = cardLink();
-    let held = false;
-    link.addEventListener("click", (event) => {
-      held = event.defaultPrevented;
-      event.preventDefault();
-    });
-    fireEvent.click(link);
-
-    expect(held).toBe(false);
+    expect(tapHeld(cardLink())).toBe(false);
     expect(leaving()).toBeUndefined();
+    // The Application it leads to opens on its conversation, as from the Sidebar: it is not a card of Mes candidatures.
+    column.unmount();
+    pathname.current = "/candidatures/a1";
+    renderInFrench(<ApplicationPage />);
+    expect(fiche()).toBeNull();
+  });
+
+  it("a second tap while the box leaves opens nothing more: one navigation", () => {
+    screenOf({ wide: false });
+    renderInFrench(<ApplicationsList />);
+
+    fireEvent.click(cardLink());
+    const again = fireEvent.click(cardLink());
+
+    expect(again).toBe(false);
+    boxLeft();
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith("/candidatures/a1");
+  });
+
+  it("forgets the card once the navigation is given up: the page reached later from the Sidebar opens on its conversation", () => {
+    vi.useFakeTimers();
+    screenOf({ wide: false });
+    const list = renderInFrench(<ApplicationsList />);
+
+    fireEvent.click(cardLink());
+    boxLeft();
+    expect(router.push).toHaveBeenCalledWith("/candidatures/a1");
+    // The Application's page never comes: after 5 s the box is back, and the card forgotten.
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(leaving()).toBeUndefined();
+    list.unmount();
+
+    pathname.current = "/candidatures/a1";
+    renderInFrench(<ApplicationPage />);
+    expect(fiche()).toBeNull();
   });
 });

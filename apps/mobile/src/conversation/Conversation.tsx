@@ -54,7 +54,8 @@ const SCROLL_OFFSET = (scrollY: Animated.Value) => [{ nativeEvent: { contentOffs
  * the thread down to its latest message. What it shows and sends is its caller's (CoachConversation). Without network
  * the box, « + » and « Envoyer » are disabled, nothing dropped is taken, and it says why (#701). `closed`: the
  * conversation takes no message (a retired menu's, ADR-0124): its thread is read as it was left, and this takes the box's
- * place.
+ * place. `boxPlace`: where the box, with what sits around it, is drawn; here unless it says otherwise (an object's box at
+ * the foot of the full page over the conversation, #1333): it stays this conversation's box, its draft and its send.
  */
 export function Conversation({
   draft,
@@ -69,6 +70,7 @@ export function Conversation({
   lead,
   opensAtTop = false,
   closed,
+  boxPlace = here,
   children,
 }: {
   draft: string;
@@ -90,6 +92,7 @@ export function Conversation({
    */
   opensAtTop?: boolean;
   closed?: ReactNode;
+  boxPlace?: (box: ReactNode) => ReactNode;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -160,22 +163,23 @@ export function Conversation({
       {/* The box is the conversation's bar: its texts grow up to twice their size, as the shell's bars do (BAR_MAX_SCALE)
           and iOS's own. Growing freely, it took 272 of an iPhone SE's 667 points at the largest size, and left the
           thread less than an Application's card title (#705). */}
-      <CappedTextScale scale={BAR_MAX_SCALE}>
-        <View testID="conversation-box" style={{ width: "100%", maxWidth: readingWidth, alignSelf: "center", flexShrink: 1, paddingBottom: space[2], gap: space[1] }}>
-        {/* For the e2e flows (#705), a line a touch target above the box: an element of the thread whose top is above it
-            has room for its tap above the box. Maestro compares elements by their tops only, and a button whose top was
-            just above the box's had its centre, where Maestro taps, in it. Laid over nothing, touched by nothing. */}
-        <View testID="conversation-tap-line" style={{ position: "absolute", left: 0, right: 0, top: -TARGET, height: 1, pointerEvents: "none" }} />
-        {aboveBox ? (
-          <ScrollView testID="conversation-above-box" style={styles.aboveBox} keyboardShouldPersistTaps={TAPS_REACH_CONTROLS}>
-            {aboveBox}
-          </ScrollView>
-        ) : null}
-        {closed ?? null}
-        {online || closed ? null : (
-          <AppText variant="meta" tone="secondary">
-            {t("mobile.offline.conversationDisabled")}
-          </AppText>
+      {boxPlace(
+        <CappedTextScale scale={BAR_MAX_SCALE}>
+          <View testID="conversation-box" style={{ width: "100%", maxWidth: readingWidth, alignSelf: "center", flexShrink: 1, paddingBottom: space[2], gap: space[1] }}>
+          {/* For the e2e flows (#705), a line a touch target above the box: an element of the thread whose top is above it
+              has room for its tap above the box. Maestro compares elements by their tops only, and a button whose top was
+              just above the box's had its centre, where Maestro taps, in it. Laid over nothing, touched by nothing. */}
+          <View testID="conversation-tap-line" style={{ position: "absolute", left: 0, right: 0, top: -TARGET, height: 1, pointerEvents: "none" }} />
+          {aboveBox ? (
+            <ScrollView testID="conversation-above-box" style={styles.aboveBox} keyboardShouldPersistTaps={TAPS_REACH_CONTROLS}>
+              {aboveBox}
+            </ScrollView>
+          ) : null}
+          {closed ?? null}
+          {online || closed ? null : (
+            <AppText variant="meta" tone="secondary">
+              {t("mobile.offline.conversationDisabled")}
+            </AppText>
         )}
         {closed ? null : attaching && online ? (
           <View
@@ -234,10 +238,14 @@ export function Conversation({
         )}
         {belowBoxInThread ? null : belowBox}
         </View>
-      </CappedTextScale>
+      </CappedTextScale>,
+      )}
     </View>
   );
 }
+
+/** The box in its place, at the foot of the conversation. */
+const here = (box: ReactNode) => box;
 
 /** One of « + »'s choices: 44 pt high at least, its icon beside its words, highlighted under a pointer. */
 function MenuItem({ label, icon: Icon, onPress }: { label: string; icon: LucideIcon; onPress: () => void }) {

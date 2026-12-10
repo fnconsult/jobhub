@@ -11,6 +11,7 @@ import { Control } from "../ui/Control";
 import { Logo } from "../ui/Logo";
 import { usePointerHover } from "../ui/pointer";
 import { useConversationMotion } from "./coach-motion";
+import { ColumnFootPlace, ColumnFootProvider, type ColumnFoot } from "./column-foot";
 import { disposition, type Disposition, type PaneKind, type ShownPane } from "./disposition";
 import { CompactTopBarActions, TOP_BAR_RANK, TopBarPrimaryProvider, useTopBarPrimaryOffers, type TopBarAction } from "./top-bar";
 
@@ -132,6 +133,10 @@ export function Shell({
   const closeFullPage = (pane: ShownPane) => (toCoachShown(pane) ? toCoach(pane) : close(pane));
 
   const top = fullPages.at(-1);
+  // The foot of the full page that leads back to the conversation, for an object's coach box (#1333); none while the
+  // conversation moves, the box moving with it.
+  const footPane = top !== undefined && toCoachShown(top) && motion.playing === null ? top : null;
+  const foot: ColumnFoot | null = footPane ? { close: (then) => toCoach(footPane, then) } : null;
   useBackHandler(drawerShown ? closeDrawer : top ? () => closeFullPage(top) : null);
 
   // The hardware keyboard (#700): the Top Bar's buttons, the drawer's and the panes' « Fermer » by their shortcuts.
@@ -180,76 +185,86 @@ export function Shell({
 
   return (
     <WorkPaneContext.Provider value={workPane}>
-      <View style={{ flex: 1, flexDirection: "row", backgroundColor: colors.background, paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
-        {layout.sidebar === "column" ? (
-          <View aria-hidden={pageCovered} style={{ width: layout.size.sidebar, backgroundColor: colors.nav }}>
-            <ScrollView contentContainerStyle={{ padding: space[3] }}>{sidebar(closeDrawer)}</ScrollView>
-          </View>
-        ) : null}
-        {/* The conversation and its Top Bar: over the full pages while they rise or go down (useConversationMotion). */}
-        <Animated.View
-          testID="shell-page"
-          aria-hidden={pageCovered}
-          style={[{ flex: 1 }, motion.style ? [{ zIndex: 1, backgroundColor: colors.background }, motion.style] : null]}
-        >
-          <TopBar
-            title={page.title}
-            up={page.up && onUp ? { label: page.up.label, go: () => onUp(page.up!.path) } : null}
-            compact={compact}
-            menu={
-              <Control
-                label={t(layout.sidebar === "column" ? "sidebar.collapse" : "sidebar.menu")}
-                icon={layout.sidebar === "column" ? PanelLeftClose : Menu}
-                iconOnly={compact}
-                onPress={onMenu}
-              />
-            }
-            end={
-              compact ? (
-                <CompactTopBarActions actions={topBarActions} placeRef={place} />
-              ) : (
-                topBarActions.map((action) => (
-                  <Control
-                    key={action.id}
-                    label={action.wideLabel ?? action.label}
-                    accessibleName={action.accessibleName}
-                    icon={action.icon}
-                    iconOnly={action.iconOnly}
-                    look={action.look}
-                    expanded={action.expanded}
-                    badge={action.badge}
-                    onPress={action.run}
-                  />
-                ))
-              )
-            }
-          />
-          <OfflineBanner />
-          <View style={{ flex: 1, flexDirection: "row", paddingBottom: insets.bottom }}>
-            <View testID="shell-conversation" style={{ flex: 1, marginHorizontal: layout.size.margin }}>
-              <TopBarPrimaryProvider value={topBarHost}>{children}</TopBarPrimaryProvider>
+      <ColumnFootProvider foot={foot}>
+        <View style={{ flex: 1, flexDirection: "row", backgroundColor: colors.background, paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
+          {layout.sidebar === "column" ? (
+            <View aria-hidden={pageCovered} style={{ width: layout.size.sidebar, backgroundColor: colors.nav }}>
+              <ScrollView contentContainerStyle={{ padding: space[3] }}>{sidebar(closeDrawer)}</ScrollView>
             </View>
-            {layout.panes === "columns"
-              ? // The Work Pane beside the conversation, the Fiche after it (as on the web).
-                [...layout.shown].reverse().map((pane) => (
-                  <Column key={pane} layout={layout} pane={pane} title={paneTitle(pane)} fill={fills(pane)} onClose={pane === "workPane" ? () => close(pane) : null}>
-                    {paneBody(pane)}
-                  </Column>
-                ))
-              : null}
-          </View>
-        </Animated.View>
-        {fullPages.map((pane) => (
-          <FullPage key={pane} title={paneTitle(pane)} covered={pane !== top} fill={fills(pane)} toCoach={toCoachShown(pane)} onClose={() => closeFullPage(pane)}>
-            {paneBody(pane)}
-          </FullPage>
-        ))}
-        {drawerShown ? (
-          <Drawer width={Math.min(window.width * 0.86, layout.size.sidebar + 2 * layout.size.gutter)} onClose={closeDrawer}>
-            {sidebar(closeDrawer)}
-          </Drawer>
-        ) : null}
-      </View>
+          ) : null}
+          {/* The conversation and its Top Bar: over the full pages while they rise or go down (useConversationMotion). */}
+          <Animated.View
+            testID="shell-page"
+            aria-hidden={pageCovered}
+            style={[{ flex: 1 }, motion.style ? [{ zIndex: 1, backgroundColor: colors.background }, motion.style] : null]}
+          >
+            <TopBar
+              title={page.title}
+              up={page.up && onUp ? { label: page.up.label, go: () => onUp(page.up!.path) } : null}
+              compact={compact}
+              menu={
+                <Control
+                  label={t(layout.sidebar === "column" ? "sidebar.collapse" : "sidebar.menu")}
+                  icon={layout.sidebar === "column" ? PanelLeftClose : Menu}
+                  iconOnly={compact}
+                  onPress={onMenu}
+                />
+              }
+              end={
+                compact ? (
+                  <CompactTopBarActions actions={topBarActions} placeRef={place} />
+                ) : (
+                  topBarActions.map((action) => (
+                    <Control
+                      key={action.id}
+                      label={action.wideLabel ?? action.label}
+                      accessibleName={action.accessibleName}
+                      icon={action.icon}
+                      iconOnly={action.iconOnly}
+                      look={action.look}
+                      expanded={action.expanded}
+                      badge={action.badge}
+                      onPress={action.run}
+                    />
+                  ))
+                )
+              }
+            />
+            <OfflineBanner />
+            <View style={{ flex: 1, flexDirection: "row", paddingBottom: insets.bottom }}>
+              <View testID="shell-conversation" style={{ flex: 1, marginHorizontal: layout.size.margin }}>
+                <TopBarPrimaryProvider value={topBarHost}>{children}</TopBarPrimaryProvider>
+              </View>
+              {layout.panes === "columns"
+                ? // The Work Pane beside the conversation, the Fiche after it (as on the web).
+                  [...layout.shown].reverse().map((pane) => (
+                    <Column key={pane} layout={layout} pane={pane} title={paneTitle(pane)} fill={fills(pane)} onClose={pane === "workPane" ? () => close(pane) : null}>
+                      {paneBody(pane)}
+                    </Column>
+                  ))
+                : null}
+            </View>
+          </Animated.View>
+          {fullPages.map((pane) => (
+            <FullPage
+              key={pane}
+              title={paneTitle(pane)}
+              covered={pane !== top}
+              fill={fills(pane)}
+              toCoach={toCoachShown(pane)}
+              foot={pane === footPane ? <ColumnFootPlace /> : null}
+              onClose={() => closeFullPage(pane)}
+            >
+              {paneBody(pane)}
+            </FullPage>
+          ))}
+          {drawerShown ? (
+            <Drawer width={Math.min(window.width * 0.86, layout.size.sidebar + 2 * layout.size.gutter)} onClose={closeDrawer}>
+              {sidebar(closeDrawer)}
+            </Drawer>
+          ) : null}
+        </View>
+      </ColumnFootProvider>
     </WorkPaneContext.Provider>
   );
 }
@@ -405,12 +420,16 @@ function Column({
   );
 }
 
-/** A pane over the page and its Top Bar, below 64rem: its title and « Fermer » (ADR-0070), or « Vers le coach » (`toCoach`, ADR-0138). */
+/**
+ * A pane over the page and its Top Bar, below 64rem: its title and « Fermer » (ADR-0070), or « Vers le coach » (`toCoach`,
+ * ADR-0138), and at its `foot` an object's coach box (#1333).
+ */
 function FullPage({
   title,
   covered,
   fill,
   toCoach,
+  foot,
   onClose,
   children,
 }: {
@@ -418,6 +437,7 @@ function FullPage({
   covered: boolean;
   fill: boolean;
   toCoach: boolean;
+  foot: ReactNode;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -431,6 +451,7 @@ function FullPage({
     >
       <PaneHeader title={title} toCoach={toCoach} onClose={onClose} />
       <PaneBody fill={fill}>{children}</PaneBody>
+      {foot}
     </View>
   );
 }

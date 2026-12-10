@@ -1,8 +1,9 @@
-import { act, screen, userEvent, waitFor } from "@testing-library/react-native";
+import { act, screen, userEvent, waitFor, within } from "@testing-library/react-native";
 import Constants from "expo-constants";
-import { AccessibilityInfo, Platform } from "react-native";
+import { AccessibilityInfo, Animated, Platform, Pressable, Text } from "react-native";
 import { fakeNetwork } from "../offline/testing";
-import { Shell } from "../shell/Shell";
+import { Shell, useWorkPane } from "../shell/Shell";
+import { swipe } from "../shell/testing";
 import { hardwareKeyboard, renderInApp, setWindow } from "../testing";
 import { CoachSpaceV2Context } from "../navigation/human-coach";
 import { CoachConversation } from "./CoachConversation";
@@ -444,3 +445,116 @@ describe("a Coach proposal under a reply", () => {
     expect(screen.queryByRole("button", { name: "Appliquer" })).toBeNull();
   });
 });
+
+describe("an object's coach box at the foot of its column, where the panes open full page (#1333, ADR-0138)", () => {
+  const PHONE = { width: 390, height: 844 };
+  const APPLICATION = "/candidatures/a1";
+  /** An Application's page in the shell: its conversation, and in its Fiche a link to a Section, opened over it. */
+  async function renderApplication(window = PHONE, page: { key: string; pane: "fiche" | "activite" } = { key: APPLICATION, pane: "fiche" }, subject = true) {
+    setWindow(window);
+    await renderInApp(
+      <Shell page={{ ...page, title: "Aéroline" }} paneContent={<><Text>Contenu de la Fiche</Text><SectionLink /></>} sidebar={() => null} onNewConversation={() => {}}>
+        <CoachConversation conversationId={null} {...(subject ? { subject: { kind: "application" as const, id: "a1" } } : {})} route={page.key} />
+      </Shell>,
+      web.client,
+    );
+  }
+  const foot = () => screen.getByTestId("column-foot");
+  /** Opens the column from the Top Bar: its box at its foot once the conversation has gone down. */
+  const open = async (user: ReturnType<typeof userEvent.setup>, name = "Fiche") => {
+    await user.press(button(name));
+    await screen.findByTestId("column-foot");
+  };
+  const fiche = () => screen.queryByText("Contenu de la Fiche");
+
+  it("draws the conversation's own box at the foot of the Fiche, with the same draft", async () => {
+    await renderApplication();
+    const user = userEvent.setup();
+    await user.type(box(), "Un brouillon");
+    await open(user);
+    expect(fiche()).toBeOnTheScreen();
+    expect(within(foot()).getByLabelText("Votre message")).toHaveDisplayValue("Un brouillon");
+    // One box: the conversation's is the one at the foot.
+    expect(screen.getAllByLabelText("Votre message", { includeHiddenElements: true })).toHaveLength(1);
+
+    await user.type(box(), " de plus");
+    await user.press(button("Vers le coach"));
+    await waitFor(() => expect(fiche()).toBeNull());
+    expect(box()).toHaveDisplayValue("Un brouillon de plus");
+  });
+
+  it("sends from the Fiche: the message goes to the object's conversation, the Fiche closes, the conversation rises with it", async () => {
+    await renderApplication();
+    const user = userEvent.setup();
+    await open(user);
+    const timing = jest.spyOn(Animated, "timing");
+    await user.type(box(), "Où en est cette candidature ?");
+    await user.press(within(foot()).getByRole("button", { name: "Envoyer" }));
+
+    expect(web.asked).toEqual([expect.objectContaining({ message: "Où en est cette candidature ?", subject: { kind: "application", id: "a1" } })]);
+    expect(timing).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ duration: expect.any(Number), toValue: 1 }));
+    await waitFor(() => expect(fiche()).toBeNull());
+    expect(screen.getByText("Où en est cette candidature ?")).toBeOnTheScreen();
+    expect(box()).toHaveDisplayValue("");
+    expect(screen.queryByTestId("column-foot")).toBeNull();
+  });
+
+  it("shows the conversation without sending when the handle above the box is swiped up", async () => {
+    await renderApplication();
+    const user = userEvent.setup();
+    await open(user);
+    await user.type(box(), "Pas encore");
+    const handle = screen.getByTestId("coach-box-handle", { includeHiddenElements: true });
+    // Hidden from VoiceOver and TalkBack, who have « Vers le coach »; 44 pt high for a finger.
+    expect(screen.queryByTestId("coach-box-handle")).toBeNull();
+    expect(handle).toHaveStyle({ height: 44 });
+
+    await swipe(handle, 10);
+    expect(fiche()).toBeOnTheScreen();
+    await swipe(handle, -60);
+    await waitFor(() => expect(fiche()).toBeNull());
+    expect(web.asked).toEqual([]);
+    expect(box()).toHaveDisplayValue("Pas encore");
+  });
+
+  it("puts the box at the foot of an object's Activité too", async () => {
+    await renderApplication(PHONE, { key: "/recherches/r1", pane: "activite" });
+    await open(userEvent.setup(), "Activité");
+    expect(within(foot()).getByLabelText("Votre message")).toBeOnTheScreen();
+  });
+
+  it("keeps the box in the conversation of no object (the home page): Activité has none at its foot", async () => {
+    await renderApplication(PHONE, { key: "/", pane: "activite" }, false);
+    await userEvent.setup().press(button("Activité"));
+    await act(async () => {});
+    expect(screen.queryByTestId("column-foot")).toBeNull();
+    expect(screen.queryByLabelText("Votre message")).toBeNull();
+  });
+
+  it("has no box under the Work Pane opened over the Fiche, which leads back to the Fiche", async () => {
+    await renderApplication();
+    const user = userEvent.setup();
+    await open(user);
+    await user.press(button("Ouvrir la Section"));
+    expect(screen.getByText("Contenu de la Section")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Votre message")).toBeNull();
+    await user.press(button("Fermer"));
+    expect(within(foot()).getByLabelText("Votre message")).toBeOnTheScreen();
+  });
+
+  it("changes nothing with columns, from 64rem: the box stays in the conversation", async () => {
+    await renderApplication({ width: 1366, height: 1024 });
+    expect(fiche()).toBeOnTheScreen();
+    expect(screen.queryByTestId("column-foot")).toBeNull();
+    expect(box()).toBeOnTheScreen();
+  });
+});
+
+function SectionLink() {
+  const workPane = useWorkPane();
+  return (
+    <Pressable role="button" onPress={() => workPane.open({ title: "Offre", content: <Text>Contenu de la Section</Text> })}>
+      <Text>Ouvrir la Section</Text>
+    </Pressable>
+  );
+}

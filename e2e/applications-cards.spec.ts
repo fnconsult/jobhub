@@ -97,7 +97,7 @@ async function candidateWithApplications(page: Page) {
   return { industrielle, indirects, emballages, postedOn: parisDay(postedAt), savedOn: parisDay(new Date()) };
 }
 
-const listOf = (page: Page) => page.getByRole("list", { name: fr.applications.title });
+const listOf = (page: Page) => page.locator("#main").getByRole("list", { name: fr.applications.title });
 const cardOf = (page: Page, title: string, employer: string, status: string) => listOf(page).getByRole("listitem", { name: `${title}, ${employer}, ${fr.applicationStatuses[status]}` });
 const filterIconOf = (page: Page) => page.getByRole("banner").getByRole("button", { name: /^Filtrer les candidatures/ });
 const headerOf = (page: Page) => page.getByRole("region", { name: fr.applicationsFilter.title, exact: true });
@@ -165,8 +165,11 @@ test.describe("Mes candidatures' cards (#1325)", () => {
       expect(axe.violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.target.join(" ")).join(", ")}`), at).toEqual([]);
       await page.screenshot({ path: testInfo.outputPath(`${size.width}x${size.height}.png`), fullPage: true });
 
-      // Clicked on its date, not its title: the whole card opens the Application.
-      await dated.getByText(`publiée le ${postedOn}`, { exact: true }).click();
+      // Clicked away from its title (its bottom right corner, beside « Voir l'offre sur »): the whole card opens the
+      // Application, its link stretched over it taking the click.
+      const box = (await dated.boundingBox())!;
+      const corner = { x: box.width - 12, y: box.height - 8 };
+      await dated.click({ position: corner });
       await expect(page).toHaveURL(`${origin}/candidatures/${industrielle}`);
 
       // By the keyboard: Tab reaches the card's link, Entrée opens it.

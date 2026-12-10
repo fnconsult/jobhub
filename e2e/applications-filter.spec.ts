@@ -92,7 +92,7 @@ const filterIconOf = (page: Page) => page.getByRole("banner").getByRole("button"
 const headerOf = (page: Page) => page.getByRole("region", { name: fr.applicationsFilter.title, exact: true });
 const statusesOf = (page: Page) => headerOf(page).getByRole("group", { name: fr.applicationsFilter.statuses });
 // The Applications as cards (#1325): a list, one card each.
-const listOf = (page: Page) => page.getByRole("list", { name: fr.applications.title });
+const listOf = (page: Page) => page.locator("#main").getByRole("list", { name: fr.applications.title });
 const chip = (group: Locator, label: string) => group.getByRole("button", { name: new RegExp(`^${label},`) });
 
 /** The header in view: unfolded by its icon where it is folded, opened as a panel on a phone; once the page is hydrated. */

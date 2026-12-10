@@ -34,7 +34,7 @@ async function openOfferSection(page: Page) {
 const statusOf = (page: Page) => ficheOf(page).getByLabel(fr.application.statusLabel);
 /** Mes candidatures' list, a card in its conversation (#604). */
 // Mes candidatures' cards (#1325): a list, each Application a card named by its title, its employer and its status.
-const listOf = (page: Page) => page.getByRole("list", { name: fr.applications.title });
+const listOf = (page: Page) => page.locator("#main").getByRole("list", { name: fr.applications.title });
 
 const unique = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 

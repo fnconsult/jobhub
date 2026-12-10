@@ -1,4 +1,4 @@
-import { parisDay, type ApplicationsFilter } from "@jobhub/shared";
+import type { ApplicationsFilter } from "@jobhub/shared";
 import type { ApplicationSummary } from "@/applications";
 import { applicationsMenu, type ApplicationsMenuRow, type ApplicationsSorting } from "@/applications/menu";
 import { getApplications } from "@/applications/server";
@@ -48,8 +48,7 @@ export async function ApplicationsMenuPage({
     getApplications().matchScores(candidateId),
     getCoachConversations().ofSubject(candidateId, SUBJECT),
   ]);
-  const now = new Date();
-  const menu = applicationsMenu({ applications, notices, matchScores, filter, sorting, locale, now });
+  const menu = applicationsMenu({ applications, notices, matchScores, filter, sorting, locale });
   const conversationId = subject.ok ? (subject.conversation?.id ?? null) : null;
   const toHandle = menu.rows.flatMap((row) => (row.toHandle ? [{ applicationId: row.id, title: row.title, kind: row.toHandle }] : []));
   return (
@@ -59,7 +58,7 @@ export async function ApplicationsMenuPage({
       subject={SUBJECT}
       introduction={<p>{t("applicationsMenu.introduction")}</p>}
       lead={<ApplicationsFilterHeader view={menu.filter} filter={filter} sorting={sorting} />}
-      card={<ApplicationsCard rows={menu.rows} toHandle={menu.toHandle} archivedHidden={menu.archivedHidden} hasAny={applications.length > 0} today={parisDay(now)} t={t} />}
+      card={<ApplicationsCard rows={menu.rows} toHandle={menu.toHandle} archivedHidden={menu.archivedHidden} hasAny={applications.length > 0} t={t} />}
       suggestions={<ApplicationsMenuSuggestions toHandle={toHandle} />}
     />
   );
@@ -69,7 +68,7 @@ export async function ApplicationsMenuPage({
  * The list of Applications, a card in the menu's thread: those the filter shows, each a card (#1325). Empty, it says why:
  * no Application yet (`hasAny` false), or none the filter shows; then how many Archived Applications « Archivées » would add.
  */
-function ApplicationsCard({ rows, toHandle, archivedHidden, hasAny, today, t }: { rows: ApplicationsMenuRow[]; toHandle: number; archivedHidden: number; hasAny: boolean; today: string; t: T }) {
+function ApplicationsCard({ rows, toHandle, archivedHidden, hasAny, t }: { rows: ApplicationsMenuRow[]; toHandle: number; archivedHidden: number; hasAny: boolean; t: T }) {
   return (
     <Card
       title={t("applicationsMenu.count", { count: rows.length })}
@@ -77,7 +76,7 @@ function ApplicationsCard({ rows, toHandle, archivedHidden, hasAny, today, t }: 
       actions={toHandle > 0 ? <Pill tone="warn">{t("applicationsMenu.toHandle", { count: toHandle })}</Pill> : undefined}
     >
       {rows.length > 0 ? (
-        <ApplicationEntries rows={rows} today={today} label={t("applications.title")} />
+        <ApplicationEntries rows={rows} label={t("applications.title")} />
       ) : hasAny ? (
         <p>{t("applicationsFilter.none")}</p>
       ) : (

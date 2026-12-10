@@ -7,8 +7,6 @@ import { ApplicationCard } from "./ApplicationCard";
 const mockNavigate = jest.fn();
 jest.mock("expo-router", () => ({ ...jest.requireActual("expo-router"), useRouter: () => ({ navigate: mockNavigate, push: jest.fn(), replace: jest.fn(), back: jest.fn() }) }));
 
-const TODAY = "2026-12-10";
-
 function row(id: string, overrides: Partial<ApplicationRow> = {}): ApplicationRow {
   return {
     id,
@@ -36,7 +34,7 @@ describe("an Application's card on Mes candidatures (#1325), as the web's", () =
   beforeEach(() => mockNavigate.mockClear());
 
   it("is named by its title, its employer and its status, and opens the Application", async () => {
-    await renderInApp(<ApplicationCard row={row("a1", { title: "Acheteuse industrielle" })} today={TODAY} />);
+    await renderInApp(<ApplicationCard row={row("a1", { title: "Acheteuse industrielle" })} />);
 
     const card = screen.getByLabelText("Acheteuse industrielle, Atlantique Agro, Postulée");
     expect(within(card).getByText("Match Score 72")).toBeTruthy();
@@ -47,8 +45,8 @@ describe("an Application's card on Mes candidatures (#1325), as the web's", () =
   it("dates it by its Job Offer's publication, else by the day it was saved, then its next Interview, its Profile and what is à traiter", async () => {
     await renderInApp(
       <>
-        <ApplicationCard row={row("a1", { title: "Publiée", postedAt: "2026-12-02T23:30:00.000Z", toHandle: "follow_up" })} today={TODAY} />
-        <ApplicationCard row={row("a2", { title: "Enregistrée", postedAt: null, status: "interview", nextDeadline: "2026-12-17T13:30:00.000Z", expired: true, reportedByYou: true })} today={TODAY} />
+        <ApplicationCard row={row("a1", { title: "Publiée", postedAt: "2026-12-02T23:30:00.000Z", toHandle: "follow_up" })} />
+        <ApplicationCard row={row("a2", { title: "Enregistrée", postedAt: null, status: "interview", nextDeadline: "2026-12-17T13:30:00.000Z", expired: true, reportedByYou: true })} />
       </>,
     );
 
@@ -58,7 +56,7 @@ describe("an Application's card on Mes candidatures (#1325), as the web's", () =
 
   it("opens its offer's own address in the browser", async () => {
     const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
-    await renderInApp(<ApplicationCard row={row("a1", { title: "Acheteuse", url: "https://emploi.example.org/offre/1", site: "emploi.example.org" })} today={TODAY} />);
+    await renderInApp(<ApplicationCard row={row("a1", { title: "Acheteuse", url: "https://emploi.example.org/offre/1", site: "emploi.example.org" })} />);
 
     await userEvent.press(screen.getByRole("button", { name: /emploi\.example\.org/ }));
     expect(open).toHaveBeenCalledWith("https://emploi.example.org/offre/1");

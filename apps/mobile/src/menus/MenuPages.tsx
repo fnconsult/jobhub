@@ -1,4 +1,3 @@
-import { parisDay } from "@jobhub/shared";
 import { jobSearchesResponseSchema } from "@jobhub/shared/reads";
 import { useRouter } from "expo-router";
 import {
@@ -214,7 +213,6 @@ function ApplicationsConversation() {
   const router = useRouter();
   const { filter, choose, inTopBar, folded } = useApplicationsFilter();
   const read = useAllApplications();
-  const today = parisDay(new Date());
   const all = read.data?.applications ?? [];
   const shown = applicationsShown(all, filter);
   const archivedHidden = applicationsShown(all, { ...filter, showArchived: true }).length - shown.length;
@@ -257,7 +255,7 @@ function ApplicationsConversation() {
                     </AppText>
                   ) : null}
                   {shown.map((row) => (
-                    <ApplicationCard key={row.id} row={row} today={today} />
+                    <ApplicationCard key={row.id} row={row} />
                   ))}
                 </>
               )

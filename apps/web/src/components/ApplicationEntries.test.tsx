@@ -8,8 +8,6 @@ import { ApplicationEntries } from "./ApplicationEntries";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/candidatures", useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
 
-const TODAY = "2026-12-10";
-
 function row(id: string, overrides: Partial<ApplicationsMenuRow> = {}): ApplicationsMenuRow {
   return {
     id,
@@ -35,7 +33,7 @@ const card = (name: string) => screen.getByRole("listitem", { name });
 
 describe("Mes candidatures' cards (#1325), each Application as the Boîte de réception draws an entry", () => {
   it("names each card by its title, its employer and its status, and opens the Application from its one link", () => {
-    renderInFrench(<ApplicationEntries rows={[row("a1", { title: "Acheteuse industrielle" }), row("a2", { title: "Acheteuse projets", employer: null, status: "to_apply" })]} today={TODAY} />);
+    renderInFrench(<ApplicationEntries rows={[row("a1", { title: "Acheteuse industrielle" }), row("a2", { title: "Acheteuse projets", employer: null, status: "to_apply" })]} />);
 
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     const first = card("Acheteuse industrielle, Atlantique Agro, Postulée");
@@ -47,7 +45,7 @@ describe("Mes candidatures' cards (#1325), each Application as the Boîte de ré
   });
 
   it("shows its Match Score on the Boîte de réception's scale, « — n.c. » when it is not computable", () => {
-    renderInFrench(<ApplicationEntries rows={[row("a1", { title: "A", matchScore: 85 }), row("a2", { title: "B", matchScore: 65 }), row("a3", { title: "C", matchScore: null })]} today={TODAY} />);
+    renderInFrench(<ApplicationEntries rows={[row("a1", { title: "A", matchScore: 85 }), row("a2", { title: "B", matchScore: 65 }), row("a3", { title: "C", matchScore: null })]} />);
 
     const scores = screen.getAllByRole("img");
     expect(scores.map((score) => score.getAttribute("aria-label"))).toEqual(["Match Score 85", "Match Score 65", "Match Score non calculable"]);
@@ -62,7 +60,7 @@ describe("Mes candidatures' cards (#1325), each Application as the Boîte de ré
           row("a1", { title: "Publiée", postedAt: "2026-12-02T23:30:00.000Z" }),
           row("a2", { title: "Enregistrée", postedAt: null, status: "interview", nextInterviewAt: "2026-12-17T13:30:00.000Z" }),
         ]}
-        today={TODAY}
+       
       />,
     );
 
@@ -82,7 +80,7 @@ describe("Mes candidatures' cards (#1325), each Application as the Boîte de ré
           row("a3", { title: "Expirée", expired: true }),
           row("a4", { title: "Signalée", expired: true, reportedByYou: true }),
         ]}
-        today={TODAY}
+       
       />,
     );
 
@@ -96,7 +94,7 @@ describe("Mes candidatures' cards (#1325), each Application as the Boîte de ré
   });
 
   it("links the offer's own address through the Exit Page, a link of its own beside the card's", async () => {
-    renderInFrench(<ApplicationEntries rows={[row("a1", { title: "Acheteuse", url: "https://emploi.example.org/offre/1", site: "emploi.example.org" })]} today={TODAY} />);
+    renderInFrench(<ApplicationEntries rows={[row("a1", { title: "Acheteuse", url: "https://emploi.example.org/offre/1", site: "emploi.example.org" })]} />);
 
     const links = within(card("Acheteuse, Atlantique Agro, Postulée")).getAllByRole("link");
     expect(links).toHaveLength(2);

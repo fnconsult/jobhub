@@ -175,9 +175,9 @@ describe("Mes candidatures, the list", () => {
     expect(screen.getByText("1 à traiter")).toBeOnTheScreen();
     // Each a card as the Boîte de réception's entries are (#1325): its Match Score, then its status, its date and what is à traiter.
     expect(screen.getByText("Match Score 82")).toBeOnTheScreen();
-    expect(screen.getByText(/^Postulée · publiée le 20 oct\.( 2026)? · Qualité aéronautique · Relance prête$/)).toBeOnTheScreen();
+    expect(screen.getByText(/^Postulée · publiée le 20 oct\. · Qualité aéronautique · Relance prête$/)).toBeOnTheScreen();
     expect(screen.getByText("Match Score non calculable")).toBeOnTheScreen();
-    expect(screen.getByText(/^Entretien · enregistrée le 20 oct\.( 2026)? · Supply chain à Lyon$/)).toBeOnTheScreen();
+    expect(screen.getByText(/^Entretien · enregistrée le 20 oct\. · Supply chain à Lyon$/)).toBeOnTheScreen();
     await userEvent.setup().press(link("Responsable logistique · Rhône Distribution"));
     expect(screen).toHavePathname("/candidatures/app_rhone");
   });

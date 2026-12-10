@@ -15,15 +15,15 @@ import { ObjectRow } from "../ui/ObjectRow";
  * web's card: named by its title, its employer and its status; its row (« title · employer », its employer's logo) opens
  * it, its context menu shares it; its Match Score in words; then its status, the date of its Job Offer (« publiée le 3
  * déc. », else « enregistrée le 5 déc. »), « Entretien le 17 déc. » when one is to come, its Profile and what calls for
- * the Candidate; « Voir l'offre sur <site> » when its Job Offer has an address. `today`: the day it is in Paris, which
- * year the dates leave out. A row from a web app built before #1325 has no dates: it says neither.
+ * the Candidate; « Voir l'offre sur <site> » when its Job Offer has an address. A row from a web app built before #1325
+ * has no dates: it says neither.
  */
-export function ApplicationCard({ row, today }: { row: ApplicationRow; today: string }) {
+export function ApplicationCard({ row }: { row: ApplicationRow }) {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const status = t(`applicationStatuses.${row.status}`);
   const open = () => router.navigate(paths.application(row.id));
-  const dates = row.savedAt === null ? null : applicationDates({ postedAt: row.postedAt, savedAt: row.savedAt, nextInterviewAt: row.nextDeadline }, { language: i18n.language, today });
+  const dates = row.savedAt === null ? null : applicationDates({ postedAt: row.postedAt, savedAt: row.savedAt, nextInterviewAt: row.nextDeadline }, i18n.language);
   const facts = [
     status,
     dates ? t(dates.dated.kind === "posted" ? "applicationsMenu.postedOn" : "applicationsMenu.savedOn", { date: dates.dated.day }) : null,

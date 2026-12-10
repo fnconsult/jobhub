@@ -29,25 +29,24 @@ const STATUS_TONES: Record<ApplicationStatus, Tone> = {
  * else « enregistrée le 5 déc. », and « Entretien le 17 déc. » when one is to come), its Profile and what calls for the
  * Candidate (« Relance prête », « Toujours sans réponse », « Offre expirée » or « Signalée indisponible »), and « Voir
  * l'offre sur <site> » when its Job Offer has an address. The whole card opens the Application, from its one link, named
- * by its title, its employer and its status. `today`: the day it is in Paris, which year the dates leave out; `label`: the
- * list's accessible name.
+ * by its title, its employer and its status. `label`: the list's accessible name.
  */
-export function ApplicationEntries({ rows, today, label }: { rows: readonly ApplicationsMenuRow[]; today: string; label?: string }) {
+export function ApplicationEntries({ rows, label }: { rows: readonly ApplicationsMenuRow[]; label?: string }) {
   return (
     <ul className="offer-box-entries applications-entries" aria-label={label}>
       {rows.map((row) => (
-        <ApplicationEntry key={row.id} row={row} today={today} />
+        <ApplicationEntry key={row.id} row={row} />
       ))}
     </ul>
   );
 }
 
-function ApplicationEntry({ row, today }: { row: ApplicationsMenuRow; today: string }) {
+function ApplicationEntry({ row }: { row: ApplicationsMenuRow }) {
   const { t, i18n } = useTranslation();
   const titleId = useId();
   const status = t(`applicationStatuses.${row.status}`);
   const name = [row.title, row.employer, status].filter(Boolean).join(", ");
-  const { dated, interview } = applicationDates(row, { language: i18n.language, today });
+  const { dated, interview } = applicationDates(row, i18n.language);
   return (
     <OfferEntry
       linked

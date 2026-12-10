@@ -4586,6 +4586,22 @@
         "flagged": "Signalé",
         "blocked": "Bloqué"
       },
+      "employerLookup": "Recherche chez l'employeur",
+      "employerLookups": {
+        "found_employer": "Trouvée sur {{site}}",
+        "found_intermediary": "Trouvée chez le recruteur, sur {{site}}",
+        "notFound": "Non trouvée : {{reason}}",
+        "remembered": "{{outcome}} (déjà cherchée)",
+        "reasons": {
+          "no_company": "pas d'entreprise nommée",
+          "not_a_company": "pas une entreprise",
+          "no_careers_site": "pas de site connu",
+          "no_posting": "aucune annonce",
+          "several_postings": "plusieurs annonces",
+          "cap_reached": "plafond atteint",
+          "unreachable": "injoignable au dernier essai"
+        }
+      },
       "notRead": "Non lu",
       "noCandidate": "Aucun nom, e-mail ni identifiant de candidat ici, et rien du contenu des emails.",
       "subtitle": "Chaque email d'offres reçu par l'adresse de transfert d'un candidat."
@@ -5207,6 +5223,11 @@
     "skills": "Compétences demandées",
     "source": "Source",
     "sourceLink": "Voir l'offre sur {{site}}",
+    "foundAt": {
+      "employer": "Trouvée sur le site de l'employeur",
+      "intermediary": "Trouvée sur le site du recruteur"
+    },
+    "receivedPosting": "Voir l'annonce reçue",
     "saveTitle": "Suivre cette offre",
     "profileLabel": "Profil à utiliser pour cette candidature",
     "matchScore": "Score de correspondance avec le profil « {{profile}} » :",
@@ -6753,6 +6774,7 @@
     "openToCapture": "Ouvrir pour capturer",
     "openToCaptureLabel": "Ouvrir pour capturer : {{title}}",
     "sourceLinkLabel": "Voir l'offre sur {{site}} : {{title}}",
+    "receivedPostingLabel": "Voir l'annonce reçue : {{title}}",
     "openToCaptureError": "Le lien n'a pas pu être ouvert. Réessayez.",
     "score": "Match Score {{score}}",
     "noScore": "Match Score non calculable",

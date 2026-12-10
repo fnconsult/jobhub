@@ -14,7 +14,7 @@ const MONDAY = "2026-11-08T23:00:00.000Z";
 function entry(id: string, overrides: Partial<OfferBoxEntryRead> = {}): OfferBoxEntryRead {
   return {
     id,
-    jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: "Acme Industrie", employerDomain: null, location: "Lyon", url: `https://www.example.com/${id}`, site: "www.example.com", postedAt: null, expiredAt: null, contractType: "cdi" },
+    jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: "Acme Industrie", employerDomain: null, location: "Lyon", url: `https://www.example.com/${id}`, site: "www.example.com", jobBoardAlias: null, postedAt: null, expiredAt: null, contractType: "cdi" },
     profile: { id: "p1", name: "DAF" },
     scoredWith: { id: "p1", name: "DAF" },
     matchScore: 70,
@@ -378,6 +378,35 @@ describe("Recherches d'offres in the app: the Offer box (ADR-0090), on the web's
       await renderInApp(<OfferBox />);
 
       expect(within(await screen.findByLabelText("Offre a")).queryByRole("button", { name: /^Voir l'offre sur/ })).toBeNull();
+    });
+  });
+
+  describe("an offer found at its employer by the Employer lookup (ADR-0136, #1316), as on the web", () => {
+    const found = (foundBy: "employer" | "intermediary") =>
+      entry("a", {
+        jobOffer: { ...entry("a").jobOffer, url: "https://carrieres.exemple-industrie.test/offres/7001", site: "carrieres.exemple-industrie.test", jobBoardAlias: { url: "https://www.linkedin.com/jobs/view/4099000001/", foundBy } },
+        sources: [{ source: "email", at: "2026-11-05T08:00:00.000Z" }],
+      });
+
+    it("says « Trouvée sur le site de l'employeur » and opens the posting received, the job board's link, in the browser", async () => {
+      const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+      serve([found("employer")]);
+      await renderInApp(<OfferBox />);
+      const line = within(await screen.findByLabelText("Offre a"));
+
+      expect(line.getByText("Trouvée sur le site de l'employeur")).toBeOnTheScreen();
+      // Its Match Score and its Profile, as any offer's.
+      expect(line.getByText("Match Score 70")).toBeOnTheScreen();
+      await userEvent.setup().press(line.getByRole("button", { name: "Voir l'annonce reçue : Offre a" }));
+      expect(open).toHaveBeenCalledWith("https://www.linkedin.com/jobs/view/4099000001/");
+    });
+
+    it("« du recruteur » when the alert named the recruiting firm; nothing for an offer found otherwise", async () => {
+      serve([found("intermediary"), entry("b")]);
+      await renderInApp(<OfferBox />);
+
+      expect(within(await screen.findByLabelText("Offre a")).getByText("Trouvée sur le site du recruteur")).toBeOnTheScreen();
+      expect(within(screen.getByLabelText("Offre b")).queryByText(/^Trouvée sur le site/)).toBeNull();
     });
   });
 

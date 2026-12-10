@@ -9,6 +9,7 @@ import { buttonClass } from "@/design/button-class";
 import { PageIntro } from "@/components/PageIntro";
 import { SiteName } from "@/components/SiteName";
 import { ACTIVITY_RETENTION_MONTHS, LIST_LIMIT, RECEIVED_EMAIL_KINDS, RECEIVED_EMAIL_OUTCOMES, RECEIVED_EMAIL_PERIODS, receivedEmailsFilter } from "@/email-intake/activity";
+import type { EmployerLookupOutcome } from "@/email-intake/employer-lookups";
 import { getEmailIntakeActivity } from "@/email-intake/server";
 import { getRequestLocale, getServerT } from "@/i18n/server";
 import { routes } from "@/routes";
@@ -16,6 +17,15 @@ import { ActivityTabs } from "../ActivityTabs";
 import "../activite.css";
 
 type Search = Record<string, string | string[] | undefined>;
+
+/** What an Employer lookup made of an offer, in words: « Trouvée sur <site> », or « Non trouvée : <why> ». */
+function employerLookupText(lookup: EmployerLookupOutcome, t: Awaited<ReturnType<typeof getServerT>>): string {
+  const outcome =
+    "found" in lookup
+      ? t(`admin.receivedEmails.employerLookups.found_${lookup.found.foundBy}`, { site: lookup.found.site })
+      : t("admin.receivedEmails.employerLookups.notFound", { reason: t(`admin.receivedEmails.employerLookups.reasons.${lookup.notFound}`) });
+  return lookup.remembered ? t("admin.receivedEmails.employerLookups.remembered", { outcome }) : outcome;
+}
 
 /** This tab of Activité (#449). */
 const TAB: ActivityTabId = "receivedEmails";
@@ -32,8 +42,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Activité › Emails reçus (#449, ADR-0051): every Received offer email of Email intake, newest first, filtered by
- * outcome, kind and period: when, the sender's domain, its kind, the offers new and already stored, its outcome and
- * its Guardrail verdict. No Candidate is named and nothing of the email's content is shown; super-admins, Technique
+ * outcome, kind and period: when, the sender's domain, its kind, the offers new and already stored, what each Employer
+ * lookup made of its offers (ADR-0136: found and where, or not found and why), its outcome and its Guardrail verdict. No Candidate is named and nothing of the email's content is shown; super-admins, Technique
  * and Support read it.
  */
 export default async function ReceivedEmailsPage({ searchParams }: { searchParams: Promise<Search> }) {
@@ -120,6 +130,20 @@ export default async function ReceivedEmailsPage({ searchParams }: { searchParam
                   cell: (row) => (row.offers ? t("admin.receivedEmails.offersValue", { new: row.offers.new, alreadyStored: row.offers.alreadyStored }) : <span className="activity-meta">—</span>),
                 },
                 { header: t("admin.receivedEmails.outcome"), cell: (row) => t(`admin.receivedEmails.outcomes.${row.outcome}`) },
+                {
+                  // Each offer an Employer lookup was tried for (ADR-0136): found and where, or not found and why.
+                  header: t("admin.receivedEmails.employerLookup"),
+                  cell: (row) =>
+                    row.employerLookups.length > 0 ? (
+                      <ul className="activity-lookups">
+                        {row.employerLookups.map((lookup, index) => (
+                          <li key={index}>{employerLookupText(lookup, t)}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <span className="activity-meta">—</span>
+                    ),
+                },
                 {
                   header: t("admin.receivedEmails.guardrail"),
                   cell: (row) =>

@@ -69,3 +69,10 @@
   align-items: center;
   margin: 0;
 }
+
+/* Emails reçus (ADR-0136): what each Employer lookup made of an email's offers, one per line. */
+.activite .activity-lookups {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

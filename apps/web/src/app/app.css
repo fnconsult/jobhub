@@ -2778,6 +2778,13 @@ blockquote.signalement-text {
   line-height: 1.6;
 }
 
+/* « Trouvée sur le site de l'employeur · Voir l'annonce reçue » (ADR-0136), under « Voir l'offre sur <site> ». */
+.job-offer-found-at {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-meta);
+  color: var(--color-text-secondary);
+}
+
 .search-result h2 {
   margin: 0;
   font-size: var(--font-size-h3);

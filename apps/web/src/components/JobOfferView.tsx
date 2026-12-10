@@ -1,5 +1,6 @@
 import type { JobOffer } from "@jobhub/shared";
 import type { ReactNode } from "react";
+import { FoundAtEmployer } from "@/components/FoundAtEmployer";
 import { OfferSourceLink } from "@/components/OfferSourceLink";
 import { SkillTags } from "@/components/SkillTags";
 import type { getServerT } from "@/i18n/server";
@@ -98,6 +99,8 @@ export function JobOfferView({ jobOffer, t, locale, details = true }: { jobOffer
                 ) : (
                   site
                 )}
+                {/* Found by an Employer lookup (ADR-0136): where, and the posting the alert gave, through the Exit Page. */}
+                <FoundAtEmployer alias={jobOffer.jobBoardAlias} />
               </Detail>
             ) : null}
           </dl>

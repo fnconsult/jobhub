@@ -8,7 +8,7 @@ const TODAY = "2026-11-05";
 function entry(id: string, overrides: Partial<OfferBoxEntryRead> = {}): OfferBoxEntryRead {
   return {
     id,
-    jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: "Acme", employerDomain: null, location: "Lyon", url: null, site: null, postedAt: null, expiredAt: null, contractType: "cdi" },
+    jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: "Acme", employerDomain: null, location: "Lyon", url: null, site: null, jobBoardAlias: null, postedAt: null, expiredAt: null, contractType: "cdi" },
     profile: { id: "p1", name: "DAF" },
     scoredWith: { id: "p1", name: "DAF" },
     matchScore: 70,

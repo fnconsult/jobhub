@@ -453,8 +453,31 @@ function JobOfferLine({ entry, today, showDay, decisions }: { entry: OfferBoxEnt
       {/* The offer's own address, in the browser, its site's logo on it, as the Application's Fiche opens it (#1295, as the
           web's card); none without one. Named by its title too, as each of the entry's buttons is. */}
       {jobOffer.url ? <SourceLink url={jobOffer.url} title={jobOffer.title} /> : null}
+      {/* Found by an Employer lookup (ADR-0136): where, and the posting the alert gave, as the web says it. */}
+      {jobOffer.jobBoardAlias ? <FoundAtEmployer alias={jobOffer.jobBoardAlias} title={jobOffer.title} /> : null}
       {/* « Suivre » is not offered on one « Expirée sans décision » (#817): it still opens, and « Écarter » stays. */}
       <OfferDecision entry={entry} decisions={decisions} canFollow={entry.scoredWith !== null && entry.state !== "expired"} offerLater />
+    </View>
+  );
+}
+
+/**
+ * « Trouvée sur le site de l'employeur » (« du recruteur » when the alert named the recruiting firm) and « Voir l'annonce
+ * reçue », the job board's link the alert gave, opened in the browser (ADR-0136, #1316).
+ */
+function FoundAtEmployer({ alias, title }: { alias: NonNullable<OfferBoxEntryRead["jobOffer"]["jobBoardAlias"]>; title: string }) {
+  const { t } = useTranslation();
+  return (
+    <View style={{ gap: space[1], alignSelf: "flex-start", maxWidth: "100%" }}>
+      <AppText variant="meta" tone="secondary">
+        {t(`jobOffer.foundAt.${alias.foundBy}`)}
+      </AppText>
+      <Control
+        label={t("jobOffer.receivedPosting")}
+        accessibleName={t("offerBox.receivedPostingLabel", { title })}
+        entity={siteEntity(alias.url)}
+        onPress={() => void Linking.openURL(alias.url).catch(() => undefined)}
+      />
     </View>
   );
 }

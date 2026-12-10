@@ -72,7 +72,7 @@ describe("controls that only act once the page is hydrated", () => {
   it("the Offer box's « Suivre », « Écarter », « Plus tard » and « Revenir sur ce choix » are disabled in the server's HTML, then enabled (#816, #817)", () => {
     const line = (id: string, state: "to_handle" | "dismissed") => ({
       id,
-      jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: null, employerDomain: null, location: null, url: null, site: null, postedAt: null, expiredAt: null, contractType: null },
+      jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: null, employerDomain: null, location: null, url: null, site: null, jobBoardAlias: null, postedAt: null, expiredAt: null, contractType: null },
       profile: { id: "p1", name: "DAF" },
       scoredWith: { id: "p1", name: "DAF" },
       matchScore: 70,

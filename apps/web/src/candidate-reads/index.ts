@@ -279,7 +279,8 @@ function offerBoxEntryRead(entry: OfferBoxEntry): OfferBoxEntryRead {
   return {
     id: entry.id,
     // Its site as « Voir l'offre sur <site> » names it on the Job Offer's page (#1295).
-    jobOffer: { ...jobOfferLine(entry.jobOffer), contractType: entry.jobOffer.contractType ?? null, site: jobOfferSite(entry.jobOffer) },
+    // Found at its employer (ADR-0136): « Trouvée sur le site de l'employeur », with the job board's link it was received at.
+    jobOffer: { ...jobOfferLine(entry.jobOffer), contractType: entry.jobOffer.contractType ?? null, site: jobOfferSite(entry.jobOffer), jobBoardAlias: entry.jobOffer.jobBoardAlias ?? null },
     profile: entry.profile,
     scoredWith: entry.scoredWith,
     matchScore: entry.matchScore ? figure(entry.matchScore) : null,

@@ -63,11 +63,12 @@ test.describe("Back Office Activité › Emails reçus and the Journal's Boîtes
     expect(on.status()).toBe(200);
     address = (await on.json()).address;
     for (const email of [alertEmail(address), unknownSenderEmail(address)]) expect((await deliver(candidate.request, email)).status()).toBe(200);
-    // An email the worker read (#445): its kind, offers, outcome and Guardrail verdict.
+    // An email the worker read (#445): its kind, offers, outcome and Guardrail verdict, and what each Employer lookup
+    // made of its offers (ADR-0136, #1316).
     await database.query(
-      `INSERT INTO received_email_activity (received_at, sender_domain, kind, new_offers, already_stored, outcome, guardrail)
-       VALUES (now() - interval '1 hour', $1, 'recruiter', 3, 1, 'offers_found', 'flagged')`,
-      [READ_DOMAIN],
+      `INSERT INTO received_email_activity (received_at, sender_domain, kind, new_offers, already_stored, outcome, guardrail, employer_lookups)
+       VALUES (now() - interval '1 hour', $1, 'recruiter', 3, 1, 'offers_found', 'flagged', $2::jsonb)`,
+      [READ_DOMAIN, JSON.stringify([{ found: { site: "job-boards.greenhouse.io", foundBy: "employer" } }, { notFound: "several_postings" }])],
     );
     await candidate.context().close();
   });
@@ -83,6 +84,8 @@ test.describe("Back Office Activité › Emails reçus and the Journal's Boîtes
     await expect(read).toContainText(tr(received.offersValue, { new: 3, alreadyStored: 1 }));
     await expect(read).toContainText(received.outcomes.offers_found);
     await expect(read).toContainText(received.guardrails.flagged);
+    await expect(read).toContainText(tr(received.employerLookups.found_employer, { site: "job-boards.greenhouse.io" }));
+    await expect(read).toContainText(tr(received.employerLookups.notFound, { reason: received.employerLookups.reasons.several_postings }));
     await expect(shownRows(page).filter({ hasText: "alertes.cadremploi.fr" }).first()).toContainText(received.outcomes.awaiting_reading);
     await expect(shownRows(page).filter({ hasText: "cabinet-fictif.test" }).first()).toContainText(received.outcomes.unrecognised_sender);
     const table = (await page.getByTestId("received-emails").textContent()) ?? "";

@@ -4586,6 +4586,22 @@
         "flagged": "Flagged",
         "blocked": "Blocked"
       },
+      "employerLookup": "Employer lookup",
+      "employerLookups": {
+        "found_employer": "Found on {{site}}",
+        "found_intermediary": "Found at the recruiter's, on {{site}}",
+        "notFound": "Not found: {{reason}}",
+        "remembered": "{{outcome}} (looked up before)",
+        "reasons": {
+          "no_company": "no company named",
+          "not_a_company": "not a company",
+          "no_careers_site": "no site known",
+          "no_posting": "no posting",
+          "several_postings": "several postings",
+          "cap_reached": "cap reached",
+          "unreachable": "unreachable on the last try"
+        }
+      },
       "notRead": "Not read",
       "noCandidate": "No Candidate name, email or id here, and nothing of the emails' content.",
       "subtitle": "Each offer email a Candidate's Forwarding address received."
@@ -5207,6 +5223,11 @@
     "skills": "Skills required",
     "source": "Source",
     "sourceLink": "See the job offer on {{site}}",
+    "foundAt": {
+      "employer": "Found on the employer's site",
+      "intermediary": "Found on the recruiter's site"
+    },
+    "receivedPosting": "See the posting received",
     "saveTitle": "Follow this job offer",
     "profileLabel": "Profile to use for this application",
     "matchScore": "Match Score with the “{{profile}}” profile:",
@@ -6753,6 +6774,7 @@
     "openToCapture": "Open to capture",
     "openToCaptureLabel": "Open to capture: {{title}}",
     "sourceLinkLabel": "See the job offer on {{site}}: {{title}}",
+    "receivedPostingLabel": "See the posting received: {{title}}",
     "openToCaptureError": "The link could not be opened. Try again.",
     "score": "Match Score {{score}}",
     "noScore": "Match Score not computable",

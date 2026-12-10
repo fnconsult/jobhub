@@ -49,3 +49,32 @@ describe("a Job Offer to capture again (#1303)", () => {
     expect(container.textContent).toBe("");
   });
 });
+
+describe("a Job Offer found at its employer by the Employer lookup (ADR-0136, #1316)", () => {
+  const found = (foundBy: "employer" | "intermediary"): JobOffer => ({
+    ...jobOffer,
+    source: { url: "https://carrieres.exemple-industrie.test/offres/7001" },
+    jobBoardAlias: { url: "https://www.linkedin.com/jobs/view/4099000001/", foundBy },
+  });
+
+  it("says « Trouvée sur le site de l'employeur » under its source, with « Voir l'annonce reçue » to the job board's link through the Exit Page", () => {
+    renderInFrench(<JobOfferView jobOffer={found("employer")} t={t} locale="fr" />);
+    const source = screen.getByText("Source").nextElementSibling!;
+
+    expect(source.textContent).toContain("Trouvée sur le site de l'employeur");
+    const link = screen.getByRole("link", { name: "Voir l'annonce reçue" });
+    expect(link.getAttribute("href")).toBe(`/sortie?url=${encodeURIComponent("https://www.linkedin.com/jobs/view/4099000001/")}`);
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(screen.getByRole("link", { name: "Voir l'offre sur carrieres.exemple-industrie.test" })).toBeTruthy();
+  });
+
+  it("« du recruteur » when the alert named the recruiting firm; nothing for a Job Offer found otherwise", () => {
+    const { unmount } = renderInFrench(<JobOfferView jobOffer={found("intermediary")} t={t} locale="fr" />);
+    expect(screen.getByText("Trouvée sur le site du recruteur")).toBeTruthy();
+    unmount();
+
+    renderInFrench(<JobOfferView jobOffer={{ ...jobOffer, source: { url: "https://carrieres.exemple-industrie.test/offres/7001" } }} t={t} locale="fr" />);
+    expect(screen.queryByText(/^Trouvée sur le site/)).toBeNull();
+    expect(screen.queryByRole("link", { name: "Voir l'annonce reçue" })).toBeNull();
+  });
+});

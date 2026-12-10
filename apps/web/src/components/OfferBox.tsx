@@ -19,6 +19,7 @@ import { Pill } from "@/design/Pill";
 import { ToastProvider, useToast, type ToastMessage } from "@/design/Toast";
 import { routes } from "@/routes";
 import { EmployerFacts } from "@/components/EmployerFacts";
+import { FoundAtEmployer } from "@/components/FoundAtEmployer";
 import { OfferSourceLink } from "@/components/OfferSourceLink";
 import { jobOfferSite } from "@/job-offers/at-a-glance";
 import "./OfferBox.css";
@@ -573,6 +574,8 @@ function JobOfferLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; tod
           </OfferSourceLink>
         </p>
       ) : null}
+      {/* Found by an Employer lookup (ADR-0136): « Trouvée sur le site de l'employeur » and « Voir l'annonce reçue ». */}
+      <FoundAtEmployer alias={jobOffer.jobBoardAlias} title={jobOffer.title} className="offer-box-found-at" />
       <div className="offer-box-actions">
         {entry.state === "followed" && entry.applicationId ? (
           <Link className={buttonClass({ size: "sm" })} href={routes.application(entry.applicationId)} aria-describedby={titleId}>

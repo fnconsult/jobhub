@@ -11,7 +11,7 @@ import {coachingSellerSchema} from "../coaching-offers";
  * null when it is not computable (never 0 / 100). Nothing here names another Candidate.
  */
 import * as z from "zod";
-import { APPLICATION_STATUSES, CONTRACT_TYPES, INTERVIEW_FORMATS, JOB_DIGEST_FREQUENCIES, REMOTE_WORK_OPTIONS, type MasterCvContent, type SearchCriteria,
+import { APPLICATION_STATUSES, CONTRACT_TYPES, EMPLOYER_LOOKUP_FINDERS, INTERVIEW_FORMATS, JOB_DIGEST_FREQUENCIES, REMOTE_WORK_OPTIONS, type MasterCvContent, type SearchCriteria,
 } from "../domain";
 import type { MatchScore } from "../match-score";
 import { DOCUMENT_LANGUAGES } from "../document-language";
@@ -246,7 +246,13 @@ export const offerBoxEntrySchema = z.object({
   id: z.string(),
   // `site`: the site its address is on, as the Job Offer's page names it in « Voir l'offre sur <site> » (#1295): the name
   // its page gave, else its address's host; null with no address of its own (a Private Job Offer, a pasted text).
-  jobOffer: jobOfferLineSchema.extend({ contractType: z.enum(CONTRACT_TYPES).nullable(), site: z.string().nullable().default(null) }),
+  // `jobBoardAlias`: found by an Employer lookup (ADR-0136, #1316), the job board's link of the alert it came from, and
+  // whether it was found at its employer's or the recruiter's; null otherwise, and from a web app built before.
+  jobOffer: jobOfferLineSchema.extend({
+    contractType: z.enum(CONTRACT_TYPES).nullable(),
+    site: z.string().nullable().default(null),
+    jobBoardAlias: z.object({ url: z.string(), foundBy: z.enum(EMPLOYER_LOOKUP_FINDERS) }).nullable().default(null),
+  }),
   profile: named.nullable(),
   scoredWith: named.nullable(),
   matchScore,

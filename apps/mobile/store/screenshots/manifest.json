@@ -5,11 +5,11 @@
   },
   "app-store-iphone-6.9/2-candidatures.png": {
     "source": "maestro/captures/iphone-se/light/candidatures.png",
-    "sha256": "a96af6f25abff38f37e16b63440a917d8ff9574dbfd81ce881fa6eff976d2045"
+    "sha256": "5d5daf69c19faf6260f278d82d42ec8de0dbedf0bac208264b57fab97dbfdec0"
   },
   "app-store-iphone-6.9/3-fiche.png": {
     "source": "maestro/captures/iphone-se/light/fiche.png",
-    "sha256": "f26f7d5df6165c677103ec938f8e0a389a39f00f87c311414fdc30c6771809b9"
+    "sha256": "212b39c7c2d54a2e71911eccd2f0c70370740295c7fcfefc28fc6c2a8fe63fa8"
   },
   "app-store-iphone-6.9/4-recherches.png": {
     "source": "maestro/captures/iphone-se/light/recherches.png",
@@ -25,7 +25,7 @@
   },
   "app-store-ipad-13/2-candidatures.png": {
     "source": "maestro/captures/ipad-landscape/light/candidatures.png",
-    "sha256": "53ffd681f0570b06c3b025b18fae6f971e8bc979861ae024e76a6591c184546b"
+    "sha256": "20472453a034e28d23c2e3e12b0d32748cd73eec58b2de61c108335853996e49"
   },
   "app-store-ipad-13/3-fiche.png": {
     "source": "maestro/captures/ipad-landscape/light/fiche.png",
@@ -45,11 +45,11 @@
   },
   "google-play-phone/2-candidatures.png": {
     "source": "maestro/captures/foldable-folded/light/candidatures.png",
-    "sha256": "aa7c165d67e91f1e437ad6a495dfefb98df6858cfd5a94862884a2329ed7ef44"
+    "sha256": "0a1658bb0b241339f4b96a4319a844c4aff88b413407e0938e29830879415acc"
   },
   "google-play-phone/3-fiche.png": {
     "source": "maestro/captures/foldable-folded/light/fiche.png",
-    "sha256": "7af8157d30b81a9e8a6ad8789e013ac194e466b0ff01fec1ec001afec472d0b7"
+    "sha256": "f61e1f01226a2966bf45978770cdd8bdb98e23f1d00adcf41ca5045dfeadcc69"
   },
   "google-play-phone/4-recherches.png": {
     "source": "maestro/captures/foldable-folded/light/recherches.png",
@@ -65,7 +65,7 @@
   },
   "google-play-tablet/2-candidatures.png": {
     "source": "maestro/captures/android-tablet/light/candidatures.png",
-    "sha256": "437065ead86f2d1d6213c8e6c932be96c721d01d23094a947001a863e0ee2184"
+    "sha256": "b6c13280c6ea002d824766f55626c3c0909a7d94b66fc2df785095c133a53271"
   },
   "google-play-tablet/3-fiche.png": {
     "source": "maestro/captures/android-tablet/light/fiche.png",

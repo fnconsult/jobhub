@@ -51,8 +51,8 @@ export function filteredApplication(application: ApplicationSummary): FilteredAp
   return { status: application.status, profileId: application.profile.id, profileName: application.profile.name, profileArchived: application.profile.archived };
 }
 
-/** The next interview still to come, not cancelled, or null. */
-function nextInterview(application: ApplicationSummary, now: Date): number | null {
+/** The next interview still to come, not cancelled, or null: its card's « Entretien le … » (#1325), and the `entretiens` sort. */
+export function nextInterview(application: Pick<ApplicationSummary, "interviews">, now: Date): number | null {
   const upcoming = application.interviews
     .filter((interview) => interview.cancelledAt === null)
     .map((interview) => interview.scheduledAt.getTime())

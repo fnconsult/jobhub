@@ -4,6 +4,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ApplicationsSorting } from "@/applications/menu";
 import { renderInFrench } from "@/design/testing";
 import { I18nProvider } from "@/i18n/I18nProvider";
 import { ApplicationsFilterHeader, ApplicationsFilterProvider, ApplicationsTopBarTitle } from "./ApplicationsFilter";
@@ -27,7 +28,15 @@ function screenOf(width: number) {
 }
 
 /** Mes candidatures as SidebarShell lays it out: its title and the compact Top Bar's actions, then the page's header. */
-function ApplicationsPage({ filter = NO_APPLICATIONS_FILTER, applications = APPLICATIONS }: { filter?: ApplicationsFilter; applications?: FilteredApplication[] }) {
+function ApplicationsPage({
+  filter = NO_APPLICATIONS_FILTER,
+  applications = APPLICATIONS,
+  sorting,
+}: {
+  filter?: ApplicationsFilter;
+  applications?: FilteredApplication[];
+  sorting?: ApplicationsSorting;
+}) {
   const state = useTopBarState(true);
   const view = applicationsFilterView(applications, filter);
   return (
@@ -38,7 +47,7 @@ function ApplicationsPage({ filter = NO_APPLICATIONS_FILTER, applications = APPL
           {state.mode !== "wide" ? <CompactTopBarActions /> : null}
         </header>
         <main>
-          <ApplicationsFilterHeader view={view} filter={filter} />
+          <ApplicationsFilterHeader view={view} filter={filter} {...(sorting ? { sorting } : {})} />
         </main>
       </TopBarActionsProvider>
     </ApplicationsFilterProvider>
@@ -184,5 +193,37 @@ describe("Mes candidatures' filter header (#1314)", () => {
     await user.keyboard("{Escape}");
     expect(header().querySelector(".filter-head")!.hasAttribute("data-open")).toBe(false);
     expect(document.activeElement).toBe(filterIcon());
+  });
+
+  it("sorts the cards from a select, the latest saved first by default, its choice written into the address with the filter kept (#1325)", async () => {
+    screenOf(1440);
+    const user = userEvent.setup();
+    renderInFrench(<ApplicationsPage filter={{ ...NO_APPLICATIONS_FILTER, status: "applied" }} />);
+    const sort = within(header()).getByRole("combobox", { name: "Trier" }) as HTMLSelectElement;
+    expect(within(sort).getAllByRole("option").map((option) => option.textContent)).toEqual([
+      "Les plus récentes d'abord",
+      "Offre, de A à Z",
+      "Offre, de Z à A",
+      "Profil, de A à Z",
+      "Prochain entretien d'abord",
+      "Étape, dans l'ordre du parcours",
+    ]);
+    expect(sort.selectedOptions[0]!.textContent).toBe("Les plus récentes d'abord");
+
+    await user.selectOptions(sort, "Offre, de Z à A");
+    expect(replace).toHaveBeenCalledWith("/candidatures?statut=applied&tri=offre&ordre=desc", { scroll: false });
+    await user.selectOptions(sort, "Les plus récentes d'abord");
+    expect(replace).toHaveBeenLastCalledWith("/candidatures?statut=applied", { scroll: false });
+  });
+
+  it("keeps the address's sort when a chip is chosen, one the select does not offer named as the address gives it (#1325)", async () => {
+    screenOf(1440);
+    const user = userEvent.setup();
+    renderInFrench(<ApplicationsPage sorting={{ sort: "statut", order: "desc" }} />);
+    const sort = within(header()).getByRole("combobox", { name: "Trier" }) as HTMLSelectElement;
+    expect(sort.selectedOptions[0]!.textContent).toBe("Étape, ordre inverse");
+
+    await user.click(within(statuses()).getByRole("button", { name: /^Postulée,/ }));
+    expect(replace).toHaveBeenCalledWith("/candidatures?statut=applied&tri=statut&ordre=desc", { scroll: false });
   });
 });

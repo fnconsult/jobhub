@@ -1,6 +1,6 @@
 "use client";
 
-import { entryTitle, importanceTier, isToCapture, jobOfferVendor, offerBoxFilterOf, offerBoxSourceOf, offerBoxView, postingAge, type OfferBoxDay, type OfferBoxFilter, type OfferBoxItem } from "@jobhub/shared";
+import { entryTitle, isToCapture, jobOfferVendor, offerBoxFilterOf, offerBoxSourceOf, offerBoxView, postingAge, type OfferBoxDay, type OfferBoxFilter, type OfferBoxItem } from "@jobhub/shared";
 import { DISMISSAL_REASONS, type DismissalReason, type OfferBoxEntryRead, type OfferBoxResponse, type OfferBoxToCaptureRead } from "@jobhub/shared/reads";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,6 +19,7 @@ import { Pill } from "@/design/Pill";
 import { ToastProvider, useToast, type ToastMessage } from "@/design/Toast";
 import { routes } from "@/routes";
 import { EmployerFacts } from "@/components/EmployerFacts";
+import { OfferEntry } from "@/components/OfferEntry";
 import { OfferSourceLink } from "@/components/OfferSourceLink";
 import { jobOfferSite } from "@/job-offers/at-a-glance";
 import "./OfferBox.css";
@@ -474,29 +475,38 @@ function ToCaptureLine({ entry, showDay }: { entry: OfferBoxToCaptureRead; showD
   const titleId = useId();
   const receivedOn = parisDate(`${entry.arrivalDay}T12:00:00Z`, i18n.language);
   return (
-    <li className="offer-box-entry offer-box-entry--to-capture" data-tier="less_suited" data-state={entry.state} aria-label={entry.title}>
-      <span className="offer-box-score" aria-label={t("offerBox.noScore")} role="img">
-        —<small aria-hidden>{t("offerBox.notComputable")}</small>
-      </span>
-      <p className="offer-box-title" id={titleId}>
-        <span>{entry.title}</span>
-        <Pill tone="warn">{t("offerBox.toCapture")}</Pill>
-        <StatePill entry={entry} />
-      </p>
-      <p className="offer-box-facts">
-        {entry.employer ? `${entry.employer} · ` : null}
-        {/* The sender's logo, beside « reçue de <domain> » (#1269): its domain's, none for a shared sending platform. */}
-        <SiteName site={entry.senderDomain}>{t("offerBox.toCaptureFrom", { domain: entry.senderDomain, date: receivedOn })}</SiteName>
-      </p>
-      <p className="offer-box-tags">
-        {showDay ? <span className="offer-box-arrived">{t("offerBox.arrivedOn", { date: receivedOn })}</span> : null}
-        {entry.sources.map(({ source }) => (
-          <span key={source} className="offer-box-source">
-            {t(`offerBox.sources.${source}`)}
-          </span>
-        ))}
-        <span className="offer-box-profile">{t("offerBox.unsorted")}</span>
-      </p>
+    <OfferEntry
+      className="offer-box-entry--to-capture"
+      score={null}
+      state={entry.state}
+      label={entry.title}
+      titleId={titleId}
+      title={
+        <>
+          <span>{entry.title}</span>
+          <Pill tone="warn">{t("offerBox.toCapture")}</Pill>
+          <StatePill entry={entry} />
+        </>
+      }
+      facts={
+        <>
+          {entry.employer ? `${entry.employer} · ` : null}
+          {/* The sender's logo, beside « reçue de <domain> » (#1269): its domain's, none for a shared sending platform. */}
+          <SiteName site={entry.senderDomain}>{t("offerBox.toCaptureFrom", { domain: entry.senderDomain, date: receivedOn })}</SiteName>
+        </>
+      }
+      tags={
+        <>
+          {showDay ? <span className="offer-box-arrived">{t("offerBox.arrivedOn", { date: receivedOn })}</span> : null}
+          {entry.sources.map(({ source }) => (
+            <span key={source} className="offer-box-source">
+              {t(`offerBox.sources.${source}`)}
+            </span>
+          ))}
+          <span className="offer-box-profile">{t("offerBox.unsorted")}</span>
+        </>
+      }
+    >
       {entry.state !== "dismissed" ? <p className="offer-box-hint">{t("offerBox.toCaptureHint")}</p> : null}
       <div className="offer-box-actions">
         {entry.state === "dismissed" ? (
@@ -511,7 +521,7 @@ function ToCaptureLine({ entry, showDay }: { entry: OfferBoxToCaptureRead; showD
           </>
         )}
       </div>
-    </li>
+    </OfferEntry>
   );
 }
 
@@ -519,7 +529,6 @@ function ToCaptureLine({ entry, showDay }: { entry: OfferBoxToCaptureRead; showD
 function JobOfferLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; today: string; showDay: boolean }) {
   const { t, i18n } = useTranslation();
   const { jobOffer } = entry;
-  const tier = importanceTier(entry.matchScore);
   const age = postingAge({ postedAt: jobOffer.postedAt, firstArrivalAt: entry.firstArrivalAt }, today);
   const arrivedOn = parisDate(`${entry.arrivalDay}T12:00:00Z`, i18n.language);
   const facts = [jobOffer.location, jobOffer.contractType ? t(`cvReview.contractTypes.${jobOffer.contractType}`) : null];
@@ -531,48 +540,53 @@ function JobOfferLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; tod
   // Named as on the Job Offer's page: the name its page gave, else its address's host (#1295).
   const site = jobOffer.site ?? jobOfferSite({ source: { url: jobOffer.url ?? undefined } });
   return (
-    <li className="offer-box-entry" data-tier={tier} data-state={entry.state} aria-label={jobOffer.title}>
-      <span className="offer-box-score" aria-label={entry.matchScore === null ? t("offerBox.noScore") : t("offerBox.score", { score: entry.matchScore })} role="img">
-        {entry.matchScore ?? "—"}
-        <small aria-hidden>{entry.matchScore === null ? t("offerBox.notComputable") : "/100"}</small>
-      </span>
-      <p className="offer-box-title" id={titleId}>
-        <Link href={offerHref(jobOffer.id)}>{jobOffer.title}</Link>
-        <StatePill entry={entry} />
-      </p>
-      {jobOffer.employer?.trim() || facts.some(Boolean) ? (
-        <p className="offer-box-facts">
-          {/* The employer's logo, lazily: only the entries in view load theirs (ADR-0126, #1265). */}
+    <OfferEntry
+      score={entry.matchScore}
+      state={entry.state}
+      label={jobOffer.title}
+      titleId={titleId}
+      title={
+        <>
+          <Link href={offerHref(jobOffer.id)}>{jobOffer.title}</Link>
+          <StatePill entry={entry} />
+        </>
+      }
+      facts={
+        jobOffer.employer?.trim() || facts.some(Boolean) ? (
+          // The employer's logo, lazily: only the entries in view load theirs (ADR-0126, #1265).
           <EmployerFacts employer={jobOffer.employer} domain={jobOffer.employerDomain} facts={facts} />
-        </p>
-      ) : null}
-      <p className="offer-box-tags">
-        {showDay ? <span className="offer-box-arrived">{t("offerBox.arrivedOn", { date: arrivedOn })}</span> : null}
-        {entry.sources.map(({ source }) => (
-          <span key={source} className="offer-box-source">
-            {t(`offerBox.sources.${source}`)}
-          </span>
-        ))}
-        {vendor ? (
-          <span className="offer-box-vendor">
-            <EntityName entity={vendor}>{t("jobSearch.source", { site: vendor.name })}</EntityName>
-          </span>
-        ) : null}
-        {posted || age.leavesInDays !== null ? (
-          <span className="offer-box-age" data-soon={age.leavesInDays !== null || undefined}>
-            {[posted, age.leavesInDays !== null ? t("offerBox.leavesIn", { count: age.leavesInDays }) : null].filter(Boolean).join(" · ")}
-          </span>
-        ) : null}
-        <span className="offer-box-profile">{entry.profile?.name ?? t("offerBox.unsorted")}</span>
-      </p>
-      {/* The offer's own address, through the Exit Page, as the Job Offer's page links it (#1295); none without one. */}
-      {jobOffer.url && site ? (
-        <p className="offer-box-origin">
+        ) : null
+      }
+      tags={
+        <>
+          {showDay ? <span className="offer-box-arrived">{t("offerBox.arrivedOn", { date: arrivedOn })}</span> : null}
+          {entry.sources.map(({ source }) => (
+            <span key={source} className="offer-box-source">
+              {t(`offerBox.sources.${source}`)}
+            </span>
+          ))}
+          {vendor ? (
+            <span className="offer-box-vendor">
+              <EntityName entity={vendor}>{t("jobSearch.source", { site: vendor.name })}</EntityName>
+            </span>
+          ) : null}
+          {posted || age.leavesInDays !== null ? (
+            <span className="offer-box-age" data-soon={age.leavesInDays !== null || undefined}>
+              {[posted, age.leavesInDays !== null ? t("offerBox.leavesIn", { count: age.leavesInDays }) : null].filter(Boolean).join(" · ")}
+            </span>
+          ) : null}
+          <span className="offer-box-profile">{entry.profile?.name ?? t("offerBox.unsorted")}</span>
+        </>
+      }
+      origin={
+        // The offer's own address, through the Exit Page, as the Job Offer's page links it (#1295); none without one.
+        jobOffer.url && site ? (
           <OfferSourceLink url={jobOffer.url} site={site} aria-describedby={titleId}>
             {t("jobOffer.sourceLink", { site })}
           </OfferSourceLink>
-        </p>
-      ) : null}
+        ) : null
+      }
+    >
       <div className="offer-box-actions">
         {entry.state === "followed" && entry.applicationId ? (
           <Link className={buttonClass({ size: "sm" })} href={routes.application(entry.applicationId)} aria-describedby={titleId}>
@@ -589,7 +603,7 @@ function JobOfferLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; tod
           {t("offerBox.read")}
         </Link>
       </div>
-    </li>
+    </OfferEntry>
   );
 }
 

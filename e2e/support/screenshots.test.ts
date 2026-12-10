@@ -62,3 +62,28 @@ describe("the screenshot specs", () => {
     expect(ungated.map(({ file }) => file)).toEqual([]);
   });
 });
+
+// A screen drawn from a seeded Interview may show it only while it is ahead of the server's real clock (« Entretien le
+// 12 mars » on Mes candidatures' cards): once that day passes, every baseline drawn with
+// it differs. Its date lies far ahead, as the Agenda's March 2030, and this fails a year before the baselines would.
+describe("the Interviews the screenshot specs seed (#1325)", () => {
+  const e2e = path.resolve(import.meta.dirname, "..");
+  const seeded = readdirSync(e2e, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".spec.ts") && !file.startsWith("__screenshots__"))
+    .map((file) => ({ file, source: readFileSync(path.join(e2e, file), "utf8") }))
+    .filter(({ source }) => /\.toHaveScreenshot\(/.test(source))
+    .flatMap(({ file, source }) =>
+      [...source.matchAll(/scheduledAt:\s*["'`](\d{4}-\d{2}-\d{2})/g)].map((match) => ({ file, day: match[1]! })),
+    );
+
+  it("are found", () => {
+    expect(seeded.map(({ file }) => file)).toEqual(expect.arrayContaining(["candidate-pages-screenshots.spec.ts", "agenda-account-screenshots.spec.ts"]));
+  });
+
+  it("are each at least a year ahead of today, so no baseline changes when its day comes", () => {
+    const yearAhead = new Date();
+    yearAhead.setFullYear(yearAhead.getFullYear() + 1);
+    const soon = seeded.filter(({ day }) => new Date(`${day}T00:00:00Z`) < yearAhead);
+    expect(soon).toEqual([]);
+  });
+});

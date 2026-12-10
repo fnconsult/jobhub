@@ -2,10 +2,13 @@
 # Application's Fiche opened from its conversation, a message written in the coach box at its foot and sent, the Fiche
 # closing as the conversation rises with the message in it; then the Fiche again, closed by « Vers le coach » without
 # sending. With columns (a tablet), nothing changes: the box stays in the conversation, as the other flows check.
+# Run with every flow in the light theme, then alone in the dark (devices.ts), and on the iPhone 15 alone in each: its
+# screenshots, before and after the conversation rises (vers-le-coach/, in the run's output), go in the PR.
 appId: ai.jobbbox.app
 name: Vers le coach, depuis la Fiche
 tags:
   - flow
+  - vers-le-coach
 ---
 - runFlow:
     when:
@@ -41,6 +44,7 @@ tags:
                   platform: iOS
                 commands:
                   - assertVisible: "E2E Depuis la fiche"
+      - takeScreenshot: vers-le-coach/${DEVICE}-${THEME}-1-fiche-boite
       - tapOn: "Envoyer"
       # The Fiche closes as the conversation rises, the message in it and the reply under way.
       - extendedWaitUntil:
@@ -49,6 +53,7 @@ tags:
       - assertVisible: "E2E Depuis la fiche"
       - assertNotVisible:
           id: "column-foot"
+      - takeScreenshot: vers-le-coach/${DEVICE}-${THEME}-2-conversation
       - runFlow: ../subflows/hide-keyboard.yaml
       # The reply ends: the box sends again.
       - extendedWaitUntil:
@@ -56,9 +61,11 @@ tags:
           timeout: 60000
       # « Vers le coach » without sending: back to the conversation, nothing more in it.
       - runFlow: ../subflows/fiche.yaml
+      - takeScreenshot: vers-le-coach/${DEVICE}-${THEME}-3-fiche
       - tapOn: "Vers le coach"
       - extendedWaitUntil:
           notVisible: "Vers le coach"
           timeout: 5000
       - assertVisible:
           id: "conversation-box"
+      - takeScreenshot: vers-le-coach/${DEVICE}-${THEME}-4-vers-le-coach

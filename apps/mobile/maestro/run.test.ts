@@ -18,15 +18,38 @@ describe("the Maestro runs of one CI job (#705)", () => {
     const prepare = first!.prepare("maestro.1@e2e.jobbbox.test", "/out/iphone-se-light");
     expect(prepare.slice(0, 3)).toEqual(["maestro", "test", join(ROOT, "subflows", "prepare.yaml")]);
     expect(envOf(prepare)).toMatchObject({ ...env, DEVICE: "iphone-se", ORIENTATION: "PORTRAIT" });
-    const flows = first!.flows("maestro.1@e2e.jobbbox.test", "/out/iphone-se-light");
-    expect(flows.slice(0, 3)).toEqual(["maestro", "test", ROOT]);
+    const [flows, ...more] = first!.flows("maestro.1@e2e.jobbbox.test", "/out/iphone-se-light");
+    expect(more).toEqual([]);
+    expect(flows!.slice(0, 3)).toEqual(["maestro", "test", ROOT]);
     expect(flows).toEqual(expect.arrayContaining(["--include-tags=flow,key-screens", "--format=junit", "--output=/out/iphone-se-light/report.xml", "--test-output-dir=/out/iphone-se-light"]));
-    expect(envOf(flows)).toMatchObject({ ...env, DEVICE: "iphone-se", LAYOUT: "fullPage", THEME: "light" });
+    expect(envOf(flows!)).toMatchObject({ ...env, DEVICE: "iphone-se", LAYOUT: "fullPage", THEME: "light" });
   });
 
   it("runs the key screens' flow alone in the dark theme and at the largest text size", () => {
     const [, dark, largest] = planRuns("iphone-se", { root: ROOT, stack: STACK, captures: "compare", referenceExists: present });
-    for (const run of [dark!, largest!]) expect(run.flows("someone@e2e.jobbbox.test", "/out").slice(0, 3)).toEqual(["maestro", "test", `${ROOT}/flows/2-ecrans-cles.yaml`]);
+    for (const run of [dark!, largest!]) expect(run.flows("someone@e2e.jobbbox.test", "/out")[0]!.slice(0, 3)).toEqual(["maestro", "test", `${ROOT}/flows/2-ecrans-cles.yaml`]);
+  });
+
+  it("runs « Vers le coach » after them in the dark theme on a phone, its own report beside theirs (#1333)", () => {
+    const [, dark, largest] = planRuns("iphone-se", { root: ROOT, stack: STACK, captures: "compare", referenceExists: present });
+    const [keyScreens, versLeCoach, ...more] = dark!.flows("someone@e2e.jobbbox.test", "/out/iphone-se-dark");
+    expect(more).toEqual([]);
+    expect(keyScreens).toContain("--output=/out/iphone-se-dark/report.xml");
+    expect(versLeCoach!.slice(0, 3)).toEqual(["maestro", "test", `${ROOT}/flows/8-vers-le-coach.yaml`]);
+    expect(versLeCoach).toEqual(expect.arrayContaining(["--format=junit", "--output=/out/iphone-se-dark/report-vers-le-coach.xml", "--test-output-dir=/out/iphone-se-dark"]));
+    expect(envOf(versLeCoach!)).toMatchObject({ DEVICE: "iphone-se", THEME: "dark", LAYOUT: "fullPage", STACK_EMAIL: "someone@e2e.jobbbox.test" });
+    expect(largest!.flows("someone@e2e.jobbbox.test", "/out")).toHaveLength(1);
+  });
+
+  it("runs « Vers le coach » alone on the iPhone 15, which keeps no reference captures (#1333)", () => {
+    const runs = planRuns("iphone-15", { root: ROOT, stack: STACK, captures: "compare", referenceExists: missing });
+    expect(runs.map((run) => run.name)).toEqual(["iphone-15-light", "iphone-15-dark"]);
+    for (const run of runs) {
+      expect(run.captures.missing).toEqual([]);
+      const [flows, ...more] = run.flows("someone@e2e.jobbbox.test", "/out");
+      expect(more).toEqual([]);
+      expect(flows!.slice(0, 3)).toEqual(["maestro", "test", `${ROOT}/flows/8-vers-le-coach.yaml`]);
+    }
   });
 
   it("runs on Android with the stack's web port reached from the emulator as on the machine", () => {

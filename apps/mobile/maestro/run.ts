@@ -12,12 +12,15 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { bootSetup, CI_HARDWARE, runsOn, type HardwareId } from "./devices";
+import { bootSetup, CI_HARDWARE, runsOn, type HardwareId, type Tag } from "./devices";
 import { KEY_SCREENS } from "./seed";
 import { prepareIOSRun } from "./ios-driver-recovery";
 
 /** The flow of the key screens (tag `key-screens`), run alone in the dark theme and at the largest text size. */
 export const KEY_SCREENS_FLOW = "flows/2-ecrans-cles.yaml";
+
+/** The flow each tag but `flow` names, run alone where a run does not run them all. */
+export const FLOW_OF_TAG: Record<Exclude<Tag, "flow">, string> = { "key-screens": KEY_SCREENS_FLOW, "vers-le-coach": "flows/8-vers-le-coach.yaml" };
 
 export type CaptureMode = "compare" | "record" | "off";
 export type Stack = { helper: string; origin: string };
@@ -30,8 +33,8 @@ export type PlannedRun = {
   prepare: (email: string, out: string) => string[];
   /** The command whose output is the device's own log of the run (the app's, and the system's around it). */
   logs: string[];
-  /** Maestro's command that runs the run's flows, its report and output in `out`. */
-  flows: (email: string, out: string) => string[];
+  /** Maestro's commands that run the run's flows, one after the other, their reports and output in `out`. */
+  flows: (email: string, out: string) => string[][];
 };
 
 export function planRuns(
@@ -41,7 +44,8 @@ export function planRuns(
   const port = new URL(stack.origin).port;
   return runsOn(hardware).map((run) => {
     const captureDir = join(root, "captures", run.env.CAPTURE_DIR!);
-    const missing = captures === "compare" ? KEY_SCREENS.map((screen) => join(captureDir, `${screen}.png`)).filter((path) => !referenceExists(path)) : [];
+    const keyScreens = run.tags.includes("key-screens");
+    const missing = captures === "compare" && keyScreens ? KEY_SCREENS.map((screen) => join(captureDir, `${screen}.png`)).filter((path) => !referenceExists(path)) : [];
     const mode: CaptureMode = missing.length > 0 ? "record" : captures;
     const env = (email: string) =>
       Object.entries({ ...run.env, STACK_URL: stack.helper, STACK_EMAIL: email, CAPTURES: mode }).flatMap(([key, value]) => ["-e", `${key}=${value}`]);
@@ -56,14 +60,25 @@ export function planRuns(
       captures: { mode, missing, dir: run.env.CAPTURE_DIR! },
       prepare: (email, out) => ["maestro", "test", join(root, "subflows", "prepare.yaml"), `--test-output-dir=${join(out, "prepare")}`, ...env(email)],
       flows: (email, out) => [
-        "maestro",
-        "test",
-        // The key screens alone: their flow, since the workspace's order names flows the tag leaves out.
-        ...(run.tags.includes("flow") ? [root, `--include-tags=${run.tags.join(",")}`] : [join(root, KEY_SCREENS_FLOW)]),
-        "--format=junit",
-        `--output=${join(out, "report.xml")}`,
-        `--test-output-dir=${out}`,
-        ...env(email),
+        [
+          "maestro",
+          "test",
+          // A flow alone (the key screens, « Vers le coach »): its file, since the workspace's order names flows the tag leaves out.
+          ...(run.tags.includes("flow") ? [root, `--include-tags=${run.tags.join(",")}`] : [join(root, FLOW_OF_TAG[run.tags[0] as Exclude<Tag, "flow">])]),
+          "--format=junit",
+          `--output=${join(out, "report.xml")}`,
+          `--test-output-dir=${out}`,
+          ...env(email),
+        ],
+        ...run.also.map((tag) => [
+          "maestro",
+          "test",
+          join(root, FLOW_OF_TAG[tag]),
+          "--format=junit",
+          `--output=${join(out, `report-${tag}.xml`)}`,
+          `--test-output-dir=${out}`,
+          ...env(email),
+        ]),
       ],
     };
   });
@@ -142,7 +157,7 @@ function main(argv: string[]) {
     const prepare = () => CI_HARDWARE[hardware as HardwareId].platform === "ios"
       ? prepareIOSRun(prepared, () => run.setup.every((command) => exec(command)))
       : prepared() || prepared();
-    const ok = setUp && email !== null && prepare() && exec(run.flows(email, dir), dir, FLOWS_TIMEOUT_MS);
+    const ok = setUp && email !== null && prepare() && run.flows(email, dir).every((flows) => exec(flows, dir, FLOWS_TIMEOUT_MS));
     writeFileSync(join(dir, "device.log"), spawnSync(run.logs[0]!, run.logs.slice(1), { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }).stdout ?? "");
     if (run.captures.mode === "record") {
       const files = (readdirSync(dir, { recursive: true }) as string[]).map((file) => join(dir, file));

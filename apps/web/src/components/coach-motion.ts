@@ -10,8 +10,13 @@ import { flushSync } from "react-dom";
  */
 export type CoachMotion = "rise" | "fall";
 
-/** Long enough for the longest motion, and a late frame: when no `animationend` comes (no CSS, or none applied). */
-const SETTLE_MS = 400;
+/**
+ * Long enough for the longest motion, and a late frame: when no `animationend` comes (no CSS, or none applied). Counted
+ * from the first frame drawn once the motion is set, not from the call: opening the side panel mounts it in the same task
+ * that plays « fall », and on a slow device that task can outlast this delay; counted from the call, the motion would be
+ * gone before any frame drew it, and never play.
+ */
+export const SETTLE_MS = 400;
 /**
  * The keyframes app.css plays for each motion, with and without reduced motion: only their end ends it. Not any `coach-…`
  * name: a reply's word reveal (`coach-word-in`, #788) keeps running in the conversation behind the column, its events
@@ -58,6 +63,7 @@ export function playCoachMotion(motion: CoachMotion, then?: () => void): () => v
   root.dataset.coachMotion = motion;
   tell();
   const detach = () => {
+    cancelAnimationFrame(frame);
     clearTimeout(timer);
     root.removeEventListener("animationend", ended);
     root.removeEventListener("animationcancel", ended);
@@ -82,7 +88,10 @@ export function playCoachMotion(motion: CoachMotion, then?: () => void): () => v
   };
   root.addEventListener("animationend", ended);
   root.addEventListener("animationcancel", ended);
-  const timer = setTimeout(finish, SETTLE_MS);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const frame = requestAnimationFrame(() => {
+    timer = setTimeout(finish, SETTLE_MS);
+  });
   stopPlaying = cancel;
   return () => {
     if (stopPlaying === cancel) cancel();

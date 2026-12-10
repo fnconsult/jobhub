@@ -381,9 +381,10 @@ function PaneBody({ fill, children }: { fill: boolean; children: ReactNode }) {
   if (fill) return <View style={{ flex: 1, padding: space[4], paddingTop: 0 }}>{children}</View>;
   // Its id, for the Maestro flows to scroll the pane until an element starts within it (apps/mobile/maestro/subflows).
   // A drag closes the keyboard: on an iPhone the keyboard may cover the field typed in and its label, and the number
-  // keyboards have no key that closes them.
+  // keyboards have no key that closes them. Its height reckoned from none (`flex: 1`), not from all it holds: the coach box
+  // at the foot (#1333) then gives room back only when it is taller than the room left, not in proportion to the pane's.
   return (
-    <ScrollView testID="pane-body" keyboardDismissMode={KEYBOARD_CLOSES_ON_DRAG} contentContainerStyle={{ padding: space[4], paddingTop: 0 }}>
+    <ScrollView testID="pane-body" style={{ flex: 1 }} keyboardDismissMode={KEYBOARD_CLOSES_ON_DRAG} contentContainerStyle={{ padding: space[4], paddingTop: 0 }}>
       {children}
     </ScrollView>
   );

@@ -91,7 +91,7 @@ export function ColumnFootPlace() {
   const foot = context.foot;
   return (
     <AboveKeyboard fill={false}>
-      <View testID="column-foot" style={{ paddingHorizontal: space[4], borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background }}>
+      <View testID="column-foot" style={{ flexShrink: 1, paddingHorizontal: space[4], borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background }}>
         <GrabHandle onSwipeUp={foot.close} />
         {box}
       </View>

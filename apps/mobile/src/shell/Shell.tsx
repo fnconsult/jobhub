@@ -113,14 +113,16 @@ export function Shell({
     layout.sidebar === "column" ? update({ sidebarWanted: false }) : layout.sidebar === "hidden" ? update({ sidebarWanted: true }) : update({ drawerOpen: true });
 
   // Below 64rem, the conversation rises over the full page that leads back to it, and goes down to show the Fiche or
-  // Activité opened from the Top Bar; the screen reader's focus then goes to the Top Bar's action, as with « Fermer ».
+  // Activité opened from the Top Bar; the screen reader's focus then goes to the Top Bar's button that opens that column
+  // (« Fiche » or « Activité »: its icon, or « … » when it is under it), as with « Fermer » (ADR-0138, ADR-0140).
   const motion = useConversationMotion(window.height);
   const afterRise = useRef<(() => void) | null>(null);
   const toCoachShown = (pane: ShownPane) => page.pane !== null && fullPages[0] === pane;
   const toCoach = (pane: ShownPane, then?: () => void) => {
-    if (motion.playing === "rise") return;
+    if (motion.playing === "rise" || page.pane === null) return;
+    const paneButton = page.pane;
     motion.play("rise", () => {
-      afterRise.current = then ?? (() => place.current?.());
+      afterRise.current = then ?? (() => place.current?.(paneButton));
       close(pane);
     });
   };

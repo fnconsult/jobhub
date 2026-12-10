@@ -226,6 +226,59 @@ describe("Shell, « Vers le coach » where the panes open full page (#1333, ADR-
     expect(screen.getByText("Contenu de la Fiche")).toBeOnTheScreen();
   });
 
+  /** VoiceOver's and TalkBack's focus, as the app moves it: the react-native mock's own, its calls from other tests cleared. */
+  const spyOnFocus = () => jest.spyOn(AccessibilityInfo, "sendAccessibilityEvent").mockImplementation(() => {}).mockClear();
+  /** The last view VoiceOver's and TalkBack's focus was sent to, by its accessible name or testID. */
+  const lastFocused = (spy: jest.SpyInstance) => {
+    const [target, event] = spy.mock.calls.at(-1) ?? [];
+    expect(event).toBe("focus");
+    return (target as { props: { accessibilityLabel?: string; testID?: string } }).props;
+  };
+
+  it("moves VoiceOver's and TalkBack's focus to « Fiche » in the Top Bar once the conversation has risen (ADR-0138)", async () => {
+    setWindow(PHONE);
+    const focus = spyOnFocus();
+    await renderShell();
+    const user = userEvent.setup();
+    await user.press(button("Fiche"));
+    const held = holdMotions();
+    await user.press(button("Vers le coach"));
+    expect(focus).not.toHaveBeenCalled();
+    await act(() => held.finish());
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(lastFocused(focus).accessibilityLabel).toBe("Fiche");
+  });
+
+  it("moves the focus to « … », where Activité is, when the screen's own action has the Top Bar's icon (ADR-0140)", async () => {
+    setWindow(PHONE);
+    const focus = spyOnFocus();
+    function Filter() {
+      useTopBarPrimary({ label: "Filtrer les offres", icon: Square, run: () => {} });
+      return null;
+    }
+    await renderInApp(
+      <Shell page={home} paneContent={<Text>Contenu de l'Activité</Text>} sidebar={() => null} onNewConversation={() => {}}>
+        <Filter />
+      </Shell>,
+    );
+    await chooseFromMoreActions("Activité");
+    expect(screen.getByText("Contenu de l'Activité")).toBeOnTheScreen();
+    await userEvent.setup().press(button("Vers le coach"));
+    await waitFor(() => expect(screen.queryByText("Contenu de l'Activité")).toBeNull());
+    expect(lastFocused(focus).testID).toBe("top-bar-more");
+  });
+
+  it("moves the focus to « Fiche » after the Work Pane opened over the conversation rises away too", async () => {
+    setWindow(PHONE);
+    const focus = spyOnFocus();
+    await renderWithSectionInConversation();
+    const user = userEvent.setup();
+    await user.press(button("Ouvrir la Section"));
+    await user.press(button("Vers le coach"));
+    await waitFor(() => expect(screen.queryByText("Contenu de la Section")).toBeNull());
+    expect(lastFocused(focus).accessibilityLabel).toBe("Fiche");
+  });
+
   it("does the same on Android's back: the Fiche closes toward the coach, the Work Pane over it back to the Fiche", async () => {
     setWindow(PHONE);
     const back = jest.spyOn(BackHandler, "addEventListener");

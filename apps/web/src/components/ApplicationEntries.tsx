@@ -1,10 +1,10 @@
 "use client";
 
 import { applicationDates, type ApplicationStatus } from "@jobhub/shared";
-import Link from "next/link";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApplicationsMenuRow } from "@/applications/menu";
+import { CardLink } from "@/components/card-opening";
 import { EmployerFacts } from "@/components/EmployerFacts";
 import { OfferEntry } from "@/components/OfferEntry";
 import { OfferSourceLink } from "@/components/OfferSourceLink";
@@ -29,7 +29,8 @@ const STATUS_TONES: Record<ApplicationStatus, Tone> = {
  * else « enregistrée le 5 déc. », and « Entretien le 17 déc. » when one is to come), its Profile and what calls for the
  * Candidate (« Relance prête », « Toujours sans réponse », « Offre expirée » or « Signalée indisponible »), and « Voir
  * l'offre sur <site> » when its Job Offer has an address. The whole card opens the Application, from its one link, named
- * by its title, its employer and its status. `label`: the list's accessible name.
+ * by its title, its employer and its status; on a phone, on its Fiche (#1332, CardLink). `label`: the list's accessible
+ * name.
  */
 export function ApplicationEntries({ rows, label }: { rows: readonly ApplicationsMenuRow[]; label?: string }) {
   return (
@@ -55,9 +56,9 @@ function ApplicationEntry({ row }: { row: ApplicationsMenuRow }) {
       titleId={titleId}
       title={
         <>
-          <Link href={routes.application(row.id)} aria-label={name}>
+          <CardLink href={routes.application(row.id)} aria-label={name}>
             {row.title}
-          </Link>
+          </CardLink>
           <Pill tone={STATUS_TONES[row.status]}>{status}</Pill>
         </>
       }

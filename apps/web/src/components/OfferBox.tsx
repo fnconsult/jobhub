@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
+import { CardLink } from "@/components/card-opening";
 import { closeFilterPanel, FilterChips, FilterCount, FilterHeader, FilterTopBarTitle, useFilterHeaderState, type FilterHeaderState } from "@/components/FilterHeader";
 import { HEADER_FOLD_KEYS } from "@/components/header-fold";
 import { compactTopBarPlaceOf, narrowScreen } from "@/components/top-bar";
@@ -525,7 +526,10 @@ function ToCaptureLine({ entry, showDay }: { entry: OfferBoxToCaptureRead; showD
   );
 }
 
-/** One Job Offer's entry. */
+/**
+ * One Job Offer's entry. Its title and « Lire l'offre » open its Job Offer, « Voir la candidature » its Application: on a
+ * phone, the list's coach box leaving, the Application on its Fiche (#1332, CardLink).
+ */
 function JobOfferLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; today: string; showDay: boolean }) {
   const { t, i18n } = useTranslation();
   const { jobOffer } = entry;
@@ -547,7 +551,7 @@ function JobOfferLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; tod
       titleId={titleId}
       title={
         <>
-          <Link href={offerHref(jobOffer.id)}>{jobOffer.title}</Link>
+          <CardLink href={offerHref(jobOffer.id)}>{jobOffer.title}</CardLink>
           <StatePill entry={entry} />
         </>
       }
@@ -589,9 +593,9 @@ function JobOfferLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; tod
     >
       <div className="offer-box-actions">
         {entry.state === "followed" && entry.applicationId ? (
-          <Link className={buttonClass({ size: "sm" })} href={routes.application(entry.applicationId)} aria-describedby={titleId}>
+          <CardLink className={buttonClass({ size: "sm" })} href={routes.application(entry.applicationId)} aria-describedby={titleId}>
             {t("offerBox.seeApplication")}
-          </Link>
+          </CardLink>
         ) : entry.state === "dismissed" ? (
           <ReconsiderButton entry={entry} />
         ) : entry.state !== "expired" && entry.scoredWith ? (
@@ -599,9 +603,9 @@ function JobOfferLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; tod
         ) : null}
         {entry.state === "to_handle" || entry.state === "later" || entry.state === "expired" ? <DismissButton entry={entry} describedBy={titleId} /> : null}
         {entry.state === "to_handle" ? <LaterButton entry={entry} /> : null}
-        <Link className={buttonClass({ variant: "quiet", size: "sm" })} href={offerHref(jobOffer.id)} aria-describedby={titleId}>
+        <CardLink className={buttonClass({ variant: "quiet", size: "sm" })} href={offerHref(jobOffer.id)} aria-describedby={titleId}>
           {t("offerBox.read")}
-        </Link>
+        </CardLink>
       </div>
     </OfferEntry>
   );

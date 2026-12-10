@@ -2236,6 +2236,34 @@ button.coach-panel-badge:hover {
   }
 }
 
+/* A card opens on its Fiche (#1332, ADR-0138): on a phone, as a card of Mes candidatures or an entry of the Boîte de
+   réception is tapped, the list's coach box leaves by the bottom, then what it opened shows (card-opening.tsx, <html
+   data-card-opening>); it stays out until then. Nothing slides under reduced motion: it fades out, 120 ms. */
+@keyframes card-box-leave {
+  to {
+    transform: translateY(100dvh);
+  }
+}
+
+@keyframes card-box-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (width < 64rem) {
+  html[data-card-opening] .workspace > .page .page-conversation-foot {
+    pointer-events: none;
+    animation: card-box-leave 200ms cubic-bezier(0.4, 0, 1, 1) both;
+  }
+}
+
+@media (width < 64rem) and (prefers-reduced-motion: reduce) {
+  html[data-card-opening] .workspace > .page .page-conversation-foot {
+    animation: card-box-fade-out 120ms linear both;
+  }
+}
+
 /* The coach box at a column's foot (#1331, ADR-0138): on a phone, the side panel and the Work Pane over an object's
    conversation hold its box under what scrolls, fixed at the bottom as the conversation's is, under a grab handle that,
    swiped up, shows the conversation. Empty (another page's conversation keeps its box), it takes no room. */

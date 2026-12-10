@@ -45,7 +45,7 @@
   },
   "google-play-phone/2-candidatures.png": {
     "source": "maestro/captures/foldable-folded/light/candidatures.png",
-    "sha256": "aa7c165d67e91f1e437ad6a495dfefb98df6858cfd5a94862884a2329ed7ef44"
+    "sha256": "0a1658bb0b241339f4b96a4319a844c4aff88b413407e0938e29830879415acc"
   },
   "google-play-phone/3-fiche.png": {
     "source": "maestro/captures/foldable-folded/light/fiche.png",
@@ -65,7 +65,7 @@
   },
   "google-play-tablet/2-candidatures.png": {
     "source": "maestro/captures/android-tablet/light/candidatures.png",
-    "sha256": "437065ead86f2d1d6213c8e6c932be96c721d01d23094a947001a863e0ee2184"
+    "sha256": "b6c13280c6ea002d824766f55626c3c0909a7d94b66fc2df785095c133a53271"
   },
   "google-play-tablet/3-fiche.png": {
     "source": "maestro/captures/android-tablet/light/fiche.png",

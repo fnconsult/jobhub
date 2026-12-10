@@ -86,6 +86,7 @@ Les parcours de l'app tournent sur des simulateurs iOS et des émulateurs Androi
 | `5-recherches.yaml` | Recherches d'offres : la page s'ouvre sur ses Offres à traiter (ADR-0090), les deux offres de la recherche semée ; « Suivre » garde la première, qui passe dans « Déjà suivies » ; puis, sous la boîte, la recherche semée et ses offres trouvées. « Écarter » s'y ajoute avec #816 |
 | `6-agenda.yaml` | l'Agenda, l'entretien semé, qui mène à la rubrique Entretiens |
 | `7-conversation.yaml` | une conversation, la réponse en flux (« Arrêter » pendant qu'elle arrive) |
+| `8-vers-le-coach.yaml` | en pleine page (iPhone SE, pliable replié) : la boîte du coach au pied de la Fiche, un message envoyé qui ferme la Fiche et fait monter la conversation ; puis « Vers le coach » sans envoyer (#1333, ADR-0138) |
 
 Les appareils et ce que chaque passage règle sont dans `apps/mobile/maestro/devices.ts` : iPhone SE, iPad Pro 13 pouces en paysage et en portrait, tablette Android (`pixel_tablet`), pliable (`pixel_fold`) déplié et replié. Un job par matériel ; sur chacun, chaque appareil passe trois fois : tous les flux en thème clair, puis les écrans clés en thème sombre, puis à **la plus grande taille de texte du système** (AX5 sur iOS, 200 % sur Android), où les colonnes d'une tablette passent en pleine page (`subflows/layout.yaml`). Le simulateur ou l'émulateur parle français (les flux cherchent les libellés français de l'app), sa barre d'état est figée à 09:41.
 

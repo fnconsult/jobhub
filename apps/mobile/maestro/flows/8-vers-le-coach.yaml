@@ -1,0 +1,64 @@
+# « Vers le coach » (#1333, ADR-0138), where the panes open full page (an iPhone SE, a folded foldable): an
+# Application's Fiche opened from its conversation, a message written in the coach box at its foot and sent, the Fiche
+# closing as the conversation rises with the message in it; then the Fiche again, closed by « Vers le coach » without
+# sending. With columns (a tablet), nothing changes: the box stays in the conversation, as the other flows check.
+appId: ai.jobbbox.app
+name: Vers le coach, depuis la Fiche
+tags:
+  - flow
+---
+- runFlow:
+    when:
+      true: ${LAYOUT == 'fullPage'}
+    commands:
+      - runFlow: ../subflows/launch.yaml
+      - runFlow:
+          file: ../subflows/menu.yaml
+          env:
+            MENU: "Mes candidatures"
+      - runFlow:
+          file: ../subflows/conversation-scroll.yaml
+          env:
+            TEXT: "Contrôleuse de gestion · Transports Ravel Démo"
+            DIRECTION: UP
+      - tapOn: "Contrôleuse de gestion · Transports Ravel Démo"
+      - runFlow: ../subflows/fiche.yaml
+      # The coach box at the Fiche's foot, under its grab handle: the conversation's own.
+      - assertVisible:
+          id: "column-foot"
+      # Typed again until iOS shows it all, as in 7-conversation.yaml: its keyboard may not be up for the first characters.
+      - retry:
+          maxRetries: 2
+          commands:
+            - tapOn:
+                id: "coach-message"
+            - waitForAnimationToEnd:
+                timeout: 3000
+            - eraseText
+            - inputText: "E2E Depuis la fiche"
+            - runFlow:
+                when:
+                  platform: iOS
+                commands:
+                  - assertVisible: "E2E Depuis la fiche"
+      - tapOn: "Envoyer"
+      # The Fiche closes as the conversation rises, the message in it and the reply under way.
+      - extendedWaitUntil:
+          notVisible: "Vers le coach"
+          timeout: 5000
+      - assertVisible: "E2E Depuis la fiche"
+      - assertNotVisible:
+          id: "column-foot"
+      - runFlow: ../subflows/hide-keyboard.yaml
+      # The reply ends: the box sends again.
+      - extendedWaitUntil:
+          visible: "Envoyer"
+          timeout: 60000
+      # « Vers le coach » without sending: back to the conversation, nothing more in it.
+      - runFlow: ../subflows/fiche.yaml
+      - tapOn: "Vers le coach"
+      - extendedWaitUntil:
+          notVisible: "Vers le coach"
+          timeout: 5000
+      - assertVisible:
+          id: "conversation-box"

@@ -61,7 +61,8 @@ async function saveApplications(page: Page, titles: readonly string[]): Promise<
 }
 
 const conversation = (page: Page) => page.getByRole("region", { name: texts.label });
-const messages = (page: Page) => conversation(page).getByRole("list", { name: fr.coachPanel.messagesLabel }).getByRole("listitem");
+// The thread's own items: the Applications' cards in its card are a list of their own (#1325).
+const messages = (page: Page) => conversation(page).getByRole("list", { name: fr.coachPanel.messagesLabel }).locator(":scope > li");
 const sidebar = (page: Page) => page.locator(".sidebar-docked").getByRole("navigation", { name: fr.sidebar.label });
 const sublist = (page: Page) => sidebar(page).getByRole("list", { name: fr.nav.applications });
 

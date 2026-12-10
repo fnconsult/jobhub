@@ -184,8 +184,11 @@ export interface ApplicationSummary {
   statusChangedAt: Date;
   /** When the Candidate saved the Job Offer. */
   createdAt: Date;
-  /** `expiredAt` flags an Application on an Expired Job Offer; its status is left to the Candidate. */
-  jobOffer: Pick<JobOffer, "id" | "title" | "employer" | "location" | "expiredAt" | "employerDomain">;
+  /**
+   * `expiredAt` flags an Application on an Expired Job Offer; its status is left to the Candidate. `postedAt` (its Posting
+   * date) and `source` (its own address and site, « Voir l'offre sur <site> ») for its card on Mes candidatures (#1325).
+   */
+  jobOffer: Pick<JobOffer, "id" | "title" | "employer" | "location" | "expiredAt" | "employerDomain" | "postedAt" | "source">;
   /** `archived`: the Profile is archived, which makes the Application an Archived Application. */
   profile: { id: string; name: string; archived: boolean };
   /** Oldest first. */
@@ -709,10 +712,22 @@ export function createApplications(
 
     async list(candidateId) {
       const { rows } = await database.query<
-        ApplicationRow & { title: string; employer: string | null; location: string | null; expired_at: Date | null; profile_name: string; profile_archived: boolean }
+        ApplicationRow & {
+          title: string;
+          employer: string | null;
+          employer_domain: string | null;
+          location: string | null;
+          expired_at: Date | null;
+          posted_at: Date | null;
+          source_url: string | null;
+          source_name: string | null;
+          profile_name: string;
+          profile_archived: boolean;
+        }
       >(
         `SELECT a.id, a.job_offer_id, a.profile_id, a.status, a.status_changed_at, a.created_at, a.reported_unavailable_at,
-                COALESCE(a.job_title, o.title) AS title, o.employer, o.location, o.expired_at, p.name AS profile_name, p.archived_at IS NOT NULL AS profile_archived
+                COALESCE(a.job_title, o.title) AS title, o.employer, o.employer_domain, o.location, o.expired_at, o.posted_at, o.source_url, o.source_name,
+                p.name AS profile_name, p.archived_at IS NOT NULL AS profile_archived
            FROM application a
            JOIN job_offer o ON o.id = a.job_offer_id
            JOIN profile p ON p.id = a.profile_id
@@ -722,10 +737,14 @@ export function createApplications(
       );
       const interviews = await interviewsOf(rows.map((row) => row.id));
       return rows.map((row) => {
-        const jobOffer: ApplicationSummary["jobOffer"] = { id: row.job_offer_id, title: row.title };
+        const jobOffer: ApplicationSummary["jobOffer"] = { id: row.job_offer_id, title: row.title, source: {} };
         if (row.employer !== null) jobOffer.employer = row.employer;
+        if (row.employer_domain !== null) jobOffer.employerDomain = row.employer_domain;
         if (row.location !== null) jobOffer.location = row.location;
         if (row.expired_at !== null) jobOffer.expiredAt = row.expired_at;
+        if (row.posted_at !== null) jobOffer.postedAt = row.posted_at;
+        if (row.source_url !== null) jobOffer.source.url = row.source_url;
+        if (row.source_name !== null) jobOffer.source.name = row.source_name;
         const summary: ApplicationSummary = {
           id: row.id,
           status: row.status,

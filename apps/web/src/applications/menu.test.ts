@@ -16,7 +16,7 @@ function application(id: string, overrides: Partial<ApplicationSummary> & { titl
     status: "to_apply",
     statusChangedAt: at,
     createdAt: at,
-    jobOffer: { id: `offer-${id}`, title, ...(employer ? { employer } : {}) },
+    jobOffer: { id: `offer-${id}`, title, source: {}, ...(employer ? { employer } : {}) },
     profile: { id: "p1", name: "DAF", archived: false },
     interviews: [],
     ...rest,
@@ -44,7 +44,7 @@ describe("Mes candidatures as its menu conversation's card and its Sidebar objec
   it("lists each Application with its status, its Match Score and whether it is à traiter, latest saved first", () => {
     const menu = applicationsMenu({
       applications: [
-        application("a1", { title: "DAF H/F", employer: "Acme", status: "applied", jobOffer: { id: "offer-a1", title: "DAF H/F", employer: "Acme", employerDomain: "acme.test" } }),
+        application("a1", { title: "DAF H/F", employer: "Acme", status: "applied", jobOffer: { id: "offer-a1", title: "DAF H/F", employer: "Acme", employerDomain: "acme.test", source: {} } }),
         application("a2", { title: "Contrôleur de gestion" }),
       ],
       notices: [followUp("a1")],
@@ -62,7 +62,7 @@ describe("Mes candidatures as its menu conversation's card and its Sidebar objec
   it("flags an Application on an Expired Job Offer, or one the Candidate reported unavailable, its status as they left it", () => {
     const menu = applicationsMenu({
       applications: [
-        application("a1", { status: "interview", jobOffer: { id: "o1", title: "DAF H/F", expiredAt: new Date(Date.UTC(2026, 9, 20)) } }),
+        application("a1", { status: "interview", jobOffer: { id: "o1", title: "DAF H/F", expiredAt: new Date(Date.UTC(2026, 9, 20)), source: {} } }),
         application("a2", { status: "applied", reportedUnavailableAt: new Date(Date.UTC(2026, 9, 25)) }),
         application("a3"),
       ],

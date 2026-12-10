@@ -1,0 +1,57 @@
+import { flushSync } from "react-dom";
+
+/**
+ * The conversation's motion on a phone (#1330, ADR-0138), where a column (the side panel or the Work Pane) opens over it,
+ * full screen: `rise`, closing a column toward the coach, the conversation, its Top Bar and its box rising from the bottom
+ * over the column, which stays still under it; `fall`, opening the side panel again from the Top Bar, the conversation
+ * going down to show the column under it. app.css draws them, on <html data-coach-motion>: 240 ms and 200 ms, a 120 ms
+ * fade alone under reduced motion.
+ */
+export type CoachMotion = "rise" | "fall";
+
+/** Long enough for the longest motion, and a late frame: when no `animationend` comes (no CSS, or none applied). */
+const SETTLE_MS = 400;
+/** The keyframes app.css names `coach-…`: only their end ends a motion. */
+const KEYFRAMES_PREFIX = "coach-";
+
+/** Stops the motion playing, if one is, without what was to follow it. */
+let stopPlaying: (() => void) | null = null;
+
+/**
+ * Plays `motion` on <html>; once it has played, `then` runs, its React updates drawn before the conversation leaves its
+ * place over the column, so no frame shows the column back over it. Another motion stops this one, `then` left out.
+ * Returns what stops it.
+ */
+export function playCoachMotion(motion: CoachMotion, then?: () => void): () => void {
+  stopPlaying?.();
+  const root = document.documentElement;
+  root.dataset.coachMotion = motion;
+  const detach = () => {
+    clearTimeout(timer);
+    root.removeEventListener("animationend", ended);
+    root.removeEventListener("animationcancel", ended);
+    if (stopPlaying === cancel) stopPlaying = null;
+  };
+  const leave = () => {
+    if (root.dataset.coachMotion === motion) delete root.dataset.coachMotion;
+  };
+  const finish = () => {
+    detach();
+    if (then) flushSync(then);
+    leave();
+  };
+  const cancel = () => {
+    detach();
+    leave();
+  };
+  const ended = (event: AnimationEvent) => {
+    if (event.animationName.startsWith(KEYFRAMES_PREFIX)) finish();
+  };
+  root.addEventListener("animationend", ended);
+  root.addEventListener("animationcancel", ended);
+  const timer = setTimeout(finish, SETTLE_MS);
+  stopPlaying = cancel;
+  return () => {
+    if (stopPlaying === cancel) cancel();
+  };
+}

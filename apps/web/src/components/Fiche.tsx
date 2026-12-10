@@ -19,8 +19,10 @@ import {
 import { useTranslation } from "react-i18next";
 import { AiActivityButton, AiActivityContent } from "@/components/AiActivity";
 import { ActivityColumnControl, type ActivityColumn } from "@/components/activity-column";
+import { playCoachMotion } from "@/components/coach-motion";
 import { ColumnHead } from "@/components/ColumnHead";
 import { ContextBar } from "@/components/ContextBar";
+import { useConversationFirst } from "@/components/conversation-first";
 import { EnCeMoment } from "@/components/EnCeMoment";
 import { Icons } from "@/components/icons";
 import { CURRENT } from "@/components/SidebarShell";
@@ -140,13 +142,21 @@ type Control = {
   /** Wide enough for the panel beside the conversation; below 64rem it opens over it, full screen, with a ✕ (#608). */
   wide: boolean;
   /**
+   * Below 64rem, on a page that is a conversation: closing the panel shows the conversation, so its ✕ says « Vers le
+   * coach » and the conversation rises over it as it closes, and falls as it opens again (#1330, ADR-0138).
+   */
+  toCoach: boolean;
+  /**
    * The first welcome's split (#1051): open on « Activité » as the page loads on a wide screen, half of the room by
    * default, its width remembered apart, the Profile in construction at its top.
    */
   split: boolean;
   /** The width its handle sets and remembers: the side panel's, or the first welcome's split's. */
   widthSpec: PanelWidthSpec;
-  /** Its ✕ (and Escape on a phone): closes it, the focus back on the Top Bar's icon that opened it. */
+  /**
+   * Its ✕ (and Escape on a phone): closes it, the focus back on the Top Bar's icon that opened it. Toward the coach
+   * (`toCoach`), once the conversation has risen over it, the page behind out of reach meanwhile.
+   */
   close: () => void;
   /** « Largeur du volet par défaut »: counted, so the handle goes back to the default width each time. */
   resetWidth: () => void;
@@ -186,6 +196,8 @@ export function FicheProvider({
   const room = useSyncExternalStore(onRoomChange, roomForBoth, wideOnServer);
   const workPane = useWorkPane();
   const givenWay = !room && workPane?.item != null;
+  const conversation = useConversationFirst()?.page != null;
+  const toCoach = !wide && conversation;
   // Untouched, the panel is as the screen has it; once an icon is used, as the Candidate left it.
   const [changed, setChanged] = useState<FicheState | null>(null);
   const state = useMemo<FicheState>(() => changed ?? { view: !wide ? null : object ? "fiche" : split ? "activity" : null }, [changed, object, split, wide]);
@@ -195,6 +207,9 @@ export function FicheProvider({
   // What opened the panel: the focus goes back to it when its ✕ closes it (#608).
   const opener = useRef<HTMLElement | null>(null);
   const focusBack = useRef(false);
+  // While the conversation rises over the panel to close it (#1330): what stops it, the panel left open.
+  const rising = useRef<(() => void) | null>(null);
+  useEffect(() => () => rising.current?.(), []);
   useEffect(() => {
     if (state.view !== null || !focusBack.current) return;
     focusBack.current = false;
@@ -209,6 +224,15 @@ export function FicheProvider({
     const remember = () => {
       if (document.activeElement instanceof HTMLElement && !document.getElementById(ficheId)?.contains(document.activeElement)) opener.current = document.activeElement;
     };
+    const stopRising = () => {
+      rising.current?.();
+      rising.current = null;
+    };
+    // Shown over the conversation as it shows (#1330): the conversation falls to show the panel under it.
+    const show = (next: FicheState) => {
+      if (toCoach && next.view !== null && shownState.view === null && workPane?.item == null) playCoachMotion("fall");
+      setChanged(next);
+    };
     return {
       object,
       views,
@@ -218,22 +242,31 @@ export function FicheProvider({
       ficheId,
       toggle: (view) => {
         if (!views.includes(view)) return;
+        stopRising();
         if (givenWay) workPane?.close();
         remember();
-        setChanged(toggleView(shownState, view));
+        show(toggleView(shownState, view));
       },
       open: (view) => {
         if (!views.includes(view) || shownState.view === view) return;
+        stopRising();
         if (givenWay) workPane?.close();
         remember();
-        setChanged({ view });
+        show({ view });
       },
       wide,
+      toCoach,
       split,
       widthSpec,
       close: () => {
-        focusBack.current = true;
-        setChanged({ view: null });
+        if (rising.current) return;
+        const closed = () => {
+          rising.current = null;
+          focusBack.current = true;
+          setChanged({ view: null });
+        };
+        if (toCoach) rising.current = playCoachMotion("rise", closed);
+        else closed();
       },
       resetWidth: () => {
         setPanelWidthProperty(widthSpec, null);
@@ -242,7 +275,7 @@ export function FicheProvider({
       },
       widthReset,
     };
-  }, [object, views, state, givenWay, shownView, workPane, ficheId, wide, split, widthSpec, widthReset]);
+  }, [object, views, state, givenWay, shownView, workPane, ficheId, wide, toCoach, split, widthSpec, widthReset]);
   // Alt+Shift and a view's letter: what its icon does, wherever the focus is, the message box included.
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -415,7 +448,7 @@ export function Fiche({ content }: { content: FicheContent | null }) {
     >
       {/* « Largeur du volet par défaut » forgets the width remembered and draws the handle afresh, at the default. */}
       {control.wide ? <PanelResizeHandle key={control.widthReset} spec={control.widthSpec} label={t("fiche.resize")} /> : null}
-      <PanelHead key={view} label={name} close={control.close} focus={!control.wide} />
+      <PanelHead key={view} label={name} close={control.close} focus={!control.wide} toCoach={control.toCoach} />
       <div className="fiche-body">
         {view === "activity" ? (
           <>
@@ -489,15 +522,16 @@ const closeOnEscape = (control: Control) => (event: KeyboardEvent<HTMLElement>) 
 
 /**
  * The panel's head (#980): the view's name and ✕ « Fermer le volet », the Work Pane's head (#1206). On a phone, open over
- * the conversation, full screen (#608), the name takes the focus as it opens, so it is read out.
+ * the conversation, full screen (#608), the name takes the focus as it opens, so it is read out; « Vers le coach » there
+ * in place of ✕ when the page is a conversation (`toCoach`, #1330).
  */
-function PanelHead({ label, close, focus }: { label: string; close: () => void; focus: boolean }) {
+function PanelHead({ label, close, focus, toCoach }: { label: string; close: () => void; focus: boolean; toCoach: boolean }) {
   const { t } = useTranslation();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (focus) heading.current?.focus();
   }, [focus]);
-  return <ColumnHead className="fiche-head" title={label} headingRef={heading} closeName={t("fiche.close")} onClose={close} />;
+  return <ColumnHead className="fiche-head" title={label} headingRef={heading} closeName={t("fiche.close")} toCoach={toCoach} onClose={close} />;
 }
 
 /**
@@ -509,4 +543,15 @@ export function useColumnOverPage(): boolean {
   const workPane = useWorkPane();
   if (!control || control.wide) return false;
   return workPane?.item != null || control.state.view !== null;
+}
+
+/**
+ * Whether closing a column shows the conversation, on a phone (#1330, ADR-0138): its ✕ then says « Vers le coach ». The
+ * side panel's always does there, on a page that is a conversation; the Work Pane's unless the panel is open under it,
+ * which closing it shows again.
+ */
+export function useClosesToCoach(column: "panel" | "workPane"): boolean {
+  const control = useContext(FicheControl);
+  if (!control?.toCoach) return false;
+  return column === "panel" || control.state.view === null;
 }

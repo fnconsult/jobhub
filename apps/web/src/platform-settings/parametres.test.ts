@@ -107,7 +107,7 @@ describe("Paramètres in tabs (#396, ADR-0042)", () => {
     const sheet = "/admin/parametres?tab=sources&fournisseur=email-intake";
     expect(providerSheetHref(tool("email-intake"))).toBe(sheet);
     expect(keyHref("EMAIL_INTAKE_INBOUND_SECRET")).toBe(sheet);
-    for (const name of ["EMAIL_INTAKE_DOMAIN", "EMAIL_INTAKE_DAILY_CAP", "EMAIL_INTAKE_BROAD_FILTER_THRESHOLD", "EMAIL_INTAKE_MTA_IP_RANGES"]) {
+    for (const name of ["EMAIL_INTAKE_DOMAIN", "EMAIL_INTAKE_DAILY_CAP", "EMAIL_INTAKE_BROAD_FILTER_THRESHOLD", "EMAIL_INTAKE_MTA_IP_RANGES", "EMAIL_INTAKE_EMPLOYER_LOOKUPS_PER_DAY", "EMAIL_INTAKE_EMPLOYER_LOOKUPS_PLATFORM_PER_DAY"]) {
       expect(settingHref(name), name).toBe(`${sheet}#setting-${name}`);
       expect(sheetSettingsOf(tool("email-intake")), name).toContain(name);
       // Shown on the sheet only: neither the E-mail tab nor the Sources tab lists them again.

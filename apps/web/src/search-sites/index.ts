@@ -25,6 +25,7 @@ import {
   BUILT_IN_JOB_SITES,
   isForbiddenSite,
   JOB_DISCOVERY_SOURCES,
+  sourceOnByDefault,
   jobDiscoveryDomain,
   jobSitePattern,
   jobSitePatternHost,
@@ -123,7 +124,11 @@ export async function migrateSearchSites(database: Pool): Promise<void> {
     ALTER TABLE job_discovery_source DROP CONSTRAINT IF EXISTS job_discovery_source_source_check;
     ALTER TABLE job_discovery_source ADD CONSTRAINT job_discovery_source_source_check CHECK (source IN (${JOB_DISCOVERY_SOURCES.map((source) => `'${source}'`).join(", ")}));
   `);
-  await database.query("INSERT INTO job_discovery_source (source) SELECT unnest($1::text[]) ON CONFLICT (source) DO NOTHING", [[...JOB_DISCOVERY_SOURCES]]);
+  // Each source starts as it is by default: on, but those off until an Administrator switches them on (the Employer lookup).
+  await database.query("INSERT INTO job_discovery_source (source, enabled) SELECT * FROM unnest($1::text[], $2::boolean[]) ON CONFLICT (source) DO NOTHING", [
+    [...JOB_DISCOVERY_SOURCES],
+    JOB_DISCOVERY_SOURCES.map(sourceOnByDefault),
+  ]);
 }
 
 interface JobSiteRow {
@@ -160,8 +165,8 @@ export function createSearchSites(database: Pool): SearchSites {
 
   async function jobDiscoverySources(): Promise<Record<JobDiscoverySource, boolean>> {
     const { rows } = await database.query<{ source: string; enabled: boolean }>("SELECT source, enabled FROM job_discovery_source");
-    // A source missing from the table (added to the code since the last migration) is on, as before.
-    const sources = Object.fromEntries(JOB_DISCOVERY_SOURCES.map((source) => [source, true])) as Record<JobDiscoverySource, boolean>;
+    // A source missing from the table (added to the code since the last migration) is as it is by default: on, as before, but those off by default.
+    const sources = Object.fromEntries(JOB_DISCOVERY_SOURCES.map((source) => [source, sourceOnByDefault(source)])) as Record<JobDiscoverySource, boolean>;
     for (const row of rows) if (isSource(row.source)) sources[row.source] = row.enabled;
     return sources;
   }
@@ -216,7 +221,7 @@ export function createSearchSites(database: Pool): SearchSites {
 
     async setJobDiscoverySourceEnabled(source, enabled, within = database) {
       if (!isSource(source)) return null;
-      // The CTE reads the statement's snapshot: the source as it was; a source not stored yet was on.
+      // The CTE reads the statement's snapshot: the source as it was; a source not stored yet was as it is by default.
       const { rows } = await within.query<{ was_enabled: boolean | null }>(
         `WITH was AS (SELECT enabled FROM job_discovery_source WHERE source = $1)
          INSERT INTO job_discovery_source (source, enabled) VALUES ($1, $2)
@@ -224,7 +229,7 @@ export function createSearchSites(database: Pool): SearchSites {
          RETURNING (SELECT enabled FROM was) AS was_enabled`,
         [source, enabled],
       );
-      return { source, wasEnabled: rows[0]?.was_enabled ?? true };
+      return { source, wasEnabled: rows[0]?.was_enabled ?? sourceOnByDefault(source) };
     },
 
     jobDiscoverySites,

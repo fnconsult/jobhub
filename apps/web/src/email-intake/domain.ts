@@ -19,6 +19,11 @@ export interface EmailIntakeLimits {
   broadFilterThreshold: number;
   /** The networks Email intake's MTA posts from (EMAIL_INTAKE_MTA_IP_RANGES): those that read. */
   mtaIpRanges: string[];
+  /**
+   * The Employer lookup's daily caps (ADR-0136), Paris calendar days: per Linked mailbox
+   * (EMAIL_INTAKE_EMPLOYER_LOOKUPS_PER_DAY) and for the whole platform (EMAIL_INTAKE_EMPLOYER_LOOKUPS_PLATFORM_PER_DAY).
+   */
+  employerLookups: { perMailbox: number; platform: number };
 }
 
 /** The setting in use as its type reads it, else its default (which its type always reads: the catalog's tests hold it). */
@@ -44,5 +49,9 @@ export function emailIntakeLimits(settings: PlatformSettingsSnapshot): EmailInta
     dailyCap: Number(settingOf(settings, "EMAIL_INTAKE_DAILY_CAP")),
     broadFilterThreshold: Number(settingOf(settings, "EMAIL_INTAKE_BROAD_FILTER_THRESHOLD")),
     mtaIpRanges: ranges.length > 0 ? ranges : rangesOf(platformSetting("EMAIL_INTAKE_MTA_IP_RANGES")!.default),
+    employerLookups: {
+      perMailbox: Number(settingOf(settings, "EMAIL_INTAKE_EMPLOYER_LOOKUPS_PER_DAY")),
+      platform: Number(settingOf(settings, "EMAIL_INTAKE_EMPLOYER_LOOKUPS_PLATFORM_PER_DAY")),
+    },
   };
 }

@@ -29,10 +29,18 @@ export function isOnDomain(hostname: string, domain: string): boolean {
  * France Travail's API, Fantastic.jobs' API of ATS postings (#243), the web-search
  * provider, the public APIs of the ATS (Greenhouse, Lever, Ashby) postings are read through,
  * and Email intake (#448), fed by the Candidates' offer emails rather than by a run: switched
- * off, the emails reaching a Forwarding address are discarded unread.
+ * off, the emails reaching a Forwarding address are discarded unread. Last, the Employer
+ * lookup (« Recherche chez l'employeur », ADR-0136, #1316): an alert's offer Email intake cannot
+ * read is looked for at its employer before it is left « À capturer »; off by default.
  */
-export const JOB_DISCOVERY_SOURCES = ["france_travail", "fantastic_jobs", "web_search", "ats_apis", "email_intake"] as const;
+export const JOB_DISCOVERY_SOURCES = ["france_travail", "fantastic_jobs", "web_search", "ats_apis", "email_intake", "employer_lookup"] as const;
 export type JobDiscoverySource = (typeof JOB_DISCOVERY_SOURCES)[number];
+
+/** The sources off until an Administrator switches them on: the Employer lookup (ADR-0136). Every other one starts on. */
+export const SOURCES_OFF_BY_DEFAULT: readonly JobDiscoverySource[] = ["employer_lookup"];
+
+/** Whether a source is on before an Administrator says otherwise. */
+export const sourceOnByDefault = (source: JobDiscoverySource): boolean => !SOURCES_OFF_BY_DEFAULT.includes(source);
 
 /** A domain an Administrator listed for Job discovery: searched on purpose while enabled, skipped while disabled. */
 export interface JobDiscoverySite {
@@ -47,9 +55,9 @@ export interface JobDiscoverySettings {
   sites: JobDiscoverySite[];
 }
 
-/** Every source on and no site listed: Job discovery as it runs when the Back Office cannot be read. */
+/** Every source on but those off by default, and no site listed: Job discovery as it runs when the Back Office cannot be read. */
 export const DEFAULT_JOB_DISCOVERY_SETTINGS: JobDiscoverySettings = Object.freeze({
-  sources: Object.freeze({ france_travail: true, fantastic_jobs: true, web_search: true, ats_apis: true, email_intake: true }),
+  sources: Object.freeze({ france_travail: true, fantastic_jobs: true, web_search: true, ats_apis: true, email_intake: true, employer_lookup: false }),
   sites: Object.freeze([]) as unknown as JobDiscoverySite[],
 }) as JobDiscoverySettings;
 

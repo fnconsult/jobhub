@@ -103,6 +103,11 @@ export const PLATFORM_SETTINGS: readonly PlatformSetting[] = [
   { name: "EMAIL_INTAKE_DAILY_CAP", group: "email_intake", type: whole(1, 1000), default: "50" },
   { name: "EMAIL_INTAKE_BROAD_FILTER_THRESHOLD", group: "email_intake", type: whole(1, 1000), default: "20" },
   { name: "EMAIL_INTAKE_MTA_IP_RANGES", group: "email_intake", type: { kind: "text" }, default: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16" },
+  // The Employer lookup (ADR-0136, #1316): how many alert offers may be looked for at their employer a day (Paris), per
+  // Linked mailbox and for the whole platform; past either, the offer is « À capturer » at once. An answer the lookup
+  // memory gives counts against neither. Counted against no Plan Quota.
+  { name: "EMAIL_INTAKE_EMPLOYER_LOOKUPS_PER_DAY", group: "email_intake", type: whole(1, 500), default: "30" },
+  { name: "EMAIL_INTAKE_EMPLOYER_LOOKUPS_PLATFORM_PER_DAY", group: "email_intake", type: whole(1, 100000), default: "1000" },
   // An Application's Exchanges (#1099, ADR-0115, proposed): off by default. Off, Email intake keeps no text of an email
   // about an Application (« autre », as ADR-0051 had it), and there is no « Échanges » Section nor Coach Action on them;
   // on, an email tied to an Application by rules is kept on it. Switched on only once its Legal Review is done.

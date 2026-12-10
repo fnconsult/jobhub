@@ -88,9 +88,13 @@ dt{color:var(--meta)}dd{margin:0}
 .links li:last-child{border-bottom:0}
 .links li span{color:var(--meta);font-size:13px}
 .peek{flex:none;padding:8px 12px calc(12px + var(--home,0px));border-top:1px solid var(--border);background:var(--bg)}
-.peek button{width:100%;min-height:48px;display:flex;align-items:center;gap:10px;border:1px solid var(--border2);border-radius:16px;background:var(--surface);padding:0 8px 0 14px;cursor:pointer;color:var(--meta);text-align:left;font-size:15px}
-.peek button i{flex:1;font-style:normal}
-.peek .handle{width:36px;height:4px;border-radius:2px;background:var(--border2);margin:0 auto 8px}
+.peek .in{display:flex;align-items:flex-end;gap:4px;border:1px solid var(--border2);border-radius:16px;padding:4px 4px 4px 2px;background:var(--bg)}
+.peek .in:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.peek textarea{flex:1;border:0;outline:0;resize:none;background:none;color:var(--ink);font-size:16px;line-height:1.4;font-family:inherit;padding:10px 4px;max-height:120px}
+.peek .att{width:40px;height:40px}
+.sugg{display:flex;gap:6px;margin-top:8px;overflow-x:auto}
+.sugg button{min-height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--border2);background:var(--bg);font-size:14px;white-space:nowrap;cursor:pointer}
+.peek .handle{touch-action:none;cursor:grab;height:14px;background:linear-gradient(var(--border2),var(--border2)) center/36px 4px no-repeat;width:72px;border-radius:0;margin:-4px auto 4px;width:36px;height:4px;border-radius:2px;background:var(--border2);margin:0 auto 8px}
 .toast{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);background:light-dark(#1b1b26,#ececf3);color:light-dark(#fff,#121219);font-size:13px;padding:6px 12px;border-radius:99px;opacity:0;transition:opacity .2s;z-index:80;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1}
 /* motion: durations come from the variant, times the slow-motion factor */
@@ -137,10 +141,10 @@ const VARIANTS={
      open:{d:360,e:'cubic-bezier(.32,.72,0,1)'},close:{d:300,e:'cubic-bezier(.32,.72,0,1)'},boxOut:{d:220,e:'cubic-bezier(.32,.72,0,1)'},
      push:true,peek:false,swipe:true,
      txt:'Bouton « Retour au coach » avec ⌄, à gauche comme un retour. La Fiche recule vers le haut pendant que la conversation monte : on sent que le coach est « dessous ». <b>360 ms</b>, courbe de feuille iOS. Balayage vers le bas sur la conversation : retour à la Fiche. Réduit : changement net, sans fondu.'},
-  C:{name:'C · Boîte en attente',label:'Coach',icon:'chat',side:'right',
+  C:{name:'C · Boîte en attente',label:'Vers le coach',icon:'chat',side:'right',
      open:{d:240,e:'cubic-bezier(.2,.8,.2,1)'},close:{d:200,e:'cubic-bezier(.4,0,1,1)'},boxOut:{d:200,e:'cubic-bezier(.2,.8,.2,1)'},
      push:false,peek:true,swipe:true,
-     txt:'La boîte ne quitte pas tout à fait l\'écran : elle se range en une barre « Parler de cette offre au coach… » au pied de la Fiche. Toucher la barre, la balayer vers le haut ou le bouton « Coach » de l\'en-tête fait monter la conversation. <b>240 ms</b>. Réduit : fondu 120 ms.'}
+     txt:'La boîte du coach reste au pied de la Fiche, complète : on y écrit, on joint un fichier, on choisit une suggestion, sans quitter la Fiche. <b>Envoyer</b> fait monter la conversation avec le message dedans ; « Vers le coach » dans l\'en-tête, ou la poignée balayée vers le haut, la montre sans rien envoyer. <b>240 ms</b>. Réduit : fondu 120 ms.'}
 };
 const APPS=[
   {id:1,co:'Maison Orsalis',ti:'Chargée de projet data',st:'Entretien',pc:'p-acc',c:'#4b5bd6',loc:'Lyon · Hybride',sal:'48–55 k€',score:86,date:'12 nov.'},
@@ -153,7 +157,7 @@ const INBOX=[
   {id:13,co:'Hublot Énergie',ti:'Chef de projet décisionnel',st:'À regarder',pc:'p-acc',c:'#2f6a9e',loc:'Grenoble',sal:'58 k€',score:64,date:'hier'}];
 const I={menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',dots:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   fiche:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',
-  down:'<path d="M6 9l6 6 6-6"/>',up:'<path d="M12 19V5M6 11l6-6 6 6"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',filter:'<path d="M4 6h16M7 12h10M10 18h4"/>'};
+  down:'<path d="M6 9l6 6 6-6"/>',clip:'<path d="M20 11l-8 8a5 5 0 0 1-7-7l8-8a3.5 3.5 0 0 1 5 5l-8 8a2 2 0 0 1-3-3l7-7"/>',up:'<path d="M12 19V5M6 11l6-6 6 6"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',filter:'<path d="M4 6h16M7 12h10M10 18h4"/>'};
 const ic=(k)=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
 const S={v:'A',from:'apps',dev:'390',th:'light',mo:'1',page:'list',item:null,coachUp:false};
 try{const q=new URLSearchParams(location.search);for(const k of ['v','from','dev','th','mo'])if(q.get(k))S[k]=q.get(k);if(q.get('bare'))document.body.classList.add('bare')}catch(e){}
@@ -199,7 +203,11 @@ function objectPage(r){
     <dl><dt>Statut</dt><dd><span class="pill ${r.pc}">${r.st}</span></dd><dt>Score</dt><dd>${r.score} %</dd><dt>Lieu</dt><dd>${r.loc}</dd><dt>Salaire</dt><dd>${r.sal}</dd><dt>${inbox?'Arrivée':'Enregistrée'}</dt><dd>${r.date}</dd></dl>
     <div class="sec"><h4>Sections</h4><ul class="links">${(inbox?['Description du poste','L\'entreprise','Pourquoi ce score']:['L\'offre','Entretiens','Contacts','Échanges','Documents']).map(s=>`<li>${s}<span>›</span></li>`).join('')}</ul></div>
    </div>
-   ${v.peek?`<div class="peek anim" id="peek"><div class="handle"></div><button id="peekBtn">${ic('chat')}<i>Parler de cette offre au coach…</i>${ic('up')}</button></div>`:''}
+   ${v.peek?`<div class="peek anim" id="peek"><div class="handle" id="handle" title="Balayer vers le haut pour voir la conversation"></div>
+     <form class="in" id="peekForm"><button type="button" class="ib att" aria-label="Joindre un fichier">${ic('clip')}</button>
+     <textarea id="peekIn" rows="1" aria-label="Écrire au coach" placeholder="Écrire au coach à propos de cette offre…"></textarea>
+     <button class="send" type="submit" aria-label="Envoyer">${ic('up')}</button></form>
+     <div class="sugg"><button type="button" data-s="Prépare-moi à l'entretien">Préparer l'entretien</button><button type="button" data-s="Adapte mon CV à cette offre">Adapter mon CV</button></div></div>`:''}
   </div>`;
 }
 function render(){
@@ -235,9 +243,19 @@ function openItem(id){
 }
 function wire(){
   $('toCoach').onclick=coachUp;$('toFiche').onclick=coachDown;
-  if($('peekBtn'))$('peekBtn').onclick=coachUp;
-  const v=V();if(!v.swipe)return;
-  swipe($('fiche'),'up',coachUp,v.peek?$('peek'):null);swipe($('conv'),'down',coachDown,null);
+  const v=V();
+  if(v.peek){ // C: the Fiche's own coach box: type here, send, and the conversation rises with the message in it
+    const ta=$('peekIn'),send=(t)=>{t=t.trim();if(!t)return;const th=$('thread');
+      th.insertAdjacentHTML('beforeend',`<div class="msg u"></div><div class="msg c typing">Le coach écrit…</div>`);
+      th.querySelectorAll('.msg.u')[th.querySelectorAll('.msg.u').length-1].textContent=t;ta.value='';
+      coachUp();setTimeout(()=>{const c=th.querySelector('.typing');if(c){c.classList.remove('typing');c.textContent='Bien noté. Je m\'appuie sur la Fiche de cette offre pour vous répondre.'}th.scrollTop=1e4},1400)};
+    $('peekForm').onsubmit=(e)=>{e.preventDefault();send(ta.value)};
+    ta.onkeydown=(e)=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send(ta.value)}};
+    for(const b of $('peek').querySelectorAll('.sugg button'))b.onclick=()=>send(b.dataset.s);
+    $('peek').querySelector('.att').onclick=()=>toast('Joindre un fichier (comme dans la conversation)');
+  }
+  if(!v.swipe)return;
+  swipe($('fiche'),'up',coachUp,v.peek?$('handle'):null);swipe($('conv'),'down',coachDown,null);
 }
 /* 3. the coach rises from the bottom, its box with it */
 function coachUp(){

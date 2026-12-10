@@ -24,7 +24,7 @@ jobs:
         run: |
           rate() {
             xcrun simctl spawn probe log stream --style compact --predicate 'process == "apsd"' > "$RUNNER_TEMP/$1.log" 2>&1 &
-            pid=$!; sleep 30; kill "$pid"; wait "$pid" 2>/dev/null
+            pid=$!; sleep 30; kill "$pid" || true; wait "$pid" 2>/dev/null || true
             echo "$1: $(wc -l < "$RUNNER_TEMP/$1.log") apsd lines in 30 s, $(grep -c 'Client is not supported' "$RUNNER_TEMP/$1.log") refused certificates"
           }
           declare -f rate > "$RUNNER_TEMP/rate.sh"

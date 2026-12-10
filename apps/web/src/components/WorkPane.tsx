@@ -9,6 +9,7 @@ import type { LogoEntity } from "@jobhub/shared";
 import type { HelpArticle } from "@/coach-help";
 import { CoachMemoryView } from "@/components/CoachMemory";
 import { playCoachMotion } from "@/components/coach-motion";
+import { ColumnCoachBoxPlace } from "@/components/column-coach-box";
 import { ColumnHead } from "@/components/ColumnHead";
 import { useClosesToCoach } from "@/components/Fiche";
 import { OpenInHelpCentre } from "@/components/CoachHelp";
@@ -153,6 +154,8 @@ export function WorkPane() {
       <div key={shown.opening} className="work-pane-body" tabIndex={0}>
         <ItemBody item={shown.item} version={version} close={close} heading={title} setSlot={setSlot} />
       </div>
+      {/* On a phone, over the conversation: its foot holds the object's coach box (#1331, ADR-0138). */}
+      {toCoach ? <ColumnCoachBoxPlace close={close} /> : null}
     </aside>
   );
   // A Signalement's title has its type's glyph, which follows the type its form shows (ADR-0009).

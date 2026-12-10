@@ -12,7 +12,7 @@ import { ConfirmDialog } from "./Dialog";
 import { Drawer } from "./Drawer";
 import { renderInFrench } from "./testing";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, prefetch: () => {}, push: () => {} }), usePathname: () => "/" }));
 vi.mock("@/auth/client", () => ({ authClient: { signIn: { magicLink: vi.fn(), emailOtp: vi.fn(), social: vi.fn() } } }));
 
 /** The HTML the server sends: what a person (or a test) can use before the page's scripts have run. */

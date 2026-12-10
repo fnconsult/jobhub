@@ -224,6 +224,10 @@ jobs:
         with:
           name: app-ios
           path: ${{ runner.temp }}/app
+      # The machine's load, sampled in the background from the simulator's boot to the end of the flows, kept with the
+      # results (maestro/host-load.log): a flow that waited in vain is read against what the machine did meanwhile (#1326).
+      - name: Sample the machine's load
+        run: nohup bash apps/mobile/maestro/ci/host-load.sh "$RUNNER_TEMP/maestro/host-load.log" "$RUNNER_TEMP/stack.json.done" > /dev/null 2>&1 &
       - name: Boot the simulator and install the app
         run: |
           # The runtime the matrix names (the newest installed of its version, else downloaded), or Xcode's own.

@@ -117,6 +117,19 @@ describe("the mobile-e2e workflow (#705)", () => {
     });
   });
 
+  // The iPad's flows failed where the machine itself stalled: the stack's answers, the app and Maestro's driver all slowed
+  // ten- to forty-fold for half a minute (#1326). What the machine does meanwhile is kept with the results, from before
+  // the simulator boots to the end of the flows.
+  it("samples the iOS machine's load through the boot and the flows, kept with the results", () => {
+    const names = steps("maestro-ios").map((step) => step.name);
+    const sampling = steps("maestro-ios").find((step) => step.run?.includes("apps/mobile/maestro/ci/host-load.sh"));
+    expect(sampling?.run).toContain('bash apps/mobile/maestro/ci/host-load.sh "$RUNNER_TEMP/maestro/host-load.log" "$RUNNER_TEMP/stack.json.done"');
+    expect(names.indexOf(sampling!.name)).toBeGreaterThanOrEqual(0);
+    expect(names.indexOf(sampling!.name)).toBeLessThan(names.indexOf("Boot the simulator and install the app"));
+    const results = steps("maestro-ios").find((step) => step.with?.name === "maestro-results-${{ matrix.hardware }}");
+    expect(results?.with?.path).toContain("${{ runner.temp }}/maestro");
+  });
+
   it("keeps each job's results and the captures it drew", () => {
     for (const job of ["maestro-ios", "maestro-android"]) {
       const uploads = steps(job).filter((step) => step.uses?.startsWith("actions/upload-artifact@"));

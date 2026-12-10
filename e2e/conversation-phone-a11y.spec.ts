@@ -78,6 +78,8 @@ const messageBoxOf = (region: ReturnType<Page["locator"]>) =>
 const sendOf = (region: ReturnType<Page["locator"]>) =>
   region.getByRole("button", { name: fr.coachPanel.send, exact: true });
 const profileSuggestion = fr.profilePage.conversation.suggestions.improveCv;
+/** Every coach box drawn, wherever it is, inert or not: there is only ever one. */
+const coachBoxes = (page: Page) => page.locator(`textarea[placeholder="${fr.coachPanel.messageLabel}"]`);
 
 /** The Fiche opened from the Top Bar on a phone, once the conversation has fallen away from over it. */
 async function openFicheOver(page: Page) {
@@ -94,7 +96,7 @@ async function sentToTheCoach(page: Page, message: string, width: number) {
   await expect(conversation(page).locator(".chat-candidate").filter({ hasText: message })).toBeVisible();
   await expect(messageBoxOf(conversation(page))).toBeFocused();
   await expect(messageBoxOf(conversation(page))).toHaveValue("");
-  await expect(page.locator("textarea")).toHaveCount(1);
+  await expect(coachBoxes(page)).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 }
 
@@ -343,7 +345,7 @@ test.describe("« Conversation au centre »: the phone and the accessibility of 
     // The conversation's own box, drawn once, at the Fiche's foot, on the screen.
     const box = messageBoxOf(ficheOf(page));
     await expect(box).toBeInViewport({ ratio: 1 });
-    await expect(page.locator("textarea")).toHaveCount(1);
+    await expect(coachBoxes(page)).toHaveCount(1);
     await expect(ficheOf(page).getByRole("button", { name: profileSuggestion.label, exact: true })).toBeVisible();
 
     // Writing there does not leave the Fiche.

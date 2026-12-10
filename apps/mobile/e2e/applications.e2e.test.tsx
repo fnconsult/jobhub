@@ -173,8 +173,11 @@ describe("Mes candidatures, the list", () => {
     await launch("/candidatures");
     expect(await screen.findByText("2 candidatures")).toBeOnTheScreen();
     expect(screen.getByText("1 à traiter")).toBeOnTheScreen();
-    expect(screen.getByText("Postulée · Score de correspondance 82 · Relance prête")).toBeOnTheScreen();
-    expect(screen.getByText("Entretien · Score de correspondance non calculable")).toBeOnTheScreen();
+    // Each a card as the Boîte de réception's entries are (#1325): its Match Score, then its status, its date and what is à traiter.
+    expect(screen.getByText("Match Score 82")).toBeOnTheScreen();
+    expect(screen.getByText(/^Postulée · publiée le 20 oct\.( 2026)? · Qualité aéronautique · Relance prête$/)).toBeOnTheScreen();
+    expect(screen.getByText("Match Score non calculable")).toBeOnTheScreen();
+    expect(screen.getByText(/^Entretien · enregistrée le 20 oct\.( 2026)? · Supply chain à Lyon$/)).toBeOnTheScreen();
     await userEvent.setup().press(link("Responsable logistique · Rhône Distribution"));
     expect(screen).toHavePathname("/candidatures/app_rhone");
   });
@@ -194,7 +197,7 @@ describe("Mes candidatures, at a large system text size", () => {
     const size = { width: 375, height: 667, scale: 2, fontScale: 3.571 };
     Dimensions.set({ window: size, screen: size });
     await launch("/candidatures");
-    const status = await screen.findByText("Postulée · Score de correspondance 82 · Relance prête");
+    const status = await screen.findByText(/^Postulée · .*Relance prête$/);
     expect(status.props.maxFontSizeMultiplier).toBe(ROW_MAX_SCALE);
     expect(screen.getByText("Responsable logistique · Rhône Distribution").props.maxFontSizeMultiplier).toBe(ROW_MAX_SCALE);
   });
@@ -344,7 +347,7 @@ describe("An Application's status, changed from its Fiche", () => {
 
     await user.press(button("Fermer"));
     await user.press(screen.getByRole("link", { name: "Responsable qualité" }));
-    expect(await screen.findByText("Entretien · Score de correspondance 82 · Relance prête")).toBeOnTheScreen();
+    expect(await screen.findByText(/^Entretien · .*Relance prête$/)).toBeOnTheScreen();
   });
 
   it("offers every Application Status, as the web does, the current one checked", async () => {

@@ -125,6 +125,10 @@ export function serveApplications(web: ReturnType<typeof fakeWebApp>, email: str
         archived: profileArchived === true,
         profileId: application.profile.id,
         profileName: application.profile.name,
+        // Its card's dates and its offer's address (#1325).
+        postedAt: application.jobOffer.postedAt,
+        savedAt: application.createdAt,
+        url: application.jobOffer.url,
       })),
       toHandle: shown.filter((each) => each.toHandle).length,
       archivedHidden: showArchived ? 0 : route.held.filter(isArchived).length,

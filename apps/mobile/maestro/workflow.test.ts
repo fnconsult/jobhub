@@ -130,6 +130,18 @@ describe("the mobile-e2e workflow (#705)", () => {
     expect(results?.with?.path).toContain("${{ runner.temp }}/maestro");
   });
 
+  // And the stack's own: its slow requests and event-loop stalls, in its server log, which every job keeps.
+  it("has the stack's web server print its slow requests and stalls to the log the jobs keep", () => {
+    const root = join(__dirname, "..", "..", "..");
+    expect(readFileSync(join(__dirname, "start-stack.sh"), "utf8")).toMatch(/E2E_SERVER_TIMING=1 .*npx playwright test --project=mobile-stack/);
+    expect(readFileSync(join(root, "playwright.config.ts"), "utf8")).toContain('...(process.env.E2E_SERVER_TIMING ? [`--import=${path.resolve("e2e/support/server-timing.mjs")}`] : [])');
+    for (const job of ["maestro-ios", "maestro-android"]) {
+      expect(workflow.jobs[job]!.env?.E2E_SERVER_LOG).toBe("${{ github.workspace }}/stack-server.log");
+      const results = steps(job).find((step) => step.with?.name === "maestro-results-${{ matrix.hardware }}");
+      expect(results?.with?.path).toContain("${{ github.workspace }}/stack-server.log");
+    }
+  });
+
   it("keeps each job's results and the captures it drew", () => {
     for (const job of ["maestro-ios", "maestro-android"]) {
       const uploads = steps(job).filter((step) => step.uses?.startsWith("actions/upload-artifact@"));

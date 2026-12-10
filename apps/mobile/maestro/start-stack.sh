@@ -9,7 +9,8 @@ set -euo pipefail
 ready="${1:?usage: start-stack.sh <ready.json>}"
 log="${ready%.json}.log"
 rm -f "$ready" "$ready.done"
-MOBILE_STACK_READY="$ready" E2E_SCREENSHOTS=0 nohup npx playwright test --project=mobile-stack -g "holds the stack open" > "$log" 2>&1 &
+# E2E_SERVER_TIMING: the web server prints its slow requests and stalls to its log (e2e/support/server-timing.mjs, #1326).
+MOBILE_STACK_READY="$ready" E2E_SCREENSHOTS=0 E2E_SERVER_TIMING=1 nohup npx playwright test --project=mobile-stack -g "holds the stack open" > "$log" 2>&1 &
 for _ in $(seq 1 600); do
   if [ -f "$ready" ]; then cat "$ready"; echo; exit 0; fi
   sleep 1

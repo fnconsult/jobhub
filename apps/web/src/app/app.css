@@ -2172,6 +2172,70 @@ button.coach-panel-badge:hover {
   }
 }
 
+/* « Vers le coach » (#1330, ADR-0138): on a phone, a column closed toward the conversation (the side panel, or the Work
+   Pane over the conversation) stays still while the conversation, its Top Bar and its box rise from the bottom over it,
+   then goes (coach-motion.ts, <html data-coach-motion>); the side panel opened again from the Top Bar shows under the
+   conversation as it falls away. Nothing slides under reduced motion: the conversation fades in or out, 120 ms. */
+@keyframes coach-rise {
+  from {
+    transform: translateY(100dvh);
+  }
+}
+
+@keyframes coach-fall {
+  to {
+    transform: translateY(100dvh);
+  }
+}
+
+@keyframes coach-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes coach-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (width < 64rem) {
+  /* Over the columns (the side panel's 25, the Work Pane's 30), on the page's own ground, for as long as it moves. */
+  html[data-coach-motion] .workspace > :is(.topbar, .page) {
+    z-index: 40;
+    background: var(--color-background);
+  }
+
+  html[data-coach-motion] .workspace > .page {
+    position: relative;
+  }
+
+  /* The conversation is still inert while it moves (SidebarShell's pageInert), so a tap would go through it: the column
+     under it takes none either. */
+  html[data-coach-motion] .workspace :is(.fiche, .work-pane) {
+    pointer-events: none;
+  }
+
+  html[data-coach-motion="rise"] .workspace > :is(.topbar, .page) {
+    animation: coach-rise 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  html[data-coach-motion="fall"] .workspace > :is(.topbar, .page) {
+    animation: coach-fall 200ms cubic-bezier(0.4, 0, 1, 1) both;
+  }
+}
+
+@media (width < 64rem) and (prefers-reduced-motion: reduce) {
+  html[data-coach-motion="rise"] .workspace > :is(.topbar, .page) {
+    animation: coach-fade-in 120ms linear both;
+  }
+
+  html[data-coach-motion="fall"] .workspace > :is(.topbar, .page) {
+    animation: coach-fade-out 120ms linear both;
+  }
+}
+
 /* « Mémoire du coach » under « Coach », a button among the Free conversations' links, like « Coach » itself. */
 .sidebar-memory {
   width: 100%;

@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { FLOWS_TIMEOUT_MS, planRuns, PREPARE_TIMEOUT_MS, ran, recordedCaptures, settled } from "./run";
+import { STOP_PUSH_DAEMON } from "./devices";
 
 const ROOT = "/repo/apps/mobile/maestro";
 const STACK = { helper: "http://127.0.0.1:4705", origin: "http://localhost:3705" };
@@ -12,7 +13,7 @@ describe("the Maestro runs of one CI job (#705)", () => {
   it("sets the device up, then prepares the app, then runs the run's flows with its env, the run's Candidate signed in by its code", () => {
     const [first] = planRuns("iphone-se", { root: ROOT, stack: STACK, captures: "compare", referenceExists: present });
     expect(first!.name).toBe("iphone-se-light");
-    expect(first!.setup[0]).toEqual(["xcrun", "simctl", "ui", "booted", "appearance", "light"]);
+    expect(first!.setup.slice(0, 2)).toEqual([STOP_PUSH_DAEMON, ["xcrun", "simctl", "ui", "booted", "appearance", "light"]]);
     const env = { STACK_URL: "http://127.0.0.1:4705", STACK_EMAIL: "maestro.1@e2e.jobbbox.test", CAPTURES: "compare", CAPTURE_DIR: "iphone-se/light" };
     const prepare = first!.prepare("maestro.1@e2e.jobbbox.test", "/out/iphone-se-light");
     expect(prepare.slice(0, 3)).toEqual(["maestro", "test", join(ROOT, "subflows", "prepare.yaml")]);

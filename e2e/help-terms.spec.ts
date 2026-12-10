@@ -78,7 +78,8 @@ async function opensItsArticle(page: Page, term: string, article: string) {
   await expect(card).toBeVisible();
   await expect(card).toContainText(fr.coachPanel.help.cardLabel);
   await expect(card.getByRole("heading", { level: 2, name: titleOf(article) })).toBeFocused();
-  await card.getByRole("button", { name: fr.conversationFirst.close }).click();
+  // ✕ « Fermer », or « Vers le coach » on a phone where closing it shows the page's conversation (#1330).
+  await card.getByRole("button", { name: new RegExp(`^(${fr.conversationFirst.close}|${fr.conversationFirst.toCoach})$`) }).click();
   await expect(cardOf(page, titleOf(article))).toHaveCount(0);
 }
 

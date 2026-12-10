@@ -13,6 +13,9 @@ import { buttonClass } from "@/design/button-class";
  * `closeName` is the button's accessible name when it says more than its word (« Fermer le volet »): it starts with the
  * word shown, so a voice command saying what is on screen still reaches it (WCAG 2.5.3). `className` names which column
  * the head is (`work-pane-head`, `fiche-head`); its look is `column-head`'s.
+ *
+ * `toCoach`: on a phone, where closing the column shows the conversation (#1330, ADR-0138), ✕ « Fermer » says where it
+ * leads instead: « Vers le coach », with the coach's bubble, in the same place, named by those words alone.
  */
 export function ColumnHead({
   className,
@@ -20,6 +23,7 @@ export function ColumnHead({
   titleId,
   headingRef,
   closeName,
+  toCoach = false,
   onClose,
   children,
 }: {
@@ -28,19 +32,21 @@ export function ColumnHead({
   titleId?: string;
   headingRef?: Ref<HTMLHeadingElement>;
   closeName?: string;
+  toCoach?: boolean;
   onClose: () => void;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
+  const CloseIcon = toCoach ? Icons.coach : Icons.close;
   return (
     <div className={`column-head ${className}`}>
       <h2 id={titleId} ref={headingRef} tabIndex={-1}>
         {title}
       </h2>
       {children}
-      <button className={buttonClass({ variant: "quiet" })} type="button" aria-label={closeName} onClick={onClose}>
-        <Icons.close />
-        {t("conversationFirst.close")}
+      <button className={buttonClass({ variant: "quiet" })} type="button" aria-label={toCoach ? undefined : closeName} onClick={onClose}>
+        <CloseIcon />
+        {t(toCoach ? "conversationFirst.toCoach" : "conversationFirst.close")}
       </button>
     </div>
   );

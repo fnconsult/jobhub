@@ -153,6 +153,21 @@ describe("« Vers le coach »: on a phone, closing a column says it leads back t
     expect(within(column("Entretiens")).getByRole("button", { name: "Fermer" })).toBe(close);
   });
 
+  it("below 64rem, the onboarding's interview on /profils/nouveau is a conversation with the coach: « Vers le coach »", async () => {
+    pathname.current = "/profils/nouveau";
+    screenOf({ wide: false });
+    const user = userEvent.setup();
+    renderInFrench(
+      <SidebarLayout profiles={[]} canAddProfile title="Créer un profil" version="1.2.3" freeConversations={[]} split>
+        <section className="page-conversation" aria-label="Créer un profil avec votre coach" />
+      </SidebarLayout>,
+    );
+
+    await user.click(topBarButton(/^Activité IA/));
+
+    expect(headButton(column("Activité")).textContent).toBe("Vers le coach");
+  });
+
   it("below 64rem, on a page that is not a conversation, the column keeps ✕ « Fermer »", async () => {
     screenOf({ wide: false });
     const user = userEvent.setup();

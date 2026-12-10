@@ -33,6 +33,7 @@ import { PanelResizeHandle } from "@/components/PanelResizeHandle";
 import { FIRST_WELCOME_SPLIT_WIDTH, setPanelWidthProperty, SIDE_PANEL_WIDTH, writePanelWidth, type PanelWidthSpec } from "@/design/panel-width";
 import { ProfileBuilding } from "@/components/ProfileBuilding";
 import { SIDEBAR_CLOSED } from "@/design/sidebar-state";
+import { routes } from "@/routes";
 
 /** A Section or a Result the panel lists: its own address, which opens it in the Work Pane. */
 export type FicheLink = { href: string; label: string; detail?: string };
@@ -142,7 +143,7 @@ type Control = {
   /** Wide enough for the panel beside the conversation; below 64rem it opens over it, full screen, with a ✕ (#608). */
   wide: boolean;
   /**
-   * Below 64rem, on a page that is a conversation: closing the panel shows the conversation, so its ✕ says « Vers le
+   * Below 64rem, on a page that is a conversation (the onboarding's included): closing the panel shows the conversation, so its ✕ says « Vers le
    * coach » and the conversation rises over it as it closes, and falls as it opens again (#1330, ADR-0138).
    */
   toCoach: boolean;
@@ -196,7 +197,10 @@ export function FicheProvider({
   const room = useSyncExternalStore(onRoomChange, roomForBoth, wideOnServer);
   const workPane = useWorkPane();
   const givenWay = !room && workPane?.item != null;
-  const conversation = useConversationFirst()?.page != null;
+  // The page is a conversation: one registered (CoachConversationPage), or the onboarding's interview with the coach,
+  // before it becomes the Profile's (as the Context bar reads it).
+  const pathname = usePathname();
+  const conversation = useConversationFirst()?.page != null || pathname === routes.newProfile;
   const toCoach = !wide && conversation;
   // Untouched, the panel is as the screen has it; once an icon is used, as the Candidate left it.
   const [changed, setChanged] = useState<FicheState | null>(null);

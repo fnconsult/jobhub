@@ -111,10 +111,15 @@ async function recordMotions(page: Page) {
         .getAnimations()
         .filter((animation) => (animation as CSSAnimation).animationName === event.animationName)
         .flatMap((animation) => (animation.effect as KeyframeEffect).getKeyframes());
+      // A machine under load can let the animation end before this runs: then read the keyframes' own rule (app.css).
+      const rule = keyframes.length > 0 ? null : [...document.styleSheets]
+        .flatMap((sheet) => [...sheet.cssRules])
+        .find((candidate): candidate is CSSKeyframesRule => candidate instanceof CSSKeyframesRule && candidate.name === event.animationName);
+      const declared = rule ? [...rule.cssRules].map((frame) => (frame as CSSKeyframeRule).style) : [];
       seen.push({
         name: event.animationName,
-        moves: keyframes.some((frame) => frame.transform !== undefined && frame.transform !== "none"),
-        fades: keyframes.some((frame) => frame.opacity !== undefined),
+        moves: keyframes.some((frame) => frame.transform !== undefined && frame.transform !== "none") || declared.some((style) => style.transform !== ""),
+        fades: keyframes.some((frame) => frame.opacity !== undefined) || declared.some((style) => style.opacity !== ""),
       });
     });
   });

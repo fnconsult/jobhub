@@ -7,6 +7,8 @@
 # first, then back the other way, should the element have come in where the steps had already been (a card still
 # loading). Then pulled within the column: iOS gives Maestro an element's whole frame, the part the column clips
 # included, and an iPhone SE's tap on a card under the Top Bar hit the page's title.
+# Over the conversation, a full page has the coach box at its foot (#1333), over the end of its body: pulled above it
+# too, and an iPhone SE's tap on « Entretiens » under it hit the box's « Suggérer une idée ».
 appId: ai.jobbbox.app
 ---
 - runFlow:
@@ -139,5 +141,22 @@ appId: ai.jobbbox.app
                 start: "40%, 30%"
                 end: "40%, 45%"
                 duration: 800
+      - runFlow:
+          when:
+            visible:
+              id: "column-foot"
+          commands:
+            - repeat:
+                while:
+                  notVisible:
+                    text: ${TEXT}
+                    above:
+                      id: "column-foot"
+                times: 3
+                commands:
+                  - swipe:
+                      start: "40%, 45%"
+                      end: "40%, 30%"
+                      duration: 800
       - assertVisible:
           text: ${TEXT}

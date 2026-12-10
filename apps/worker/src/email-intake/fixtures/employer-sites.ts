@@ -56,7 +56,10 @@ export function employerSites(now: Date): FakePages {
         greenhouseJob("exemple-industrie", 7004, "Responsable consolidation", "Paris 8e", daysAgo(1)),
       ],
     }),
-    // Exemple Mécanique: its careers page on its own domain, each posting in JSON-LD.
+    // Exemple Mécanique: its home page on its own domain links to its careers page, each posting in JSON-LD.
+    "https://www.exemple-mecanique.test/": html(
+      `<!doctype html><html><body><nav><a href="/societe">La société</a> <a href="/carrieres">Nous rejoindre</a></nav><h1>Exemple Mécanique</h1></body></html>`,
+    ),
     "https://www.exemple-mecanique.test/carrieres": html(
       careersListingPage([
         { href: "/carrieres/offres/101-controleur-de-gestion-industriel", title: "Contrôleur de gestion industriel" },

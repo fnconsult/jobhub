@@ -74,6 +74,9 @@ import { Pool } from "pg";
 import { jobDiscoveryBudgetFromEnv, targetCompanySettingsFromEnv, webSearchSettingsFromEnv } from "./job-discovery";
 import { startJobRunner, type JobRunner } from "./job-runner";
 import { createEmailReading } from "./email-intake";
+import { createEmployerLookup, knownCompanies } from "./email-intake/employer-lookup";
+import { createEmployerLookups } from "@jobhub/web/email-intake/employer-lookups";
+import { emailIntakeLimits } from "@jobhub/web/email-intake/domain";
 import { createEmailSourceReader } from "./email-intake/source-reading";
 import { createJobs, LEGAL_TEXT_NOTICES, NOUVEAUTES_EMAILS, PROVIDER_SECRETS_REENCRYPT, SIGNALEMENTS_READY_TO_CLOSE } from "./jobs";
 import { workerClients } from "./provider-secrets";
@@ -395,6 +398,16 @@ const jobs = createJobs({
     ai: worker.ai,
     guardrails: workerGuardrails(database, worker.ai),
     taskPlaybooks,
+    // The Employer lookup (ADR-0136): while its source is on (off by default), an alert's offer « À capturer » is first
+    // looked for at its employer: the company register, then its known Careers site or Official domain, read politely,
+    // each site and API call recorded. Its memory is shared; its caps are Platform Settings, read at each lookup.
+    employerLookup: createEmployerLookup({
+      sources: () => searchSites.jobDiscoverySources(),
+      memory: createEmployerLookups(database),
+      caps: () => emailIntakeLimits(platformSettings.resolver.current()).employerLookups,
+      companies: knownCompanies(createTargetCompanies(database, { officialDomains, register: worker.register }), officialDomains),
+      externalApis,
+    }),
   }),
   // An Application's Exchanges (#1099, ADR-0115): each email the inbound route tied or offered, checked by the same
   // « Contenu piégé dans un email » Guardrail before it is kept. Queued only while APPLICATION_EXCHANGES_ENABLED is on.

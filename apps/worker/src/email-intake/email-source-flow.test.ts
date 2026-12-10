@@ -23,7 +23,7 @@ function fixture({ kind = "alerte", link = url as string | null, text = `Finance
     profiles: { list: async () => [{ id: "profile-fixture", archived: false }], get: async () => ({ id: "profile-fixture", archived: false, searchCriteria, masterCv: { content: masterCv } }) },
     guardrails: { guardEmail: async ({ read }) => ({ outcome: "read", reading: await read(), checks: [] }) },
     readings: { startTry: async () => ({ id: "email-fixture", candidateId: "candidate-fixture", senderDomain: "example.org", manualForward: true, receivedAt: now, sentAt: now, text, try: attempt }), alreadyThere: async () => seen, progress: async () => {}, read: recorded, tryFailed, failed, setAside: async () => {} },
-    jobOffers: { findBySourceUrl: async () => seen || privateStored ? { id: "offer-fixture", privateToCandidateId: privateStored ? "another-candidate" : undefined } as never : null, capture },
+    jobOffers: { findBySourceUrl: async () => seen || privateStored ? { id: "offer-fixture", privateToCandidateId: privateStored ? "another-candidate" : undefined } as never : null, capture, get: async () => null, keepJobBoardAlias: async () => {} },
   });
   return { worker, readSource, capture, recorded, failed, tryFailed };
 }

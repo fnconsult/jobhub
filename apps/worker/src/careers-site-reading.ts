@@ -5,6 +5,7 @@
  *   const board = await careersSiteBoard(site, { atsApis, fetchJson, now, maxAgeDays, step });
  *   // { read: "board", tool, postings } | { read: "refused", tool, reason } | { read: "page", tool }
  *   const postings = await careersPagePostings(site, { fetcher, ai, step }); // Employer lookup: the page as a listing page
+ *   await careersPagePostings(`https://${domain}/`, { ..., home: true });     // its home page's careers page
  *
  * A board on Greenhouse, Lever or Ashby is read through that ATS's public JSON API (ats.ts), while the ATS APIs source
  * is on: every open posting of the employer's own board, never a list of an ATS's employers. When the site is no such
@@ -83,6 +84,33 @@ export interface CareersPageOptions {
   /** Reads a posting page without JSON-LD (`read_job_page`), naming no Candidate. */
   ai: AiLayer;
   step: ReadingStep;
+  /**
+   * `site` is the company's home page (its Official domain): its careers page is the one it links to on its own site
+   * (« Carrières », « Nous rejoindre », « Recrutement », « Jobs »), when it is no listing page itself. Never guessed.
+   */
+  home?: boolean;
+}
+
+/** A link to a careers page, by its words or its address. */
+const CAREERS_LINK = /carri[eè]res?|careers?|recrut|rejoindre|join[- ]us|nous[- ]rejoindre|emplois?|jobs?|offres?/i;
+
+/** The careers page a home page links to on its own site: the first link whose address or words name one; null for none. */
+export function careersPageLinkOf(page: { url: string; html: string }): string | null {
+  const from = new URL(page.url);
+  const site = (url: URL) => url.hostname.toLowerCase().replace(/^www\./, "");
+  for (const match of page.html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
+    const href = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(match[1]!);
+    const value = href?.[1] ?? href?.[2] ?? href?.[3];
+    if (!value || !URL.canParse(value.trim(), page.url)) continue;
+    const url = new URL(value.trim(), from);
+    if ((url.protocol !== "https:" && url.protocol !== "http:") || site(url) !== site(from) || url.pathname === from.pathname) continue;
+    const words = htmlToText(match[2]!);
+    if (CAREERS_LINK.test(url.pathname) || CAREERS_LINK.test(words)) {
+      url.hash = "";
+      return String(url);
+    }
+  }
+  return null;
 }
 
 /**
@@ -92,8 +120,14 @@ export interface CareersPageOptions {
  * not answer throws CareersPageUnread (retryable); one that refuses (robots, bot protection, a sign-in) gives nothing.
  */
 export async function careersPagePostings(site: string, options: CareersPageOptions): Promise<CareersSitePosting[]> {
-  const page = await read(site, options);
+  let page = await read(site, options);
   if (!page) return [];
+  if (options.home && listingPageLinks(page).length === 0) {
+    // A home page: its careers page, when it links to one.
+    const careers = careersPageLinkOf(page);
+    page = careers ? await read(careers, options) : null;
+    if (!page) return [];
+  }
   const links = listingPageLinks(page);
   if (links.length === 0) {
     const one = await posting(page, options);

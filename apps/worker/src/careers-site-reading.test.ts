@@ -63,6 +63,18 @@ describe("a company's Careers site, read as the Target Companies' visit and the 
     expect(provider.calls).toEqual([]);
   });
 
+  it("a company's home page (its Official domain): the careers page it links to, read the same way", async () => {
+    const { fetcher, step, ai } = reader();
+
+    const postings = await careersPagePostings("https://www.exemple-mecanique.test/", { fetcher, ai, step, home: true });
+
+    expect(postings.map((posting) => posting.details.title)).toEqual(["Contrôleur de gestion industriel F/H", "Technicien de maintenance", "Acheteur industriel"]);
+    // A home page linking to no careers page gives nothing: no path is guessed.
+    const bare = reader({ "https://www.exemple-sans-carrieres.test/": { body: "<html><body><h1>Bienvenue</h1><a href='/contact'>Contact</a></body></html>" } });
+    await expect(careersPagePostings("https://www.exemple-sans-carrieres.test/", { fetcher: bare.fetcher, ai: bare.ai, step: bare.step, home: true })).resolves.toEqual([]);
+    expect(bare.web.fetched).toEqual(["https://www.exemple-sans-carrieres.test/"]);
+  });
+
   it("a page that does not answer throws, to be tried again; one that is gone gives nothing", async () => {
     const { fetcher, step, ai } = reader({ "https://www.exemple-mecanique.test/carrieres": "down" });
 

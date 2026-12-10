@@ -14,7 +14,11 @@
  *     rules, always on. Either sets the email aside by a Guardrail: no Job Offer, its text deleted;
  *  3. each offer's link through its sender's module (offer-links.ts); one linking to a Forbidden site makes no Job
  *     Offer: it is kept « À capturer », as is an inaccessible public source. Public postings are read before scoring;
- *     one published more than 30 days ago (its stated posting date, never reception) makes no Job Offer;
+ *     one published more than 30 days ago (its stated posting date, never reception) makes no Job Offer. An alert's
+ *     offer « À capturer » is first looked for at the company the email names (the Employer lookup, ADR-0136, while its
+ *     source is on; employer-lookup.ts): the one posting found there is the offer, at the employer's address, the job
+ *     board's link its Job board alias; a transient failure tries the email again like an unread source, the last try
+ *     leaving the offer « À capturer »;
  *  4. the Match Score rules: each offer against each of the Candidate's active Profiles, counted against no Plan
  *     Quota; it goes to the highest, or to « Non classées » under 60;
  *  5. deduplication, before the Candidate sees anything: an offer already there for them (a Job Search, a Job Digest,
@@ -35,6 +39,7 @@ import {
   scoreMatch,
   type ContractType,
   type CvContent,
+  type EmployerLookupFinder,
   type JobOfferDetails,
   type SearchCriteria,
 } from "@jobhub/shared";
@@ -43,6 +48,8 @@ import type { EmailReadings, ReadEmailOffer } from "@jobhub/web/email-intake/rea
 import type { Guardrails } from "@jobhub/web/guardrails/checks";
 import type { JobOffers } from "@jobhub/web/job-offers";
 import { servedTaskRun, type TaskPlaybookReader } from "@jobhub/web/task-playbooks";
+import type { EmployerLookupOutcome } from "@jobhub/web/email-intake/employer-lookups";
+import { EmployerLookupUnavailable, type EmailEmployerLookup, type EmployerLookup } from "./employer-lookup";
 import { emailOfferLink } from "./offer-links";
 import { createEmailSourceReader, isRetryableSourceFailure } from "./source-reading";
 import { pageReadTool } from "@jobhub/shared/page-reading";
@@ -66,7 +73,7 @@ interface ProfileToScore {
 export interface EmailReadingOptions {
   /** The Received offer emails' store. */
   readings: EmailReadings;
-  jobOffers: Pick<JobOffers, "capture" | "findBySourceUrl">;
+  jobOffers: Pick<JobOffers, "capture" | "findBySourceUrl" | "get" | "keepJobBoardAlias">;
   /** Satisfied by the web app's Profiles module. */
   profiles: {
     list(candidateId: string): Promise<{ id: string; archived: boolean }[]>;
@@ -82,6 +89,8 @@ export interface EmailReadingOptions {
   now?: () => Date;
   /** Public postings only; never receives email text or recruiter correspondence. */
   readSource?: ReturnType<typeof createEmailSourceReader>;
+  /** The Employer lookup (ADR-0136): an alert's offer « À capturer » looked for at its employer first. Default: none. */
+  employerLookup?: EmployerLookup;
   /** The worker's log: why a try failed (#1201), in the code's words, never the email's. Default console.warn. */
   log?: (line: string) => void;
 }
@@ -199,18 +208,75 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
         // The last try records what it can rather than fail the whole email (MAX_READING_TRIES, or past the text's hours).
         const lastTry = email.try >= MAX_READING_TRIES;
         type Planned =
-          | { disposition: "candidate"; offer: EmailOffer; link: string | null; postedAt: Date | undefined; details: JobOfferDetails; part: ProvenanceRecorder }
-          | { disposition: "to_capture"; title: string; link: string; employer: string | null }
+          | {
+              disposition: "candidate";
+              offer: EmailOffer;
+              link: string | null;
+              postedAt: Date | undefined;
+              details: JobOfferDetails;
+              part: ProvenanceRecorder;
+              /** Found by an Employer lookup: the job board's link to keep as its Job board alias, and the lookup's outcome. */
+              alias?: { link: string; foundBy: EmployerLookupFinder };
+              employerLookup?: EmployerLookupOutcome;
+            }
+          | { disposition: "to_capture"; title: string; link: string; employer: string | null; employerLookup?: EmployerLookupOutcome }
           | { disposition: "too_old" }
-          | { disposition: "seen"; jobOfferId: string };
+          | { disposition: "seen"; jobOfferId: string; employerLookup?: EmployerLookupOutcome };
         const planned: Planned[] = [];
         const seenHere = new Set<string>();
         let linkless = 0;
+        /** An offer to score, unless published more than 30 days ago (its source's date, else the email's). */
+        const toScore = (offer: EmailOffer, link: string | null, details: JobOfferDetails, part: ProvenanceRecorder, found: Pick<Extract<Planned, { disposition: "candidate" }>, "alias" | "employerLookup"> = {}): Planned => {
+          const postedAt = believablePostingDate(details.postedAt, at) ?? believablePostingDate(offer.postedAt, at);
+          if (isPostingTooOld(postedAt, at)) return { disposition: "too_old" };
+          return { disposition: "candidate", offer, link, postedAt, details, part, ...found };
+        };
+        /** The Employer lookup for this email, read when its first offer needs it: an alert's only, null while its source is off. */
+        let employerLookup: Promise<EmailEmployerLookup | null> | undefined;
+        const lookupForEmail = () => (employerLookup ??= kind === "alert" && options.employerLookup ? options.employerLookup.forEmail() : Promise.resolve(null));
+        /**
+         * An alert's offer that makes no Job Offer from its link, looked for at its employer first (ADR-0136): the posting
+         * found to score, a Job Offer an earlier lookup found, else « À capturer » with why.
+         */
+        const atEmployer = async (offer: EmailOffer, link: string): Promise<Planned> => {
+          const toCapture = (employerLookup?: EmployerLookupOutcome): Planned => ({ disposition: "to_capture", title: offer.title, link, employer: companyOf(offer), ...(employerLookup ? { employerLookup } : {}) });
+          const lookup = await lookupForEmail();
+          if (!lookup) return toCapture();
+          const part = run.part();
+          let result;
+          try {
+            result = await lookup.lookUp({ link, offer, candidateId: email.candidateId, receivedAt: email.receivedAt, now: at }, part);
+          } catch (error) {
+            // Not answered: the email is tried again, as for an unread source; its last try leaves the offer « À capturer ».
+            if (!(error instanceof EmployerLookupUnavailable) || !lastTry) throw error;
+            return toCapture({ notFound: "unreachable" });
+          }
+          if ("notFound" in result) return toCapture({ notFound: result.notFound, ...(result.remembered ? { remembered: true as const } : {}) });
+          if ("remembered" in result) {
+            // Found by an earlier lookup (another try, another Candidate): its Job Offer, nothing read again.
+            const stored = await jobOffers.get(result.remembered.jobOfferId);
+            if (!stored?.source.url) return toCapture();
+            const employerLookup: EmployerLookupOutcome = { found: { site: hostOf(stored.source.url)?.replace(/^www\./, "") ?? "", foundBy: result.remembered.foundBy }, remembered: true };
+            if (seenHere.has(stored.id) || (await readings.alreadyThere(email.candidateId, stored.id))) {
+              seenHere.add(stored.id);
+              return { disposition: "seen", jobOfferId: stored.id, employerLookup };
+            }
+            const { id: _id, source: _source, expiredAt: _expired, employerDomain: _domain, recaptureNeeded: _recapture, jobBoardAlias: _alias, ...details } = stored;
+            void [_id, _source, _expired, _domain, _recapture, _alias];
+            return toScore(offer, stored.source.url, details, part, { employerLookup });
+          }
+          // Its Provenance names the job board's domain beside the employer's (whose address the capture adds).
+          part.site(link);
+          return toScore(offer, result.found.url, result.found.details, part, {
+            alias: { link, foundBy: result.foundBy },
+            employerLookup: { found: { site: result.site, foundBy: result.foundBy } },
+          });
+        };
         for (const offer of offers) {
           const link = emailOfferLink(offer, text);
           const host = link ? hostOf(link) : offer.link ? hostOf(offer.link) : null;
           if (host && isForbiddenSite(host, forbiddenSites)) {
-            if (link) planned.push({ disposition: "to_capture" as const, title: offer.title, link, employer: companyOf(offer) });
+            if (link) planned.push(kind === "alert" ? await atEmployer(offer, link) : { disposition: "to_capture" as const, title: offer.title, link, employer: companyOf(offer) });
             continue;
           }
           const part = run.part();
@@ -239,19 +305,14 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
               sourceUrl = source.url;
               part.site(source.url);
             } catch (error) {
-              // A site that did not answer may on the next try; a refusal, or the last try, is explicitly À capturer:
-              // no misleading score, no invented full posting.
+              // A site that did not answer may on the next try; a refusal, or the last try, is explicitly À capturer
+              // (once looked for at its employer): no misleading score, no invented full posting.
               if (!lastTry && isRetryableSourceFailure(error)) throw error;
-              planned.push({ disposition: "to_capture" as const, title: offer.title, link, employer: companyOf(offer) });
+              planned.push(await atEmployer(offer, link));
               continue;
             }
           }
-          const postedAt = believablePostingDate(details.postedAt, at) ?? believablePostingDate(offer.postedAt, at);
-          if (isPostingTooOld(postedAt, at)) {
-            planned.push({ disposition: "too_old" as const });
-            continue;
-          }
-          planned.push({ disposition: "candidate" as const, offer, link: sourceUrl, postedAt, details, part });
+          planned.push(toScore(offer, sourceUrl, details, part));
         }
         // Every offer of an alert left without its link: nothing was read, the email fails rather than reads « autre ».
         if (linkless > 0 && planned.length === 0) throw new Error("Email alert has no unambiguous offer link");
@@ -273,9 +334,12 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
             const stored = plan.link && kind !== "recruiter" ? await jobOffers.findBySourceUrl(plan.link) : null;
             return stored && (inThisEmail.has(stored.id) || (await readings.alreadyThere(email.candidateId, stored.id))) ? stored.id : null;
           });
+          /** What an Employer lookup that found it says, for Activité › Emails reçus. */
+          const lookedUp = plan.employerLookup ? { employerLookup: plan.employerLookup } : {};
           if (known) {
             inThisEmail.add(known);
-            recorded.push({ disposition: "seen", jobOfferId: known });
+            if (plan.alias) await jobOffers.keepJobBoardAlias(known, plan.alias.link, plan.alias.foundBy);
+            recorded.push({ disposition: "seen", jobOfferId: known, ...lookedUp });
             continue;
           }
           const { postedAt: _stated, summary, sector, subsector, ...details } = plan.details;
@@ -286,14 +350,18 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
             { postedAt: plan.postedAt, summary, sector, subsector, provenance: joinProvenance(howRead, part.provenance()) ?? undefined, ...(privateTo ? { privateTo } : {}) },
           );
           if (!captured.ok) {
-            // A source the Job Offers refuse (too long, malformed): the Candidate can still capture it themselves.
-            if (plan.link) recorded.push({ disposition: "to_capture", title: plan.offer.title, link: plan.link, employer: companyOf(plan.offer) });
+            // A source the Job Offers refuse (too long, malformed): the Candidate can still capture it themselves, from
+            // the job board's link the email gave when it was found at its employer.
+            const link = plan.alias?.link ?? plan.link;
+            if (link) recorded.push({ disposition: "to_capture", title: plan.offer.title, link, employer: companyOf(plan.offer) });
             continue;
           }
           const jobOfferId = captured.jobOffer.id;
+          // Found at its employer: the job board's link is its Job board alias, which the lookup memory reads (ADR-0136).
+          if (plan.alias) await jobOffers.keepJobBoardAlias(jobOfferId, plan.alias.link, plan.alias.foundBy);
           if (!captured.created && (inThisEmail.has(jobOfferId) || (await readings.alreadyThere(email.candidateId, jobOfferId)))) {
             inThisEmail.add(jobOfferId);
-            recorded.push({ disposition: "seen", jobOfferId });
+            recorded.push({ disposition: "seen", jobOfferId, ...lookedUp });
             continue;
           }
           inThisEmail.add(jobOfferId);
@@ -302,7 +370,7 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
             recorded.push({ disposition: "too_old" });
             continue;
           }
-          recorded.push({ disposition: "new", jobOfferId, ...matched[index]! });
+          recorded.push({ disposition: "new", jobOfferId, ...matched[index]!, ...lookedUp });
         }
 
         await progress.flush();

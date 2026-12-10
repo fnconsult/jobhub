@@ -8,7 +8,7 @@ import { migrateJobSearches } from "../job-searches";
 import { createProfiles, migrateProfiles } from "../profiles";
 import { createThrowawayDatabase, type ThrowawayDatabase } from "../test-support/throwaway-database";
 import { createOfficialDomains } from "../company-dossiers/official-domains";
-import { companyKeyOf, createTargetCompanies, migrateTargetCompanies, webSearchableName, type TargetCompanies } from "./index";
+import { companyKeyOf, CompanyRegisterUnreachable, createTargetCompanies, migrateTargetCompanies, webSearchableName, type TargetCompanies } from "./index";
 
 const connectionString = process.env.DATABASE_URL;
 const NOW = new Date("2026-10-26T08:00:00Z");
@@ -119,6 +119,15 @@ describe("resolve: the company a name would be added as, without adding it (#115
     const down = createTargetCompanies(noDatabase, { register: { search: async () => Promise.reject(new Error("register down")) } });
 
     expect(await down.resolve("Exemple Industrie")).toMatchObject({ ok: true, name: "Exemple Industrie", companyKey: "name:exemple industrie" });
+  });
+
+  it("says the register did not answer when asked to (the Employer lookup tries again later, ADR-0136)", async () => {
+    const down = createTargetCompanies(noDatabase, { register: { search: async () => Promise.reject(new Error("register down")) } });
+
+    await expect(down.resolve("Exemple Industrie", { unreachable: "throw" })).rejects.toBeInstanceOf(CompanyRegisterUnreachable);
+    // Its answers are the same otherwise.
+    const listed = createTargetCompanies(noDatabase, { register: register([{ siren: "552100554", name: "ACME INDUSTRIE" }]) });
+    expect(await listed.resolve(" acme ", { unreachable: "throw" })).toMatchObject({ ok: true, companyKey: "siren:552100554" });
   });
 });
 

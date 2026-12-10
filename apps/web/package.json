@@ -39,6 +39,8 @@
     "./eu-ai-consent": "./src/eu-ai-consent/index.ts",
     "./email-intake": "./src/email-intake/inbound.ts",
     "./email-intake/reading": "./src/email-intake/reading.ts",
+    "./email-intake/employer-lookups": "./src/email-intake/employer-lookups.ts",
+    "./email-intake/domain": "./src/email-intake/domain.ts",
     "./exchanges": "./src/exchanges/index.ts",
     "./exchanges/check": "./src/exchanges/check.ts",
     "./email-intake/received-offers": "./src/email-intake/received-offers.ts",

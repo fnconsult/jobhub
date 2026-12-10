@@ -21,6 +21,14 @@ import { createAesGcmCipher, type SecretCipher } from "../../../web/src/provider
 import { createGuardrails, DEFAULT_GUARDRAIL_MESSAGES, GUARDRAIL_IDS, type GuardrailId, type GuardrailSetting, type GuardrailTrigger } from "@jobhub/web/guardrails/checks";
 import { offerLink } from "./offer-links";
 import { createEmailReading, MAX_READING_TRIES, type EmailReading } from "./index";
+import { DEFAULT_JOB_DISCOVERY_SETTINGS } from "@jobhub/shared";
+import type { CompanyRegister } from "@jobhub/web/company-register";
+import { createEmployerLookups } from "@jobhub/web/email-intake/employer-lookups";
+import { createOfficialDomains } from "@jobhub/web/official-domains";
+import { companyKeyOf, createTargetCompanies, migrateTargetCompanies } from "@jobhub/web/target-companies";
+import { createEmployerLookup, knownCompanies } from "./employer-lookup";
+import { EmailSourceUnread } from "./source-reading";
+import { employerSites, fakeWeb, type FakePages } from "./fixtures/employer-sites";
 
 const masterCv: MasterCvContent = {
   fullName: "Marie Dupont",
@@ -390,6 +398,320 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
       expect(paulsOffers).toMatchObject([{ disposition: "new" }]);
       expect(paulsOffers[0]!.jobOfferId).not.toBe(marieOffer);
       expect(await jobOffers.get(marieOffer, paul)).toBeNull();
+    });
+  });
+
+  describe("the Employer lookup (« Recherche chez l'employeur », ADR-0136): an alert's offer « À capturer » looked for at its employer first", () => {
+    /** The LinkedIn digest's links, as its email gives them: a Forbidden site's. */
+    const links = linkedInDigest.reply.offers.map((offer) => offer.link!);
+    const boardLink = (index: number) => `https://www.linkedin.com/jobs/view/${["4012345601", "4012345602", "4012345603", "4012345604", "4012345605", "4012345606"][index]}/`;
+    /** The company register: every name unknown to it (a company kept by its name key), unless it is down. */
+    let registerDown: boolean;
+    let registerAsked: string[];
+    let web: ReturnType<typeof fakeWeb>;
+    let lookupOn: boolean;
+    let caps: { perMailbox: number; platform: number };
+
+    /** The email reading with the Employer lookup on the invented employers' sites (`pages`). */
+    function withEmployerLookup(pages: FakePages = employerSites(now)) {
+      web = fakeWeb(pages);
+      const register: CompanyRegister = {
+        async search(query) {
+          registerAsked.push(query);
+          if (registerDown) throw new Error("register down");
+          return { companies: [], soleTraderNamed: false };
+        },
+      };
+      const employerLookup = createEmployerLookup({
+        sources: async () => ({ ...DEFAULT_JOB_DISCOVERY_SETTINGS.sources, employer_lookup: lookupOn }),
+        memory: createEmployerLookups(database, { now: () => now }),
+        caps: () => caps,
+        companies: knownCompanies(createTargetCompanies(database, { register }), createOfficialDomains(database)),
+        fetch: web.fetch,
+        clock: { now: () => now.getTime(), sleep: async () => {} },
+      });
+      reading = createEmailReading({ readings, jobOffers, profiles: createProfiles(database), ai, guardrails, taskPlaybooks: async () => SERVED, now: () => now, log: (line) => void logged.push(line), employerLookup });
+    }
+
+    /** The alert's offers as the AI reads them, each with its LinkedIn link of the digest. */
+    function alertOf(offers: { title: string; employer?: string; intermediary?: string; location?: string }[], kind = "alerte") {
+      useAi(JSON.stringify({ kind, offers: offers.map((offer, index) => ({ ...offer, link: links[index] })) }));
+      withEmployerLookup();
+    }
+
+    const keepCareersSite = (name: string, url: string) => createTargetCompanies(database).keepCareersSite(companyKeyOf({ name }), url, now);
+    const shownLookups = async () => (await createEmailIntakeActivity(database, { now: () => now }).receivedEmails({ period: "all" })).map((row) => row.employerLookups);
+
+    beforeEach(async () => {
+      await migrateTargetCompanies(database);
+      registerDown = false;
+      registerAsked = [];
+      lookupOn = true;
+      caps = { perMailbox: 30, platform: 1000 };
+      await keepCareersSite("Société Exemple Industrie", "https://job-boards.greenhouse.io/exemple-industrie");
+      await keepCareersSite("Exemple Mécanique", "https://www.exemple-mecanique.test/carrieres");
+    });
+
+    it("found on its employer's Greenhouse board: a shared Job Offer at the employer's address, its Match Score, its Profile, the job board's link its alias", async () => {
+      alertOf([{ title: "Directeur financier H/F", employer: "Société Exemple Industrie", location: "Lyon" }]);
+      const pages = employerSites(now);
+      // Its board also lists the job of the alert (invented).
+      const served = pages["https://boards-api.greenhouse.io/v1/boards/exemple-industrie/jobs?content=true"];
+      if (!served || served === "down") throw new Error("fixture missing");
+      const board = JSON.parse(served.body) as { jobs: unknown[] };
+      board.jobs.push({ id: 7005, title: "Directeur Financier (H/F)", absolute_url: "https://job-boards.greenhouse.io/exemple-industrie/jobs/7005", location: { name: "Lyon" }, first_published: new Date(now.getTime() - 2 * 86_400_000).toISOString(), content: "&lt;p&gt;Directeur financier en CDI à Lyon : IFRS, consolidation.&lt;/p&gt;" });
+      withEmployerLookup({ ...pages, "https://boards-api.greenhouse.io/v1/boards/exemple-industrie/jobs?content=true": { body: JSON.stringify(board), headers: { "content-type": "application/json" } } });
+      const [id] = await deliver(linkedInDigest.email(address));
+
+      await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+      const [offer] = (await emailOf(id!)).offers;
+      expect(offer).toMatchObject({ disposition: "new", profileId, matchScore: expect.any(Number), title: null, link: null });
+      expect(offer!.matchScore).toBeGreaterThanOrEqual(60);
+      const jobOffer = await jobOffers.get(offer!.jobOfferId!);
+      expect(jobOffer).toMatchObject({
+        title: "Directeur Financier (H/F)",
+        location: "Lyon",
+        source: { url: "https://job-boards.greenhouse.io/exemple-industrie/jobs/7005" },
+        jobBoardAlias: { url: boardLink(0), foundBy: "employer" },
+      });
+      // Shared, as any alert's offer: another Candidate may see it.
+      expect(await jobOffers.get(offer!.jobOfferId!, null)).not.toBeNull();
+      // Its Provenance keeps every step: the email's reading, the register, the ATS read, the match rule; its sites, the job board's and the employer's.
+      const provenance = await jobOffers.provenance(offer!.jobOfferId!);
+      expect(provenance?.steps.map((step) => ("tool" in step ? step.tool : "rule" in step ? step.rule : step.task))).toEqual([
+        "email-intake",
+        "email_guardrail",
+        "offer_email_reading",
+        "recherche-entreprises",
+        "greenhouse",
+        "employer_match",
+        "match_score",
+        "offer_dedup",
+      ]);
+      expect(provenance?.sites.map((site) => (site.kind === "web" ? site.domain : site.kind))).toEqual(expect.arrayContaining(["linkedin.com", "job-boards.greenhouse.io"]));
+      // In the Offer box, under its Profile, source « Email ».
+      expect(await offerBoxOf(database, marie)).toEqual([expect.objectContaining({ jobOfferId: offer!.jobOfferId, profileId, arrivalSources: [{ source: "email", at: now }] })]);
+      // What left: the company's name to the register, the employer's board; never the email's text.
+      expect(registerAsked).toEqual(["Société Exemple Industrie"]);
+      expect(web.fetched).toEqual(["https://boards-api.greenhouse.io/v1/boards/exemple-industrie/jobs?content=true"]);
+      expect(await shownLookups()).toEqual([[{ found: { site: "job-boards.greenhouse.io", foundBy: "employer" } }]]);
+    });
+
+    it("found on a careers page of the employer's own domain, in JSON-LD; « du recruteur » when the email named only the recruiting firm", async () => {
+      alertOf([
+        { title: "Contrôleur de gestion industriel (H/F)", employer: "Exemple Mécanique", location: "Lyon 7e" },
+        { title: "Technicien de maintenance", intermediary: "Exemple Mécanique", location: "Vénissieux (69)" },
+      ]);
+      const [id] = await deliver(linkedInDigest.email(address));
+
+      await reading.read(id!);
+
+      const offers = (await emailOf(id!)).offers;
+      expect(offers.map((offer) => offer.disposition)).toEqual(["new", "new"]);
+      const [first, second] = await Promise.all(offers.map((offer) => jobOffers.get(offer.jobOfferId!)));
+      expect(first).toMatchObject({ source: { url: "https://www.exemple-mecanique.test/carrieres/offres/101-controleur-de-gestion-industriel" }, jobBoardAlias: { url: boardLink(0), foundBy: "employer" } });
+      expect(second).toMatchObject({ source: { url: "https://www.exemple-mecanique.test/carrieres/offres/102-technicien-de-maintenance" }, jobBoardAlias: { url: boardLink(1), foundBy: "intermediary" } });
+      // JSON-LD read: no AI reading of the pages.
+      expect(usage.entries.map((entry) => entry.task)).toEqual(["email_guardrail", "offer_email_reading"]);
+      expect(await shownLookups()).toEqual([
+        [
+          { found: { site: "exemple-mecanique.test", foundBy: "employer" } },
+          { found: { site: "exemple-mecanique.test", foundBy: "intermediary" } },
+        ],
+      ]);
+    });
+
+    it("several matching postings: none is chosen, the offer stays « À capturer », and Activité says why", async () => {
+      alertOf([{ title: "Responsable consolidation", employer: "Société Exemple Industrie", location: "Paris" }]);
+      const [id] = await deliver(linkedInDigest.email(address));
+
+      await reading.read(id!);
+
+      expect((await emailOf(id!)).offers).toEqual([
+        { disposition: "to_capture", jobOfferId: null, profileId: null, matchScore: null, title: "Responsable consolidation", link: boardLink(0), employer: "Société Exemple Industrie" },
+      ]);
+      expect(await jobOfferCount()).toBe(0);
+      expect(await shownLookups()).toEqual([[{ notFound: "several_postings" }]]);
+    });
+
+    it("no company named, a company with no careers site known, or no posting matching: « À capturer » at once, no try again", async () => {
+      alertOf([
+        { title: "Contrôleur financier", location: "Lyon" },
+        { title: "Head of Finance", employer: "Startup Imaginaire", location: "Paris" },
+        { title: "Directeur administratif et financier", employer: "Société Exemple Industrie", location: "Villeurbanne" },
+      ]);
+      const [id] = await deliver(linkedInDigest.email(address));
+
+      await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+      expect((await emailOf(id!)).offers.map((offer) => offer.disposition)).toEqual(["to_capture", "to_capture", "to_capture"]);
+      expect(await shownLookups()).toEqual([[{ notFound: "no_company" }, { notFound: "no_careers_site" }, { notFound: "no_posting" }]]);
+    });
+
+    it(`a transient failure tries the email again; on its ${MAX_READING_TRIES}rd try the offer is « À capturer » and the email's other offers are recorded`, async () => {
+      alertOf([
+        { title: "Directeur financier", employer: "Société Exemple Industrie", location: "Lyon" },
+        { title: "Contrôleur de gestion industriel F/H", employer: "Exemple Mécanique", location: "Lyon" },
+      ]);
+      registerDown = true;
+      const [id] = await deliver(linkedInDigest.email(address));
+
+      await expect(reading.read(id!)).rejects.toThrow(/Employer lookup unavailable/);
+      await expect(reading.read(id!)).rejects.toThrow(/Employer lookup unavailable/);
+      expect(await emailOf(id!)).toMatchObject({ outcome: "awaiting_reading" });
+      expect(logged.filter((line) => line.includes(id!))).toEqual([
+        `[email-intake] Received offer email ${id} try 1 of 3 failed: EmployerLookupUnavailable: Employer lookup unavailable: the company register did not answer`,
+        `[email-intake] Received offer email ${id} try 2 of 3 failed: EmployerLookupUnavailable: Employer lookup unavailable: the company register did not answer`,
+      ]);
+
+      await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+      expect((await emailOf(id!)).offers.map((offer) => [offer.disposition, offer.link])).toEqual([
+        ["to_capture", boardLink(0)],
+        ["to_capture", boardLink(1)],
+      ]);
+      expect(await shownLookups()).toEqual([[{ notFound: "unreachable" }, { notFound: "unreachable" }]]);
+      // Not remembered: a later email with the same link is looked up again.
+      expect(await createEmployerLookups(database, { now: () => now }).recall(boardLink(0))).toBeNull();
+    });
+
+    it("a careers site that does not answer is a transient failure too", async () => {
+      alertOf([{ title: "Contrôleur de gestion industriel F/H", employer: "Exemple Mécanique", location: "Lyon" }]);
+      withEmployerLookup({ ...employerSites(now), "https://www.exemple-mecanique.test/carrieres": "down" });
+      const [id] = await deliver(linkedInDigest.email(address));
+
+      await expect(reading.read(id!)).rejects.toThrow(/careers site did not answer \(exemple-mecanique.test\)/);
+    });
+
+    it("never looks up a recruiter's offer: private to the Candidate (ADR-0049)", async () => {
+      alertOf([{ title: "Directeur financier", employer: "Société Exemple Industrie", location: "Lyon" }], "recruteur");
+      const [id] = await deliver(linkedInDigest.email(address));
+
+      await reading.read(id!);
+
+      expect((await emailOf(id!)).offers).toMatchObject([{ disposition: "to_capture", link: boardLink(0) }]);
+      expect(registerAsked).toEqual([]);
+      expect(web.fetched).toEqual([]);
+      expect(await shownLookups()).toEqual([[]]);
+    });
+
+    it("switched off (as by default): as before, « À capturer », nothing looked up", async () => {
+      lookupOn = false;
+      alertOf([{ title: "Contrôleur de gestion industriel F/H", employer: "Exemple Mécanique", location: "Lyon" }]);
+      const [id] = await deliver(linkedInDigest.email(address));
+
+      await reading.read(id!);
+
+      expect((await emailOf(id!)).offers).toEqual([
+        { disposition: "to_capture", jobOfferId: null, profileId: null, matchScore: null, title: "Contrôleur de gestion industriel F/H", link: boardLink(0), employer: "Exemple Mécanique" },
+      ]);
+      expect(registerAsked).toEqual([]);
+      expect(web.fetched).toEqual([]);
+      expect(await shownLookups()).toEqual([[]]);
+    });
+
+    it("its memory: a second email with the same link reads nothing, found or not, for this Candidate or another", async () => {
+      alertOf([
+        { title: "Contrôleur de gestion industriel F/H", employer: "Exemple Mécanique", location: "Lyon" },
+        { title: "Responsable consolidation", employer: "Société Exemple Industrie", location: "Paris" },
+      ]);
+      const [first] = await deliver(linkedInDigest.email(address, { messageId: "<first@linkedin.test>" }));
+      await reading.read(first!);
+      const found = (await emailOf(first!)).offers[0]!.jobOfferId!;
+      const fetchedBefore = web.fetched.length;
+      const askedBefore = registerAsked.length;
+
+      now = new Date(now.getTime() + 3_600_000);
+      const [second] = await deliver(linkedInDigest.email(address, { messageId: "<second@linkedin.test>" }));
+      await reading.read(second!);
+
+      expect(web.fetched).toHaveLength(fetchedBefore);
+      expect(registerAsked).toHaveLength(askedBefore);
+      expect((await emailOf(second!)).offers.map(({ disposition, jobOfferId }) => [disposition, jobOfferId])).toEqual([
+        ["seen", found],
+        ["to_capture", null],
+      ]);
+      expect((await shownLookups())[0]).toEqual([
+        { found: { site: "exemple-mecanique.test", foundBy: "employer" }, remembered: true },
+        { notFound: "several_postings", remembered: true },
+      ]);
+
+      // Another Candidate receiving the same link gets the same Job Offer, nothing read either.
+      const cookie = await signInWithMagicLink(testAuth, "paul.martin@example.fr");
+      const paul = ((await (await testAuth.request("/api/auth/get-session", { cookie })).json()) as { user: { id: string } }).user.id;
+      const paulAddress = (await createEmailIntake(database, { domain: () => "alertes.jobbbox.test", now: () => now }).switchOn(paul)).address;
+      const [paulsEmail] = await deliver(linkedInDigest.email(paulAddress, { messageId: "<paul@linkedin.test>" }));
+      await reading.read(paulsEmail!);
+      expect((await emailIntakeOf(database, paul)).receivedOfferEmails[0]!.offers.map(({ disposition, jobOfferId }) => [disposition, jobOfferId])).toEqual([
+        ["new", found],
+        ["to_capture", null],
+      ]);
+      expect(web.fetched).toHaveLength(fetchedBefore);
+    });
+
+    it("past the Linked mailbox's daily cap: « À capturer » at once, without a try again; an answer from memory costs nothing", async () => {
+      caps = { perMailbox: 1, platform: 1000 };
+      alertOf([
+        { title: "Contrôleur de gestion industriel F/H", employer: "Exemple Mécanique", location: "Lyon" },
+        { title: "Technicien de maintenance", employer: "Exemple Mécanique", location: "Vénissieux" },
+      ]);
+      const [id] = await deliver(linkedInDigest.email(address));
+
+      await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+      expect((await emailOf(id!)).offers.map((offer) => offer.disposition)).toEqual(["new", "to_capture"]);
+      expect(await shownLookups()).toEqual([[{ found: { site: "exemple-mecanique.test", foundBy: "employer" } }, { notFound: "cap_reached" }]]);
+      // The cap is not remembered: tomorrow, the same link is looked up; the found one is answered from memory, uncounted.
+      now = new Date(now.getTime() + 86_400_000);
+      const [tomorrow] = await deliver(linkedInDigest.email(address, { messageId: "<tomorrow@linkedin.test>" }));
+      await reading.read(tomorrow!);
+      expect((await emailOf(tomorrow!)).offers.map((offer) => offer.disposition)).toEqual(["seen", "new"]);
+    });
+
+    it("past the platform's daily cap: « À capturer » at once", async () => {
+      caps = { perMailbox: 30, platform: 1 };
+      alertOf([
+        { title: "Contrôleur de gestion industriel F/H", employer: "Exemple Mécanique", location: "Lyon" },
+        { title: "Technicien de maintenance", employer: "Exemple Mécanique", location: "Vénissieux" },
+      ]);
+      const [id] = await deliver(linkedInDigest.email(address));
+
+      await reading.read(id!);
+
+      expect(await shownLookups()).toEqual([[{ found: { site: "exemple-mecanique.test", foundBy: "employer" } }, { notFound: "cap_reached" }]]);
+    });
+
+    it("an offer whose public source could not be read is looked up too, once that is definite", async () => {
+      useAi(JSON.stringify({ kind: "alerte", offers: [{ ...cadremploiAlert.reply.offers[0], title: "Contrôleur de gestion industriel F/H", employer: "Exemple Mécanique", location: "Lyon (69)" }] }));
+      withEmployerLookup();
+      // Its Cadremploi page refuses robots (a definite refusal): looked for at Exemple Mécanique.
+      const refusing = createEmailReading({
+        readings,
+        jobOffers,
+        profiles: createProfiles(database),
+        ai,
+        guardrails,
+        taskPlaybooks: async () => SERVED,
+        now: () => now,
+        readSource: async () => {
+          throw new EmailSourceUnread("robots", false);
+        },
+        employerLookup: createEmployerLookup({
+          sources: async () => ({ ...DEFAULT_JOB_DISCOVERY_SETTINGS.sources, employer_lookup: true }),
+          memory: createEmployerLookups(database, { now: () => now }),
+          caps: () => caps,
+          companies: knownCompanies(createTargetCompanies(database), createOfficialDomains(database)),
+          fetch: web.fetch,
+          clock: { now: () => now.getTime(), sleep: async () => {} },
+        }),
+      });
+      const [id] = await deliver(cadremploiAlert.email(address));
+
+      await refusing.read(id!);
+
+      const [offer] = (await emailOf(id!)).offers;
+      expect(offer).toMatchObject({ disposition: "new" });
+      expect(await jobOffers.get(offer!.jobOfferId!)).toMatchObject({ jobBoardAlias: { url: "https://www.cadremploi.fr/emploi/detail_offre?offreId=158700001", foundBy: "employer" } });
     });
   });
 

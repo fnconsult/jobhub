@@ -25,6 +25,7 @@ const METADATA_SIZE_SELECTORS = [
   ".coach-report-author", // who wrote a session report in the thread, a Human Coach (#867)
   ".fiche-link-detail", // where a Result stands, under its name in the Fiche (#603)
   ".context-bar-figures", // the Context bar's messages and jetons, under its bar (#607)
+  ".job-offer-found-at", // where an Employer lookup found the Job Offer, under its source (ADR-0136, #1316)
   ".sidebar-count", // a count beside a sidebar link
   ".release-line", // « Version de Jobbbox » (#559)
   ".usage-meter-renews", // when the usage meter renews

@@ -3,7 +3,7 @@ kind: glossary
 audience: candidate
 topic: utiliser
 title: Fiche
-synonyms: [fiche, fiche de la candidature, volet, volet de la page, icônes, documents, offres trouvées, l'offre, colonne de droite, sections, rubriques, panneau de droite, élargir la fiche, redimensionner la fiche, fiche trop étroite, redimensionner le panneau, élargir le panneau, panneau trop étroit, onglets coupés]
+synonyms: [fiche, fiche de la candidature, volet, volet de la page, icônes, documents, offres trouvées, l'offre, colonne de droite, sections, rubriques, panneau de droite, élargir la fiche, redimensionner la fiche, fiche trop étroite, redimensionner le panneau, élargir le panneau, panneau trop étroit, onglets coupés, vers le coach, revenir au coach, revenir à la conversation, écrire depuis la fiche, zone de message sur la fiche, barre de la zone de message]
 ---
 La fiche est l'une des vues du volet de la page, à droite de la conversation, sur la page d'une candidature, d'un profil, d'une recherche d'offres ou d'un Job Digest : l'objet d'un coup d'œil (pour une candidature, son statut et son profil, que vous changez sur place, sa correspondance, l'offre), puis ses sections.
 
@@ -15,4 +15,6 @@ Trop étroit pour ce qu'il montre ? Élargissez le volet : faites glisser son bo
 
 Ce qui s'ouvre à côté de la conversation (une section comme « Documents » ou « Entretiens », une offre, la semaine ou le mois de l'agenda) s'élargit de la même façon, par son bord gauche : la poignée « Redimensionner le panneau ». Il ne devient jamais si étroit que son contenu soit coupé : ses onglets passent à la ligne. Votre navigateur retient sa largeur à part de celle du volet.
 
-Sur téléphone, « Fiche » est l'icône en haut à droite de la page, et les autres vues sont sous « … » ; le volet s'ouvre par-dessus la conversation, en plein écran, avec son titre ; « Fermer » ou la touche Échap le referme.
+Sur téléphone, « Fiche » est l'icône en haut à droite de la page, et les autres vues sont sous « … » ; le volet s'ouvre par-dessus la conversation, en plein écran, avec son titre. Là où le refermer vous ramène à la conversation, son bouton dit « Vers le coach », avec une bulle, à la place de « Fermer » : il referme le volet et la conversation remonte depuis le bas de l'écran ; la touche Échap fait de même. Rouvrir la fiche fait redescendre la conversation. Si votre appareil demande de réduire les animations, rien ne glisse : la conversation apparaît en fondu.
+
+Sur la page d'une candidature, d'un profil, d'une recherche d'offres ou d'un Job Digest, la zone de message de la conversation reste au pied du volet, et d'une rubrique ouverte par-dessus la conversation : c'est la même, avec votre brouillon, les suggestions et l'aide. Vous écrivez à votre coach sans quitter la fiche. « Envoyer au coach » referme le volet : la conversation remonte, avec votre message et la réponse en cours, et vous continuez d'écrire dans sa zone de message. Pour revenir à la conversation sans rien envoyer, faites glisser vers le haut la barre au-dessus de la zone de message, ou touchez « Vers le coach ».

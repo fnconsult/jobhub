@@ -5038,9 +5038,7 @@
     "listView": "Liste",
     "boardView": "Tableau",
     "none": "Vous n'avez pas encore de candidature. Enregistrez une offre d'emploi pour la suivre ici : sur la page de l'offre, ouvrez l'extension Jobbbox depuis la barre de votre navigateur, où vous l'avez épinglée.",
-    "jobOffer": "Offre",
     "profile": "Profil",
-    "status": "Statut",
     "interviews": "Entretiens",
     "interviewCount": "Entretiens : {{number}}",
     "emptyColumn": "Aucune candidature",
@@ -6674,12 +6672,14 @@
     "count_other": "{{count}} candidatures",
     "toHandle": "{{count}} à traiter",
     "toHandleColumn": "À traiter",
-    "matchScore": "Score de correspondance",
-    "noMatchScore": "non calculable",
     "followUpReady": "Relance prête",
     "noAnswer": "Toujours sans réponse",
     "showArchived": "Les afficher",
-    "hideArchived": "Masquer les candidatures archivées"
+    "hideArchived": "Masquer les candidatures archivées",
+    "postedOn": "publiée le {{date}}",
+    "savedOn": "enregistrée le {{date}}",
+    "interviewOn": "Entretien le {{date}}",
+    "reported": "Signalée indisponible"
   },
   "applicationsFilter": {
     "title": "Vos candidatures",
@@ -6705,7 +6705,19 @@
     "filterStatus": "étape {{status}}",
     "filterProfile": "profil {{profile}}",
     "filterArchived": "archivées affichées",
-    "none": "Aucune candidature ne correspond à ce filtre."
+    "none": "Aucune candidature ne correspond à ce filtre.",
+    "sort": "Trier",
+    "sorts": {
+      "recent": "Les plus récentes d'abord",
+      "offre_asc": "Offre, de A à Z",
+      "offre_desc": "Offre, de Z à A",
+      "profil_asc": "Profil, de A à Z",
+      "profil_desc": "Profil, de Z à A",
+      "entretiens_asc": "Prochain entretien d'abord",
+      "entretiens_desc": "Entretien le plus lointain d'abord",
+      "statut_asc": "Étape, dans l'ordre du parcours",
+      "statut_desc": "Étape, ordre inverse"
+    }
   },
   "jobSearchesMenu": {
     "introduction": "Voici les offres qui vous sont arrivées : vos recherches, vos Job Digests, vos emails d'offres et les liens collés dans la conversation. Suivez celles qui vous intéressent ; demandez-moi lesquelles regarder en premier.",
@@ -6867,6 +6879,7 @@
     "howThisPageWorks": "Comment marche cette page ?",
     "askCoach": "Demander au coach",
     "close": "Fermer",
+    "toCoach": "Vers le coach",
     "resize": "Redimensionner le panneau",
     "retiredMenu": "Cette conversation ne reçoit plus de messages : les Job Digests sont maintenant dans Mon compte. Pour changer leur fréquence, ouvrez la rubrique ou demandez-le au coach depuis n'importe quelle conversation.",
     "retiredMenuLink": "Ouvrir la rubrique Job Digests"

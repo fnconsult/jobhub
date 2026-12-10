@@ -1,10 +1,6 @@
-import {
-  jobSearchesResponseSchema,
-  type ApplicationRow,
-} from "@jobhub/shared/reads";
+import { jobSearchesResponseSchema } from "@jobhub/shared/reads";
 import { useRouter } from "expo-router";
 import {
-  Briefcase,
   Calendar,
   MessageSquare,
   Plus,
@@ -26,12 +22,12 @@ import { shareLinkAction } from "../navigation/links";
 import { paths } from "../navigation/pages";
 import { OfferBox } from "../offer-box/OfferBox";
 import { OfferBoxFilterArea } from "../offer-box/filter";
+import { ApplicationCard } from "../applications/ApplicationCard";
 import { ApplicationsFilterArea, ApplicationsHeader, applicationsHeaderView, applicationsShown, useAllApplications, useApplicationsFilter } from "../applications/filter";
 import { ReadState } from "../screens/ReadState";
 import { radius, space, useTheme } from "../theme/theme";
-import { AppText, CappedTextScale, ROW_MAX_SCALE } from "../ui/AppText";
+import { AppText } from "../ui/AppText";
 import { Control } from "../ui/Control";
-import { employerEntity } from "../ui/EntityLogo";
 import { ObjectRow } from "../ui/ObjectRow";
 
 type MenuId =
@@ -199,7 +195,8 @@ function Line({ label, meta, to }: { label: string; meta?: string; to: string })
 
 /**
  * Mes candidatures: led by its filter's header (#1314, as the web's: on a phone behind the Top Bar's filter icon), the
- * list of Applications the filter shows (status, Match Score, à traiter), each to its conversation. The Archived
+ * Applications the filter shows, each a card as the Boîte de réception's entries are (#1325, ApplicationCard), to its
+ * conversation. The Archived
  * Applications are left out until « Archivées » or an end state is chosen, as on the web; all of them are read once
  * (`GET /api/applications?archivees=1`) and filtered here. `params`: the address's (`statut=`, `profil=`, `archivees=1`).
  */
@@ -216,8 +213,6 @@ function ApplicationsConversation() {
   const router = useRouter();
   const { filter, choose, inTopBar, folded } = useApplicationsFilter();
   const read = useAllApplications();
-  const label = (row: ApplicationRow) =>
-    [row.title, row.employer].filter(Boolean).join(" · ");
   const all = read.data?.applications ?? [];
   const shown = applicationsShown(all, filter);
   const archivedHidden = applicationsShown(all, { ...filter, showArchived: true }).length - shown.length;
@@ -259,45 +254,9 @@ function ApplicationsConversation() {
                       {t("applicationsMenu.toHandle", { count: toHandle.length })}
                     </AppText>
                   ) : null}
-                  {shown.map((row) => {
-                    const open = () =>
-                      router.navigate(paths.application(row.id));
-                    return (
-                      <View key={row.id}>
-                        <ObjectRow
-                          label={label(row)}
-                          entity={employerEntity(row)}
-                          icon={Briefcase}
-                          onPress={open}
-                          actions={[
-                            { label: t("mobile.rowMenu.open"), onPress: open },
-                            shareLinkAction(
-                              t("mobile.rowMenu.shareLink"),
-                              paths.application(row.id),
-                            ),
-                          ]}
-                        />
-                        <CappedTextScale scale={ROW_MAX_SCALE}>
-                        <AppText variant="meta" tone="secondary">
-                          {[
-                            t(`applicationStatuses.${row.status}`),
-                            `${t("applicationsMenu.matchScore")} ${row.matchScore ?? t("applicationsMenu.noMatchScore")}`,
-                            row.toHandle
-                              ? t(
-                                  row.toHandle === "follow_up"
-                                    ? "applicationsMenu.followUpReady"
-                                    : "applicationsMenu.noAnswer",
-                                )
-                              : null,
-                            row.expired ? t("applications.expired") : null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </AppText>
-                        </CappedTextScale>
-                      </View>
-                    );
-                  })}
+                  {shown.map((row) => (
+                    <ApplicationCard key={row.id} row={row} />
+                  ))}
                 </>
               )
             }

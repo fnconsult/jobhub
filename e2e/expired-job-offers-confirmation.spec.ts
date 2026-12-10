@@ -216,12 +216,13 @@ test.describe("Expired Job Offers: confirmation, scope and Reported Unavailable"
       const title = titleOf("twiceGone");
       const noticeStart = t.jobOffer.expired.split("{{date}}")[0];
 
-      // Mes candidatures' list (#604); the board went with the page it was on.
+      // Mes candidatures' list (#604), one card per Application (#1325); the board went with the page it was on.
       await page.goto("/candidatures");
-      const row = page.getByRole("row", { name: new RegExp(title) });
+      const entries = page.locator("#main").getByRole("list", { name: t.applications.title });
+      const row = entries.getByRole("listitem", { name: new RegExp(title) });
       await expect(row.getByText(t.applications.expired, { exact: true })).toBeVisible();
       await expect(row).toContainText(t.applicationStatuses.interview);
-      await expect(page.getByRole("row", { name: new RegExp(titleOf("stable")) }).getByText(t.applications.expired, { exact: true })).toHaveCount(0);
+      await expect(entries.getByRole("listitem", { name: new RegExp(titleOf("stable")) }).getByText(t.applications.expired, { exact: true })).toHaveCount(0);
 
       // The Application's Fiche (#603).
       await page.goto(`/candidatures/${applications.twiceGone.id}`);
@@ -246,12 +247,14 @@ test.describe("Expired Job Offers: confirmation, scope and Reported Unavailable"
     await ficheOf(page).getByRole("button", { name: /signaler/i }).click();
     await expect(ficheOf(page).getByText(fr.applications.expired, { exact: true })).toBeVisible();
     await expect(ficheOf(page).getByText(/signalé par vous/i).first()).toBeVisible();
-    // Her Application keeps its status, and shows the same in the list.
+    // Her Application keeps its status, and its card in the list says « Signalée indisponible » in place of « Offre
+    // expirée » (#1325: one or the other).
     await expect(ficheOf(page).getByLabel(fr.application.statusLabel)).toHaveValue("applied");
     await page.goto("/candidatures");
-    const row = page.getByRole("row", { name: new RegExp(titleOf("stable")) });
-    await expect(row.getByText(fr.applications.expired, { exact: true })).toBeVisible();
-    await expect(row.getByText(/signalé par vous/i)).toBeVisible();
+    const entries = page.locator("#main").getByRole("list", { name: fr.applications.title });
+    const card = entries.getByRole("listitem", { name: new RegExp(titleOf("stable")) });
+    await expect(card.getByText(fr.applicationsMenu.reported, { exact: true })).toBeVisible();
+    await expect(card.getByText(fr.applications.expired, { exact: true })).toHaveCount(0);
 
     // The shared Job Offer is not expired, and the other Candidate's Application is not flagged.
     expect(await expiredAt(page.request, offerIds.stable)).toBeUndefined();
@@ -269,6 +272,8 @@ test.describe("Expired Job Offers: confirmation, scope and Reported Unavailable"
     await ficheOf(page).getByRole("button", { name: /annuler|retirer/i }).click();
     await expect(page.getByText(fr.applications.expired, { exact: true })).toHaveCount(0);
     await page.goto("/candidatures");
-    await expect(page.getByRole("row", { name: new RegExp(titleOf("stable")) }).getByText(fr.applications.expired, { exact: true })).toHaveCount(0);
+    await expect(card).toBeVisible();
+    await expect(card.getByText(fr.applicationsMenu.reported, { exact: true })).toHaveCount(0);
+    await expect(card.getByText(fr.applications.expired, { exact: true })).toHaveCount(0);
   });
 });

@@ -37,6 +37,10 @@ const row = (id: string, toHandle: ApplicationRow["toHandle"], archived = false)
   archived,
   profileId: null,
   profileName: null,
+  postedAt: null,
+  savedAt: null,
+  url: null,
+  site: null,
 });
 const applications = (rows: ApplicationRow[]): ApplicationsResponse => ({ applications: rows, toHandle: rows.filter((r) => r.toHandle).length, archivedHidden: 0 });
 

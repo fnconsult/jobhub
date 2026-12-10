@@ -888,7 +888,8 @@ describe("Jobbbox app, the home page and the menus as their conversations (#690)
     expect(screen.getByText(/Voici vos candidatures en cours/)).toBeOnTheScreen();
     expect(await screen.findByText("1 candidature")).toBeOnTheScreen();
     expect(link("Responsable qualité · Aéroline")).toBeOnTheScreen();
-    expect(screen.getByText(/Entretien · Score de correspondance 82 · Relance prête/)).toBeOnTheScreen();
+    expect(screen.getByText("Match Score 82")).toBeOnTheScreen();
+    expect(screen.getByText(/^Entretien · .*Relance prête$/)).toBeOnTheScreen();
     expect(button("Relance prête : Responsable qualité")).toBeOnTheScreen();
     expect(button("Ajouter une candidature")).toBeOnTheScreen();
     await userEvent.setup().press(button("Chercher des offres"));

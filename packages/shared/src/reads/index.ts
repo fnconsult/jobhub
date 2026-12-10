@@ -54,6 +54,15 @@ export const applicationRowSchema = z.object({
   /** Its Profile, for Mes candidatures' filter (#1314); added without a new API Version: none from a web app built before. */
   profileId: z.string().nullable().default(null),
   profileName: z.string().nullable().default(null),
+  /**
+   * Its card's dates and its offer's address (#1325): its Job Offer's Posting date (null: unknown), when it was saved, the
+   * Job Offer's own address and its site's name (« Voir l'offre sur <site> »). Added without a new API Version: none from
+   * a web app built before.
+   */
+  postedAt: instant.nullable().default(null),
+  savedAt: instant.nullable().default(null),
+  url: z.string().nullable().default(null),
+  site: z.string().nullable().default(null),
 });
 export type ApplicationRow = z.infer<typeof applicationRowSchema>;
 

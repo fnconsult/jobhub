@@ -4,7 +4,6 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from "re
 import { useTranslation } from "react-i18next";
 import { Animated, Linking, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import { useOfferBox, useOfferBoxOffer } from "../api/reads";
-import { siteOf } from "../applications/application-formats";
 import { FoundJobOfferPane } from "../job-searches/FoundJobOffer";
 import { openPostingAction, shareLinkAction } from "../navigation/links";
 import { paths } from "../navigation/pages";
@@ -12,11 +11,12 @@ import { ReadState } from "../screens/ReadState";
 import { useThreadScroll } from "../conversation/Conversation";
 import { useWorkPane } from "../shell/Shell";
 import { useFocusTopBarPrimary } from "../shell/top-bar";
-import { radius, space, TARGET, useTheme } from "../theme/theme";
+import { space, TARGET, useTheme } from "../theme/theme";
 import { AppText, BAR_MAX_SCALE, CappedTextScale, ROW_MAX_SCALE, WHOLE_FROM_FONT_SCALE } from "../ui/AppText";
 import { Control } from "../ui/Control";
 import { employerEntity, LogoLine, siteEntity } from "../ui/EntityLogo";
 import { ObjectRow } from "../ui/ObjectRow";
+import { MatchScoreText, OfferEntryCard, SourceLink } from "./OfferEntry";
 import { OfferDecision, parisDate, useDismissalNotice, useOfferBoxDecisions, type OfferBoxDecisions } from "./decisions";
 import { OfferBoxHeader, useOfferBoxFilter } from "./filter";
 
@@ -346,7 +346,6 @@ function Line({ entry, today, showDay, decisions }: { entry: OfferBoxItem; today
  */
 function ToCaptureLine({ entry, showDay, decisions }: { entry: OfferBoxToCaptureRead; showDay: boolean; decisions: OfferBoxDecisions }) {
   const { t, i18n } = useTranslation();
-  const { colors } = useTheme();
   const [openFailed, setOpenFailed] = useState(false);
   const receivedOn = parisDate(`${entry.arrivalDay}T12:00:00Z`, i18n.language);
   const facts = [entry.employer, t("offerBox.toCaptureFrom", { domain: entry.senderDomain, date: receivedOn })].filter(Boolean).join(" · ");
@@ -357,7 +356,7 @@ function ToCaptureLine({ entry, showDay, decisions }: { entry: OfferBoxToCapture
   };
   const undecided = entry.state !== "dismissed";
   return (
-    <View aria-label={entry.title} style={{ gap: space[1], padding: space[2], borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background }}>
+    <OfferEntryCard label={entry.title}>
       <CappedTextScale scale={ROW_MAX_SCALE}>
         <AppText weight="semiBold">{entry.title}</AppText>
         <AppText weight="semiBold" tone="warn">
@@ -380,7 +379,7 @@ function ToCaptureLine({ entry, showDay, decisions }: { entry: OfferBoxToCapture
       ) : null}
       {openFailed ? <AppText tone="danger">{t("offerBox.openToCaptureError")}</AppText> : null}
       <OfferDecision entry={entry} decisions={decisions} canFollow={false} offerLater />
-    </View>
+    </OfferEntryCard>
   );
 }
 
@@ -390,7 +389,6 @@ function ToCaptureLine({ entry, showDay, decisions }: { entry: OfferBoxToCapture
  */
 function JobOfferLine({ entry, today, showDay, decisions }: { entry: OfferBoxEntryRead; today: string; showDay: boolean; decisions: OfferBoxDecisions }) {
   const { t, i18n } = useTranslation();
-  const { colors } = useTheme();
   const workPane = useWorkPane();
   const { jobOffer } = entry;
   const tier = importanceTier(entry.matchScore);
@@ -419,17 +417,7 @@ function JobOfferLine({ entry, today, showDay, decisions }: { entry: OfferBoxEnt
       ),
     });
   return (
-    <View
-      aria-label={jobOffer.title}
-      style={{
-        gap: space[1],
-        padding: space[2],
-        borderRadius: radius.card,
-        borderWidth: tier === "not_to_miss" && entry.state === "to_handle" ? 2 : 1,
-        borderColor: tier === "not_to_miss" && entry.state === "to_handle" ? colors.success : colors.border,
-        backgroundColor: entry.state === "followed" ? colors.surface : colors.background,
-      }}
-    >
+    <OfferEntryCard label={jobOffer.title} highlighted={tier === "not_to_miss" && entry.state === "to_handle"} settled={entry.state === "followed"}>
       <ObjectRow
         label={label}
         entity={employerEntity(jobOffer)}
@@ -442,9 +430,7 @@ function JobOfferLine({ entry, today, showDay, decisions }: { entry: OfferBoxEnt
       />
       {/* The row's lines grow as the row does, up to twice their size (ROW_MAX_SCALE, #705). */}
       <CappedTextScale scale={ROW_MAX_SCALE}>
-        <AppText weight="semiBold" tone={tier === "not_to_miss" ? "success" : tier === "to_look_at" ? "warn" : "secondary"}>
-          {score}
-        </AppText>
+        <MatchScoreText score={entry.matchScore} />
         {facts ? <AppText tone="secondary">{facts}</AppText> : null}
         <AppText variant="meta" tone="secondary">
           {tags.join(" · ")}
@@ -457,7 +443,7 @@ function JobOfferLine({ entry, today, showDay, decisions }: { entry: OfferBoxEnt
       {jobOffer.jobBoardAlias ? <FoundAtEmployer alias={jobOffer.jobBoardAlias} title={jobOffer.title} /> : null}
       {/* « Suivre » is not offered on one « Expirée sans décision » (#817): it still opens, and « Écarter » stays. */}
       <OfferDecision entry={entry} decisions={decisions} canFollow={entry.scoredWith !== null && entry.state !== "expired"} offerLater />
-    </View>
+    </OfferEntryCard>
   );
 }
 
@@ -477,22 +463,6 @@ function FoundAtEmployer({ alias, title }: { alias: NonNullable<OfferBoxEntryRea
         accessibleName={t("offerBox.receivedPostingLabel", { title })}
         entity={siteEntity(alias.url)}
         onPress={() => void Linking.openURL(alias.url).catch(() => undefined)}
-      />
-    </View>
-  );
-}
-
-/** « Voir l'offre sur <site> »: the Job Offer's address, opened in the browser as the Application's Fiche opens it. */
-function SourceLink({ url, title }: { url: string; title: string }) {
-  const { t } = useTranslation();
-  const site = siteOf(url);
-  return (
-    <View style={{ alignSelf: "flex-start", maxWidth: "100%" }}>
-      <Control
-        label={t("jobOffer.sourceLink", { site })}
-        accessibleName={t("offerBox.sourceLinkLabel", { site, title })}
-        entity={siteEntity(url)}
-        onPress={() => void Linking.openURL(url).catch(() => undefined)}
       />
     </View>
   );

@@ -183,7 +183,8 @@ test.describe("« Conversation au centre »: an Application's page is its conver
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(renamed);
     await expect(ficheOf(page)).toContainText(tr(application.title.offerTitle, { title: TITLE }));
     await page.goto("/candidatures");
-    await expect(page.getByRole("link", { name: `${renamed} · Acme Industrie`, exact: true }).first()).toBeVisible();
+    // Its card in Mes candidatures, named by its title, its employer and its status (#1325).
+    await expect(page.locator("#main").getByRole("link", { name: new RegExp(`^${renamed}, Acme Industrie, `) })).toBeVisible();
     expect((await query<{ job_title: string | null }>("SELECT job_title FROM application WHERE id = $1", [id]))[0]!.job_title).toBe(renamed);
     expect((await query<{ title: string }>("SELECT o.title FROM job_offer o JOIN application a ON a.job_offer_id = o.id WHERE a.id = $1", [id]))[0]!.title).toBe(TITLE);
 

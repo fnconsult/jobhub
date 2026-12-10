@@ -243,12 +243,14 @@ async function seed(page: Page, email: string): Promise<Seeded> {
     ).toBe(true);
   await status(applicationIds[0]!, "interview");
   await status(applicationIds[1]!, "applied");
+  // Far ahead, as the Agenda's March 2030: Mes candidatures' card shows « Entretien le 12 mars » only while it lies
+  // ahead of the server's real clock (#1325). A Friday, as 12 March 2027 was.
   const interview = await page.request.post(
     `/api/applications/${applicationIds[0]}/interviews`,
     {
       headers: { origin },
       data: {
-        scheduledAt: "2027-03-12T14:30",
+        scheduledAt: "2032-03-12T14:30",
         durationMinutes: 60,
         format: "",
         place: "",

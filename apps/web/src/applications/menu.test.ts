@@ -16,7 +16,7 @@ function application(id: string, overrides: Partial<ApplicationSummary> & { titl
     status: "to_apply",
     statusChangedAt: at,
     createdAt: at,
-    jobOffer: { id: `offer-${id}`, title, ...(employer ? { employer } : {}) },
+    jobOffer: { id: `offer-${id}`, title, source: {}, ...(employer ? { employer } : {}) },
     profile: { id: "p1", name: "DAF", archived: false },
     interviews: [],
     ...rest,
@@ -44,7 +44,7 @@ describe("Mes candidatures as its menu conversation's card and its Sidebar objec
   it("lists each Application with its status, its Match Score and whether it is à traiter, latest saved first", () => {
     const menu = applicationsMenu({
       applications: [
-        application("a1", { title: "DAF H/F", employer: "Acme", status: "applied", jobOffer: { id: "offer-a1", title: "DAF H/F", employer: "Acme", employerDomain: "acme.test" } }),
+        application("a1", { title: "DAF H/F", employer: "Acme", status: "applied", jobOffer: { id: "offer-a1", title: "DAF H/F", employer: "Acme", employerDomain: "acme.test", source: {} } }),
         application("a2", { title: "Contrôleur de gestion" }),
       ],
       notices: [followUp("a1")],
@@ -53,16 +53,66 @@ describe("Mes candidatures as its menu conversation's card and its Sidebar objec
 
     // Each with its employer's Official domain, for its logo beside its name (ADR-0126, #1265).
     expect(menu.rows).toEqual([
-      { id: "a1", title: "DAF H/F", employer: "Acme", employerDomain: "acme.test", status: "applied", matchScore: 85, toHandle: "follow_up", expired: false, reportedByYou: false },
-      { id: "a2", title: "Contrôleur de gestion", employer: null, employerDomain: null, status: "to_apply", matchScore: null, toHandle: null, expired: false, reportedByYou: false },
+      expect.objectContaining({ id: "a1", title: "DAF H/F", employer: "Acme", employerDomain: "acme.test", status: "applied", matchScore: 85, toHandle: "follow_up", expired: false, reportedByYou: false }),
+      expect.objectContaining({ id: "a2", title: "Contrôleur de gestion", employer: null, employerDomain: null, status: "to_apply", matchScore: null, toHandle: null, expired: false, reportedByYou: false }),
     ]);
     expect(menu.toHandle).toBe(1);
+  });
+
+  it("gives each card its Job Offer's Posting date, the day it was saved, its next Interview, its Profile and its offer's address (#1325)", () => {
+    const interview = (id: string, scheduledAt: string, cancelledAt: string | null = null) => ({
+      id,
+      scheduledAt: new Date(scheduledAt),
+      note: "",
+      durationMinutes: null,
+      format: null,
+      place: "",
+      cancelledAt: cancelledAt === null ? null : new Date(cancelledAt),
+      reschedules: [],
+    });
+    const menu = applicationsMenu({
+      applications: [
+        application("a1", {
+          status: "interview",
+          createdAt: new Date("2026-11-20T10:00:00Z"),
+          jobOffer: { id: "o1", title: "DAF H/F", postedAt: new Date("2026-11-18T08:00:00Z"), source: { url: "https://emplois.example.org/offre/1", name: "Emplois Exemple" } },
+          interviews: [interview("past", "2026-11-25T09:00:00Z"), interview("cancelled", "2026-12-01T09:00:00Z", "2026-11-27T09:00:00Z"), interview("next", "2026-12-03T13:30:00Z"), interview("later", "2026-12-09T09:00:00Z")],
+        }),
+        application("a2", { createdAt: new Date("2026-11-19T10:00:00Z"), jobOffer: { id: "o2", title: "Contrôleur de gestion", source: { url: "https://www.apec.example.fr/offre/2" } } }),
+        application("a3", { createdAt: new Date("2026-11-18T10:00:00Z") }),
+      ],
+      notices: [],
+      matchScores: new Map(),
+      now: new Date("2026-11-28T12:00:00Z"),
+    });
+
+    expect(menu.rows.map(({ id, postedAt, savedAt, nextInterviewAt, profileName, url, site }) => ({ id, postedAt, savedAt, nextInterviewAt, profileName, url, site }))).toEqual([
+      { id: "a1", postedAt: "2026-11-18T08:00:00.000Z", savedAt: "2026-11-20T10:00:00.000Z", nextInterviewAt: "2026-12-03T13:30:00.000Z", profileName: "DAF", url: "https://emplois.example.org/offre/1", site: "Emplois Exemple" },
+      // No site's name: its address's host, as the Job Offer's page names it (#1295).
+      { id: "a2", postedAt: null, savedAt: "2026-11-19T10:00:00.000Z", nextInterviewAt: null, profileName: "DAF", url: "https://www.apec.example.fr/offre/2", site: "www.apec.example.fr" },
+      { id: "a3", postedAt: null, savedAt: "2026-11-18T10:00:00.000Z", nextInterviewAt: null, profileName: "DAF", url: null, site: null },
+    ]);
+  });
+
+  it("orders the cards as the address sorts them (tri=, ordre=), the latest saved first without one (#1325)", () => {
+    const applications = [
+      application("a1", { title: "Contrôleur de gestion", status: "applied", daysAgo: 1 }),
+      application("a2", { title: "Acheteuse", status: "interview", daysAgo: 2 }),
+      application("a3", { title: "Directrice financière", status: "to_apply", daysAgo: 3 }),
+    ];
+    const ids = (sorting?: { sort: "offre" | "statut" | null; order: "asc" | "desc" }) =>
+      applicationsMenu({ applications: [...applications].reverse(), notices: [], matchScores: new Map(), ...(sorting ? { sorting } : {}) }).rows.map((row) => row.id);
+
+    expect(ids()).toEqual(["a1", "a2", "a3"]);
+    expect(ids({ sort: "offre", order: "asc" })).toEqual(["a2", "a1", "a3"]);
+    expect(ids({ sort: "offre", order: "desc" })).toEqual(["a3", "a1", "a2"]);
+    expect(ids({ sort: "statut", order: "asc" })).toEqual(["a3", "a1", "a2"]);
   });
 
   it("flags an Application on an Expired Job Offer, or one the Candidate reported unavailable, its status as they left it", () => {
     const menu = applicationsMenu({
       applications: [
-        application("a1", { status: "interview", jobOffer: { id: "o1", title: "DAF H/F", expiredAt: new Date(Date.UTC(2026, 9, 20)) } }),
+        application("a1", { status: "interview", jobOffer: { id: "o1", title: "DAF H/F", expiredAt: new Date(Date.UTC(2026, 9, 20)), source: {} } }),
         application("a2", { status: "applied", reportedUnavailableAt: new Date(Date.UTC(2026, 9, 25)) }),
         application("a3"),
       ],

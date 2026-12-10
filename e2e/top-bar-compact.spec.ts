@@ -162,7 +162,8 @@ test.describe("the compact Top Bar on a phone (#897)", () => {
 
     const activity = page.getByRole("complementary", { name: fr.fiche.views.activity, exact: true });
     await expect(activity.getByRole("heading", { level: 2, name: fr.fiche.views.activity })).toBeFocused();
-    await activity.getByRole("button", { name: fr.fiche.close }).click();
+    // Over the Profile's conversation, its ✕ says where it leads (#1330).
+    await activity.getByRole("button", { name: fr.conversationFirst.toCoach, exact: true }).click();
     await expect(activity).toHaveCount(0);
     await expect(topBarMoreOf(page)).toBeFocused();
     const fiche = ficheOf(page);

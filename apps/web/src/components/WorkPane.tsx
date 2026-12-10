@@ -8,7 +8,10 @@ import { useTranslation } from "react-i18next";
 import type { LogoEntity } from "@jobhub/shared";
 import type { HelpArticle } from "@/coach-help";
 import { CoachMemoryView } from "@/components/CoachMemory";
+import { playCoachMotion } from "@/components/coach-motion";
+import { ColumnCoachBoxPlace } from "@/components/column-coach-box";
 import { ColumnHead } from "@/components/ColumnHead";
+import { useClosesToCoach } from "@/components/Fiche";
 import { OpenInHelpCentre } from "@/components/CoachHelp";
 import { WatchVideo } from "@/components/WatchVideo";
 import { HelpArticleText } from "@/components/HelpArticleText";
@@ -29,14 +32,22 @@ const PANE_CLASS = "work-pane";
  * with `focus: false`, takes the focus.
  */
 type Shown = { item: WorkPaneItem; opening: number; focus: boolean };
-const ShownItem = createContext<{ shown: Shown | null; version: string; setSlot: (slot: HTMLElement | null) => void }>({ shown: null, version: "", setSlot: () => {} });
+type Showing = {
+  shown: Shown | null;
+  version: string;
+  setSlot: (slot: HTMLElement | null) => void;
+  /** The pane says whether closing it shows the conversation, on a phone: it then closes once the conversation has risen. */
+  setToCoach: (toCoach: boolean) => void;
+};
+const ShownItem = createContext<Showing>({ shown: null, version: "", setSlot: () => {}, setToCoach: () => {} });
 /** Where a Section or a Result shown in the pane is drawn (InWorkPane): the pane's body, while it shows one. */
 const Slot = createContext<HTMLElement | null>(null);
 
 /**
  * The Work Pane's state for the Candidate's pages under « Conversation au centre » (#602, ADR-0070): what is open, and
  * what had the focus before, which gets it back when the pane closes (or the page itself, when that is gone).
- * `version`: the Jobbbox version a Signalement's detail shows.
+ * `version`: the Jobbbox version a Signalement's detail shows. On a phone, closed toward the coach (#1330, ADR-0138), it
+ * stays open, out of reach behind it, while the conversation rises over it, then closes.
  */
 export function WorkPaneProvider({ version, children }: { version: string; children: ReactNode }) {
   const [shown, setShown] = useState<Shown | null>(null);
@@ -44,7 +55,17 @@ export function WorkPaneProvider({ version, children }: { version: string; child
   const opener = useRef<HTMLElement | null>(null);
   // Counts every opening, closings in between included: an item opened as another closes still takes the focus.
   const openings = useRef(0);
+  // Whether closing the pane shows the conversation, on a phone (the pane says, WorkPane), and while the conversation
+  // rises over it, what stops that, the pane left open.
+  const toCoach = useRef(false);
+  const rising = useRef<(() => void) | null>(null);
+  useEffect(() => () => rising.current?.(), []);
+  const setToCoach = useCallback((value: boolean) => {
+    toCoach.current = value;
+  }, []);
   const open = useCallback((item: WorkPaneItem, options: WorkPaneOpenOptions = {}) => {
+    rising.current?.();
+    rising.current = null;
     const active = document.activeElement;
     // Another item opened from inside the pane: the focus still goes back to what opened the pane.
     if (active instanceof HTMLElement && !active.closest(`.${PANE_CLASS}`)) opener.current = active;
@@ -58,10 +79,17 @@ export function WorkPaneProvider({ version, children }: { version: string; child
   // Where the focus goes instead of the opener, when the item asked (close's `focusTo`).
   const focusTo = useRef<(() => HTMLElement | null) | null>(null);
   const close = useCallback((to?: () => HTMLElement | null) => {
+    if (rising.current) return;
     const active = document.activeElement;
-    focusBack.current = !(active instanceof HTMLElement) || active === document.body || active.closest(`.${PANE_CLASS}`) !== null;
-    focusTo.current = typeof to === "function" ? to : null;
-    setShown(null);
+    const hadFocus = !(active instanceof HTMLElement) || active === document.body || active.closest(`.${PANE_CLASS}`) !== null;
+    const closed = () => {
+      rising.current = null;
+      focusBack.current = hadFocus;
+      focusTo.current = typeof to === "function" ? to : null;
+      setShown(null);
+    };
+    if (toCoach.current) rising.current = playCoachMotion("rise", closed);
+    else closed();
   }, []);
   useLayoutEffect(() => {
     if (shown || !focusBack.current) return;
@@ -73,7 +101,7 @@ export function WorkPaneProvider({ version, children }: { version: string; child
     back?.focus();
   }, [shown]);
   const control = useMemo(() => ({ item: shown?.item ?? null, open, close }), [shown, open, close]);
-  const showing = useMemo(() => ({ shown, version, setSlot }), [shown, version]);
+  const showing = useMemo(() => ({ shown, version, setSlot, setToCoach }), [shown, version, setToCoach]);
   return (
     <WorkPaneContext.Provider value={control}>
       <ShownItem.Provider value={showing}>
@@ -86,11 +114,14 @@ export function WorkPaneProvider({ version, children }: { version: string; child
 /**
  * The Work Pane (#602, ADR-0070): the column beside the page's conversation where one item opens to be acted on, never
  * over it; on phones it takes the whole screen (app.css). Its header holds the item's title, which takes the focus, its
- * actions and its ✕ « Fermer »; Escape closes it too. Nothing while it is closed, or outside a WorkPaneProvider.
+ * actions and its ✕ « Fermer »; Escape closes it too. Nothing while it is closed, or outside a WorkPaneProvider. On a phone,
+ * where closing it shows the conversation, ✕ says « Vers le coach » (#1330, ADR-0138).
  */
 export function WorkPane() {
   const { t } = useTranslation();
-  const { shown, version, setSlot } = useContext(ShownItem);
+  const { shown, version, setSlot, setToCoach } = useContext(ShownItem);
+  const toCoach = useClosesToCoach("workPane");
+  useLayoutEffect(() => setToCoach(toCoach), [setToCoach, toCoach]);
   const control = useContext(WorkPaneContext);
   const titleId = useId();
   const title = useRef<HTMLHeadingElement>(null);
@@ -116,13 +147,15 @@ export function WorkPane() {
     <aside className={PANE_CLASS} aria-labelledby={titleId} onKeyDown={onKeyDown}>
       {/* Its left edge widens it, as the side panel's does (#932). */}
       {beside ? <PanelResizeHandle spec={WORK_PANE_WIDTH} label={t("conversationFirst.resize")} /> : null}
-      <ColumnHead className="work-pane-head" title={<ItemTitle item={shown.item} />} titleId={titleId} headingRef={title} onClose={() => close()}>
+      <ColumnHead className="work-pane-head" title={<ItemTitle item={shown.item} />} titleId={titleId} headingRef={title} toCoach={toCoach} onClose={() => close()}>
         {shown.item.kind === "help" ? <AskCoach article={shown.item.article} /> : null}
       </ColumnHead>
       {/* Scrolls with the keyboard too, when an article is longer than the pane and holds nothing to focus. */}
       <div key={shown.opening} className="work-pane-body" tabIndex={0}>
         <ItemBody item={shown.item} version={version} close={close} heading={title} setSlot={setSlot} />
       </div>
+      {/* On a phone, over the conversation: its foot holds the object's coach box (#1331, ADR-0138). */}
+      {toCoach ? <ColumnCoachBoxPlace close={close} /> : null}
     </aside>
   );
   // A Signalement's title has its type's glyph, which follows the type its form shows (ADR-0009).

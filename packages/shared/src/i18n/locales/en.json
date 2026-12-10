@@ -5038,9 +5038,7 @@
     "listView": "List",
     "boardView": "Board",
     "none": "You have no applications yet. Save a job offer to follow it here: on the offer's page, open the Jobbbox extension from your browser's toolbar, where you pinned it.",
-    "jobOffer": "Job offer",
     "profile": "Profile",
-    "status": "Status",
     "interviews": "Interviews",
     "interviewCount": "Interviews: {{number}}",
     "emptyColumn": "No applications",
@@ -6674,12 +6672,14 @@
     "count_other": "{{count}} applications",
     "toHandle": "{{count}} to handle",
     "toHandleColumn": "To handle",
-    "matchScore": "Match Score",
-    "noMatchScore": "not computable",
     "followUpReady": "Follow-up ready",
     "noAnswer": "Still no answer",
     "showArchived": "Show them",
-    "hideArchived": "Hide archived applications"
+    "hideArchived": "Hide archived applications",
+    "postedOn": "posted on {{date}}",
+    "savedOn": "saved on {{date}}",
+    "interviewOn": "Interview on {{date}}",
+    "reported": "Reported unavailable"
   },
   "applicationsFilter": {
     "title": "Your applications",
@@ -6705,7 +6705,19 @@
     "filterStatus": "stage {{status}}",
     "filterProfile": "profile {{profile}}",
     "filterArchived": "archived shown",
-    "none": "No application matches this filter."
+    "none": "No application matches this filter.",
+    "sort": "Sort",
+    "sorts": {
+      "recent": "Most recent first",
+      "offre_asc": "Job offer, A to Z",
+      "offre_desc": "Job offer, Z to A",
+      "profil_asc": "Profile, A to Z",
+      "profil_desc": "Profile, Z to A",
+      "entretiens_asc": "Next interview first",
+      "entretiens_desc": "Latest interview first",
+      "statut_asc": "Stage, in pipeline order",
+      "statut_desc": "Stage, reversed"
+    }
   },
   "jobSearchesMenu": {
     "introduction": "Here are the job offers that reached you: your searches, your Job Digests, your job offer emails and the links pasted in the conversation. Follow the ones you like; ask me which to look at first.",
@@ -6867,6 +6879,7 @@
     "howThisPageWorks": "How does this page work?",
     "askCoach": "Ask the coach",
     "close": "Close",
+    "toCoach": "To the coach",
     "resize": "Resize the pane",
     "retiredMenu": "This conversation no longer takes messages: the Job Digests are in My account now. To change how often they come, open the section or ask the coach from any conversation.",
     "retiredMenuLink": "Open the Job Digests section"

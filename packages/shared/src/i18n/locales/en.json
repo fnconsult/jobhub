@@ -6655,7 +6655,11 @@
     "followUpReady": "Follow-up ready",
     "noAnswer": "Still no answer",
     "showArchived": "Show them",
-    "hideArchived": "Hide archived applications"
+    "hideArchived": "Hide archived applications",
+    "postedOn": "posted on {{date}}",
+    "savedOn": "saved on {{date}}",
+    "interviewOn": "Interview on {{date}}",
+    "reported": "Reported unavailable"
   },
   "applicationsFilter": {
     "title": "Your applications",
@@ -6681,7 +6685,19 @@
     "filterStatus": "stage {{status}}",
     "filterProfile": "profile {{profile}}",
     "filterArchived": "archived shown",
-    "none": "No application matches this filter."
+    "none": "No application matches this filter.",
+    "sort": "Sort",
+    "sorts": {
+      "recent": "Most recent first",
+      "offre_asc": "Job offer, A to Z",
+      "offre_desc": "Job offer, Z to A",
+      "profil_asc": "Profile, A to Z",
+      "profil_desc": "Profile, Z to A",
+      "entretiens_asc": "Next interview first",
+      "entretiens_desc": "Latest interview first",
+      "statut_asc": "Stage, in pipeline order",
+      "statut_desc": "Stage, reversed"
+    }
   },
   "jobSearchesMenu": {
     "introduction": "Here are the job offers that reached you: your searches, your Job Digests, your job offer emails and the links pasted in the conversation. Follow the ones you like; ask me which to look at first.",

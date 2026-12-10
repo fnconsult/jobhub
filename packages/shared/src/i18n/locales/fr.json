@@ -6655,7 +6655,11 @@
     "followUpReady": "Relance prête",
     "noAnswer": "Toujours sans réponse",
     "showArchived": "Les afficher",
-    "hideArchived": "Masquer les candidatures archivées"
+    "hideArchived": "Masquer les candidatures archivées",
+    "postedOn": "publiée le {{date}}",
+    "savedOn": "enregistrée le {{date}}",
+    "interviewOn": "Entretien le {{date}}",
+    "reported": "Signalée indisponible"
   },
   "applicationsFilter": {
     "title": "Vos candidatures",
@@ -6681,7 +6685,19 @@
     "filterStatus": "étape {{status}}",
     "filterProfile": "profil {{profile}}",
     "filterArchived": "archivées affichées",
-    "none": "Aucune candidature ne correspond à ce filtre."
+    "none": "Aucune candidature ne correspond à ce filtre.",
+    "sort": "Trier",
+    "sorts": {
+      "recent": "Les plus récentes d'abord",
+      "offre_asc": "Offre, de A à Z",
+      "offre_desc": "Offre, de Z à A",
+      "profil_asc": "Profil, de A à Z",
+      "profil_desc": "Profil, de Z à A",
+      "entretiens_asc": "Prochain entretien d'abord",
+      "entretiens_desc": "Entretien le plus lointain d'abord",
+      "statut_asc": "Étape, dans l'ordre du parcours",
+      "statut_desc": "Étape, ordre inverse"
+    }
   },
   "jobSearchesMenu": {
     "introduction": "Voici les offres qui vous sont arrivées : vos recherches, vos Job Digests, vos emails d'offres et les liens collés dans la conversation. Suivez celles qui vous intéressent ; demandez-moi lesquelles regarder en premier.",

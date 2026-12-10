@@ -165,3 +165,13 @@ th[aria-sort] .applications-sort__mark {
   margin: var(--space-3) 0 0;
   color: var(--color-text-secondary);
 }
+
+/* Mes candidatures' cards (#1325, OfferEntry): as wide as the card that holds them, the page's reading measure (70ch)
+   being for lines of text. Above `.workspace > .page :is(p, li, dd, .lead)` in app.css. */
+.workspace ul.applications-entries > li.offer-box-entry {
+  max-width: none;
+}
+
+.applications-entries {
+  margin-top: 0;
+}

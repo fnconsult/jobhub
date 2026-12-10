@@ -24,6 +24,25 @@
   margin-left: auto;
 }
 
+/* « Trier » and its select (#1325), after « Archivées »: its words as the chips' metadata, the select a 44px target (ADR-0009)
+   as wide as its longest choice. */
+.applications-filter-sort {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-2);
+  align-items: center;
+  max-width: 100%;
+  font-size: var(--font-size-meta);
+  color: var(--color-text-secondary);
+}
+
+.applications-filter-sort .ds-input {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+}
+
 /* A computer or an iPad: a little room under the header; one line, the Profiles' row scrolling sideways within itself,
    never the page. A phone's header is behind the Top Bar's icon: nothing above the conversation. */
 @media (width >= 40rem) {

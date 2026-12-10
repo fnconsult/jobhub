@@ -852,6 +852,10 @@ _Avoid_: Sidebar (that is the left one), drawer, inspector
 The side panel's view of an object: its card (its properties, changed in place) and its Sections, each opened in the Work Pane. Its Activity and its Results are views of their own beside it since #980, and an Application's « L'offre » too. Shown with its icon in the Top Bar, « Fiche »; never over the conversation.
 _Avoid_: Details panel, sidebar, record pane
 
+**Card link** (« Opened from a card »):
+Below 64rem, the link of a card (« Mes candidatures », an Offer box entry's title, « Lire l'offre », « Voir la candidature ») that opens the object's page on its Fiche instead of its conversation. A plain tap leaves the list's coach box out by the bottom, then navigates; the page that opens reads the remembered address once, in the page's memory and never in the URL, so a reload, back/forward, a modifier-click or a new tab open on the conversation. A link inside a column is not held (ADR-0142, #1332).
+_Avoid_: Deep link, fiche parameter
+
 **Work Pane**:
 The column beside a Coach Conversation where one item opens to be acted on: a Result (shown in the Viewer when it is a document), a Section, a Help Article or a form (a Signalement, an Interview…). One item at a time, with its actions in its header (modify, download, send, stop, « Demander au coach ») and its ✕ to close it; never over the conversation. The item takes its address with it, and closing the pane goes back to the object's address. On phones it takes the whole screen.
 _Avoid_: Drawer (Back Office and the Sidebar on phones), document pane, modal

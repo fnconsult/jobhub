@@ -37,23 +37,17 @@ export function ColumnHead({
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
+  const CloseIcon = toCoach ? Icons.coach : Icons.close;
   return (
     <div className={`column-head ${className}`}>
       <h2 id={titleId} ref={headingRef} tabIndex={-1}>
         {title}
       </h2>
       {children}
-      {toCoach ? (
-        <button className={`${buttonClass({ variant: "quiet" })} column-head-to-coach`} type="button" onClick={onClose}>
-          <Icons.coach />
-          {t("conversationFirst.toCoach")}
-        </button>
-      ) : (
-        <button className={buttonClass({ variant: "quiet" })} type="button" aria-label={closeName} onClick={onClose}>
-          <Icons.close />
-          {t("conversationFirst.close")}
-        </button>
-      )}
+      <button className={buttonClass({ variant: "quiet" })} type="button" aria-label={toCoach ? undefined : closeName} onClick={onClose}>
+        <CloseIcon />
+        {t(toCoach ? "conversationFirst.toCoach" : "conversationFirst.close")}
+      </button>
     </div>
   );
 }

@@ -124,6 +124,8 @@ test.describe("Candidate accounts database (npm run db:migrate)", () => {
         "contact_objection", // issue #1219: the people who objected (GDPR art. 21), never found or revealed again
         "discovery_run", // issue #404: the figures of a Job discovery run, with no Candidate
         "discovery_run_detail", // issue #404: what ties a run to its Candidate, kept 30 days
+        "employer_lookup_day", // issue #1316 (ADR-0136): the Employer lookups made on a Paris day, per Linked mailbox (its Candidate's) and for the platform
+        "employer_lookup_miss", // issue #1316 (ADR-0136): a job board's link an Employer lookup did not find, and why, no Candidate
         "entity_logo", // issue #1262 (ADR-0126): a logo per domain, no Candidate data
         "eu_ai_consent", // issue #121: the Candidate's dated EU AI consent
         "eval_case", // issue #231: a Coaching Playbook's Eval Cases, fictional, in each environment
@@ -142,6 +144,7 @@ test.describe("Candidate accounts database (npm run db:migrate)", () => {
         "identity_names_backfill", // issue #918: when the Candidates' names were worked out, once (one row)
         "interview",
         "interview_reschedule", // issue #250: an Interview's Reschedule history
+        "job_board_alias", // issue #1316 (ADR-0136): a job board's link whose offer an Employer lookup found, gone with its Job Offer, no Candidate
         "job_digest", // issue #15: the Job Digests sent for each Profile
         "job_digest_subscription", // issue #15: opt-in per Profile
         "job_discovery_site", // issue #188: the sites Job discovery searches, set in the Back Office
@@ -355,6 +358,8 @@ test.describe("Candidate accounts database (npm run db:migrate)", () => {
         { from_table: "candidate_contact", from_column: "candidate_id", to_table: "candidate" },
         { from_table: "candidate_contact", from_column: "company_contact_id", to_table: "company_contact" },
         { from_table: "company_contact", from_column: "company_key", to_table: "company" },
+        // Employer lookups (issue #1316, ADR-0136): a Linked mailbox's day count goes with its Candidate.
+        { from_table: "employer_lookup_day", from_column: "candidate_id", to_table: "candidate" },
         // EU AI consent (issue #121) goes with its Candidate.
         { from_table: "eu_ai_consent", from_column: "candidate_id", to_table: "candidate" },
         // A Coaching Playbook's Eval Cases (issue #231) belong to it; no Candidate in them.
@@ -371,6 +376,8 @@ test.describe("Candidate accounts database (npm run db:migrate)", () => {
         { from_table: "forwarding_address", from_column: "candidate_id", to_table: "candidate" },
         { from_table: "interview", from_column: "application_id", to_table: "application" },
         { from_table: "interview_reschedule", from_column: "interview_id", to_table: "interview" },
+        // A Job board alias (issue #1316, ADR-0136) goes with the Job Offer it found.
+        { from_table: "job_board_alias", from_column: "job_offer_id", to_table: "job_offer" },
         // Job Digests and their opt-ins (issue #15) go with their Profile (ADR-0010).
         { from_table: "job_digest", from_column: "candidate_id", to_table: "candidate" },
         { from_table: "job_digest", from_column: "profile_id", to_table: "profile" },

@@ -304,6 +304,19 @@ describe.skipIf(!connectionString)("The Candidate's reads over HTTP, the Jobbbox
       expect(card).toMatchObject({ toHandle: 0, archivedHidden: 0 });
     });
 
+    it("gives each Application its card's dates and its offer's address, read as null from a web app built before (#1325)", async () => {
+      const profileId = await createProfile(marie);
+      const id = await saveApplication(marie, profileId);
+      await database.query(`UPDATE job_offer SET posted_at = '2026-11-02T23:30:00Z' WHERE id = (SELECT job_offer_id FROM application WHERE id = $1)`, [id]);
+
+      const card = overHttp(applicationsResponseSchema, await reads.applications(marie));
+
+      expect(card.applications[0]).toMatchObject({ id, postedAt: "2026-11-02T23:30:00.000Z", savedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), url: "https://carrieres.example.fr/daf/1", site: "carrieres.example.fr" });
+      const { postedAt: _posted, savedAt: _saved, url: _url, site: _site, ...before } = card.applications[0]!;
+      void [_posted, _saved, _url, _site];
+      expect(overHttp(applicationsResponseSchema, { ...card, applications: [before] }).applications[0]).toMatchObject({ postedAt: null, savedAt: null, url: null, site: null });
+    });
+
     it("leaves the Archived Applications out until asked for, as the card does", async () => {
       const archivedProfile = await createProfile(marie, "Contrôleur de gestion");
       const archived = await saveApplication(marie, archivedProfile);

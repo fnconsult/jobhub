@@ -61,7 +61,8 @@ async function saveApplications(page: Page, titles: readonly string[]): Promise<
 }
 
 const conversation = (page: Page) => page.getByRole("region", { name: texts.label });
-const messages = (page: Page) => conversation(page).getByRole("list", { name: fr.coachPanel.messagesLabel }).getByRole("listitem");
+// The thread's own items: the Applications' cards in its card are a list of their own (#1325).
+const messages = (page: Page) => conversation(page).getByRole("list", { name: fr.coachPanel.messagesLabel }).locator(":scope > li");
 const sidebar = (page: Page) => page.locator(".sidebar-docked").getByRole("navigation", { name: fr.sidebar.label });
 const sublist = (page: Page) => sidebar(page).getByRole("list", { name: fr.nav.applications });
 
@@ -124,12 +125,12 @@ test.describe("« Conversation au centre »: Mes candidatures and the Sidebar's 
     await expect(messages(page).first()).toContainText(menuTexts.introduction);
     const card = conversation(page).getByRole("region", { name: tr(menuTexts.count_other, { count: 2 }) });
     await expect(card).toBeVisible();
-    const rows = card.getByRole("row");
-    // The header row, then the latest saved first.
-    await expect(rows).toHaveCount(3);
-    await expect(rows.nth(1)).toContainText("Contrôleur de gestion · Acme Industrie");
-    await expect(rows.nth(2)).toContainText(fr.applicationStatuses.to_apply);
-    await expect(rows.nth(2).getByRole("cell").nth(1)).toHaveText(/^\d{1,3}$/);
+    // Each Application a card (#1325), the latest saved first, named by its title, its employer and its status, its Match Score beside it.
+    const rows = card.getByRole("listitem");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toHaveAccessibleName(`Contrôleur de gestion, Acme Industrie, ${fr.applicationStatuses.to_apply}`);
+    await expect(rows.nth(1)).toContainText(fr.applicationStatuses.to_apply);
+    await expect(rows.nth(1).getByRole("img", { name: /^Match Score \d{1,3}$/ })).toBeVisible();
     const suggestions = conversation(page).getByRole("group", { name: texts.suggestions });
     await expect(suggestions.getByRole("button", { name: fr.quickActions.addApplication })).toBeVisible();
     await expect(suggestions.getByRole("link", { name: fr.quickActions.searchJobOffers })).toBeVisible();
@@ -150,7 +151,7 @@ test.describe("« Conversation au centre »: Mes candidatures and the Sidebar's 
     await expect(messages(page)).toHaveCount(4);
 
     // Each line opens its Application.
-    await card.getByRole("link", { name: "DAF H/F · Acme Industrie" }).click();
+    await card.getByRole("link", { name: `DAF H/F, Acme Industrie, ${fr.applicationStatuses.to_apply}` }).click();
     await expect(page).toHaveURL(`${server.origin}/candidatures/${first}`);
   });
 
@@ -216,7 +217,7 @@ test.describe("« Conversation au centre »: Mes candidatures and the Sidebar's 
     await expect(page).toHaveURL(`${server.origin}/candidatures`);
     const card = conversation(page).getByRole("region", { name: new RegExp(tr(menuTexts.count_other, { count: 7 })) });
     await expect(card).toBeVisible();
-    await expect(card.getByRole("row").filter({ hasText: "Poste 1" })).toContainText(menuTexts.followUpReady);
+    await expect(card.getByRole("listitem").filter({ hasText: "Poste 1" })).toContainText(menuTexts.followUpReady);
     await expect(conversation(page).getByRole("group", { name: texts.suggestions }).getByRole("link", { name: /Poste 1/ })).toBeVisible();
   });
 

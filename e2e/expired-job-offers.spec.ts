@@ -299,7 +299,7 @@ test.describe("Expired Job Offers (worker job job-offers.recheck-sources)", () =
     // In Mes candidatures' list (#604): each one flagged in words, its status as the Candidate left it.
     await page.goto("/candidatures");
     for (const [name, { status }] of onExpired) {
-      const row = page.getByRole("table", { name: fr.applications.title }).getByRole("row", { name: new RegExp(`Offre ${name} – réf. ${tag}`) });
+      const row = page.locator("#main").getByRole("list", { name: fr.applications.title }).getByRole("listitem", { name: new RegExp(`Offre ${name} – réf. ${tag}`) });
       await expect(row.getByText(fr.applications.expired, { exact: true })).toBeVisible();
       await expect(row).toContainText(fr.applicationStatuses[status]);
     }

@@ -114,154 +114,6 @@
   color: var(--color-text-secondary);
 }
 
-.offer-box-entries {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: 0;
-  margin: var(--space-2) 0 0;
-  list-style: none;
-}
-
-.offer-box-entry {
-  display: grid;
-  grid-template-columns: 3.25rem minmax(0, 1fr);
-  gap: var(--space-1) var(--space-3);
-  padding: var(--space-3);
-  background: var(--color-background);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-}
-
-.offer-box-entry[data-state="followed"] {
-  background: var(--color-surface);
-}
-
-.offer-box-score {
-  display: flex;
-  flex-direction: column;
-  grid-row: span 3;
-  align-items: center;
-  justify-content: center;
-  width: 3rem;
-  height: 3rem;
-  font-size: var(--font-size-lead);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  color: var(--color-text-secondary);
-  background: var(--color-surface);
-  border-radius: var(--radius-md);
-}
-
-.offer-box-score small {
-  margin-top: 3px;
-  font-size: var(--font-size-meta);
-  font-weight: 500;
-  color: var(--color-text-meta);
-}
-
-.offer-box-entry[data-tier="not_to_miss"] .offer-box-score {
-  color: var(--color-success);
-  background: var(--color-success-soft);
-}
-
-.offer-box-entry[data-tier="to_look_at"] .offer-box-score {
-  color: var(--color-warn);
-  background: var(--color-warn-soft);
-}
-
-.offer-box-title {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-  min-width: 0;
-  margin: 0;
-  font-weight: 600;
-  /* A title or a name with no place to break (an address) wraps within the entry, never past the screen (#1290). */
-  overflow-wrap: anywhere;
-}
-
-.offer-box-title a {
-  color: var(--color-text);
-  text-decoration: none;
-}
-
-.offer-box-title a:hover {
-  text-decoration: underline;
-}
-
-.offer-box-facts {
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-size: var(--font-size-meta);
-  color: var(--color-text-secondary);
-}
-
-.offer-box-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
-  align-items: center;
-  margin: 0;
-  font-size: var(--font-size-meta);
-  color: var(--color-text-meta);
-}
-
-/* An « À capturer » entry's hint (#1255): in the text's column, under the tags, never beside the score's three rows, and
-   across that column, as wide as the title (the page's 70ch measure, app.css, would stop it short on a wide screen).
-   The `p` makes this rule (0,3,1) outrank app.css's `.workspace > .page :is(p, li, dd, .lead)` (0,3,0) whatever order
-   the stylesheets load in: with equal specificity, `max-width: none` would win only by coming later. */
-.offer-box .offer-box-entry > p.offer-box-hint {
-  grid-column: 2;
-  min-width: 0;
-  max-width: none;
-  margin: 0;
-  font-size: var(--font-size-meta);
-  color: var(--color-text-secondary);
-}
-
-/* « Voir l'offre sur <site> » (#1295): in the text's column, under the tags, across that column like the hint above; a
-   long site's name wraps beside its logo (SiteName, EntityName), never widening the entry on a phone (#1290). */
-.offer-box .offer-box-entry > p.offer-box-origin {
-  grid-column: 2;
-  min-width: 0;
-  max-width: none;
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-size: var(--font-size-meta);
-}
-
-.offer-box-source {
-  padding: 0 var(--space-2);
-  color: var(--color-text);
-  white-space: nowrap;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-}
-
-.offer-box-age[data-soon] {
-  font-weight: 600;
-  color: var(--color-danger);
-}
-
-.offer-box-actions {
-  display: flex;
-  flex-wrap: wrap;
-  grid-column: 1 / -1;
-  gap: var(--space-2);
-  align-items: center;
-  margin-top: var(--space-1);
-}
-
-.offer-box-actions .field-error {
-  flex-basis: 100%;
-  margin: 0;
-}
-
 /* « Écarter »'s Dismissal reasons, under the line's actions. */
 .offer-box-reasons {
   display: flex;
@@ -277,10 +129,6 @@
 
 .offer-box-reasons > span {
   color: var(--color-text-secondary);
-}
-
-.offer-box-entry[data-state="dismissed"] {
-  background: var(--color-surface);
 }
 
 .offer-box-followed {
@@ -309,33 +157,6 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-}
-
-/* « À ne pas manquer », still à traiter: a border turning slowly around it, still when the system asks for less motion. */
-@property --offer-box-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-
-.offer-box-entry[data-tier="not_to_miss"][data-state="to_handle"] {
-  background:
-    linear-gradient(var(--color-background), var(--color-background)) padding-box,
-    conic-gradient(from var(--offer-box-angle), var(--color-success) 0deg, var(--color-success-soft) 90deg, var(--color-border) 180deg, var(--color-success-soft) 270deg, var(--color-success) 360deg) border-box;
-  border: 1.5px solid transparent;
-  animation: offer-box-turn 7s linear infinite;
-}
-
-@keyframes offer-box-turn {
-  to {
-    --offer-box-angle: 360deg;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .offer-box-entry[data-tier="not_to_miss"][data-state="to_handle"] {
-    animation: none;
-  }
 }
 
 @media (width < 40rem) {
@@ -384,15 +205,6 @@
     flex: none;
     white-space: nowrap;
   }
-
-  .offer-box-entry {
-    grid-template-columns: 2.75rem minmax(0, 1fr);
-  }
-
-  .offer-box-score {
-    width: 2.625rem;
-    height: 2.625rem;
-  }
 }
 
 /* A Job Search's or a Job Digest's « Offres trouvées » in the side panel (FoundOffers): the same lines, without the box's
@@ -418,14 +230,6 @@
 .offer-box--found .offer-box-day-heading {
   min-height: var(--offer-box-day);
   font-size: var(--font-size-lead);
-}
-
-/* The vendor a Job Offer came from, its Entity Logo before its name (#1271): on one line when the line has room for it,
-   its name wrapping beside the logo when it alone is wider than the entry, never widening it (#1290). */
-.offer-box-vendor {
-  min-width: 0;
-  max-width: 100%;
-  color: var(--color-text-secondary);
 }
 
 .offer-box--found .offer-box-source {

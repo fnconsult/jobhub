@@ -40,6 +40,7 @@ export const MOTION_ROLES = [
   "dialog",
   "heading",
   "link",
+  "list",
   "listitem",
   "main",
   "menuitem",

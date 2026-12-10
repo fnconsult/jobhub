@@ -75,7 +75,7 @@ export function useConversationMotion(distance: number) {
   );
   useEffect(() => () => running.current?.stop(), []);
 
-  const style = useMemo<Animated.WithAnimatedObject<ViewStyle> | null>(() => {
+  const style = useMemo<Animated.WithAnimatedValue<ViewStyle> | null>(() => {
     if (!playing) return null;
     const from = playing.motion === "rise" ? 0 : 1;
     const to = 1 - from;

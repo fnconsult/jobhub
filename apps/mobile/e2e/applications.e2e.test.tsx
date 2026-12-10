@@ -342,8 +342,8 @@ describe("An Application's status, changed from its Fiche", () => {
     expect(button("Statut : Entretien")).toBeOnTheScreen();
     expect(web.application("app_aeroline").status).toBe("interview");
 
-    await user.press(button("Fermer"));
-    await user.press(screen.getByRole("link", { name: "Responsable qualité" }));
+    await user.press(button("Vers le coach"));
+    await user.press(await screen.findByRole("link", { name: "Responsable qualité" }));
     expect(await screen.findByText("Entretien · Score de correspondance 82 · Relance prête")).toBeOnTheScreen();
   });
 

@@ -214,7 +214,7 @@ describe("Jobbbox app, on a phone", () => {
     expect(screen).toHavePathname("/conversations/nouvelle");
   });
 
-  it("opens the Work Pane over an Application's Fiche, and « Fermer » returns to the Fiche", async () => {
+  it("opens the Work Pane over an Application's Fiche, « Fermer » returning to the Fiche and « Vers le coach » to the conversation", async () => {
     await launch("/candidatures/a1");
     const user = userEvent.setup();
     await user.press(button("Fiche"));
@@ -223,8 +223,8 @@ describe("Jobbbox app, on a phone", () => {
     expect(screen.queryByRole("button", { name: "Correspondance" })).toBeNull();
     await user.press(button("Fermer"));
     expect(button("Correspondance")).toBeOnTheScreen();
-    await user.press(button("Fermer"));
-    expect(button("Menu")).toBeOnTheScreen();
+    await user.press(button("Vers le coach"));
+    expect(await screen.findByRole("button", { name: "Menu" })).toBeOnTheScreen();
   });
 
   it("shows the Agenda as a list, « À planifier » first, and an Interview leads to its Application's Interviews Section", async () => {
@@ -266,7 +266,7 @@ describe("Jobbbox app, on a phone", () => {
     darkMode.current = "light";
   });
 
-  it("opens the Activité full page over the page and its Top Bar, and « Fermer » returns", async () => {
+  it("opens the Activité full page over the page and its Top Bar, and « Vers le coach » returns", async () => {
     await launch();
     const user = userEvent.setup();
     await user.press(button("Activité"));
@@ -275,8 +275,8 @@ describe("Jobbbox app, on a phone", () => {
     expect(screen.getByText("Aucun contenu produit par l'IA sur cette page")).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Menu" })).toBeNull();
     expect(screen.queryByLabelText("Votre message")).toBeNull();
-    await user.press(button("Fermer"));
-    expect(button("Menu")).toBeOnTheScreen();
+    await user.press(button("Vers le coach"));
+    expect(await screen.findByRole("button", { name: "Menu" })).toBeOnTheScreen();
     expect(screen.getByLabelText("Votre message")).toBeOnTheScreen();
   });
 });

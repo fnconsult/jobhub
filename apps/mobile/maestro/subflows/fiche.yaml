@@ -1,5 +1,5 @@
 # Opens the page's Fiche: a column already open on a wide window, full page behind « Fiche » otherwise, closed by its
-# « Fermer » (ADR-0009).
+# « Vers le coach » there (ADR-0138, #1333), which leads back to the conversation.
 appId: ai.jobbbox.app
 ---
 - runFlow:
@@ -7,7 +7,7 @@ appId: ai.jobbbox.app
       true: ${LAYOUT == 'fullPage'}
     commands:
       - tapOn: "Fiche"
-      - assertVisible: "Fermer"
+      - assertVisible: "Vers le coach"
 - extendedWaitUntil:
     visible: "Statut"
     timeout: 20000

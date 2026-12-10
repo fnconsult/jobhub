@@ -23,6 +23,7 @@ import { dismissedJobOffers, migrateOfferBox, recordArrivals, recordToCapture } 
 import { recordReading } from "./activity";
 import type { SecretCipher } from "../provider-secrets/cipher";
 import { receivedTextOf } from "./inbound";
+import { migrateEmployerLookups, type EmployerLookupOutcome } from "./employer-lookups";
 
 /** The kind of a Received offer email, as the AI read it. */
 export type ReceivedOfferEmailKind = "alert" | "recruiter" | "other";
@@ -33,14 +34,15 @@ export type EmailOfferDisposition = "new" | "seen" | "to_capture" | "too_old";
 /** One offer an email gave, as its reading records it. */
 export type ReadEmailOffer =
   /** A Job Offer new for the Candidate: the Profile it went to (null: « Non classées ») and its Match Score there. */
-  | { disposition: "new"; jobOfferId: string; profileId: string | null; matchScore: number }
+  | { disposition: "new"; jobOfferId: string; profileId: string | null; matchScore: number; employerLookup?: EmployerLookupOutcome }
   /** A Job Offer already there for the Candidate (« déjà vue »): shown nowhere again. */
-  | { disposition: "seen"; jobOfferId: string }
+  | { disposition: "seen"; jobOfferId: string; employerLookup?: EmployerLookupOutcome }
   /**
-   * An offer linking to a Forbidden site: no Job Offer, kept for « À capturer », with the company the email names for it
-   * (its employer, else who publishes it; null for none, #1257).
+   * An offer linking to a Forbidden site, or whose public source could not be read (and, for an alert's, not found by
+   * its Employer lookup, ADR-0136): no Job Offer, kept for « À capturer », with the company the email names for it (its
+   * employer, else who publishes it; null for none, #1257).
    */
-  | { disposition: "to_capture"; title: string; link: string; employer: string | null }
+  | { disposition: "to_capture"; title: string; link: string; employer: string | null; employerLookup?: EmployerLookupOutcome }
   /** An offer published more than 30 days ago: no Job Offer shown. */
   | { disposition: "too_old" };
 
@@ -146,6 +148,8 @@ export function createEmailReadings(database: Pool, options: { cipher: () => Sec
           newOffers: offers.filter((offer) => offer.disposition === "new").length,
           alreadyStored: offers.filter((offer) => offer.disposition === "seen").length,
           outcome: offers.length > 0 ? "offers_found" : "other",
+          // Each offer an Employer lookup was tried for: its outcome (ADR-0136), never the email's words.
+          employerLookups: offers.flatMap((offer) => ("employerLookup" in offer && offer.employerLookup ? [offer.employerLookup] : [])),
         });
         for (const [position, offer] of offers.entries()) {
           await client.query(
@@ -198,6 +202,7 @@ export function createEmailReadings(database: Pool, options: { cipher: () => Sec
  */
 export async function migrateEmailReadings(database: Pool): Promise<void> {
   await migrateOfferBox(database);
+  await migrateEmployerLookups(database);
   await database.query(`
     -- The offers a Received offer email gave (#445), in its order: a Job Offer new for the Candidate (with the Profile
     -- it went to, null for « Non classées », and its Match Score), one already there for them (« déjà vue »), one

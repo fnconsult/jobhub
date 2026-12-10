@@ -544,6 +544,7 @@ export const EXPORTED_TABLES: Readonly<Record<string, string>> = {
   passkey: "twoStepVerification.factors (each passkey's name, the device it was made with when known, when it was added and last used; never its public key nor its credential id)",
   forwarding_address: "emailIntake.forwardingAddresses (replaced and switched off ones included, with their dates)",
   sending_address: "emailIntake.sendingAddresses (those the Candidate added; their account's is account.email)",
+  employer_lookup_day: "emailIntake.employerLookups (today's count of the Employer lookups of their Linked mailbox, for its daily cap, ADR-0136)",
   received_offer_email: "emailIntake.receivedOfferEmails (outcome, kind, sender's domain and dates; never the text)",
   received_offer_email_offer: "emailIntake.receivedOfferEmails[].offers (each offer: new with its Profile and Match Score, déjà vue, À capturer with the company the email names (#1257) or too old)",
   candidate_recognised_sender: "emailIntake.recognisedSenders (those the Candidate added for themselves, with their label and date)",

@@ -196,6 +196,8 @@ export interface ExportedEmailIntake {
   recognisedSenders: { match: "domain" | "address"; value: string; label: string; addedAt: Date }[];
   /** The platform's Recognised senders they switched off for themselves (#450), oldest first. */
   switchedOffSenders: { value: string; switchedOffAt: Date }[];
+  /** How many Employer lookups their Linked mailbox made today (ADR-0136), for its daily cap: today's count only. */
+  employerLookups: { day: string; lookups: number }[];
 }
 
 /**
@@ -246,7 +248,22 @@ export async function emailIntakeOf(database: Pool, candidateId: string): Promis
     receivedOfferEmails: receivedOfferEmails.rows.map((email) => ({ ...email, offers: offers.get(email.id) ?? [] })),
     recognisedSenders: recognisedSenders.rows,
     switchedOffSenders: switchedOffSenders.rows,
+    employerLookups: await employerLookupsOf(database, candidateId),
   };
+}
+
+/** Today's count of the Employer lookups of the Candidate's Linked mailbox (ADR-0136); none before its table exists. */
+async function employerLookupsOf(database: Pool, candidateId: string): Promise<ExportedEmailIntake["employerLookups"]> {
+  try {
+    const { rows } = await database.query<{ day: string; lookups: number }>(
+      `SELECT to_char(day, 'YYYY-MM-DD') AS day, lookups FROM employer_lookup_day WHERE candidate_id = $1 ORDER BY day`,
+      [candidateId],
+    );
+    return rows;
+  } catch (error) {
+    if ((error as { code?: string }).code === "42P01") return [];
+    throw error;
+  }
 }
 
 /** The offers the Candidate's Received offer emails gave, by email, in each one's order; none before their table exists. */

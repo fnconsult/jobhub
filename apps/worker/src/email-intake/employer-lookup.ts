@@ -25,7 +25,7 @@
  *     found. The search is in AI Usage under the web search, of no Candidate;
  *  5. that site read: an ATS board through its public API (`careersSiteBoard`: Greenhouse, Lever, Ashby), else its
  *     page as a listing page (`careersPagePostings`: JSON-LD, else the AI reading), politely (ADR-0002); after a web
- *     search, with the posting pages it showed on that site (`careersPostingAt`, at most MAX_SHOWN_POSTINGS);
+ *     search, a page with the posting pages it showed on that site (`careersPostingAt`, at most MAX_SHOWN_POSTINGS);
  *  6. the matching, by rules only (`matchEmployerPosting`): the one posting that is the offer, or none.
  * Steps 3 to 6 are steps of the offer's Provenance (the register, the web search, each API or page read, `employer_match`).
  *
@@ -186,14 +186,24 @@ export function createEmployerLookup(options: EmployerLookupOptions): EmployerLo
     return { fetcher, ai: options.ai ?? part.aiFor("read_job_page"), step };
   };
 
-  /** The postings of the company's site, read as Job discovery reads a Target Company's; throws when it does not answer. */
-  async function postingsAt(known: KnownCareersSite, atsApis: boolean, now: Date, part: ProvenanceRecorder): Promise<CareersSitePosting[]> {
+  /**
+   * The postings of the company's site, read as Job discovery reads a Target Company's; throws when it does not answer.
+   * A site read as a page, with the posting pages a web search showed on it (`shown`) that it does not list; an ATS
+   * board read through its API lists them all, and one that refused ends there (ADR-0002).
+   */
+  async function postingsAt(known: KnownCareersSite, shown: readonly string[], atsApis: boolean, now: Date, part: ProvenanceRecorder): Promise<CareersSitePosting[]> {
     const reading = readingFor(part);
     if ("home" in known) return careersPagePostings(known.home, { ...reading, home: true });
     const board = await careersSiteBoard(known.careersSite, { atsApis, fetchJson: (url) => fetcher.json(url), now, step: reading.step });
     if (board.read === "board") return board.postings;
     if (board.read === "refused") return [];
-    return careersPagePostings(known.careersSite, reading);
+    const postings = await careersPagePostings(known.careersSite, reading);
+    for (const url of shown) {
+      if (postings.some((posting) => posting.url === url)) continue;
+      const posting = await careersPostingAt(url, reading);
+      if (posting && !postings.some((each) => each.url === posting.url)) postings.push(posting);
+    }
+    return postings;
   }
 
   /**
@@ -266,11 +276,7 @@ export function createEmployerLookup(options: EmployerLookupOptions): EmployerLo
     let postings: CareersSitePosting[];
     const site = "home" in known ? known.home : known.careersSite;
     try {
-      postings = await postingsAt(known, atsApis, request.now, part);
-      for (const url of shown.filter((each) => !postings.some((posting) => posting.url === each))) {
-        const posting = await careersPostingAt(url, readingFor(part));
-        if (posting && !postings.some((each) => each.url === posting.url)) postings.push(posting);
-      }
+      postings = await postingsAt(known, shown, atsApis, request.now, part);
     } catch (error) {
       if (error instanceof CareersPageUnread && !error.retryable) return notFound("no_posting");
       throw new EmployerLookupUnavailable(`its careers site did not answer (${hostOf(site)})`, { cause: error });

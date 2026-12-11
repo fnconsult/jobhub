@@ -29,7 +29,7 @@ describe("the Tools", () => {
     expect(sites.purpose.fr).toContain(WORKDAY_SITE_TERMS.url);
     expect(sites.purpose.en).toContain("Workday");
     expect(sites.purpose.en).toContain(WORKDAY_SITE_TERMS.url);
-    expect(TOOLS.some((tool) => /workday/i.test(tool.id) || tool.officialDomain === "workday.com")).toBe(false);
+    expect((TOOLS as readonly Tool[]).some((tool) => /workday/i.test(tool.id) || tool.officialDomain === "workday.com")).toBe(false);
   });
 
   it("never the SmartRecruiters API either: the « Sites d'emploi » Tool says so, with its robots.txt (#1320), and no Tool reads it", () => {

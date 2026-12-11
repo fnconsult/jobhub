@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isForbiddenSite, jobDiscoveryDomain, jobSitePattern, jobSitePatternDomain } from "./search-sites";
+import { isForbiddenSite, isWorkdayAddress, jobDiscoveryDomain, jobSitePattern, jobSitePatternDomain, WORKDAY_SITE_TERMS, WORKDAY_SITES } from "./search-sites";
 
 describe("a Job discovery site's domain", () => {
   it.each([
@@ -25,6 +25,38 @@ describe("a forbidden site", () => {
     expect(isForbiddenSite("fr.linkedin.com")).toBe(true);
     expect(isForbiddenSite("www.indeed.fr")).toBe(true);
     expect(isForbiddenSite("notlinkedin.com")).toBe(false);
+  });
+});
+
+describe("a Workday address (ADR-0143, #1322): never read, recognised without any request", () => {
+  it.each([
+    "https://exemple-industrie.wd3.myworkdayjobs.com/fr-FR/careers",
+    "https://exemple-industrie.wd3.myworkdayjobs.com/fr-FR/careers/job/Lyon/Directeur-financier_R-01234",
+    "https://exemple-industrie.wd3.myworkdayjobs.com/wday/cxs/exemple-industrie/careers/jobs",
+    "https://www.myworkdayjobs.com/",
+    "https://www.workday.com/en-us/legal/site-terms.html",
+    "https://wd3.myworkday.workday.com/exemple/d/home.htmld",
+    "HTTPS://Exemple.WD5.MyWorkdayJobs.com/careers",
+    "exemple.wd3.myworkdayjobs.com",
+  ])("recognises %s", (address) => {
+    expect(isWorkdayAddress(address)).toBe(true);
+  });
+
+  it.each([
+    "https://www.exemple-industrie.test/carrieres",
+    "https://job-boards.greenhouse.io/exemple-industrie",
+    "https://notworkday.com/",
+    "https://myworkdayjobs.com.exemple.test/careers",
+    "https://www.exemple.test/?next=https://exemple.wd3.myworkdayjobs.com/careers",
+    "not an address",
+    "",
+  ])("leaves %j alone", (address) => {
+    expect(isWorkdayAddress(address)).toBe(false);
+  });
+
+  it("names Workday's sites and the terms that keep them unread", () => {
+    expect(WORKDAY_SITES).toEqual(["myworkdayjobs.com", "workday.com"]);
+    expect(WORKDAY_SITE_TERMS).toEqual({ url: "https://www.workday.com/en-us/legal/site-terms.html", lastUpdated: "2026-08-13" });
   });
 });
 

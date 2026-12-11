@@ -16,3 +16,10 @@ ADR-0138 said a card opens on its Fiche below 64rem. Building it settled how the
 
 - The Offer box's own links (`/recherches?offre=`) still open the Work Pane by address.
 - Any new card that opens an object's page on a phone uses `CardLink`.
+
+## In the app (#1334, PR #1344)
+
+- **The signal is the Shell's state, not page memory.** A card calls `useOpenFromCard().page(path)` (an object's page) or `.item(workPaneItem)` (a Job Offer in the Work Pane); the Shell keeps `fromCard` with the target path, the new page reads it once through `initialPaneOpen({columns, pane, fromCard})`, and it is forgotten after 5 s if the navigation never comes. With columns, nothing changes.
+- **The list's coach box leaves through `ListCoachBox` / `useListCoachBoxStyle`**: 200 ms by the bottom (120 ms fade under « Réduire les animations »), and it is an `Animated.View` only while it leaves, because Animated stops React Native flattening the view and on Android that hid the conversation's tap line. A second tap opens nothing more.
+- **The Boîte de réception offers « Voir la candidature » on a followed entry**, as the web does; it opens the Application on its Fiche.
+- The Sidebar, push notifications, shared links and links in a reply still open on the conversation.

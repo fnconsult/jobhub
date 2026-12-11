@@ -853,7 +853,7 @@ The side panel's view of an object: its card (its properties, changed in place) 
 _Avoid_: Details panel, sidebar, record pane
 
 **Card link** (« Opened from a card »):
-Below 64rem, the link of a card (« Mes candidatures », an Offer box entry's title, « Lire l'offre », « Voir la candidature ») that opens the object's page on its Fiche instead of its conversation. A plain tap leaves the list's coach box out by the bottom, then navigates; the page that opens reads the remembered address once, in the page's memory and never in the URL, so a reload, back/forward, a modifier-click or a new tab open on the conversation. A link inside a column is not held (ADR-0142, #1332).
+Below 64rem, the link of a card (« Mes candidatures », an Offer box entry's title, « Lire l'offre », « Voir la candidature ») that opens the object's page on its Fiche instead of its conversation. A plain tap leaves the list's coach box out by the bottom, then navigates; the page that opens reads the remembered address once, in the page's memory and never in the URL, so a reload, back/forward, a modifier-click or a new tab open on the conversation. A link inside a column is not held (ADR-0142, #1332); in the app the signal is the Shell's state, read once by the page that opens, and a followed entry of the Boîte de réception offers « Voir la candidature » (ADR-0142, #1334).
 _Avoid_: Deep link, fiche parameter
 
 **Work Pane**:

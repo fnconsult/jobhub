@@ -8,7 +8,7 @@ import { migrateJobSearches } from "../job-searches";
 import { createProfiles, migrateProfiles } from "../profiles";
 import { createThrowawayDatabase, type ThrowawayDatabase } from "../test-support/throwaway-database";
 import { createOfficialDomains } from "../company-dossiers/official-domains";
-import { companyKeyOf, CompanyRegisterUnreachable, createTargetCompanies, migrateTargetCompanies, webSearchableName, type TargetCompanies } from "./index";
+import { companyKeyOf, CompanyRegisterUnreachable, createTargetCompanies, migrateTargetCompanies, resolvedWebSearchName, webSearchableName, type TargetCompanies } from "./index";
 
 const connectionString = process.env.DATABASE_URL;
 const NOW = new Date("2026-10-26T08:00:00Z");
@@ -85,6 +85,18 @@ describe("webSearchableName: a Target Company's name goes to the web search only
     };
     expect(await webSearchableName(down, { companyKey: "siren:552100554", name: "ACME" })).toEqual({ refused: "register_unavailable" });
     expect(await webSearchableName(down, { companyKey: "name:globex robotics", name: "Globex Robotics" })).toEqual({ refused: "register_unavailable" });
+  });
+});
+
+describe("resolvedWebSearchName: the name a company `resolve` gave carries to the web search (the Employer lookup, ADR-0007, ADR-0136)", () => {
+  it("its registered name when the register lists it as a company", () => {
+    expect(resolvedWebSearchName({ ok: true, name: "EXEMPLE ROBOTIQUE", companyKey: "siren:552100554", siren: "552100554" })).toEqual({ name: "EXEMPLE ROBOTIQUE" });
+  });
+
+  it("the name given when the register does not list it, unless that name is a SIREN or a SIRET", () => {
+    expect(resolvedWebSearchName({ ok: true, name: "Exemple Robotique", companyKey: "name:exemple robotique", siren: null })).toEqual({ name: "Exemple Robotique" });
+    expect(resolvedWebSearchName({ ok: true, name: "812 345 678", companyKey: "name:812 345 678", siren: null })).toEqual({ refused: "not_a_company" });
+    expect(resolvedWebSearchName({ ok: true, name: "812 345 678 00014", companyKey: "name:812 345 678 00014", siren: null })).toEqual({ refused: "not_a_company" });
   });
 });
 

@@ -21,6 +21,7 @@
  *   await targets.ofSpontaneousApplication(applicationId);           // { companyKey, name } of the company a Spontaneous Application is to, or null
  *   await targets.prepareSpontaneousApplication(candidateId, profileId, id); // { ok, applicationId }: its contacts and documents
  *   await webSearchableName(register, company);                     // { name } a web search may carry, else { refused } (ADR-0007)
+ *   resolvedWebSearchName(resolved);                                // the same for a company `resolve` gave, the register not asked again
  *
  * A company is the same across Profiles by its key: its SIREN when known (`siren:552100554`, an
  * establishment's SIRET gives it), else its name compared without case, accents or legal form
@@ -261,6 +262,17 @@ export async function webSearchableName(register: CompanyRegister, company: Pick
   } catch {
     return { refused: "register_unavailable" };
   }
+}
+
+/**
+ * The name a web search « title + company » may carry for a company `resolve` gave (the Employer lookup, ADR-0136),
+ * without asking the register again: its registered name when the register lists it as a company; else the name given,
+ * unless that name is a SIREN or a SIRET the register does not list (ADR-0007), as `webSearchableName` decides. A sole
+ * trader's name never reaches here: `resolve` refuses it as `not_a_company`.
+ */
+export function resolvedWebSearchName(resolved: Extract<ResolvedTargetCompany, { ok: true }>): WebSearchableName {
+  if (resolved.siren === null && sirenIn(resolved.name)) return { refused: "not_a_company" };
+  return { name: resolved.name };
 }
 
 /** The longest name kept for a company. */

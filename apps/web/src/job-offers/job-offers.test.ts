@@ -639,22 +639,54 @@ describe.skipIf(!connectionString)("Job Offers (needs Postgres: DATABASE_URL)", 
 
   describe("its Job board alias (ADR-0136): the job board's link an Employer lookup found it from", () => {
     const board = "https://www.linkedin.com/jobs/view/4099000001/";
+    /** The posting as the employer publishes it, an Employer lookup found (invented company and addresses). */
+    const atEmployer = {
+      source: { url: "https://carrieres.exemple-industrie.test/offres/7001-controleur-de-gestion" },
+      title: "Contrôleur de gestion industriel H/F",
+      content: "Société Exemple Industrie recrute son contrôleur de gestion industriel à Lyon. Texte lu chez l'employeur.",
+      employer: "Société Exemple Industrie",
+      location: "Lyon (69)",
+    };
+    /** What the extension reads of the job board's page of the same posting. */
+    const onBoard = { source: { url: `${board}?trk=public_jobs_topcard` }, title: "Contrôleur de gestion industriel", content: "Le texte du job board, autour de l'annonce." };
 
-    it("is kept for a shared Job Offer, read with it, and finds it by the link however tracked", async () => {
-      const captured = await jobOffers.capture(posting);
+    async function foundAtEmployer() {
+      const captured = await jobOffers.capture(atEmployer);
+      if (!captured.ok) throw new Error("fixture refused");
+      await jobOffers.keepJobBoardAlias(captured.jobOffer.id, board, "employer");
+      return captured.jobOffer;
+    }
+
+    it("is kept for a shared Job Offer and read with it", async () => {
+      const captured = await jobOffers.capture(atEmployer);
       if (!captured.ok) throw new Error("fixture refused");
       expect((await jobOffers.get(captured.jobOffer.id))?.jobBoardAlias).toBeUndefined();
 
       await jobOffers.keepJobBoardAlias(captured.jobOffer.id, board, "employer");
 
       expect((await jobOffers.get(captured.jobOffer.id))?.jobBoardAlias).toEqual({ url: board, foundBy: "employer" });
-      expect((await jobOffers.findByJobBoardAlias(`${board}?trk=eml-email_job_alert_digest`))?.id).toBe(captured.jobOffer.id);
-      expect(await jobOffers.findByJobBoardAlias("https://www.linkedin.com/jobs/view/4099000002/")).toBeNull();
-      expect(await jobOffers.findByJobBoardAlias("pas un lien")).toBeNull();
+    });
+
+    it("finds its Job Offer by findBySourceUrl, the link however tracked, as its own address does", async () => {
+      const found = await foundAtEmployer();
+
+      expect((await jobOffers.findBySourceUrl(`${board}?trk=eml-email_job_alert_digest`))?.id).toBe(found.id);
+      expect((await jobOffers.findBySourceUrl(board, "candidate-1"))?.id).toBe(found.id);
+      expect((await jobOffers.findBySourceUrl(atEmployer.source.url))?.id).toBe(found.id);
+      expect(await jobOffers.findBySourceUrl("https://www.linkedin.com/jobs/view/4099000002/")).toBeNull();
+      expect(await jobOffers.findBySourceUrl("pas un lien")).toBeNull();
+    });
+
+    it("a Job Offer stored at that very address comes first", async () => {
+      await foundAtEmployer();
+      const own = await jobOffers.capture({ ...onBoard, content: "Une autre offre, captée à l'adresse même du job board." }, "candidate", { privateTo: "candidate-1" });
+      if (!own.ok) throw new Error("fixture refused");
+
+      expect((await jobOffers.findBySourceUrl(board, "candidate-1"))?.id).toBe(own.jobOffer.id);
     });
 
     it("an intermediary's: the Job Offer was found at the recruiter's; kept once, the first one standing", async () => {
-      const captured = await jobOffers.capture(posting);
+      const captured = await jobOffers.capture(atEmployer);
       if (!captured.ok) throw new Error("fixture refused");
 
       await jobOffers.keepJobBoardAlias(captured.jobOffer.id, board, "intermediary");
@@ -663,14 +695,62 @@ describe.skipIf(!connectionString)("Job Offers (needs Postgres: DATABASE_URL)", 
       expect((await jobOffers.get(captured.jobOffer.id))?.jobBoardAlias).toEqual({ url: board, foundBy: "intermediary" });
     });
 
-    it("goes with its Job Offer", async () => {
-      const captured = await jobOffers.capture(posting);
+    it("names one Job Offer only: the same link kept for another stays the first one's", async () => {
+      const first = await foundAtEmployer();
+      const other = await jobOffers.capture({ ...atEmployer, source: { url: "https://carrieres.exemple-industrie.test/offres/7002" }, content: "Une autre annonce de l'employeur." });
+      if (!other.ok) throw new Error("fixture refused");
+
+      await jobOffers.keepJobBoardAlias(other.jobOffer.id, `${board}?trk=x`, "employer");
+
+      expect((await jobOffers.findBySourceUrl(board))?.id).toBe(first.id);
+      expect((await jobOffers.get(other.jobOffer.id))?.jobBoardAlias).toBeUndefined();
+    });
+
+    it("is never a private Job Offer's", async () => {
+      const captured = await jobOffers.capture(atEmployer, "candidate", { privateTo: "candidate-1" });
       if (!captured.ok) throw new Error("fixture refused");
+
       await jobOffers.keepJobBoardAlias(captured.jobOffer.id, board, "employer");
 
-      await throwaway.pool.query("DELETE FROM job_offer WHERE id = $1", [captured.jobOffer.id]);
+      expect(await jobOffers.findBySourceUrl(board, "candidate-1")).toBeNull();
+    });
 
-      expect(await jobOffers.findByJobBoardAlias(board)).toBeNull();
+    it("goes with its Job Offer", async () => {
+      const found = await foundAtEmployer();
+
+      await throwaway.pool.query("DELETE FROM job_offer WHERE id = $1", [found.id]);
+
+      expect(await jobOffers.findBySourceUrl(board)).toBeNull();
+      expect((await throwaway.pool.query("SELECT 1 FROM job_board_alias")).rowCount).toBe(0);
+    });
+
+    it("a Capture at that address gives the Job Offer found, makes none, and leaves the text read at the employer's", async () => {
+      const found = await foundAtEmployer();
+
+      const captured = await jobOffers.capture(onBoard);
+
+      expect(captured).toEqual({ ok: true, created: false, jobOffer: expect.objectContaining({ id: found.id, source: expect.objectContaining(atEmployer.source), content: atEmployer.content }) });
+      expect((await throwaway.pool.query("SELECT 1 FROM job_offer")).rowCount).toBe(1);
+      expect((await jobOffers.get(found.id))?.content).toBe(atEmployer.content);
+    });
+
+    it("a Guest's Capture at that address too, which leaves the Job Offer kept for good", async () => {
+      const found = await foundAtEmployer();
+
+      const captured = await jobOffers.capture(onBoard, "guest");
+
+      expect(captured.ok && captured.jobOffer.id).toBe(found.id);
+      const { rows } = await throwaway.pool.query("SELECT guest_expires_at FROM job_offer WHERE id = $1", [found.id]);
+      expect(rows[0].guest_expires_at).toBeNull();
+    });
+
+    it("a private Job Offer's Capture at that address (a recruiter's message, a Share capture) is not the shared one's", async () => {
+      const found = await foundAtEmployer();
+
+      const captured = await jobOffers.capture(onBoard, "candidate", { privateTo: "candidate-1" });
+
+      expect(captured.ok && captured.created).toBe(true);
+      expect(captured.ok && captured.jobOffer.id).not.toBe(found.id);
     });
   });
 });

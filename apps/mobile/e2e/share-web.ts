@@ -11,6 +11,12 @@ import type { fakeWebApp } from "../src/session/testing";
 export const READABLE_URL = "https://carrieres.groupe-seb.fr/offres/daf-lyon";
 /** A posting on a Forbidden site: the server never reads it. */
 export const LINKEDIN_URL = "https://www.linkedin.com/jobs/view/4012345678";
+/**
+ * A job board's link that is the Job board alias of a Job Offer already in the Candidate's Boîte de réception, found at its
+ * employer's (ADR-0136, #1319): nothing is made, the web app says so. Invented.
+ */
+export const ALIAS_URL = "https://www.linkedin.com/jobs/view/4099000001/";
+export const ALIASED_OFFER = { id: "offre-trouvee", title: "Contrôleur de gestion industriel H/F", employer: "Société Exemple Industrie" };
 /** The text of a posting, as copied from its page. */
 export const OFFER_TEXT =
   "Contrôleur de gestion H/F, Airbus, Toulouse. CDI. Au sein de la direction financière, vous pilotez le budget et les clôtures mensuelles de la division Avions commerciaux. Vous avez au moins 5 ans d'expérience en contrôle de gestion industriel.";
@@ -53,6 +59,7 @@ export function serveShareCapture(web: ReturnType<typeof fakeWebApp>, coach: Fak
     }
     route.sent.push(body);
     const url = body.url ?? body.text?.match(/https?:\/\/\S+/)?.[0];
+    if (url === ALIAS_URL) return json({ inOfferBox: true, jobOffer: ALIASED_OFFER } satisfies ShareCaptureAnswer);
     const offerText = (body.text ?? "").replace(url ?? "", "").trim().length >= 200;
     let title: string | null = null;
     if (url === READABLE_URL) title = "Directeur administratif et financier H/F";

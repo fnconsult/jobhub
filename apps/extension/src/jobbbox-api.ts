@@ -35,11 +35,13 @@ export interface UpgradePrompt {
 
 export interface JobbboxApi {
   /**
-   * Stores the captured Job Offer, or returns the one already stored for this posting. "refused": the web app does not
+   * Stores the captured Job Offer, or returns the one already stored for this posting (at a job board's address that
+   * is its Job board alias, the one found at its employer's, ADR-0136). `inOfferBox`: it is already in the signed-in
+   * Candidate's Boîte de réception (#1319). "refused": the web app does not
    * recognise this installation (403: its chrome-extension:// origin is not in EXTENSION_ORIGINS, as for a zip loaded
    * unpacked from a folder whose id it does not list), whatever the page; "invalid": the posting itself was refused.
    */
-  capture(jobOffer: CapturedJobOffer): Promise<Result<{ jobOffer: JobOffer }, "invalid" | "refused" | "unreachable">>;
+  capture(jobOffer: CapturedJobOffer): Promise<Result<{ jobOffer: JobOffer; inOfferBox?: true }, "invalid" | "refused" | "unreachable">>;
   /** Reads a CV file (PDF or .docx), and the Search Criteria it suggests, with the reading's Provenance when the AI read it. The web app keeps nothing. */
   readCv(file: File): Promise<Result<{ cv: CvContent; searchCriteria: SearchCriteriaDraft; provenance?: CvReadingProvenance }, ReadCvError>>;
   /**
@@ -174,7 +176,8 @@ export function createJobbboxApi(
       if (!reply) return { ok: false, error: "unreachable" };
       if (reply.status === 403) return { ok: false, error: "refused" };
       if (reply.status !== 200) return { ok: false, error: "invalid" };
-      return { ok: true, jobOffer: reply.body as unknown as JobOffer };
+      const { inOfferBox, ...stored } = reply.body;
+      return { ok: true, jobOffer: stored as unknown as JobOffer, ...(inOfferBox === true ? { inOfferBox: true as const } : {}) };
     },
 
     async readCv(file) {

@@ -660,10 +660,8 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
         ["seen", found],
         ["to_capture", null],
       ]);
-      expect((await shownLookups())[0]).toEqual([
-        { found: { site: "exemple-mecanique.test", foundBy: "employer" }, remembered: true },
-        { notFound: "several_postings", remembered: true },
-      ]);
+      // The one found is « déjà vue » by its Job board alias (#1319), nothing looked up; the other is answered from memory.
+      expect((await shownLookups())[0]).toEqual([{ notFound: "several_postings", remembered: true }]);
 
       // Another Candidate receiving the same link gets the same Job Offer, nothing read either.
       const cookie = await signInWithMagicLink(testAuth, "paul.martin@example.fr");
@@ -676,6 +674,24 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
         ["to_capture", null],
       ]);
       expect(web.fetched).toHaveLength(fetchedBefore);
+    });
+
+    it("its Job board alias: the same link in a later email is « déjà vue », found by findBySourceUrl, even once the source is switched off (#1319)", async () => {
+      alertOf([{ title: "Contrôleur de gestion industriel F/H", employer: "Exemple Mécanique", location: "Lyon" }]);
+      const [first] = await deliver(linkedInDigest.email(address, { messageId: "<first@linkedin.test>" }));
+      await reading.read(first!);
+      const found = (await emailOf(first!)).offers[0]!.jobOfferId!;
+      expect((await jobOffers.findBySourceUrl(`${boardLink(0)}?trk=eml-email_job_alert_digest`))?.id).toBe(found);
+      const fetchedBefore = web.fetched.length;
+
+      lookupOn = false;
+      now = new Date(now.getTime() + 3_600_000);
+      const [second] = await deliver(linkedInDigest.email(address, { messageId: "<second@linkedin.test>" }));
+      await reading.read(second!);
+
+      expect((await emailOf(second!)).offers.map(({ disposition, jobOfferId }) => [disposition, jobOfferId])).toEqual([["seen", found]]);
+      expect(web.fetched).toHaveLength(fetchedBefore);
+      expect(await offerBoxOf(database, marie)).toHaveLength(1);
     });
 
     it("past the Linked mailbox's daily cap: « À capturer » at once, without a try again; an answer from memory costs nothing", async () => {

@@ -256,7 +256,31 @@ test.describe("Email intake: the Employer lookup finds an alert's offer at its e
     expect(decodeURIComponent((await link.getAttribute("href")) ?? "")).toContain(first.alert.links[0]);
   });
 
-  test("memory: a second email with the same links reads nothing; the found offers are « déjà vues », the missed one stays « À capturer »", async () => {
+  test("a Capture of the job board's page gives the Job Offer found at the employer's: « déjà dans votre Boîte », one entry, followed (#1319)", async () => {
+    const found = first.email.offers[0]!.jobOfferId!;
+    const jobOffers = async () => (await query<{ count: string }>(`SELECT count(*) FROM job_offer`))[0]!.count;
+    const before = await jobOffers();
+
+    // What the extension sends from the LinkedIn page of the posting: its address (tracked) and the text around it.
+    const captured = await page.request.post("/api/job-offers", {
+      headers: { origin },
+      data: { source: { url: `${first.alert.links[0]}?trk=public_jobs_topcard` }, title: "Directeur financier H/F", content: "Le texte de la page du job board, autour de l'annonce." },
+    });
+
+    expect(captured.status(), await captured.text()).toBe(200);
+    const body = await captured.json();
+    expect(body).toMatchObject({ id: found, inOfferBox: true, source: { url: "https://job-boards.greenhouse.io/exemple-industrie/jobs/7005" } });
+    expect(body.content).not.toContain("autour de l'annonce");
+    expect(await jobOffers()).toBe(before);
+
+    // « Suivre »: still one entry, now « Suivie ».
+    const followed = await page.request.post("/api/applications", { headers: { origin }, data: { jobOfferId: found, profileId } });
+    expect(followed.status(), await followed.text()).toBeLessThan(300);
+    const entries = (await offerBoxOf(page)).filter((line) => line.jobOffer.id === found || line.jobOffer.jobBoardAlias?.url === first.alert.links[0]);
+    expect(entries).toEqual([expect.objectContaining({ state: "followed", jobOffer: expect.objectContaining({ id: found }) })]);
+  });
+
+  test("memory: a second email with the same links reads nothing; the found offers are « déjà vues » by their alias, the missed one stays « À capturer »", async () => {
     const alert = linkedInAlert([
       { title: "Directeur financier H/F", employer: "Société Exemple Industrie", location: "Lyon" },
       { title: "Contrôleur de gestion industriel (H/F)", employer: "Exemple Mécanique", location: "Lyon 7e" },
@@ -276,11 +300,8 @@ test.describe("Email intake: the Employer lookup finds an alert's offer at its e
     const email = await emailById(page, id);
     expect(email.offers.map((offer) => offer.disposition)).toEqual(["seen", "seen", "to_capture"]);
     expect(email.offers.slice(0, 2).map((offer) => offer.jobOfferId)).toEqual(first.email.offers.slice(0, 2).map((offer) => offer.jobOfferId));
-    expect(await lookupsOf(id)).toEqual([
-      { found: { site: "job-boards.greenhouse.io", foundBy: "employer" }, remembered: true },
-      { found: { site: "exemple-mecanique.test", foundBy: "employer" }, remembered: true },
-      { notFound: "several_postings", remembered: true },
-    ]);
+    // The found ones are « déjà vues » by their Job board alias (#1319), nothing looked up; the missed one, from memory.
+    expect(await lookupsOf(id)).toEqual([{ notFound: "several_postings", remembered: true }]);
   });
 
   test("a transient failure (the register does not answer): tried again, then « À capturer » on the 3rd try, and not remembered", async () => {

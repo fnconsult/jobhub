@@ -273,11 +273,23 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
             employerLookup: { found: { site: result.site, foundBy: result.foundBy, ...(result.via ? { via: result.via } : {}) } },
           });
         };
+        /**
+         * An alert's offer the Candidate already has, by its link (its Job Offer's address, or its Job board alias, #1319):
+         * « déjà vue » without reading its source again nor looking it up. Only a lookup: the deduplication step below,
+         * after the reading, is the one the Provenance records.
+         */
+        const alreadySeen = async (link: string): Promise<Planned | null> => {
+          const stored = await jobOffers.findBySourceUrl(link);
+          if (!stored || !(seenHere.has(stored.id) || (await readings.alreadyThere(email.candidateId, stored.id)))) return null;
+          seenHere.add(stored.id);
+          return { disposition: "seen", jobOfferId: stored.id };
+        };
         for (const offer of offers) {
           const link = emailOfferLink(offer, text);
           const host = link ? hostOf(link) : offer.link ? hostOf(offer.link) : null;
           if (host && isForbiddenSite(host, forbiddenSites)) {
-            if (link) planned.push(kind === "alert" ? await atEmployer(offer, link) : { disposition: "to_capture" as const, title: offer.title, link, employer: companyOf(offer) });
+            if (link && kind === "alert") planned.push((await alreadySeen(link)) ?? (await atEmployer(offer, link)));
+            else if (link) planned.push({ disposition: "to_capture" as const, title: offer.title, link, employer: companyOf(offer) });
             continue;
           }
           const part = run.part();
@@ -291,13 +303,9 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
               linkless += 1;
               continue;
             }
-            // An offer the Candidate already has is « déjà vue » without reading its source again. Only a lookup: the
-            // deduplication step below, after the reading, is the one the Provenance records.
-            const stored = await jobOffers.findBySourceUrl(link);
-            const known = stored && (seenHere.has(stored.id) || (await readings.alreadyThere(email.candidateId, stored.id))) ? stored.id : null;
-            if (known) {
-              seenHere.add(known);
-              planned.push({ disposition: "seen" as const, jobOfferId: known });
+            const seen = await alreadySeen(link);
+            if (seen) {
+              planned.push(seen);
               continue;
             }
             try {

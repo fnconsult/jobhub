@@ -16,6 +16,10 @@
  *    is kept, the Candidate sends it again). A date it states is not trusted: nothing from the device is.
  *  - The Job Offer is deduplicated as any Job Offer (ADR-0013), within the Candidate's own Private Job Offers: sharing the
  *    same posting twice gives the same Job Offer.
+ *  - A link whose Job Offer is already in the Candidate's Boîte de réception (its address, or its Job board alias: a job
+ *    board's page of a posting an Employer lookup found at its employer's, ADR-0136, #1319) makes nothing, as a Capture
+ *    does: `inOfferBox`, the app saying so and opening it there. Not in it, a Job board alias's link gives the Job Offer
+ *    found at the employer's, made theirs from what is stored (../job-offer-links): the text shared replaces nothing.
  *  - It opens a new Coach Conversation (`startAbout`): the Candidate's message and the set reply, which suggests
  *    « Scorer contre mon profil », with its Job Offer card and the Provenance of the reading. No Plan Quota is counted,
  *    as for a Capture or a Job Offer link: the Match Score asked afterwards is (`POST /api/match-score`).
@@ -28,12 +32,15 @@ import * as z from "zod";
 import type { CoachConversations } from "../coach-conversations";
 import { findJobOfferLink, type JobOfferLinkResult, type JobOfferLinks } from "../job-offer-links";
 import type { JobOffers } from "../job-offers";
+import type { OfferBox } from "../offer-box";
 
 /** What the share asks of the Candidate when the link cannot be read: why, so the screen can say it. */
 export type TextNeededReason = Extract<JobOfferLinkResult, { ok: false }>["reason"];
 
 export type ShareCaptureResult =
   | { ok: true; jobOffer: { id: string; title: string; employer?: string }; conversation: { id: string; title: string } }
+  /** Already in the Candidate's Boîte de réception (#1319): nothing made. */
+  | { ok: true; inOfferBox: true; jobOffer: { id: string; title: string; employer?: string } }
   | { ok: false; error: "text_needed"; reason: TextNeededReason }
   | { ok: false; error: "not_a_job_offer" | "unavailable" | "invalid" };
 
@@ -44,8 +51,10 @@ export interface ShareCaptures {
 export interface ShareCapturesDeps {
   ai: AiLayer;
   links: Pick<JobOfferLinks, "read">;
-  jobOffers: Pick<JobOffers, "capture">;
+  jobOffers: Pick<JobOffers, "capture" | "findBySourceUrl">;
   conversations: Pick<CoachConversations, "startAbout">;
+  /** Whether the link's Job Offer is already in the Candidate's Boîte de réception (#1319). */
+  offerBox: Pick<OfferBox, "entryOf">;
   /** The served "job-offer-reading" task Playbook, if any. Default: none (no summary, no sector). */
   reading?: () => Promise<TaskInstructions | null>;
 }
@@ -74,6 +83,11 @@ export function createShareCaptures(deps: ShareCapturesDeps): ShareCaptures {
 
       let read: JobOfferLinkResult | null = null;
       if (url) {
+        // Already in their Boîte de réception, by its address or its Job board alias (#1319): nothing made, as a Capture.
+        const stored = await deps.jobOffers.findBySourceUrl(url, candidateId);
+        if (stored && (await deps.offerBox.entryOf(candidateId, stored.id))) {
+          return { ok: true, inOfferBox: true, jobOffer: { id: stored.id, title: stored.title, ...(stored.employer ? { employer: stored.employer } : {}) } };
+        }
         read = await deps.links.read(candidateId, url, recorder, { privately: true });
         if (!read.ok && !offerText) return { ok: false, error: "text_needed", reason: read.reason };
       } else if (!offerText) return { ok: false, error: "text_needed", reason: "not_a_job_offer" };

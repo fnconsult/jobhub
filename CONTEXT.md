@@ -629,7 +629,7 @@ When a Job Offer was first published, as its source states it. Sources, stronges
 _Avoid_: Publication date (when unknown), created date
 
 **Forbidden site**:
-A site whose terms forbid crawling (LinkedIn, Indeed, Glassdoor). Job discovery never fetches it, it can never be a Job discovery site, and a Job Offer link to it is never read; only Capture covers it.
+A site whose terms forbid crawling (LinkedIn, Indeed, Glassdoor). Job discovery never fetches it, it can never be a Job discovery site, and a Job Offer link to it is never read; only Capture covers it. Workday's sites (`myworkdayjobs.com`, `workday.com`) are treated as Forbidden sites by Email intake and its Employer lookup only (ADR-0143); Job discovery, the source re-check and Job Offer links still read them.
 
 **Expired Job Offer**:
 A Job Offer that is no longer published at its source: two re-checks in a row found it gone (404/410, past its closing date, or sent away from its page). Only Job Offers an ongoing Application follows (not at Acceptée, Refusée or Abandonnée) are re-checked. A live re-check in between starts the count again, and an expired offer found published again stops being expired. Its Applications are flagged, but their Application Status is never changed automatically. Left out of Job Digests and Job Search results.

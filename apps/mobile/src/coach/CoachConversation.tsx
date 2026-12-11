@@ -6,6 +6,7 @@ import { AccessibilityInfo, TextInput, View } from "react-native";
 import type { HelpArticle } from "@jobhub/help";
 import { useAttach } from "../attach/use-attach";
 import { Conversation } from "../conversation/Conversation";
+import { createDraft, useDraftText } from "../conversation/draft";
 import { HelpArticleView, HelpForUnanswered, HelpIntro, HelpSuggestions, helpLocaleOf, ReplyFeedback, useHelpSuggestions } from "../help/Help";
 import { useCoachSpaceV2 } from "../navigation/human-coach";
 import { paths } from "../navigation/pages";
@@ -76,7 +77,10 @@ export function CoachConversation(page: PagePlacement) {
   const language = i18n.language === "en" ? "en" : "fr";
   const locale = helpLocaleOf(i18n.language);
   const workPane = useWorkPane();
-  const [draft, setDraft] = useState("");
+  // The box's draft, which the box reads itself, at the foot of a full page as in the conversation (draft.ts).
+  const [boxDraft] = useState(createDraft);
+  const draft = useDraftText(boxDraft);
+  const setDraft = boxDraft.set;
   // The Help Article read last: its title goes with the next message only (#342).
   const [readArticle, setReadArticle] = useState<{ id: string; title: string } | null>(null);
   const found = useHelpSuggestions(draft, locale);
@@ -156,8 +160,7 @@ export function CoachConversation(page: PagePlacement) {
   return (
     <CoachBox.Provider value={box}>
       <Conversation
-        draft={draft}
-        onDraftChange={setDraft}
+        draft={boxDraft}
         streaming={sending}
         onSend={(text) => void send(text)}
         onStop={coach.stop}

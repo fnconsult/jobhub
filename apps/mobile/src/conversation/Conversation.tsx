@@ -1,5 +1,5 @@
 import { FileText, Link, Plus, Send, Square, type LucideIcon } from "lucide-react-native";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Animated,
@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import type { DroppedItem } from "../attach/attachment";
 import { DropTarget } from "../attach/DropTarget";
+import { useDraftText, type Draft } from "./draft";
 import { useKeyCommand } from "../keyboard/key-commands";
 import { useOnline } from "../offline/read-cache";
 import { INTER, radius, space, TARGET, type, useTheme } from "../theme/theme";
@@ -59,7 +60,6 @@ const SCROLL_OFFSET = (scrollY: Animated.Value) => [{ nativeEvent: { contentOffs
  */
 export function Conversation({
   draft,
-  onDraftChange,
   streaming,
   onSend,
   onStop,
@@ -73,8 +73,8 @@ export function Conversation({
   boxPlace = here,
   children,
 }: {
-  draft: string;
-  onDraftChange: (draft: string) => void;
+  /** What the box holds (draft.ts): its TextInput reads it itself, wherever the box is drawn. */
+  draft: Draft;
   streaming: boolean;
   /** The draft, trimmed, to send: its caller empties the box. */
   onSend: (text: string) => void;
@@ -126,7 +126,7 @@ export function Conversation({
     chosen();
   };
   const send = () => {
-    const text = draft.trim();
+    const text = draft.get().trim();
     if (!text || !online || streaming) return;
     onSend(text);
     following.current = true;
@@ -206,14 +206,13 @@ export function Conversation({
           }}
         >
           <Control label={t("mobile.attach")} icon={Plus} iconOnly expanded={attaching && online} disabled={!online} onPress={() => setAttaching((open) => !open)} />
-          <TextInput
+          <DraftInput
             ref={inputRef}
             testID="coach-message"
             aria-label={t("coachPanel.messageLabel")}
             placeholder={t("coachPanel.messageLabel")}
             placeholderTextColor={colors.meta}
-            value={draft}
-            onChangeText={onDraftChange}
+            draft={draft}
             editable={online}
             aria-disabled={!online}
             maxFontSizeMultiplier={BAR_MAX_SCALE}
@@ -242,6 +241,14 @@ export function Conversation({
       )}
     </View>
   );
+}
+
+/**
+ * The box's TextInput, its text the draft's: drawn again as the draft changes, in the keystroke's own commit, wherever the
+ * box is (draft.ts).
+ */
+function DraftInput({ draft, ...props }: { draft: Draft } & Omit<ComponentProps<typeof TextInput>, "value" | "onChangeText">) {
+  return <TextInput {...props} value={useDraftText(draft)} onChangeText={draft.set} />;
 }
 
 /** The box in its place, at the foot of the conversation. */

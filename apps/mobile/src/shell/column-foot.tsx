@@ -66,7 +66,10 @@ export function useColumnFoot(wanted: boolean): ColumnFoot | null {
   return wanted ? foot : null;
 }
 
-/** The conversation's box (`children`), drawn at the foot rather than here. */
+/**
+ * The conversation's box (`children`), drawn at the foot rather than here: by the shell, a commit after the
+ * conversation. What must follow each keystroke at once, the box's draft, the box reads itself (conversation/draft.ts).
+ */
 export function CoachBoxInColumn({ children }: { children: ReactNode }) {
   const boxes = useContext(Foot)?.boxes;
   const key = useId();

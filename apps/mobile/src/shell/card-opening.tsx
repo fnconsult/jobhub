@@ -41,7 +41,6 @@ export type OpenFromCard = {
 
 type CardOpening = OpenFromCard & { boxStyle: Animated.WithAnimatedValue<ViewStyle> | null };
 
-
 const CardOpeningContext = createContext<CardOpening | null>(null);
 
 /** How a card opens what it leads to (`page`, `item`); outside the shell, nothing. */
@@ -56,7 +55,8 @@ const ListBoxContext = createContext<BoxStyle>(null);
 
 /**
  * Around a list's coach box, at the foot of its conversation: the box under it leaves by the bottom as a card opens
- * (`useListCoachBoxStyle`). No view of its own: the box keeps its frame, and what the e2e flows find around it.
+ * (`useListCoachBoxStyle`). No view of its own, nor an Animated.View at rest (Conversation): a view Animated keeps
+ * unflattened would clip, on Android, the line the e2e flows find above the box.
  */
 export function ListCoachBox({ children }: { children: ReactNode }) {
   const style = useContext(CardOpeningContext)?.boxStyle ?? null;

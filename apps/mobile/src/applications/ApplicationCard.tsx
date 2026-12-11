@@ -1,10 +1,10 @@
 import { applicationDates } from "@jobhub/shared";
 import type { ApplicationRow } from "@jobhub/shared/reads";
-import { useRouter } from "expo-router";
 import { Briefcase } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { shareLinkAction } from "../navigation/links";
 import { paths } from "../navigation/pages";
+import { useOpenFromCard } from "../shell/card-opening";
 import { MatchScoreText, OfferEntryCard, SourceLink } from "../offer-box/OfferEntry";
 import { AppText, CappedTextScale, ROW_MAX_SCALE } from "../ui/AppText";
 import { employerEntity } from "../ui/EntityLogo";
@@ -13,16 +13,17 @@ import { ObjectRow } from "../ui/ObjectRow";
 /**
  * One Application on Mes candidatures (#1325), drawn as the Boîte de réception draws an entry (OfferEntryCard), as the
  * web's card: named by its title, its employer and its status; its row (« title · employer », its employer's logo) opens
- * it, its context menu shares it; its Match Score in words; then its status, the date of its Job Offer (« publiée le 3
+ * it (on its Fiche on a phone, #1334), its context menu shares it; its Match Score in words; then its status, the date of its Job Offer (« publiée le 3
  * déc. », else « enregistrée le 5 déc. »), « Entretien le 17 déc. » when one is to come, its Profile and what calls for
  * the Candidate; « Voir l'offre sur <site> » when its Job Offer has an address. A row from a web app built before #1325
  * has no dates: it says neither.
  */
 export function ApplicationCard({ row }: { row: ApplicationRow }) {
   const { t, i18n } = useTranslation();
-  const router = useRouter();
+  const cards = useOpenFromCard();
   const status = t(`applicationStatuses.${row.status}`);
-  const open = () => router.navigate(paths.application(row.id));
+  // On its Fiche where the panes open full page (#1334, ADR-0138).
+  const open = () => cards.page(paths.application(row.id));
   const dates = row.savedAt === null ? null : applicationDates({ postedAt: row.postedAt, savedAt: row.savedAt, nextInterviewAt: row.nextDeadline }, i18n.language);
   const facts = [
     status,

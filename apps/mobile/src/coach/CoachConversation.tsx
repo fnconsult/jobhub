@@ -10,6 +10,7 @@ import { createDraft, useDraftText } from "../conversation/draft";
 import { HelpArticleView, HelpForUnanswered, HelpIntro, HelpSuggestions, helpLocaleOf, ReplyFeedback, useHelpSuggestions } from "../help/Help";
 import { useCoachSpaceV2 } from "../navigation/human-coach";
 import { paths } from "../navigation/pages";
+import { ListCoachBox } from "../shell/card-opening";
 import { CoachBoxInColumn, useColumnFoot } from "../shell/column-foot";
 import { useWorkPane } from "../shell/Shell";
 import { SignalementForm, type SignalementStart } from "../signalement/SignalementForm";
@@ -180,7 +181,14 @@ export function CoachConversation(page: PagePlacement) {
           ) : null
         }
         belowBox={<SignalementLinks onOpen={openSignalement} />}
-        boxPlace={foot ? (shown) => <CoachBoxInColumn><CoachBox.Provider value={box}>{shown}</CoachBox.Provider></CoachBoxInColumn> : undefined}
+        boxPlace={
+          foot
+            ? (shown) => <CoachBoxInColumn><CoachBox.Provider value={box}>{shown}</CoachBox.Provider></CoachBoxInColumn>
+            : // A menu's box, under its cards: it leaves by the bottom as one opens what it shows (#1334, ADR-0138).
+              page.subject?.kind === "menu"
+              ? (shown) => <ListCoachBox>{shown}</ListCoachBox>
+              : undefined
+        }
       >
         {coach.restoring ? (
           <AppText tone="secondary">{t("coachPanel.loading")}</AppText>

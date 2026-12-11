@@ -118,6 +118,7 @@ function PagesInShell() {
         sidebar={(closeDrawer) => <Sidebar isHumanCoach={isHumanCoach} isAssociationMember={isAssociationMember} onNavigate={closeDrawer} />}
         onNewConversation={() => router.navigate(paths.conversation(NEW_CONVERSATION))}
         onUp={(path) => router.navigate(path)}
+        navigate={(path) => router.navigate(path)}
         actions={clear ? [clear] : []}
         aiRun={liveReply}
       >

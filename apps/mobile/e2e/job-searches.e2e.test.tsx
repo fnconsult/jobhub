@@ -229,6 +229,48 @@ describe("the Boîte de réception by a deep link (#1231, ADR-0124)", () => {
     expect(screen.getByRole("link", { name: "Offre e · Acme Industrie" })).toBeOnTheScreen();
     expect(screen.queryByRole("link", { name: "Offre s · Acme Industrie" })).toBeNull();
   });
+
+  // Where the panes open full page, an entry opens on what it is (#1334, ADR-0138): its Job Offer over the page, or once
+  // followed, « Voir la candidature », its Application on its Fiche; then « Vers le coach » leads to the conversation.
+  it("on an iPhone SE, opens an entry's Job Offer over the page; « Vers le coach » leads back to the conversation", async () => {
+    setWindow({ width: 375, height: 667 });
+    mockWeb.app.has(EMAIL, { profiles: [PROFILE], offerBox: { today: "2026-11-05", toHandle: 1, entries: [entry("e", "email")], toCapture: [] } });
+    await signedIn();
+    await openApp("/recherches");
+    const user = userEvent.setup();
+    await user.press(await screen.findByRole("link", { name: "Offre e · Acme Industrie" }));
+    expect(await screen.findByTestId("pane-title")).toHaveTextContent("Offre e");
+    expect(button("Vers le coach")).toBeOnTheScreen();
+
+    await user.press(button("Vers le coach"));
+    await waitFor(() => expect(screen.queryByTestId("pane-title")).toBeNull());
+    expect(screen.getByLabelText("Votre message")).toBeOnTheScreen();
+  });
+
+  it("on an iPhone SE, opens a followed entry's Application on its Fiche from « Voir la candidature »", async () => {
+    setWindow({ width: 375, height: 667 });
+    const followed = { ...entry("f", "email"), state: "followed" as const, applicationId: "app-f", followedAt: "2026-11-05T09:00:00.000Z" };
+    mockWeb.app.has(EMAIL, { profiles: [PROFILE], offerBox: { today: "2026-11-05", toHandle: 0, entries: [followed], toCapture: [] } });
+    await signedIn();
+    await openApp("/recherches");
+    const user = userEvent.setup();
+    await user.press(await screen.findByRole("button", { name: /^Suivies aujourd'hui/ }));
+    await user.press(await screen.findByRole("button", { name: "Voir la candidature : Offre f" }));
+    await waitFor(() => expect(screen).toHavePathname("/candidatures/app-f"));
+    expect(await screen.findByTestId("pane-title")).toHaveTextContent("Fiche");
+    expect(button("Vers le coach")).toBeOnTheScreen();
+  });
+
+  it("with columns, opens an entry's Job Offer in the Work Pane beside the conversation, as before", async () => {
+    setWindow({ width: 1366, height: 1024 });
+    mockWeb.app.has(EMAIL, { profiles: [PROFILE], offerBox: { today: "2026-11-05", toHandle: 1, entries: [entry("e", "email")], toCapture: [] } });
+    await signedIn();
+    await openApp("/recherches");
+    await userEvent.setup().press(await screen.findByRole("link", { name: "Offre e · Acme Industrie" }));
+    expect(await screen.findByText("Offre e", { exact: true })).toBeOnTheScreen();
+    expect(screen.getByLabelText("Votre message")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Vers le coach" })).toBeNull();
+  });
 });
 
 describe("Job Digests, a page of Mon compte (#692, ADR-0124, #1235)", () => {

@@ -11,6 +11,9 @@ import { robotsAllow, robotsCrawlDelay } from "./robots";
 /** What a JSON API URL answered: its parsed JSON, or why it could not be read. */
 export type JsonResult = { ok: true; data: unknown } | { ok: false; reason: RefusalReason };
 
+/** What a feed URL (RSS) answered: its XML as it came, or why it could not be read. */
+export type FeedResult = { ok: true; xml: string } | { ok: false; reason: RefusalReason };
+
 /** Why a page was not read. */
 export type RefusalReason =
   /** robots.txt (or the page's own robots meta tag) asks crawlers to stay out, or to wait longer than we can between requests. */
@@ -297,6 +300,14 @@ export function createPoliteFetcher(options: PoliteFetchOptions) {
       } catch {
         return { ok: false, reason: "unreachable" };
       }
+    },
+
+    /** Reads a public RSS feed the same polite way as a page: its XML, not parsed; anything but XML is unreachable. */
+    async feed(address: string): Promise<FeedResult> {
+      const fetched = await get(address, "application/rss+xml, application/xml;q=0.9, text/xml;q=0.8");
+      if (fetched.ok !== true) return fetched.ok === false ? fetched : { ok: false, reason: "unreachable" };
+      if (!/xml|rss/i.test(fetched.response.headers.get("content-type") ?? "")) return { ok: false, reason: "unreachable" };
+      return { ok: true, xml: fetched.body };
     },
   };
 }

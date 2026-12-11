@@ -22,7 +22,7 @@ APNs (Apple, pour iPhone et iPad) et FCM (Google, pour Android), rangés sous «
 
 GitHub, rangé sous « Livraison », sert la page Livraison : son jeton en lecture seule se saisit dans Paramètres, onglet « Environnement ».
 
-« Sites d'emploi », rangé sous « Recherche d'offres », lit les pages des autres sites d'emploi et d'entreprise. Workday n'y figure pas et n'a pas d'outil : la réception par email et la Recherche chez l'employeur ne lisent jamais ses pages ni son API (myworkdayjobs.com, workday.com), car ses conditions (https://www.workday.com/en-us/legal/site-terms.html, mises à jour le 13/08/2026) interdisent l'extraction automatisée de données ; l'offre est cherchée sur le site carrières propre de l'employeur. Aucune donnée n'est envoyée à Workday.
+« Sites d'emploi », rangé sous « Recherche d'offres », lit les pages des autres sites d'emploi et d'entreprise. Workday n'y figure pas et n'a pas d'outil : la réception par email et la Recherche chez l'employeur ne lisent jamais ses pages ni son API (myworkdayjobs.com, workday.com), car ses conditions (https://www.workday.com/en-us/legal/site-terms.html, mises à jour le 13/08/2026) interdisent l'extraction automatisée de données ; l'offre est cherchée sur le site carrières propre de l'employeur. Aucune donnée n'est envoyée à Workday. SmartRecruiters n'a pas d'outil non plus : son API n'est jamais lue, son robots.txt (https://api.smartrecruiters.com/robots.txt) excluant tous les robots.
 
 Outils se lit seulement : une clé, un réglage ou un fournisseur se change dans Paramètres. « Tous les outils » ramène à la liste.
 

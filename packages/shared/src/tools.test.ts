@@ -32,6 +32,15 @@ describe("the Tools", () => {
     expect(TOOLS.some((tool) => /workday/i.test(tool.id) || tool.officialDomain === "workday.com")).toBe(false);
   });
 
+  it("never the SmartRecruiters API either: the « Sites d'emploi » Tool says so, with its robots.txt (#1320), and no Tool reads it", () => {
+    const sites = toolById("job-site")!;
+    for (const text of [sites.purpose.fr, sites.purpose.en]) {
+      expect(text).toContain("SmartRecruiters");
+      expect(text).toContain("https://api.smartrecruiters.com/robots.txt");
+    }
+    expect(toolById("smartrecruiters")).toBeUndefined();
+  });
+
   it("leave no category empty", () => {
     expect(toolsByCategory().map(({ category }) => category)).toEqual([...TOOL_CATEGORIES]);
   });

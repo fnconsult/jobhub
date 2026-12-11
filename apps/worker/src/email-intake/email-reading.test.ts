@@ -1050,6 +1050,8 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
         ["asks robots to stay out", { "https://emplois.exemple-robotique-groupe.test/robots.txt": { body: "User-agent: *\nDisallow: /\n" } }],
         ["asks to sign in", { [elsewhere]: { body: "", status: 401 } }],
         ["is gone", {}],
+        ["shows a bot-protection challenge", { [elsewhere]: { body: `<html><body><div class="cf-turnstile" data-sitekey="x"></div></body></html>`, headers: { "content-type": "text/html" } } }],
+        ["answers a page that cannot be read (not HTML)", { [elsewhere]: { body: "%PDF-1.4 offres", headers: { "content-type": "application/pdf" } } }],
       ] satisfies [string, FakePages][])("its Careers site %s: drilled down past it, through a web search, to its own careers site, where the posting is found; not tried again", async (_, blocking) => {
         alertOf([robotique]);
         withEmployerLookup({ ...employerSites(now), ...blocking });
@@ -1084,10 +1086,13 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
         expect(search!.searches).toEqual([]);
       });
 
-      it("every site blocking: back to the last site found, « À capturer », never got round (no other address of the site tried)", async () => {
+      it.each([
+        ["answering 403", { body: "Accès refusé", status: 403 }],
+        ["answering a page that cannot be read (not HTML)", { body: "%PDF-1.4 offres", headers: { "content-type": "application/pdf" } }],
+      ] satisfies [string, FakePages[string]][])("every site blocking, %s: back to the last site found, « À capturer », never got round (no other address of the site tried)", async (_, blocking) => {
         search = searchProvider(undefined, { "Exemple Robotique": [elsewhere] });
         alertOf([robotique]);
-        withEmployerLookup({ ...employerSites(now), [elsewhere]: { body: "Accès refusé", status: 403 } });
+        withEmployerLookup({ ...employerSites(now), [elsewhere]: blocking });
         const [id] = await deliver(linkedInDigest.email(address));
 
         await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });

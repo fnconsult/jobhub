@@ -31,10 +31,10 @@
  * Steps 3 to 6 are steps of the offer's Provenance (the register, the web search, each API or page read, `employer_match`).
  *
  * A site that blocks the reading is drilled down past, never got round (the product owner, 11/12/2026, #1320, #1322):
- * its robots.txt, its terms (a Forbidden site), bot protection, a sign-in (401), a 403 or a 429, its page gone. The
- * lookup goes on to the next site of the chain, down to the company's own careers site (its Official domain, else the one
- * a web search shows, which replaces the Careers site that blocked); none left: back to the last site found, the job
- * board's link, and the offer stays « À capturer » (no posting). The posting not on a site that was read ends there too.
+ * its robots.txt, its terms (a Forbidden site), bot protection, a sign-in (401), a 403 or a 429, its page gone or not
+ * readable (not the HTML or JSON asked for). The lookup goes on to the next site of the chain, down to the company's own
+ * careers site (its Official domain, else the one a web search shows, which replaces the Careers site that blocked); none
+ * left: back to the last site found, the job board's link, and the offer stays « À capturer » (no posting). The posting not on a site that was read ends there too.
  * A block known beforehand (KNOWN_BLOCKS) is skipped without a request: Workday's sites (ADR-0143), never read, neither
  * page nor API, redirects included, and for which the web search asks for no result (`careersSiteOf` never gives them);
  * the SmartRecruiters API.
@@ -185,6 +185,17 @@ export interface EmailEmployerLookup {
 
 const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 
+/**
+ * A site's answer that cannot be read (« page illisible »): a success whose content type is not the kind the polite
+ * reader asked for (JSON for an ATS's API, else HTML), which it would leave unread.
+ */
+function unreadable(response: Response, init: RequestInit | undefined): boolean {
+  if (!response.ok) return false;
+  const accept = new Headers(init?.headers).get("accept") ?? "";
+  const contentType = response.headers.get("content-type") ?? "";
+  return !(/json/i.test(accept) ? /json/i : /html/i).test(contentType);
+}
+
 /** One email's web search: how it runs, read once when an offer first needs it, and its run (one fallback for the email). */
 interface EmailWebSearch {
   how: () => Promise<EmployerWebSearch>;
@@ -202,15 +213,17 @@ export function createEmployerLookup(options: EmployerLookupOptions): EmployerLo
 
   /**
    * One email's reader, polite (ADR-0002), never requesting a site it may not read (`neverRead`), and telling whether a
-   * site answered 403 or 429 while it was read (`watch`): a block the lookup drills down past, not a failure to try
-   * again. One per email: its lookups run one after the other.
+   * site answered but refused or could not be read while it was read (`watch`): a 403, a 429, or a page that is not the
+   * kind asked for (a PDF, an image... where HTML or JSON was asked: « page illisible »). The polite reader gives each
+   * as « unreachable », as for a site that did not answer; for the lookup it is a block it drills down past, not a
+   * failure to try again. One per email: its lookups run one after the other.
    */
   function emailReader() {
     let refused = false;
     const watching: typeof globalThis.fetch = async (input, init) => {
       const response = await fetch(input, init);
       const url = input instanceof Request ? input.url : String(input);
-      if ((response.status === 403 || response.status === 429) && !url.endsWith("/robots.txt")) refused = true;
+      if (!url.endsWith("/robots.txt") && (response.status === 403 || response.status === 429 || unreadable(response, init))) refused = true;
       return response;
     };
     const fetcher = createPoliteFetcher({
@@ -266,7 +279,7 @@ export function createEmployerLookup(options: EmployerLookupOptions): EmployerLo
 
   /**
    * One site of the chain read: its postings, or « blocked » when it refused the reading (robots, its terms, bot
-   * protection, a sign-in, a 403 or a 429, its page gone): the lookup drills down past it. Throws
+   * protection, a sign-in, a 403 or a 429, its page gone or not readable): the lookup drills down past it. Throws
    * EmployerLookupUnavailable when it did not answer, to try the email again.
    */
   async function readSite(known: KnownCareersSite, shown: readonly string[], atsApis: boolean, now: Date, reader: EmailReader, part: ProvenanceRecorder): Promise<CareersSitePosting[] | "blocked"> {

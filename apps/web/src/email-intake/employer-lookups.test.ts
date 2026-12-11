@@ -53,6 +53,19 @@ describe.skipIf(!connectionString)("the Employer lookup's memory and caps (ADR-0
       expect(await lookups.recall(LINK)).toBeNull();
     });
 
+    it("no site of the company in a web search's results (#1317), on a table made before that reason too", async () => {
+      // The table as #1316 made it: its reasons checked without this one.
+      await throwaway.pool.query("DROP TABLE employer_lookup_miss");
+      await throwaway.pool.query(
+        `CREATE TABLE employer_lookup_miss (url_key text PRIMARY KEY, reason text NOT NULL CHECK (reason IN ('no_company', 'not_a_company', 'no_careers_site', 'no_posting', 'several_postings')), decided_at timestamptz NOT NULL)`,
+      );
+      await migrateEmployerLookups(throwaway.pool);
+
+      await lookups.rememberNotFound(LINK, "no_site_found");
+
+      expect(await lookups.recall(LINK)).toEqual({ notFound: "no_site_found" });
+    });
+
     it("never a transient failure or a cap reached: another try, mailbox or day may do better", async () => {
       await lookups.rememberNotFound(LINK, "unreachable");
       await lookups.rememberNotFound(LINK, "cap_reached");

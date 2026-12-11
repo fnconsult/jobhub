@@ -2,14 +2,20 @@
 // (« Recherche chez l'employeur », ADR-0136, #1316) wired as apps/worker/src/main.ts wires it: the Job discovery
 // sources as the Back Office sets them (search-sites), the shared lookup memory and the daily caps, the company
 // register and the Careers sites of the Target Companies. Only the Internet is a stand-in: the invented employers'
-// sites of apps/worker/src/email-intake/fixtures/employer-sites.ts, and a company register that lists no company.
+// sites of apps/worker/src/email-intake/fixtures/employer-sites.ts, and a company register that lists only its
+// REGISTERED_COMPANIES (the web search goes only under a name it lists as a company).
 //
 //   tsx e2e/support/worker-employer-lookup.ts <id>…
 //   E2E_CAREERS_SITES   JSON { "<company name>": "<careers site url>" }, kept for the company before the reading
 //   E2E_REGISTER_DOWN   "1": the company register does not answer (a transient failure)
 //   E2E_LOOKUP_CAPS     JSON { perMailbox, platform }: the daily caps (default 30 and 1000)
 //   E2E_EXTRA_GREENHOUSE_JOBS  JSON [{ id, title, location }]: more jobs on the Exemple Industrie board
-// Prints `FETCHED <json>` (the URLs the sites were asked), `REGISTER <json>` (the names the register was asked) and, for
+//   E2E_SOLE_TRADERS    JSON [name]: the names the register says are a sole trader's (ADR-0007)
+//   E2E_WEB_SEARCH      the Search provider (#1317): "on" (default; Perplexity answers WEB_SEARCH_RESULTS by company),
+//                       "no_key" (no key: the web search is unavailable) or "down" (it answers 503, a transient failure)
+//   E2E_WEB_SOURCE      "0": the « Recherche web » source is off in the Back Office (default on)
+// Prints `FETCHED <json>` (the URLs the sites were asked), `REGISTER <json>` (the names the register was asked),
+// `SEARCHED <json>` (the queries the Search provider was asked, nothing of which names a Candidate) and, for
 // a try that fails, `READ_FAILED <id> <message>` (the runner would try again); exits 1 then.
 import { createAiLayerFromEnv } from "@jobhub/ai";
 import pg from "pg";
@@ -26,14 +32,31 @@ import { companyKeyOf, createTargetCompanies } from "@jobhub/web/target-companie
 import { taskPlaybooksReader } from "@jobhub/web/task-playbooks";
 import { createEmailReading } from "../../apps/worker/src/email-intake";
 import { createEmployerLookup, knownCompanies } from "../../apps/worker/src/email-intake/employer-lookup";
-import { employerSites, fakeWeb } from "../../apps/worker/src/email-intake/fixtures/employer-sites";
+import { DEFAULT_WEB_SEARCH_SETTINGS } from "../../apps/worker/src/job-discovery/search-settings";
+import { employerSites, fakeWeb, registeredCompanies, WEB_SEARCH_RESULTS } from "../../apps/worker/src/email-intake/fixtures/employer-sites";
 import { createEmailSourceReader } from "../../apps/worker/src/email-intake/source-reading";
 import { createJobs } from "../../apps/worker/src/jobs";
 import { emailSourceFetch } from "./email-source-pages";
 
+// The Search provider's API (Perplexity, outside the EU): never the real one. It answers each company's invented
+// results (WEB_SEARCH_RESULTS) by the company the query names, and notes every query asked.
+const searched: string[] = [];
+const searchMode = process.env.E2E_WEB_SEARCH ?? "on";
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+  const request = input instanceof Request ? input : new Request(String(input), init);
+  if (new URL(request.url).origin !== "https://api.perplexity.ai") return realFetch(input, init);
+  const body = (await request.json()) as { query?: string | string[] };
+  const queries = ([] as string[]).concat(body.query ?? []);
+  searched.push(...queries);
+  if (searchMode === "down") return Response.json({ error: "unavailable" }, { status: 503 });
+  const urls = queries.flatMap((query) => Object.entries(WEB_SEARCH_RESULTS).find(([company]) => query.includes(`"${company}"`))?.[1] ?? []);
+  return Response.json({ id: "pplx_e2e", results: urls.map((url) => ({ title: "Offre", url, snippet: "", date: null, last_updated: null })) });
+};
+
 const database = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const cipher = secretCipherFromEnv(process.env);
-const ai = createAiLayerFromEnv(process.env);
+const ai = createAiLayerFromEnv({ ...process.env, ...(searchMode === "no_key" ? {} : { PERPLEXITY_API_KEY: "e2e-perplexity-key" }) });
 const now = new Date();
 const BOARD = "https://boards-api.greenhouse.io/v1/boards/exemple-industrie/jobs?content=true";
 
@@ -57,11 +80,12 @@ if (extra.length && served && served !== "down") {
 }
 const web = fakeWeb(pages);
 const registerAsked: string[] = [];
+const soleTraders = new Set(JSON.parse(process.env.E2E_SOLE_TRADERS ?? "[]") as string[]);
 const register: CompanyRegister = {
   async search(query) {
     registerAsked.push(query);
     if (process.env.E2E_REGISTER_DOWN === "1") throw new Error("register down");
-    return { companies: [], soleTraderNamed: false };
+    return { companies: registeredCompanies(query), soleTraderNamed: soleTraders.has(query) };
   },
 };
 const targets = createTargetCompanies(database, { register });
@@ -84,7 +108,8 @@ const jobs = createJobs({
     guardrails: workerGuardrails(database, ai),
     taskPlaybooks: taskPlaybooksReader(database, process.env),
     employerLookup: createEmployerLookup({
-      sources: () => searchSites.jobDiscoverySources(),
+      sources: async () => ({ ...(await searchSites.jobDiscoverySources()), ...(process.env.E2E_WEB_SOURCE === "0" ? { web_search: false } : {}) }),
+      webSearch: async () => ({ settings: DEFAULT_WEB_SEARCH_SETTINGS }),
       memory: createEmployerLookups(database),
       caps: () => caps,
       companies: knownCompanies(targets, officialDomains),
@@ -106,6 +131,7 @@ try {
 } finally {
   console.log(`FETCHED ${JSON.stringify(web.fetched)}`);
   console.log(`REGISTER ${JSON.stringify(registerAsked)}`);
+  console.log(`SEARCHED ${JSON.stringify(searched)}`);
   await database.end();
 }
 process.exit(failed ? 1 : 0);

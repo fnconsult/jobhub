@@ -4593,12 +4593,15 @@
       "employerLookups": {
         "found_employer": "Found on {{site}}",
         "found_intermediary": "Found at the recruiter's, on {{site}}",
+        "found_employer_web_search": "Found by web search, on {{site}}",
+        "found_intermediary_web_search": "Found at the recruiter's by web search, on {{site}}",
         "notFound": "Not found: {{reason}}",
         "remembered": "{{outcome}} (looked up before)",
         "reasons": {
           "no_company": "no company named",
           "not_a_company": "not a company",
           "no_careers_site": "no site known",
+          "no_site_found": "no site found",
           "no_posting": "no posting",
           "several_postings": "several postings",
           "cap_reached": "cap reached",

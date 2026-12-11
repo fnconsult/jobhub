@@ -16,7 +16,8 @@
  *     Offer: it is kept « À capturer », as is an inaccessible public source. Public postings are read before scoring;
  *     one published more than 30 days ago (its stated posting date, never reception) makes no Job Offer. An alert's
  *     offer « À capturer » is first looked for at the company the email names (the Employer lookup, ADR-0136, while its
- *     source is on; employer-lookup.ts): the one posting found there is the offer, at the employer's address, the job
+ *     source is on; employer-lookup.ts: its known Careers site, else one web search « title + company », #1317): the
+ *     one posting found there is the offer, at the employer's address, the job
  *     board's link its Job board alias; a transient failure tries the email again like an unread source, the last try
  *     leaving the offer « À capturer »;
  *  4. the Match Score rules: each offer against each of the Candidate's active Profiles, counted against no Plan
@@ -269,7 +270,7 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
           part.site(link);
           return toScore(offer, result.found.url, result.found.details, part, {
             alias: { link, foundBy: result.foundBy },
-            employerLookup: { found: { site: result.site, foundBy: result.foundBy } },
+            employerLookup: { found: { site: result.site, foundBy: result.foundBy, ...(result.via ? { via: result.via } : {}) } },
           });
         };
         /**

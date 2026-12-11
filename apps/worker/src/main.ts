@@ -66,7 +66,7 @@ import { createReferenceData } from "@jobhub/web/reference-data";
 import { createSearchSites } from "@jobhub/web/search-sites";
 import { appleFailureEmail, signInProvidersWorker } from "@jobhub/web/sign-in-providers";
 import { createTargetCompanies, createTargetCompanySearches } from "@jobhub/web/target-companies";
-import { taskPlaybooksReader } from "@jobhub/web/task-playbooks";
+import { taskPlaybooksReader, taskRun } from "@jobhub/web/task-playbooks";
 import { createWebSearchAlert, postgresWebSearchAlertStore, webSearchAlertThresholdFromEnv } from "@jobhub/web/web-search-alert";
 import { createToolQuotaAlert, postgresToolQuotaAlertStore } from "@jobhub/web/tool-quota-alert";
 import { toolQuotaStates } from "@jobhub/web/tool-quotas";
@@ -399,13 +399,19 @@ const jobs = createJobs({
     guardrails: workerGuardrails(database, worker.ai),
     taskPlaybooks,
     // The Employer lookup (ADR-0136): while its source is on (off by default), an alert's offer « À capturer » is first
-    // looked for at its employer: the company register, then its known Careers site or Official domain, read politely,
-    // each site and API call recorded. Its memory is shared; its caps are Platform Settings, read at each lookup.
+    // looked for at its employer: the company register, then its known Careers site or Official domain, else one web
+    // search « title + company » as a Target Company's visit makes it (#1317: the « Recherche web » source on, the
+    // « job-search-queries » task Playbook's route, Paramètres › Recherche web's settings), read politely, each site and
+    // API call recorded. Its memory is shared; its caps are Platform Settings, read at each lookup.
     employerLookup: createEmployerLookup({
       sources: () => searchSites.jobDiscoverySources(),
       memory: createEmployerLookups(database),
       caps: () => emailIntakeLimits(platformSettings.resolver.current()).employerLookups,
       companies: knownCompanies(createTargetCompanies(database, { officialDomains, register: worker.register }), officialDomains),
+      webSearch: async () => {
+        const wording = await taskRun(taskPlaybooks, "job-search-queries", worker.ai);
+        return { ...(wording.searchRoute ? { route: wording.searchRoute } : {}), warnings: wording.warnings, settings: webSearchSettingsFromEnv(settingsEnv()) };
+      },
       externalApis,
     }),
   }),

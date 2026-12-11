@@ -172,4 +172,13 @@ describe("searchedPlace: the place Fantastic.jobs is asked for, the one the matc
     expect(searched("IDF")).toBe("Île-de-France, France");
     expect(searched("Lyon, France")).toBe("Lyon, Auvergne-Rhône-Alpes, France");
   });
+
+  it("LinkedIn's « Commune, Région, France »: the commune keeps its région, never sent bare", () => {
+    expect(searchedPlace({ title: "Comptable", location: "Courbevoie, Île-de-France, France" })).toBe("Courbevoie, Île-de-France");
+    expect(searched("Courbevoie, Île-de-France, France")).toBe("Courbevoie, Île-de-France, France");
+    expect(searched("Écully, Auvergne-Rhône-Alpes, France")).toBe("Écully, Auvergne-Rhône-Alpes, France");
+    expect(searched("Saint-Priest, Auvergne-Rhône-Alpes, France")).toBe("Saint-Priest, Auvergne-Rhône-Alpes, France");
+    expect(searched("Courbevoie, Île-de-France, France (Hybride)")).toBe("Courbevoie, Île-de-France, France");
+    expect(searched("Courbevoie, IDF")).toBe("Courbevoie, Île-de-France, France");
+  });
 });

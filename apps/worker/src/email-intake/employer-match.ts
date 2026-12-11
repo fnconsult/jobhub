@@ -11,7 +11,7 @@
  *   matchEmployerPosting({ title, location, excerpt }, postings, { receivedAt, now }); // { found } | { notFound: "no_posting" | "several_postings" }
  */
 import { isPostingTooOld, type JobOfferDetails } from "@jobhub/shared";
-import { citiesByKey, DEPARTEMENTS, departementOfPlace, FRANCE, frenchPlaceOf, REGIONS, regionOfPlace, withDepartement, type FrenchPlace } from "../french-places";
+import { citiesByKey, DEPARTEMENTS, departementOfPlace, FRANCE, frenchPlaceOf, REGIONS, regionOf, regionOfPlace, withDepartement, type FrenchPlace } from "../french-places";
 
 /** A posting read at an employer: its own address, and what it states. */
 export interface FoundPosting {
@@ -88,10 +88,14 @@ export function searchedPlace(offer: AlertOffer): string {
     case "departement":
       return DEPARTEMENTS[place.departement]![0];
     case "commune": {
-      // Its name as the email spells it (a large city's as Jobbbox spells it: « Lyon 3e » is Lyon), with its département.
-      const [first = ""] = (placeWritten(offer) ?? "").split(/[,·|]/);
+      // Its name as the email spells it (a large city's as Jobbbox spells it: « Lyon 3e » is Lyon), with its département,
+      // else with the région written after it (LinkedIn's « Courbevoie, Île-de-France, France »): a bare commune
+      // Jobbbox does not know is not a name the filter knows.
+      const [first = "", ...rest] = (placeWritten(offer) ?? "").split(/[,·|]/);
       const name = citiesByKey.get(place.commune)?.name ?? withDepartement(first)?.name ?? first.trim();
-      return place.departement ? `${name} (${place.departement})` : name;
+      if (place.departement) return `${name} (${place.departement})`;
+      const region = rest.map(regionOf).find((code) => code !== undefined);
+      return region ? `${name}, ${REGIONS[region]!.name}` : name;
     }
   }
 }

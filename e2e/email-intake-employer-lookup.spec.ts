@@ -531,7 +531,7 @@ test.describe("Email intake: Fantastic.jobs, the Employer lookup's last resort (
   let page: Page;
   let address: string;
   const FANTASTIC_MAX = "EMAIL_INTAKE_EMPLOYER_LOOKUP_FANTASTIC_MAX";
-  const ADMIN = "settings-office@e2e.jobbbox.test";
+  const ADMIN = `settings-office@e2e.jobbbox.test`; // only recorded as the setting's author: no sign-in (e2e/support/back-office-accounts.test.ts)
   const introuvable = { title: "Ingénieur automaticien H/F", employer: "Exemple Introuvable", location: "Lyon" };
   const place = "Lyon, Auvergne-Rhône-Alpes, France";
   const theJob = (id: number, extra: Record<string, unknown> = {}) => ({

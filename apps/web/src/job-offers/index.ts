@@ -282,6 +282,12 @@ const COLUMNS = `id, source_url, source_name, title, content, employer, location
 /** SQL: the id of the shared Job Offer whose Job board alias has the url_key `keyParam` (ADR-0136); null for none. */
 const ALIASED = (keyParam: string) => `(SELECT job_offer_id FROM job_board_alias WHERE url_key = ${keyParam})`;
 
+/**
+ * SQL keeping the Job Offer `offer` (the job_offer table's alias in the query) when the address of url_key `key` (an SQL
+ * expression) is its own or its Job board alias (ADR-0136): what ties an « À capturer » link to its Job Offer (#1319).
+ */
+export const atAddress = (offer: string, key: string) => `(${offer}.url_key = ${key} OR ${offer}.id = ${ALIASED(key)})`;
+
 /** SQL: the first Job board alias of the Job Offer of the row (ADR-0136), as `JobBoardAlias`; null for none. */
 const JOB_BOARD_ALIAS = `(SELECT json_build_object('url', a.url, 'foundBy', a.found_by) FROM job_board_alias a
   WHERE a.job_offer_id = job_offer.id ORDER BY a.created_at, a.url_key LIMIT 1) AS job_board_alias`;

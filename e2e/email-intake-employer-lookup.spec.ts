@@ -255,7 +255,7 @@ test.describe("Email intake: the Employer lookup finds an alert's offer at its e
     expect(decodeURIComponent((await link.getAttribute("href")) ?? "")).toContain(first.alert.links[0]);
   });
 
-  test("memory: a second email with the same links reads nothing; the found offers are « déjà vues », the missed one stays « À capturer »", async () => {
+  test("memory: a second email with the same links reads nothing; the found offers are « déjà vues » by their alias, the missed one stays « À capturer »", async () => {
     const alert = linkedInAlert([
       { title: "Directeur financier H/F", employer: "Société Exemple Industrie", location: "Lyon" },
       { title: "Contrôleur de gestion industriel (H/F)", employer: "Exemple Mécanique", location: "Lyon 7e" },
@@ -275,11 +275,8 @@ test.describe("Email intake: the Employer lookup finds an alert's offer at its e
     const email = await emailById(page, id);
     expect(email.offers.map((offer) => offer.disposition)).toEqual(["seen", "seen", "to_capture"]);
     expect(email.offers.slice(0, 2).map((offer) => offer.jobOfferId)).toEqual(first.email.offers.slice(0, 2).map((offer) => offer.jobOfferId));
-    expect(await lookupsOf(id)).toEqual([
-      { found: { site: "job-boards.greenhouse.io", foundBy: "employer" }, remembered: true },
-      { found: { site: "exemple-mecanique.test", foundBy: "employer" }, remembered: true },
-      { notFound: "several_postings", remembered: true },
-    ]);
+    // The found ones are « déjà vues » by their Job board alias (#1319), nothing looked up; the missed one, from memory.
+    expect(await lookupsOf(id)).toEqual([{ notFound: "several_postings", remembered: true }]);
   });
 
   test("a transient failure (the register does not answer): tried again, then « À capturer » on the 3rd try, and not remembered", async () => {

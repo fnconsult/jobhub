@@ -41,6 +41,7 @@ export type OpenFromCard = {
 
 type CardOpening = OpenFromCard & { boxStyle: Animated.WithAnimatedValue<ViewStyle> | null };
 
+
 const CardOpeningContext = createContext<CardOpening | null>(null);
 
 /** How a card opens what it leads to (`page`, `item`); outside the shell, nothing. */
@@ -50,15 +51,20 @@ export function useOpenFromCard(): OpenFromCard {
 }
 const noop = () => {};
 
-/** The list's coach box, at the foot of its conversation: it leaves by the bottom as a card opens. */
+type BoxStyle = Animated.WithAnimatedValue<ViewStyle> | null;
+const ListBoxContext = createContext<BoxStyle>(null);
+
+/**
+ * Around a list's coach box, at the foot of its conversation: the box under it leaves by the bottom as a card opens
+ * (`useListCoachBoxStyle`). No view of its own: the box keeps its frame, and what the e2e flows find around it.
+ */
 export function ListCoachBox({ children }: { children: ReactNode }) {
   const style = useContext(CardOpeningContext)?.boxStyle ?? null;
-  return (
-    <Animated.View testID="list-coach-box" style={[{ flexShrink: 1 }, style]}>
-      {children}
-    </Animated.View>
-  );
+  return <ListBoxContext.Provider value={style}>{children}</ListBoxContext.Provider>;
 }
+
+/** The coach box's style while it leaves as a card opens, for its own Animated.View; null at rest, or not a list's box. */
+export const useListCoachBoxStyle = (): BoxStyle => useContext(ListBoxContext);
 
 /**
  * The shell's side (Shell.tsx): `columns`, whether the panes are columns beside the conversation; `covered`, whether a

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text } from "react-native";
 import { reduceMotion } from "../testing-device";
 import { renderInApp, setWindow } from "../testing";
-import { initialPaneOpen, ListCoachBox, useOpenFromCard } from "./card-opening";
+import { initialPaneOpen, ListCoachBox, useListCoachBoxStyle, useOpenFromCard } from "./card-opening";
 import { Shell, type ShellPage } from "./Shell";
 
 const PHONE = { width: 390, height: 844 };
@@ -53,6 +53,15 @@ function Cards() {
   );
 }
 
+/** The conversation's box, as Conversation draws it: its own Animated.View takes the leaving style. */
+function Box() {
+  return (
+    <Animated.View testID="conversation-box" style={[{ flexShrink: 1 }, useListCoachBoxStyle()]}>
+      <Text>La boîte du coach</Text>
+    </Animated.View>
+  );
+}
+
 /** The app's pages as Expo Router would show them: `navigate` goes to one, as a card, the Sidebar or a notification does. */
 const navigations: string[] = [];
 function App({ start = LIST }: { start?: ShellPage }) {
@@ -76,7 +85,7 @@ function App({ start = LIST }: { start?: ShellPage }) {
       <Text>La conversation</Text>
       {page === LIST ? <Cards /> : null}
       <ListCoachBox>
-        <Text testID="list-box">La boîte du coach</Text>
+        <Box />
       </ListCoachBox>
     </Shell>
   );
@@ -95,7 +104,7 @@ function holdMotions() {
 
 const button = (name: string) => screen.getByRole("button", { name });
 const card = (name: string) => screen.getByRole("link", { name });
-const boxStyle = () => StyleSheet.flatten(screen.getByTestId("list-coach-box", { includeHiddenElements: true }).props.style);
+const boxStyle = () => StyleSheet.flatten(screen.getByTestId("conversation-box", { includeHiddenElements: true }).props.style);
 
 describe("a card of « Mes candidatures » or the Boîte de réception, below 64rem (#1334, ADR-0138)", () => {
   beforeEach(() => {
@@ -232,7 +241,7 @@ describe("a card of « Mes candidatures » or the Boîte de réception, below 64
         <Shell page={LIST} navigate={(path) => navigations.push(path)} paneContent={null} sidebar={() => null} onNewConversation={() => {}}>
           <Cards />
           <ListCoachBox>
-            <Text testID="list-box">La boîte du coach</Text>
+            <Box />
           </ListCoachBox>
         </Shell>
       );

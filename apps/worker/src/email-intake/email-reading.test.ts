@@ -806,7 +806,7 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
         expect(await shownLookups()).toEqual([[{ found: { site: "exemple-robotique.test", foundBy: "employer", via: "web_search" } }]]);
       });
 
-      it("the careers site found is used by the company's next email without a new search, and the same link answered from memory", async () => {
+      it("the careers site found is used by the company's next email without a new search, and the same link is « déjà vue » by its Job board alias", async () => {
         alertOf([robotique]);
         const [first] = await deliver(linkedInDigest.email(address, { messageId: "<first@linkedin.test>" }));
         await reading.read(first!);
@@ -819,10 +819,8 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
 
         expect(search!.queries).toHaveLength(1);
         expect((await emailOf(second!)).offers.map((offer) => offer.disposition)).toEqual(["new", "seen"]);
-        expect((await shownLookups())[0]).toEqual([
-          { found: { site: "exemple-robotique.test", foundBy: "employer" } },
-          { found: { site: "exemple-robotique.test", foundBy: "employer" }, remembered: true },
-        ]);
+        // The same link is « déjà vue » by its Job board alias (#1319), nothing looked up; the new one goes straight to the site found.
+        expect((await shownLookups())[0]).toEqual([{ found: { site: "exemple-robotique.test", foundBy: "employer" } }]);
       });
 
       it("only a name the register lists as a company leaves for the web search: never a sole trader's, a SIREN, nor a name it does not list (ADR-0007)", async () => {

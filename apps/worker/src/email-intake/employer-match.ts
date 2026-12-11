@@ -17,6 +17,8 @@ import { departementOfPlace, frenchPlaceOf, regionOfPlace, type FrenchPlace } fr
 export interface FoundPosting {
   url: string;
   details: JobOfferDetails;
+  /** Its organisation's URL, when a job feed states one (Fantastic.jobs' `organization_url`, #1318): its Official domain `feed`. */
+  employerUrl?: string;
 }
 
 /** What the email says of the offer: its words, as the AI read them. */

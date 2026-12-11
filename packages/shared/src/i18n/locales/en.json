@@ -4596,6 +4596,8 @@
         "found_intermediary": "Found at the recruiter's, on {{site}}",
         "found_employer_web_search": "Found by web search, on {{site}}",
         "found_intermediary_web_search": "Found at the recruiter's by web search, on {{site}}",
+        "found_employer_fantastic_jobs": "Found by Fantastic.jobs, on {{site}}",
+        "found_intermediary_fantastic_jobs": "Found at the recruiter's by Fantastic.jobs, on {{site}}",
         "notFound": "Not found: {{reason}}",
         "remembered": "{{outcome}} (looked up before)",
         "reasons": {

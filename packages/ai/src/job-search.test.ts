@@ -154,6 +154,14 @@ describe("searching a Target Company's postings (#406)", () => {
     expect(perplexity.queries).toEqual(['Directeur Financier "ACME Industrie"']);
   });
 
+  it("without a query, searches the Search Criteria's own title with the name, nothing else of them (the Employer lookup's, ADR-0136)", async () => {
+    const { ai, perplexity } = searchLayer();
+
+    await ai.searchWeb({ candidateId: null, criteria: { ...criteria, targetRole: "Ingénieur automaticien H/F contact@exemple.test" }, employer: "Exemple Robotique" });
+
+    expect(perplexity.queries).toEqual(['Ingénieur automaticien H/F "Exemple Robotique"']);
+  });
+
   it("refuses a job title the plan did not issue, as for any query", async () => {
     const { ai, perplexity } = searchLayer();
     const forged = { title: "Jean Dupont", language: "fr" } as unknown as JobSearchQuery;

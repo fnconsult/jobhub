@@ -141,7 +141,10 @@ test.describe("Job discovery reads Teamtailor postings through the RSS feed of t
       const own = requests().filter((r) => new URL(r.url).hostname === host);
       expect(own[0]!.url, host).toBe(`https://${host}/robots.txt`);
       for (const r of own) expect(r.headers["user-agent"]).toMatch(/bot/i);
-      expect(own.at(-1)!.headers.accept).toMatch(/rss|xml/);
+      // The feed itself is asked for as RSS (the logo of a captured Job Offer's site may be fetched after it, as an image).
+      const feed = own.filter((r) => new URL(r.url).pathname === "/jobs.rss");
+      expect(feed.length, host).toBeGreaterThan(0);
+      for (const r of feed) expect(r.headers.accept).toMatch(/rss|xml/);
     }
   });
 

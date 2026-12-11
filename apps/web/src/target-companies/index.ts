@@ -204,9 +204,10 @@ export interface TargetCompanies extends TargetCompanyStore {
   add(candidateId: string, profileId: string, name: string): Promise<AddTargetCompanyResult>;
   /**
    * The company `name` would be added as, read in the company register, nothing written (#1157: what the AI Coach's card
-   * proposes to add). The register unreachable: the name given, as `add` keeps it then.
+   * proposes to add). The register unreachable: the name given, as `add` keeps it then; with `unreachable: "throw"` (the
+   * Employer lookup, ADR-0136, which tries again later), it throws CompanyRegisterUnreachable instead.
    */
-  resolve(name: string): Promise<ResolvedTargetCompany>;
+  resolve(name: string, options?: { unreachable?: "name_given" | "throw" }): Promise<ResolvedTargetCompany>;
   /** The Candidate sets one of the Profile's Target Companies aside, for good. False when there is no such one of theirs. */
   setAside(candidateId: string, profileId: string, id: string): Promise<boolean>;
 }
@@ -224,6 +225,14 @@ export interface TargetCompaniesOptions {
 
 /** The key a company is known by across Profiles and Candidates (its Company Dossier's, ADR-0122). */
 export { companyKeyOf };
+
+/** The company register did not answer (down, timed out): `resolve` with `unreachable: "throw"` says so, to try again later. */
+export class CompanyRegisterUnreachable extends Error {
+  constructor(cause: unknown) {
+    super(`The company register did not answer: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
+    this.name = "CompanyRegisterUnreachable";
+  }
+}
 
 /**
  * What the company register says of a Target Company's name for a web search « title + company » (ADR-0007: a
@@ -318,14 +327,15 @@ export function createTargetCompanies(database: Pick<Pool, "query" | "connect">,
    * The company the register lists under `name`, its SIREN and registered name; null when it lists none or cannot
    * answer; "sole_trader" when it lists the name as a sole trader's (a private person's).
    */
-  async function registered(name: string): Promise<{ siren: string; name: string } | "sole_trader" | null> {
+  async function registered(name: string, unreachable: "name_given" | "throw" = "name_given"): Promise<{ siren: string; name: string } | "sole_trader" | null> {
     if (!options.register) return null;
     try {
       const { companies, soleTraderNamed } = await options.register.search(name);
       if (soleTraderNamed) return "sole_trader";
       const found = companies.find((company) => company.active) ?? null;
       return found ? { siren: found.siren, name: found.name } : null;
-    } catch {
+    } catch (error) {
+      if (unreachable === "throw") throw new CompanyRegisterUnreachable(error);
       return null;
     }
   }
@@ -336,10 +346,10 @@ export function createTargetCompanies(database: Pick<Pool, "query" | "connect">,
     return nameKey(typed) ? typed : "";
   };
 
-  async function resolve(name: string): Promise<ResolvedTargetCompany> {
+  async function resolve(name: string, resolving: { unreachable?: "name_given" | "throw" } = {}): Promise<ResolvedTargetCompany> {
     const typed = tidied(name);
     if (!typed) return { ok: false, error: "invalid" };
-    const found = await registered(typed);
+    const found = await registered(typed, resolving.unreachable);
     if (found === "sole_trader") return { ok: false, error: "not_a_company" };
     return found
       ? { ok: true, name: found.name, companyKey: companyKeyOf({ siren: found.siren, name: found.name }), siren: found.siren }

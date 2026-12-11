@@ -121,6 +121,17 @@
   font-size: var(--font-size-meta);
 }
 
+/* « Trouvée sur le site de l'employeur · Voir l'annonce reçue » (ADR-0136, #1316): under « Voir l'offre sur <site> », alike. */
+.offer-box-entry.offer-box-entry > p.offer-box-found-at {
+  grid-column: 2;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-meta);
+  color: var(--color-text-secondary);
+}
+
 .offer-box-source {
   padding: 0 var(--space-2);
   color: var(--color-text);

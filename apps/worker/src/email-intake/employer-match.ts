@@ -1,0 +1,98 @@
+/**
+ * The Employer lookup's matching (ADR-0136): which of the postings read at the company an alert names is that alert's
+ * offer, by rules only, never by an AI. A posting is the offer when all of these hold:
+ *  - its title is the email's once both are normalised (case, accents, punctuation, « H/F » and gender marks, the words
+ *    that tell no jobs apart);
+ *  - its place is the email's commune, or in the email's département (or région) when the email names only that; a
+ *    fully remote posting matches an email saying télétravail;
+ *  - it was published no later than the email was received, and is no older than the posting age rule (30 days).
+ * Only one posting may match: several (the same job reposted, or listed twice under two addresses) give none.
+ *
+ *   matchEmployerPosting({ title, location, excerpt }, postings, { receivedAt, now }); // { found } | { notFound: "no_posting" | "several_postings" }
+ */
+import { isPostingTooOld, type JobOfferDetails } from "@jobhub/shared";
+import { departementOfPlace, frenchPlaceOf, regionOfPlace, type FrenchPlace } from "../french-places";
+
+/** A posting read at an employer: its own address, and what it states. */
+export interface FoundPosting {
+  url: string;
+  details: JobOfferDetails;
+}
+
+/** What the email says of the offer: its words, as the AI read them. */
+export interface AlertOffer {
+  title: string;
+  location?: string;
+  contract?: string;
+  excerpt?: string;
+}
+
+export type EmployerMatch = { found: FoundPosting } | { notFound: "no_posting" | "several_postings" };
+
+/** A gender mark: « H/F », « (F/H/X) », « M/W/D », « Homme/Femme ». */
+const GENDER_MARKS = /\(?\b(?:[hfmw]\s*\/\s*[hfmw](?:\s*\/\s*[xdn])?|homme\s*\/\s*femme|femme\s*\/\s*homme)\b\)?/gi;
+/** A feminine ending written beside the masculine: « Ingénieur(e) », « Technicien·ne », « Directeur.rice ». */
+const FEMININE_ENDINGS = /(?:\((?:e|ne|se|euse|rice|trice|ère|ere)\)|[·.](?:e|ne|se|euse|rice|trice|ère|ere)\b)/gi;
+/** Words that tell no jobs apart: articles, prepositions, the contract or the gender. */
+const FILLER_WORDS = new Set(["de", "du", "des", "d", "la", "le", "les", "l", "un", "une", "et", "en", "a", "au", "aux", "pour", "sur", "par", "avec", "h", "f", "x", "cdi", "cdd", "poste", "offre", "emploi", "job"]);
+
+/** A job title as titles are compared: its telling words, lower case, without accents, in order. */
+export function normalisedJobTitle(title: string): string {
+  return title
+    .replace(GENDER_MARKS, " ")
+    .replace(FEMININE_ENDINGS, "")
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word && !FILLER_WORDS.has(word))
+    .join(" ");
+}
+
+/** Whether two job titles are the same once normalised. */
+export function sameJobTitle(a: string, b: string): boolean {
+  const left = normalisedJobTitle(a);
+  return left !== "" && left === normalisedJobTitle(b);
+}
+
+/** Words saying the job is done remotely. */
+const REMOTE = /t[ée]l[ée][- ]?travail|full[- ]?remote|\bremote\b|100\s*%\s*(?:[àa] distance|remote)|[àa] distance/i;
+
+/** Whether the email says the offer is in télétravail. */
+const saysRemote = (offer: AlertOffer) => [offer.location, offer.contract, offer.excerpt].some((words) => words !== undefined && REMOTE.test(words));
+
+/** The email's place, its télétravail words left out (« Lyon - télétravail partiel » is Lyon). */
+const emailPlace = (offer: AlertOffer): FrenchPlace | null => frenchPlaceOf(offer.location?.replace(new RegExp(`[\\s(–-]*(?:${REMOTE.source})[^,)]*\\)?`, "gi"), " "));
+
+/** Whether a posting's place is the email's: its commune, or within the département or région the email names alone. */
+function samePlace(email: FrenchPlace | null, posting: FrenchPlace | null): boolean {
+  if (!email || !posting) return false;
+  switch (email.kind) {
+    case "commune":
+      return posting.kind === "commune" && posting.commune === email.commune && (email.departement === null || posting.departement === null || posting.departement === email.departement);
+    case "departement":
+      return departementOfPlace(posting) === email.departement;
+    case "region":
+      return regionOfPlace(posting) === email.region;
+    case "france":
+      return false;
+  }
+}
+
+/** The one posting that is the alert's offer, or why none is (see above). */
+export function matchEmployerPosting(offer: AlertOffer, postings: readonly FoundPosting[], when: { receivedAt: Date; now: Date }): EmployerMatch {
+  const place = emailPlace(offer);
+  const remote = saysRemote(offer);
+  const matching = new Map<string, FoundPosting>();
+  for (const posting of postings) {
+    const { details } = posting;
+    if (!sameJobTitle(offer.title, details.title)) continue;
+    const placed = (remote && details.remoteWork === "full_remote") || samePlace(place, frenchPlaceOf(details.location));
+    if (!placed) continue;
+    if (details.postedAt && (details.postedAt > when.receivedAt || isPostingTooOld(details.postedAt, when.now))) continue;
+    matching.set(posting.url, posting);
+  }
+  if (matching.size === 0) return { notFound: "no_posting" };
+  if (matching.size > 1) return { notFound: "several_postings" };
+  return { found: [...matching.values()][0]! };
+}

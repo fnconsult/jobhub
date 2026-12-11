@@ -17,6 +17,7 @@ import { createBilling, STARTING_PLAN_QUOTAS } from "../billing";
 import { createCoachConversations } from "../coach-conversations";
 import { createHumanCoaches } from "../human-coaches";
 import { createEmailIntake } from "../email-intake";
+import { createEmployerLookups } from "../email-intake/employer-lookups";
 import { alertEmail, inboundRequest, unknownSenderEmail } from "../email-intake/fixtures/inbound-emails";
 import { createEmailIntakeInbound } from "../email-intake/inbound";
 import { createAesGcmCipher, type SecretCipher } from "../provider-secrets/cipher";
@@ -1324,7 +1325,7 @@ describe.skipIf(!connectionString)("Candidate data export and account deletion (
   });
 
   it("the export holds the Candidate's Forwarding addresses, each with its activation date, and the sending addresses they added (#441)", async () => {
-    expect((await candidateData.export(candidateId)).emailIntake).toEqual({ forwardingAddresses: [], sendingAddresses: [], receivedOfferEmails: [], recognisedSenders: [], switchedOffSenders: [] });
+    expect((await candidateData.export(candidateId)).emailIntake).toEqual({ forwardingAddresses: [], sendingAddresses: [], receivedOfferEmails: [], recognisedSenders: [], switchedOffSenders: [], employerLookups: [] });
     let now = new Date("2026-10-01T08:00:00Z");
     const drawn = ["aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb"];
     const emailIntake = createEmailIntake(database, { domain: () => "alertes.jobbbox.test", localPart: () => drawn.shift()!, now: () => now });
@@ -1342,7 +1343,14 @@ describe.skipIf(!connectionString)("Candidate data export and account deletion (
       receivedOfferEmails: [],
       recognisedSenders: [],
       switchedOffSenders: [],
+      employerLookups: [],
     });
+  });
+
+  it("the export holds today's count of the Employer lookups of the Candidate's Linked mailbox (ADR-0136, #1316)", async () => {
+    await createEmployerLookups(database, { now: () => new Date("2026-11-20T09:00:00Z") }).claim(candidateId, { perMailbox: 30, platform: 1000 });
+
+    expect((await candidateData.export(candidateId)).emailIntake.employerLookups).toEqual([{ day: "2026-11-20", lookups: 1 }]);
   });
 
   it("the export holds the Recognised senders the Candidate added for themselves (#448, #450)", async () => {

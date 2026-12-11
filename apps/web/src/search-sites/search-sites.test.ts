@@ -75,13 +75,13 @@ describe.skipIf(!connectionString)("Search sites (needs Postgres: DATABASE_URL)"
   });
 
   describe("Job discovery sources", () => {
-    it("are all enabled to start with, as Job discovery ran before", async () => {
+    it("are all enabled to start with, as Job discovery ran before, but the Employer lookup (ADR-0136)", async () => {
       expect(await sites.jobDiscoverySettings()).toEqual(DEFAULT_JOB_DISCOVERY_SETTINGS);
     });
 
     it("can be disabled and enabled again; an unknown source is refused", async () => {
       expect(await sites.setJobDiscoverySourceEnabled("france_travail", false)).toEqual({ source: "france_travail", wasEnabled: true });
-      expect(await sites.jobDiscoverySources()).toEqual({ france_travail: false, fantastic_jobs: true, web_search: true, ats_apis: true, email_intake: true });
+      expect(await sites.jobDiscoverySources()).toEqual({ france_travail: false, fantastic_jobs: true, web_search: true, ats_apis: true, email_intake: true, employer_lookup: false });
 
       expect(await sites.setJobDiscoverySourceEnabled("france_travail", true)).toEqual({ source: "france_travail", wasEnabled: false });
       expect((await sites.jobDiscoverySources()).france_travail).toBe(true);
@@ -94,6 +94,20 @@ describe.skipIf(!connectionString)("Search sites (needs Postgres: DATABASE_URL)"
       expect(await sites.setJobDiscoverySourceEnabled("email_intake", false)).toEqual({ source: "email_intake", wasEnabled: true });
       expect((await sites.jobDiscoverySettings()).sources.email_intake).toBe(false);
       expect(await sites.setJobDiscoverySourceEnabled("email_intake", true)).toEqual({ source: "email_intake", wasEnabled: false });
+    });
+
+    it("include the Employer lookup (#1316), off to start with, also once migrated again, switched on and off like the others", async () => {
+      expect((await sites.jobDiscoverySources()).employer_lookup).toBe(false);
+      await migrateSearchSites(database);
+      expect((await sites.jobDiscoverySources()).employer_lookup).toBe(false);
+
+      expect(await sites.setJobDiscoverySourceEnabled("employer_lookup", true)).toEqual({ source: "employer_lookup", wasEnabled: false });
+      await migrateSearchSites(database);
+      expect((await sites.jobDiscoverySettings()).sources.employer_lookup).toBe(true);
+      // A table from before it was in the code: off, as by default.
+      await database.query("DELETE FROM job_discovery_source WHERE source = 'employer_lookup'");
+      expect((await sites.jobDiscoverySources()).employer_lookup).toBe(false);
+      expect(await sites.setJobDiscoverySourceEnabled("employer_lookup", true)).toEqual({ source: "employer_lookup", wasEnabled: false });
     });
   });
 
@@ -168,7 +182,7 @@ describe.skipIf(!connectionString)("Search sites (needs Postgres: DATABASE_URL)"
     expect(jobSites).toHaveLength(BUILT_IN_JOB_SITES.length + 1);
     expect(jobSites.find((site) => site.pattern === "https://*.linkedin.com/*")?.enabled).toBe(false);
     expect(await sites.jobDiscoverySettings()).toEqual({
-      sources: { france_travail: true, fantastic_jobs: true, web_search: false, ats_apis: true, email_intake: true },
+      sources: { france_travail: true, fantastic_jobs: true, web_search: false, ats_apis: true, email_intake: true, employer_lookup: false },
       sites: [{ domain: "apec.fr", enabled: true }],
     });
   });
@@ -187,7 +201,7 @@ describe.skipIf(!connectionString)("Search sites (needs Postgres: DATABASE_URL)"
     await migrateSearchSites(database);
 
     expect(await sites.setJobDiscoverySourceEnabled("fantastic_jobs", false)).toEqual({ source: "fantastic_jobs", wasEnabled: true });
-    expect(await sites.jobDiscoverySources()).toEqual({ france_travail: false, fantastic_jobs: false, web_search: true, ats_apis: true, email_intake: true });
+    expect(await sites.jobDiscoverySources()).toEqual({ france_travail: false, fantastic_jobs: false, web_search: true, ats_apis: true, email_intake: true, employer_lookup: false });
   });
 
   it("a site the extension no longer builds in becomes an added one, keeping its state, so it can be removed", async () => {

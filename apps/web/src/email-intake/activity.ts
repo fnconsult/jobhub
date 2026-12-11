@@ -11,7 +11,8 @@
  * address is given, replaced or stopped, or a Linked mailbox first reaches its daily cap of the day.
  *
  * A row keeps the date, the sender's domain, whether the Candidate forwarded it by hand, its kind, the offers new and
- * already stored, its outcome and its Guardrail verdict: never the email's content, never who received it. The
+ * already stored, its outcome, its Guardrail verdict and, for each offer an Employer lookup was tried for (ADR-0136),
+ * its outcome (found and where, or not found and why): never the email's content, never who received it. The
  * Candidate's own Received offer email points to its row, not the other way round, so a row outlives the Candidate's
  * account and is not in their Data export. Both tables are kept ACTIVITY_RETENTION_MONTHS (`purgeEmailIntakeActivity`,
  * with Email intake's hourly purge in the worker).
@@ -21,6 +22,7 @@ import * as z from "zod";
 import type { Queryable } from "../database/pool";
 import type { ReceivedOfferEmailOutcome } from "./inbound";
 import { utcBefore } from "../database/before";
+import type { EmployerLookupOutcome } from "./employer-lookups";
 
 /** How long the Back Office keeps a row of Emails reçus and a Linked mailbox event. */
 export const ACTIVITY_RETENTION_MONTHS = 24;
@@ -72,6 +74,8 @@ export interface ReceivedEmailRow {
   outcome: ReceivedEmailOutcome;
   /** Null until it is read, and for an email never read. */
   guardrail: EmailGuardrailVerdict | null;
+  /** For each of its offers an Employer lookup was tried for (ADR-0136): found and where, or not found and why. */
+  employerLookups: EmployerLookupOutcome[];
 }
 
 /** What `recordReceivedEmail` keeps of an email Email intake took. */
@@ -94,6 +98,8 @@ export type ReadingRecord =
       outcome: Exclude<ReadingOutcome, "failed">;
       /** Left out while no Guardrail runs on the reading. */
       guardrail?: EmailGuardrailVerdict;
+      /** The outcome of each Employer lookup tried for its offers (ADR-0136); none left out. */
+      employerLookups?: readonly EmployerLookupOutcome[];
     }
   /** « échec », or set aside by a Guardrail (#446): no kind, no offers; the Guardrail blocked it. */
   | { outcome: "failed" | "set_aside_by_guardrail" };
@@ -147,6 +153,7 @@ interface ReceivedEmailDbRow {
   already_stored: number | null;
   outcome: ReceivedEmailOutcome;
   guardrail: EmailGuardrailVerdict | null;
+  employer_lookups: EmployerLookupOutcome[] | null;
 }
 
 const rowOf = (row: ReceivedEmailDbRow): ReceivedEmailRow => ({
@@ -158,6 +165,7 @@ const rowOf = (row: ReceivedEmailDbRow): ReceivedEmailRow => ({
   offers: row.new_offers === null || row.already_stored === null ? null : { new: row.new_offers, alreadyStored: row.already_stored },
   outcome: row.outcome,
   guardrail: row.guardrail,
+  employerLookups: row.employer_lookups ?? [],
 });
 
 export function createEmailIntakeActivity(database: Queryable, deps: { now?: () => Date } = {}): EmailIntakeActivity {
@@ -177,7 +185,7 @@ export function createEmailIntakeActivity(database: Queryable, deps: { now?: () 
       if (filter.period === "7d" || filter.period === "30d") where((param) => `received_at >= ${param}::timestamptz`, new Date(now().getTime() - (filter.period === "7d" ? 7 : 30) * 86_400_000));
       params.push(LIST_LIMIT);
       const { rows } = await database.query<ReceivedEmailDbRow>(
-        `SELECT id, received_at, sender_domain, manual_forward, kind, new_offers, already_stored, outcome, guardrail
+        `SELECT id, received_at, sender_domain, manual_forward, kind, new_offers, already_stored, outcome, guardrail, employer_lookups
            FROM received_email_activity ${conditions.length ? `WHERE ${conditions.join(" AND ")}` : ""}
           ORDER BY received_at DESC, id LIMIT $${params.length}`,
         params,
@@ -204,11 +212,19 @@ export async function recordReceivedEmail(client: Queryable, email: ReceivedEmai
 /** Records on its row of Emails reçus what reading the Received offer email `receivedOfferEmailId` gave (#445). */
 export async function recordReading(client: Queryable, receivedOfferEmailId: string, reading: ReadingRecord): Promise<void> {
   await client.query(
-    `UPDATE received_email_activity a SET kind = $2, new_offers = $3, already_stored = $4, outcome = $5, guardrail = $6
+    `UPDATE received_email_activity a SET kind = $2, new_offers = $3, already_stored = $4, outcome = $5, guardrail = $6, employer_lookups = $7::jsonb
        FROM received_offer_email e WHERE e.id = $1 AND e.activity_id = a.id`,
     !("kind" in reading)
-      ? [receivedOfferEmailId, null, null, null, reading.outcome, reading.outcome === "failed" ? null : "blocked"]
-      : [receivedOfferEmailId, reading.kind, Math.max(0, reading.newOffers), Math.max(0, reading.alreadyStored), reading.outcome, reading.guardrail ?? null],
+      ? [receivedOfferEmailId, null, null, null, reading.outcome, reading.outcome === "failed" ? null : "blocked", null]
+      : [
+          receivedOfferEmailId,
+          reading.kind,
+          Math.max(0, reading.newOffers),
+          Math.max(0, reading.alreadyStored),
+          reading.outcome,
+          reading.guardrail ?? null,
+          reading.employerLookups?.length ? JSON.stringify(reading.employerLookups) : null,
+        ],
   );
 }
 
@@ -240,6 +256,8 @@ export async function migrateEmailIntakeActivity(database: Pick<Pool, "query">):
       guardrail text
     );
     CREATE INDEX IF NOT EXISTS received_email_activity_received_at ON received_email_activity (received_at DESC);
+    -- What each Employer lookup made of its offers (ADR-0136): found and where, or not found and why; never the email's words.
+    ALTER TABLE received_email_activity ADD COLUMN IF NOT EXISTS employer_lookups jsonb;
     -- The Journal's Linked mailbox events (#449): what happened and when, no Candidate, kept 24 months.
     CREATE TABLE IF NOT EXISTS linked_mailbox_event (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -23,8 +23,11 @@ import { TOOLS, type AiUsageProvider, type ToolId } from "./tools";
 export const ACTIVITIES = ["think", "think_write", "write", "search", "web_search", "read", "compute", "act"] as const;
 export type Activity = (typeof ACTIVITIES)[number];
 
-/** The rules (no AI) a step can apply: Match Score, ATS Score, ATS Fixes, and a Job Search's freshness and duplicate checks. */
-export const PROVENANCE_RULES = ["match_score", "ats_score", "ats_fixes", "offer_freshness", "offer_dedup"] as const;
+/**
+ * The rules (no AI) a step can apply: Match Score, ATS Score, ATS Fixes, a Job Search's freshness and duplicate checks,
+ * and the Employer lookup's matching of an alert's offer to its employer's posting (ADR-0136).
+ */
+export const PROVENANCE_RULES = ["match_score", "ats_score", "ats_fixes", "offer_freshness", "offer_dedup", "employer_match"] as const;
 export type ProvenanceRule = (typeof PROVENANCE_RULES)[number];
 
 /** How a step ended: an AI call's Outcome, or `stopped` when the Candidate stopped it. */

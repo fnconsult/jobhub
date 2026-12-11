@@ -22,6 +22,8 @@ const SOURCE_TOOLS: Record<Exclude<JobDiscoverySource, "web_search">, readonly s
   fantastic_jobs: ["fantastic-jobs"],
   ats_apis: ["greenhouse", "lever", "ashby"],
   email_intake: [EMAIL_INTAKE_TOOL],
+  // The Employer lookup (ADR-0136): the company register, then the employer's board through its ATS's API.
+  employer_lookup: ["recherche-entreprises", "greenhouse", "lever", "ashby"],
 };
 
 /** Why a source counts as off whatever its switch (CONTEXT.md: Held back): Email intake while its Task Playbook is not served. */

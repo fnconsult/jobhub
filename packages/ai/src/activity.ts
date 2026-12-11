@@ -104,6 +104,7 @@ const RULE_STEPS = {
   ats_fixes: "compute",
   offer_freshness: "compute",
   offer_dedup: "compute",
+  employer_match: "compute",
 } as const satisfies Record<ProvenanceRule, Activity>;
 
 /** The feature steps whose Activity is not their AI task's, each fixed here. */

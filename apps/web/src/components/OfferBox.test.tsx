@@ -18,7 +18,7 @@ const TODAY = "2026-11-05";
 function entry(id: string, overrides: Partial<OfferBoxEntryRead> = {}): OfferBoxEntryRead {
   return {
     id,
-    jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: "Acme Industrie", employerDomain: null, location: "Lyon", url: null, site: null, postedAt: "2026-11-03T08:00:00.000Z", expiredAt: null, contractType: "cdi" },
+    jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: "Acme Industrie", employerDomain: null, location: "Lyon", url: null, site: null, jobBoardAlias: null, postedAt: "2026-11-03T08:00:00.000Z", expiredAt: null, contractType: "cdi" },
     profile: { id: "p1", name: "DAF" },
     scoredWith: { id: "p1", name: "DAF" },
     matchScore: 70,
@@ -269,6 +269,30 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
 
     expect(fetch).toHaveBeenCalledWith("/api/applications", expect.objectContaining({ method: "POST", body: JSON.stringify({ jobOfferId: "offer-a", profileId: "p2" }) }));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  describe("an offer found at its employer by the Employer lookup (ADR-0136, #1316)", () => {
+    const found = entry("a", {
+      jobOffer: { ...entry("a").jobOffer, url: "https://carrieres.exemple-industrie.test/offres/7001", site: "carrieres.exemple-industrie.test", jobBoardAlias: { url: "https://www.linkedin.com/jobs/view/4099000001/", foundBy: "employer" } },
+      sources: [{ source: "email", at: "2026-11-05T08:00:00.000Z" }],
+    });
+
+    it("has its Match Score and Profile, says « Trouvée sur le site de l'employeur », and leads to the posting received through the Exit Page", () => {
+      renderInFrench(<OfferBox box={box([found])} />);
+      const line = within(within(offerBox()).getByRole("listitem", { name: "Offre a" }));
+
+      expect(line.getByRole("img", { name: "Match Score 70" })).toBeTruthy();
+      expect(line.getByText("Trouvée sur le site de l'employeur")).toBeTruthy();
+      const link = line.getByRole("link", { name: "Voir l'annonce reçue : Offre a" });
+      expect(link.getAttribute("href")).toBe(`/sortie?url=${encodeURIComponent("https://www.linkedin.com/jobs/view/4099000001/")}`);
+      expect(line.getByRole("link", { name: "Voir l'offre sur carrieres.exemple-industrie.test" })).toBeTruthy();
+    });
+
+    it("says nothing of it for an offer found otherwise", () => {
+      renderInFrench(<OfferBox box={box([entry("a")])} />);
+
+      expect(within(within(offerBox()).getByRole("listitem", { name: "Offre a" })).queryByText(/^Trouvée sur le site/)).toBeNull();
+    });
   });
 
   describe("« Voir l'offre sur <site> », the Job Offer's own address (#1295)", () => {

@@ -2723,7 +2723,8 @@
           "fantastic_jobs": "API Fantastic.jobs (offres des ATS)",
           "web_search": "Recherche web (fournisseur de recherche)",
           "ats_apis": "API publiques des ATS (Greenhouse, Lever, Ashby)",
-          "email_intake": "Réception par email (MTA de Jobbbox)"
+          "email_intake": "Réception par email (MTA de Jobbbox)",
+          "employer_lookup": "Recherche chez l'employeur (offres d'alerte illisibles)"
         },
         "awaitingAccess": "En attente d'accès",
         "accessRefused": "Indisponible : accès refusé par France Travail (API Offres d'emploi). Les recherches d'offres continuent sans elle."
@@ -3158,6 +3159,8 @@
         "EMAIL_INTAKE_DOMAIN": "Domaine des adresses de transfert (Réception par email)",
         "EMAIL_INTAKE_DAILY_CAP": "Emails lus par jour et par boîte reliée, au plus (Réception par email)",
         "EMAIL_INTAKE_BROAD_FILTER_THRESHOLD": "Emails par jour à partir desquels le filtre est « trop large »",
+        "EMAIL_INTAKE_EMPLOYER_LOOKUPS_PER_DAY": "Recherches chez l'employeur par jour et par boîte reliée, au plus (Réception par email)",
+        "EMAIL_INTAKE_EMPLOYER_LOOKUPS_PLATFORM_PER_DAY": "Recherches chez l'employeur par jour pour toute la plateforme, au plus (Réception par email)",
         "EMAIL_INTAKE_MTA_IP_RANGES": "Réseaux d'où le MTA de réception poste les emails (CIDR)",
         "APPLICATION_EXCHANGES_ENABLED": "Échanges des candidatures allumés (e-mails du recruteur gardés sur la candidature ; seulement après la Legal Review)",
         "MAIL_TRANSPORT": "Envoi des e-mails",
@@ -4583,6 +4586,22 @@
         "flagged": "Signalé",
         "blocked": "Bloqué"
       },
+      "employerLookup": "Recherche chez l'employeur",
+      "employerLookups": {
+        "found_employer": "Trouvée sur {{site}}",
+        "found_intermediary": "Trouvée chez le recruteur, sur {{site}}",
+        "notFound": "Non trouvée : {{reason}}",
+        "remembered": "{{outcome}} (déjà cherchée)",
+        "reasons": {
+          "no_company": "pas d'entreprise nommée",
+          "not_a_company": "pas une entreprise",
+          "no_careers_site": "pas de site connu",
+          "no_posting": "aucune annonce",
+          "several_postings": "plusieurs annonces",
+          "cap_reached": "plafond atteint",
+          "unreachable": "injoignable au dernier essai"
+        }
+      },
       "notRead": "Non lu",
       "noCandidate": "Aucun nom, e-mail ni identifiant de candidat ici, et rien du contenu des emails.",
       "subtitle": "Chaque email d'offres reçu par l'adresse de transfert d'un candidat."
@@ -5202,6 +5221,11 @@
     "skills": "Compétences demandées",
     "source": "Source",
     "sourceLink": "Voir l'offre sur {{site}}",
+    "foundAt": {
+      "employer": "Trouvée sur le site de l'employeur",
+      "intermediary": "Trouvée sur le site du recruteur"
+    },
+    "receivedPosting": "Voir l'annonce reçue",
     "saveTitle": "Suivre cette offre",
     "profileLabel": "Profil à utiliser pour cette candidature",
     "matchScore": "Score de correspondance avec le profil « {{profile}} » :",
@@ -6762,6 +6786,7 @@
     "openToCapture": "Ouvrir pour capturer",
     "openToCaptureLabel": "Ouvrir pour capturer : {{title}}",
     "sourceLinkLabel": "Voir l'offre sur {{site}} : {{title}}",
+    "receivedPostingLabel": "Voir l'annonce reçue : {{title}}",
     "openToCaptureError": "Le lien n'a pas pu être ouvert. Réessayez.",
     "score": "Match Score {{score}}",
     "noScore": "Match Score non calculable",

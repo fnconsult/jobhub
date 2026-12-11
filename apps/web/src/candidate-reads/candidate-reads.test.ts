@@ -444,7 +444,7 @@ describe.skipIf(!connectionString)("The Candidate's reads over HTTP, the Jobbbox
       const byOffer = new Map(box.entries.map((entry) => [entry.jobOffer.id, entry]));
       expect(byOffer.get(found)).toEqual({
         id: expect.any(String),
-        jobOffer: { id: found, title: "DAF H/F", employer: "Acme Industrie", employerDomain: null, location: "Lyon", url: "https://carrieres.example.fr/daf/1", site: "carrieres.example.fr", postedAt: null, expiredAt: null, contractType: "cdi" },
+        jobOffer: { id: found, title: "DAF H/F", employer: "Acme Industrie", employerDomain: null, location: "Lyon", url: "https://carrieres.example.fr/daf/1", site: "carrieres.example.fr", jobBoardAlias: null, postedAt: null, expiredAt: null, contractType: "cdi" },
         profile: { id: daf, name: "DAF" },
         scoredWith: { id: daf, name: "DAF" },
         matchScore: 100,

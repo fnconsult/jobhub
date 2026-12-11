@@ -89,7 +89,7 @@
  * A run for a Profile (`profileId`) also visits its Target Companies (#406, see target-companies/): after the
  * plan's queries (their first pages) and before the Job discovery sites, once per run, up to 5 of them, La Bonne
  * Boite's list refreshed first when due. A Target Company whose careers site is known has it read: its board on
- * Greenhouse, Lever or Ashby through that ATS's JSON API (its postings for the Profile's job, at most 5), any other
+ * Greenhouse, Lever or Ashby through that ATS's JSON API (its postings for the Profile's job, at most 5; see careers-site-reading.ts, shared with Email intake's Employer lookup), any other
  * careers page like a listing page. Else one web search « title + company » finds its postings, and the careers
  * site its results show is kept for that company, for every Profile. All within the budget; La Bonne Boite refused
  * or down is skipped like an unavailable source (`targetCompanies` in the report).
@@ -134,7 +134,8 @@ import {
   type SearchCriteria,
   type SkipReason as CountedSkipReason,
 } from "@jobhub/shared";
-import { atsBoardToolOf, atsToolOf, readAtsBoard, readAtsPosting } from "./ats";
+import { atsToolOf, readAtsPosting } from "./ats";
+import { careersSiteBoard } from "../careers-site-reading";
 import { DEFAULT_BUDGET, type JobDiscoveryBudget } from "./budget";
 import { DEFAULT_WEB_SEARCH_SETTINGS, type WebSearchSettings } from "./search-settings";
 import type { FantasticJobs } from "./fantastic-jobs";
@@ -804,21 +805,26 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
        * (`titles`) captured, at most MAX_POSTINGS_PER_TARGET_COMPANY; any other careers page read like a listing page.
        */
       const readCareersSite = async (site: string, titles: string[]) => {
-        const tool = settings.sources.ats_apis ? atsBoardToolOf(site) : null;
         const reading = recording();
-        const answer = tool ? await reading.step({ tool }, () => readAtsBoard(site, { fetchJson: fetchAtsJson, now: new Date(clock.now()), maxAgeDays: web.maxPostingAgeDays })) : null;
-        if (tool) sourceIs("ats_apis", answer ? "searched" : "failed");
-        if (!answer) {
+        const board = await careersSiteBoard(site, {
+          atsApis: settings.sources.ats_apis,
+          fetchJson: fetchAtsJson,
+          now: new Date(clock.now()),
+          maxAgeDays: web.maxPostingAgeDays,
+          step: (tool, work) => reading.step({ tool }, work),
+        });
+        if (board.tool) sourceIs("ats_apis", board.read === "page" ? "failed" : "searched");
+        if (board.read === "page") {
           // No board, or its API could not be read: the page itself, as a listing page.
           await read(site, true, undefined, null);
           return;
         }
-        if (!answer.ok) {
-          skipped.push({ url: site, reason: answer.reason });
+        if (board.read === "refused") {
+          skipped.push({ url: site, reason: board.reason });
           return;
         }
         const howFound = reading.provenance();
-        for (const posting of answer.postings.filter((each) => isForTheJob(each.details.title, titles)).slice(0, MAX_POSTINGS_PER_TARGET_COMPANY)) {
+        for (const posting of board.postings.filter((each) => isForTheJob(each.details.title, titles)).slice(0, MAX_POSTINGS_PER_TARGET_COMPANY)) {
           if (budgetSpent()) break;
           if (seen.has(posting.url)) continue;
           seen.add(posting.url);

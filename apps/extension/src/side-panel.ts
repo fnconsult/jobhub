@@ -44,7 +44,8 @@ export function createSidePanel({ sidePanel, api, session }: { sidePanel: SidePa
       }
       const captured = await api.capture(jobOffer);
       if (!captured.ok) return captured;
-      await session.keepJobOffer(captured.jobOffer);
+      // Already in the Candidate's Boîte de réception (#1319): the panel says so, and offers to open it or follow it.
+      await session.keepJobOffer(captured.jobOffer, { inOfferBox: captured.inOfferBox === true });
       return { ok: true };
     },
   };

@@ -29,6 +29,12 @@ describe("the Jobbbox API, from the extension", () => {
     expect(app.calls[0]?.init).toMatchObject({ method: "POST", credentials: "include", body: JSON.stringify(captured) });
   });
 
+  it("says when the Job Offer captured is already in the signed-in Candidate's Boîte de réception (#1319), apart from the Job Offer", async () => {
+    const app = webApp({ "/api/job-offers": Response.json({ ...jobOffer, inOfferBox: true }) });
+
+    expect(await createJobbboxApi(WEB_ORIGIN, app.fetch).capture({ source: jobOffer.source, title: "DAF", content: "Le texte du job board." })).toEqual({ ok: true, jobOffer, inOfferBox: true });
+  });
+
   // An installation whose chrome-extension:// origin the web app does not list in EXTENSION_ORIGINS (an unpacked zip
   // loaded from another folder, whose id Chrome derives from that folder): its calls are refused with a 403, whatever
   // the page. Not « invalid »: the page is not the problem, and the Side Panel must not say it is.

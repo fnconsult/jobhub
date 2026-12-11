@@ -13,6 +13,7 @@ import { choosePage, noPostingIsolated, type FrameRead } from "../../src/frame-c
 import { createGuestSession } from "../../src/guest-session";
 import { GUEST_TERMS_LINKS, guestTermsToAccept, sentenceParts, SIDE_PANEL_LINKS, siteHref, siteLanguage, versionDay, type CguVersion } from "../../src/guest-terms";
 import { jobOfferHead as sharedJobOfferHead, postingWhere } from "../../src/job-offer-head";
+import { inOfferBoxNotice } from "../../src/offer-box-notice";
 import { panelLogo } from "../../src/panel-logo";
 import { createJobbboxApi, type ProfileOption, type ScoreAgainst, type UpgradePrompt } from "../../src/jobbbox-api";
 import { linkedInReadMessage, readLinkedInTab } from "../../src/linkedin-reading";
@@ -524,7 +525,7 @@ function savedNotice(saved: Extract<SavingState, { state: "saved" }>): HTMLEleme
 }
 
 /** The signed-in Candidate chooses the Profile the Application uses, then it is saved: « Enregistrer en candidature », in the footer. */
-function saveForm(choice: Extract<SavingState, { state: "choose" }>, scoredProfileId: string | undefined, jobOfferId: string): HTMLElement {
+function saveForm(choice: Extract<SavingState, { state: "choose" }>, scoredProfileId: string | undefined, jobOfferId: string): HTMLFormElement {
   const form = element("form", "", "save-form");
   const field = element("div", "", "ds-field");
   const label = element("label", t("extension.analysis.profileLabel"), "ds-field__label");
@@ -753,6 +754,8 @@ async function render(message?: Message, changingCv = false, outcome?: SavingSta
   const against = chooseScoreAgainst(profiles, content, scoringWith);
   const scoredProfileId = against && "profileId" in against ? against.profileId : undefined;
   const scored = !!jobOffer && !!against && !changingCv;
+  // « Enregistrer en candidature », in the footer: what « Suivre » submits too (#1319).
+  const followForm = candidate.signedIn && jobOffer && choice && (choice.profiles.length > 0 || choice.fromCv) ? saveForm(choice, scoredProfileId, jobOffer.id) : null;
 
   if (!jobOffer) {
     body.push(element("p", t("extension.analysis.noJobOffer")));
@@ -760,6 +763,10 @@ async function render(message?: Message, changingCv = false, outcome?: SavingSta
     if (!candidate.signedIn) body.push(note("info", t("extension.analysis.guestNotice")));
     const head = jobOfferHead(jobOffer);
     body.push(head.node);
+    // Already in their Boîte de réception (a job board's page of a posting found at its employer's, say: #1319).
+    if (candidate.signedIn && content.inOfferBox) {
+      body.push(inOfferBoxNotice(document, { t, webOrigin: WEB_ORIGIN, jobOfferId: jobOffer.id, icon: icon("info"), ...(followForm ? { follow: () => followForm.requestSubmit() } : {}) }));
+    }
     if (failure) body.push(savingFailure(failure));
     if (scoredProfileId) body.push(scoreProfileSelect(profiles, scoredProfileId));
     const useProfile = () => {
@@ -834,7 +841,7 @@ async function render(message?: Message, changingCv = false, outcome?: SavingSta
   }
 
   if (candidate.signedIn && jobOffer) {
-    if (choice && (choice.profiles.length > 0 || choice.fromCv)) foot.push(saveForm(choice, scoredProfileId, jobOffer.id));
+    if (followForm) foot.push(followForm);
     else if (choice) body.push(element("p", t("extension.analysis.firstProfileHint")));
   }
   if (!candidate.signedIn && !jobOffer) foot.push(siteLink(t("extension.analysis.signIn"), "/connexion", buttonClass("quiet")));

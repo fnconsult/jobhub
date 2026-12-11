@@ -197,7 +197,7 @@ describe("Half of an iPad in Split View (#705, #904)", () => {
     expect(screen.getByRole("button", { name: "Menu" })).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: "Masquer le menu" })).toBeNull();
     await openFiche();
-    expect(screen.getByRole("button", { name: "Fermer" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Vers le coach" })).toBeOnTheScreen();
   });
 });
 
@@ -210,12 +210,12 @@ describe("A tablet's columns at the largest text size (#705)", () => {
     expect(screen.queryByRole("button", { name: "Fermer" })).toBeNull();
   });
 
-  it("opens it full page, with « Fermer », the Sidebar in a drawer, at the largest", async () => {
+  it("opens it full page, with « Vers le coach », the Sidebar in a drawer, at the largest", async () => {
     window(...TABLET, LARGEST.ios);
     await launch("/candidatures/a1");
     await screen.findByLabelText("Votre message");
     expect(screen.getByRole("button", { name: "Menu" })).toBeOnTheScreen();
     await openFiche();
-    expect(screen.getByRole("button", { name: "Fermer" })).toBeOnTheScreen();
+    expect(screen.getByRole("button", { name: "Vers le coach" })).toBeOnTheScreen();
   });
 });

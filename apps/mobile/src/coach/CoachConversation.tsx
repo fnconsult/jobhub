@@ -6,9 +6,11 @@ import { AccessibilityInfo, TextInput, View } from "react-native";
 import type { HelpArticle } from "@jobhub/help";
 import { useAttach } from "../attach/use-attach";
 import { Conversation } from "../conversation/Conversation";
+import { createDraft, useDraftText } from "../conversation/draft";
 import { HelpArticleView, HelpForUnanswered, HelpIntro, HelpSuggestions, helpLocaleOf, ReplyFeedback, useHelpSuggestions } from "../help/Help";
 import { useCoachSpaceV2 } from "../navigation/human-coach";
 import { paths } from "../navigation/pages";
+import { CoachBoxInColumn, useColumnFoot } from "../shell/column-foot";
 import { useWorkPane } from "../shell/Shell";
 import { SignalementForm, type SignalementStart } from "../signalement/SignalementForm";
 import { radius, space, useTheme } from "../theme/theme";
@@ -75,7 +77,10 @@ export function CoachConversation(page: PagePlacement) {
   const language = i18n.language === "en" ? "en" : "fr";
   const locale = helpLocaleOf(i18n.language);
   const workPane = useWorkPane();
-  const [draft, setDraft] = useState("");
+  // The box's draft, which the box reads itself, at the foot of a full page as in the conversation (draft.ts).
+  const [boxDraft] = useState(createDraft);
+  const draft = useDraftText(boxDraft);
+  const setDraft = boxDraft.set;
   // The Help Article read last: its title goes with the next message only (#342).
   const [readArticle, setReadArticle] = useState<{ id: string; title: string } | null>(null);
   const found = useHelpSuggestions(draft, locale);
@@ -108,12 +113,17 @@ export function CoachConversation(page: PagePlacement) {
     stop: coach.stop,
   });
   const input = useRef<ComponentRef<typeof TextInput>>(null);
+  // Where the panes open full page, an object's box goes to the foot of the one over its conversation (#1333, ADR-0138):
+  // the same box, its draft, attachments and suggestions; what it sends closes it, the conversation rising with it.
+  const foot = useColumnFoot(page.subject !== undefined && page.subject.kind !== "menu" && !closed);
   const empty = !coach.restoring && coach.messages.length === 0;
   // The latest Job Offer card of the thread, while it is still to process: « Scorer contre mon profil » is suggested (#697).
   const offerToScore = coach.messages.flatMap((message) => (message.from === "coach" && message.jobOffer ? [message.jobOffer] : [])).at(-1);
 
   const send = async (text: string) => {
     setDraft("");
+    // Sent from the foot: the conversation rises with the message and the reply under way, the focus then in its box.
+    foot?.close(() => input.current?.focus());
     const read = readArticle ?? undefined;
     if (await coach.send(text, read)) setReadArticle(null);
     else setDraft((typed) => typed || text);
@@ -150,8 +160,7 @@ export function CoachConversation(page: PagePlacement) {
   return (
     <CoachBox.Provider value={box}>
       <Conversation
-        draft={draft}
-        onDraftChange={setDraft}
+        draft={boxDraft}
         streaming={sending}
         onSend={(text) => void send(text)}
         onStop={coach.stop}
@@ -171,6 +180,7 @@ export function CoachConversation(page: PagePlacement) {
           ) : null
         }
         belowBox={<SignalementLinks onOpen={openSignalement} />}
+        boxPlace={foot ? (shown) => <CoachBoxInColumn><CoachBox.Provider value={box}>{shown}</CoachBox.Provider></CoachBoxInColumn> : undefined}
       >
         {coach.restoring ? (
           <AppText tone="secondary">{t("coachPanel.loading")}</AppText>

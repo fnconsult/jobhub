@@ -1,8 +1,9 @@
-import { act, fireEvent, screen, userEvent, within } from "@testing-library/react-native";
+import { act, fireEvent, screen, userEvent, waitFor, within } from "@testing-library/react-native";
 import { Square } from "lucide-react-native";
 import { useState } from "react";
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text } from "react-native";
+import { AccessibilityInfo, Animated, BackHandler, Platform, Pressable, StyleSheet, Text } from "react-native";
 import { fakeNetwork } from "../offline/testing";
+import { reduceMotion } from "../testing-device";
 import { hardwareKeyboard, renderInApp, setWindow } from "../testing";
 import { CoachConversation } from "../coach/CoachConversation";
 import { fakeCoachWeb } from "../coach/testing";
@@ -40,7 +41,7 @@ const noButton = (name: string) => expect(screen.queryByRole("button", { name })
 describe("Shell, below 64rem", () => {
   beforeEach(() => setWindow(PHONE));
 
-  it("opens the Fiche full page over the page and its Top Bar, and « Fermer » closes it", async () => {
+  it("opens the Fiche full page over the page and its Top Bar, and « Vers le coach » closes it", async () => {
     await renderShell();
     const user = userEvent.setup();
     expect(screen.queryByText("Contenu de la Fiche")).toBeNull();
@@ -50,8 +51,8 @@ describe("Shell, below 64rem", () => {
     noButton("Menu");
     expect(screen.queryByText("La conversation")).toBeNull();
 
-    await user.press(button("Fermer"));
-    expect(screen.queryByText("Contenu de la Fiche")).toBeNull();
+    await user.press(button("Vers le coach"));
+    await waitFor(() => expect(screen.queryByText("Contenu de la Fiche")).toBeNull());
     expect(button("Menu")).toBeOnTheScreen();
   });
 
@@ -105,6 +106,211 @@ describe("Shell, below 64rem", () => {
     expect(onNewConversation).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Shell, « Vers le coach » where the panes open full page (#1333, ADR-0138)", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  /** The Work Pane opened from the conversation itself (a Help Article, a Section's address). */
+  const renderWithSectionInConversation = (page: ShellPage = application) =>
+    renderInApp(
+      <Shell page={page} paneContent={<><Text>Contenu de la Fiche</Text><SectionLink /></>} sidebar={() => null} onNewConversation={() => {}}>
+        <Text>La conversation</Text>
+        <SectionLink />
+      </Shell>,
+    );
+  /** The last handler the shell gave Android's back button. */
+  const androidBack = (spy: jest.SpyInstance) => spy.mock.calls.filter(([event]) => event === "hardwareBackPress").at(-1)![1] as () => boolean;
+
+  it("says « Vers le coach » on the Fiche over the conversation, named so for VoiceOver and TalkBack, 44 pt", async () => {
+    setWindow(PHONE);
+    await renderShell();
+    await userEvent.setup().press(button("Fiche"));
+    expect(button("Vers le coach")).toHaveStyle({ minHeight: 44, minWidth: 44 });
+    noButton("Fermer");
+  });
+
+  it("keeps « Fermer » on the Work Pane over the Fiche, which leads back to the Fiche", async () => {
+    setWindow(PHONE);
+    await renderShell();
+    const user = userEvent.setup();
+    await user.press(button("Fiche"));
+    await user.press(button("Ouvrir la Section"));
+    expect(button("Fermer")).toBeOnTheScreen();
+    noButton("Vers le coach");
+
+    await user.press(button("Fermer"));
+    expect(screen.getByText("Contenu de la Fiche")).toBeOnTheScreen();
+    expect(button("Vers le coach")).toBeOnTheScreen();
+  });
+
+  it("says « Vers le coach » on the Work Pane opened over the conversation", async () => {
+    setWindow(PHONE);
+    await renderWithSectionInConversation();
+    await userEvent.setup().press(button("Ouvrir la Section"));
+    expect(screen.getByText("Contenu de la Section")).toBeOnTheScreen();
+    expect(button("Vers le coach")).toBeOnTheScreen();
+  });
+
+  it("keeps « Fermer » on a page without a conversation (Mon compte)", async () => {
+    setWindow(PHONE);
+    await renderWithSectionInConversation({ key: "/compte", title: "Mon compte", pane: null });
+    await userEvent.setup().press(button("Ouvrir la Section"));
+    expect(button("Fermer")).toBeOnTheScreen();
+    noButton("Vers le coach");
+  });
+
+  it("keeps « Fermer » on the columns from 64rem", async () => {
+    setWindow(IPAD_LANDSCAPE);
+    await renderWithSectionInConversation();
+    await userEvent.setup().press(screen.getAllByRole("button", { name: "Ouvrir la Section" })[0]!);
+    expect(button("Fermer")).toBeOnTheScreen();
+    noButton("Vers le coach");
+  });
+
+  it("closes the Fiche as the conversation rises over it, the Fiche staying until it has risen", async () => {
+    setWindow(PHONE);
+    reduceMotion(false);
+    await renderShell();
+    const user = userEvent.setup();
+    await user.press(button("Fiche"));
+    const timing = jest.spyOn(Animated, "timing");
+    await user.press(button("Vers le coach"));
+    expect(timing).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ duration: 240 }));
+    await waitFor(() => expect(screen.queryByText("Contenu de la Fiche")).toBeNull());
+    expect(screen.getByText("La conversation")).toBeOnTheScreen();
+    expect(button("Menu")).toBeOnTheScreen();
+  });
+
+  it("draws the conversation over the Fiche while it rises, then leaves it at rest", async () => {
+    setWindow(PHONE);
+    reduceMotion(false);
+    await renderShell();
+    const user = userEvent.setup();
+    await user.press(button("Fiche"));
+    const held = holdMotions();
+    await user.press(button("Vers le coach"));
+    const page = screen.getByTestId("shell-page", { includeHiddenElements: true });
+    expect(StyleSheet.flatten(page.props.style)).toMatchObject({ zIndex: 1, transform: [{ translateY: PHONE.height }] });
+    // Inert meanwhile: the Fiche is still what VoiceOver and TalkBack read.
+    expect(screen.getByText("Contenu de la Fiche")).toBeOnTheScreen();
+    await act(() => held.finish());
+    expect(screen.queryByText("Contenu de la Fiche")).toBeNull();
+    expect(StyleSheet.flatten(screen.getByTestId("shell-page").props.style).transform).toBeUndefined();
+  });
+
+  it("fades the conversation in rather than sliding it, with « Réduire les animations »", async () => {
+    setWindow(PHONE);
+    reduceMotion(true);
+    await renderShell();
+    const user = userEvent.setup();
+    await user.press(button("Fiche"));
+    const held = holdMotions();
+    await user.press(button("Vers le coach"));
+    expect(held.durations.at(-1)).toBe(120);
+    const style = StyleSheet.flatten(screen.getByTestId("shell-page", { includeHiddenElements: true }).props.style);
+    expect(style).toMatchObject({ opacity: 0 });
+    expect(style.transform).toBeUndefined();
+    await act(() => held.finish());
+    expect(screen.queryByText("Contenu de la Fiche")).toBeNull();
+  });
+
+  it("slides the conversation down to show the Fiche opened from the Top Bar, in 200 ms", async () => {
+    setWindow(PHONE);
+    reduceMotion(false);
+    await renderShell();
+    const held = holdMotions();
+    await userEvent.setup().press(button("Fiche"));
+    expect(held.durations.at(-1)).toBe(200);
+    expect(StyleSheet.flatten(screen.getByTestId("shell-page", { includeHiddenElements: true }).props.style)).toMatchObject({ zIndex: 1, transform: [{ translateY: 0 }] });
+    await act(() => held.finish());
+    expect(screen.getByText("Contenu de la Fiche")).toBeOnTheScreen();
+  });
+
+  /** VoiceOver's and TalkBack's focus, as the app moves it: the react-native mock's own, its calls from other tests cleared. */
+  const spyOnFocus = () => jest.spyOn(AccessibilityInfo, "sendAccessibilityEvent").mockImplementation(() => {}).mockClear();
+  /** The last view VoiceOver's and TalkBack's focus was sent to, by its accessible name or testID. */
+  const lastFocused = (spy: jest.SpyInstance) => {
+    const [target, event] = spy.mock.calls.at(-1) ?? [];
+    expect(event).toBe("focus");
+    return (target as { props: { accessibilityLabel?: string; testID?: string } }).props;
+  };
+
+  it("moves VoiceOver's and TalkBack's focus to « Fiche » in the Top Bar once the conversation has risen (ADR-0138)", async () => {
+    setWindow(PHONE);
+    const focus = spyOnFocus();
+    await renderShell();
+    const user = userEvent.setup();
+    await user.press(button("Fiche"));
+    const held = holdMotions();
+    await user.press(button("Vers le coach"));
+    expect(focus).not.toHaveBeenCalled();
+    await act(() => held.finish());
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(lastFocused(focus).accessibilityLabel).toBe("Fiche");
+  });
+
+  it("moves the focus to « … », where Activité is, when the screen's own action has the Top Bar's icon (ADR-0140)", async () => {
+    setWindow(PHONE);
+    const focus = spyOnFocus();
+    function Filter() {
+      useTopBarPrimary({ label: "Filtrer les offres", icon: Square, run: () => {} });
+      return null;
+    }
+    await renderInApp(
+      <Shell page={home} paneContent={<Text>Contenu de l'Activité</Text>} sidebar={() => null} onNewConversation={() => {}}>
+        <Filter />
+      </Shell>,
+    );
+    await chooseFromMoreActions("Activité");
+    expect(screen.getByText("Contenu de l'Activité")).toBeOnTheScreen();
+    await userEvent.setup().press(button("Vers le coach"));
+    await waitFor(() => expect(screen.queryByText("Contenu de l'Activité")).toBeNull());
+    expect(lastFocused(focus).testID).toBe("top-bar-more");
+  });
+
+  it("moves the focus to « Fiche » after the Work Pane opened over the conversation rises away too", async () => {
+    setWindow(PHONE);
+    const focus = spyOnFocus();
+    await renderWithSectionInConversation();
+    const user = userEvent.setup();
+    await user.press(button("Ouvrir la Section"));
+    await user.press(button("Vers le coach"));
+    await waitFor(() => expect(screen.queryByText("Contenu de la Section")).toBeNull());
+    expect(lastFocused(focus).accessibilityLabel).toBe("Fiche");
+  });
+
+  it("does the same on Android's back: the Fiche closes toward the coach, the Work Pane over it back to the Fiche", async () => {
+    setWindow(PHONE);
+    const back = jest.spyOn(BackHandler, "addEventListener");
+    await renderShell();
+    const user = userEvent.setup();
+    await user.press(button("Fiche"));
+    await user.press(button("Ouvrir la Section"));
+
+    await act(() => void expect(androidBack(back)()).toBe(true));
+    expect(screen.getByText("Contenu de la Fiche")).toBeOnTheScreen();
+
+    const timing = jest.spyOn(Animated, "timing");
+    await act(() => void androidBack(back)());
+    expect(timing).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ duration: 240 }));
+    await waitFor(() => expect(screen.queryByText("Contenu de la Fiche")).toBeNull());
+    expect(screen.getByText("La conversation")).toBeOnTheScreen();
+  });
+});
+
+/**
+ * Holds the shell's motions at their start: `finish` ends them, what follows them then running; `durations`, how long
+ * each was to last.
+ */
+function holdMotions() {
+  const ends: ((result: { finished: boolean }) => void)[] = [];
+  const durations: number[] = [];
+  jest.spyOn(Animated, "timing").mockImplementation((_value, config) => {
+    durations.push(config.duration ?? 0);
+    return { start: (end?: (result: { finished: boolean }) => void) => void (end && ends.push(end)), stop: () => {}, reset: () => {} } as Animated.CompositeAnimation;
+  });
+  return { durations, finish: () => ends.splice(0).forEach((end) => end({ finished: true })) };
+}
 
 describe("Shell, its compact Top Bar below 64rem (#899, ADR-0101)", () => {
   beforeEach(() => setWindow(PHONE));
@@ -434,7 +640,7 @@ describe("Shell, from 64rem", () => {
     await renderShell();
     expect(screen.queryByText("Contenu de la Fiche")).toBeNull();
     await userEvent.setup().press(button("Fiche"));
-    expect(button("Fermer")).toBeOnTheScreen();
+    expect(button("Vers le coach")).toBeOnTheScreen();
     noButton("Menu");
   });
 });
@@ -572,7 +778,7 @@ describe("Shell, with a hardware keyboard", () => {
       await press("Échap");
       expect(screen.getByText("Contenu de la Fiche")).toBeOnTheScreen();
       await press("Échap");
-      expect(screen.queryByText("Contenu de la Fiche")).toBeNull();
+      await waitFor(() => expect(screen.queryByText("Contenu de la Fiche")).toBeNull());
       expect(button("Menu")).toBeOnTheScreen();
     });
   });

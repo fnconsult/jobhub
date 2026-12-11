@@ -9,7 +9,7 @@
   },
   "app-store-iphone-6.9/3-fiche.png": {
     "source": "maestro/captures/iphone-se/light/fiche.png",
-    "sha256": "f26f7d5df6165c677103ec938f8e0a389a39f00f87c311414fdc30c6771809b9"
+    "sha256": "212b39c7c2d54a2e71911eccd2f0c70370740295c7fcfefc28fc6c2a8fe63fa8"
   },
   "app-store-iphone-6.9/4-recherches.png": {
     "source": "maestro/captures/iphone-se/light/recherches.png",
@@ -49,7 +49,7 @@
   },
   "google-play-phone/3-fiche.png": {
     "source": "maestro/captures/foldable-folded/light/fiche.png",
-    "sha256": "7af8157d30b81a9e8a6ad8789e013ac194e466b0ff01fec1ec001afec472d0b7"
+    "sha256": "f61e1f01226a2966bf45978770cdd8bdb98e23f1d00adcf41ca5045dfeadcc69"
   },
   "google-play-phone/4-recherches.png": {
     "source": "maestro/captures/foldable-folded/light/recherches.png",

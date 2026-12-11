@@ -14,9 +14,10 @@ const run = (device: string, theme: Run["theme"], textSize: Run["textSize"]) => 
 };
 
 describe("the devices the Maestro flows run on (#705)", () => {
-  it("covers a small phone, the iPad in landscape and portrait, an Android tablet and a foldable open and closed", () => {
+  it("covers a small phone, a phone with a Dynamic Island, the iPad in landscape and portrait, an Android tablet and a foldable open and closed", () => {
     expect(DEVICES.map((device) => device.id)).toEqual([
       "iphone-se",
+      "iphone-15",
       "ipad-landscape",
       "ipad-portrait",
       "android-tablet",
@@ -28,6 +29,7 @@ describe("the devices the Maestro flows run on (#705)", () => {
   it("boots one simulator or emulator per CI job, on its platform", () => {
     expect(Object.values(CI_HARDWARE).map(({ id, platform }) => `${platform} ${id}`)).toEqual([
       "ios iphone-se",
+      "ios iphone-15",
       "ios ipad",
       "android android-tablet",
       "android android-foldable",
@@ -50,9 +52,28 @@ describe("the devices the Maestro flows run on (#705)", () => {
     expect(run("iphone-se", "light", "largest").tags).toEqual(["key-screens"]);
   });
 
+  // Criterion 2 of #1333: « Vers le coach » on an iPhone SE and an iPhone 15, light and dark. The iPhone 15 (a Dynamic
+  // Island, a home indicator: the coach box's foot above it) runs that flow alone, in each theme: no key screens, so no
+  // reference captures of its own to keep.
+  it("runs « Vers le coach » alone on the iPhone 15, in the light theme then the dark", () => {
+    expect(CI_HARDWARE["iphone-15"].model).toBe("iPhone 15");
+    expect(ids(runsOn("iphone-15"))).toEqual(["iphone-15 light default", "iphone-15 dark default"]);
+    expect(run("iphone-15", "light", "default").tags).toEqual(["vers-le-coach"]);
+    expect(run("iphone-15", "dark", "default").tags).toEqual(["vers-le-coach"]);
+    expect(run("iphone-15", "dark", "default").layout).toBe("fullPage");
+  });
+
+  it("runs « Vers le coach » in the dark theme too where the panes open full page, after the key screens", () => {
+    expect(run("iphone-se", "dark", "default").also).toEqual(["vers-le-coach"]);
+    expect(run("foldable-folded", "dark", "default").also).toEqual(["vers-le-coach"]);
+    expect(run("ipad-landscape", "dark", "default").also).toEqual([]);
+    expect(run("iphone-se", "light", "largest").also).toEqual([]);
+  });
+
   describe("the layout each run expects, as the shell lays the window out (src/shell/disposition.ts)", () => {
     it.each([
       ["iphone-se", "fullPage"],
+      ["iphone-15", "fullPage"],
       ["ipad-landscape", "columns"],
       ["ipad-portrait", "columns"],
       ["android-tablet", "columns"],

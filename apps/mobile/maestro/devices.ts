@@ -4,8 +4,11 @@
  * fold) runs three times:
  *
  * - every flow (tag `flow`) and the key screens (tag `key-screens`), light theme, default text size;
- * - the key screens again in the dark theme;
+ * - the key screens again in the dark theme, then, where the panes open full page, « Vers le coach » (#1333);
  * - the key screens again at the system's largest text size, where the shell opens its columns full page.
+ *
+ * But a device that checks one flow only (`only`): it runs that flow alone, in the light theme then the dark, and keeps
+ * no reference captures (the iPhone 15 and « Vers le coach », #1333).
  *
  * The key screens are compared with their reference captures (`captures/<device>/<theme>[-largest-text]/`), drawn and
  * compared on CI's simulators only (as ADR-0061 does for the web). The layout a run expects is the shell's own
@@ -16,13 +19,16 @@ import { disposition } from "../src/shell/disposition";
 export type Platform = "ios" | "android";
 export type Theme = "light" | "dark";
 export type TextSize = "default" | "largest";
-export type HardwareId = "iphone-se" | "ipad" | "android-tablet" | "android-foldable";
+export type HardwareId = "iphone-se" | "iphone-15" | "ipad" | "android-tablet" | "android-foldable";
+/** A Maestro tag: every flow, the key screens, « Vers le coach » (flows/8-vers-le-coach.yaml). */
+export type Tag = "flow" | "key-screens" | "vers-le-coach";
 
 /** A simulator or emulator one CI job boots: an iOS device type, or an Android AVD device profile. */
 export type Hardware = { id: HardwareId; platform: Platform; model: string };
 
 export const CI_HARDWARE: Record<HardwareId, Hardware> = {
   "iphone-se": { id: "iphone-se", platform: "ios", model: "iPhone SE (3rd generation)" },
+  "iphone-15": { id: "iphone-15", platform: "ios", model: "iPhone 15" },
   ipad: { id: "ipad", platform: "ios", model: "iPad Pro 13-inch (M4)" },
   "android-tablet": { id: "android-tablet", platform: "android", model: "pixel_tablet" },
   "android-foldable": { id: "android-foldable", platform: "android", model: "pixel_fold" },
@@ -46,10 +52,14 @@ export type Device = {
   size: { width: number; height: number };
   /** The store screenshots its light captures stand for (#708), if any. */
   store?: string;
+  /** The one flow it checks, by its tag, alone in each theme: no key screens, so no reference captures. */
+  only?: Exclude<Tag, "flow" | "key-screens">;
 };
 
 export const DEVICES: readonly Device[] = [
   { id: "iphone-se", hardware: "iphone-se", window: "full", orientation: "PORTRAIT", size: { width: 375, height: 667 }, store: "App Store, iPhone 4,7 pouces" },
+  // A Dynamic Island and a home indicator, under which the coach box at a full page's foot sits (criterion 2 of #1333).
+  { id: "iphone-15", hardware: "iphone-15", window: "full", orientation: "PORTRAIT", size: { width: 393, height: 852 }, only: "vers-le-coach" },
   { id: "ipad-landscape", hardware: "ipad", window: "full", orientation: "LANDSCAPE_LEFT", size: { width: 1376, height: 1032 }, store: "App Store, iPad 13 pouces" },
   { id: "ipad-portrait", hardware: "ipad", window: "full", orientation: "PORTRAIT", size: { width: 1032, height: 1376 }, store: "App Store, iPad 13 pouces" },
   // No Split View: Maestro's iOS driver places a split app's elements on the wrong half of the screen and its taps went
@@ -72,7 +82,9 @@ export type Run = {
   theme: Theme;
   textSize: TextSize;
   /** The Maestro tags this run includes. */
-  tags: readonly ("flow" | "key-screens")[];
+  tags: readonly Tag[];
+  /** Flows run alone after the run's own, by their tag, its Candidate the same (« Vers le coach » in the dark theme). */
+  also: readonly Exclude<Tag, "flow" | "key-screens">[];
   /** The shell's layout the flows expect: columns beside the conversation, or each pane full page. */
   layout: "columns" | "fullPage";
   /** Commands that set the device up, run in order before the flows. */
@@ -87,19 +99,28 @@ const RUNS: readonly { theme: Theme; textSize: TextSize; tags: Run["tags"] }[] =
   { theme: "light", textSize: "largest", tags: ["key-screens"] },
 ];
 
+/** The runs of a device that checks one flow only: that flow, light then dark. */
+const ONLY_RUNS = (tag: NonNullable<Device["only"]>): typeof RUNS => [
+  { theme: "light", textSize: "default", tags: [tag] },
+  { theme: "dark", textSize: "default", tags: [tag] },
+];
+
 /** The runs of one CI job, device after device. */
 export function runsOn(hardwareId: HardwareId): Run[] {
   const { platform } = CI_HARDWARE[hardwareId];
   return DEVICES.filter((device) => device.hardware === hardwareId).flatMap((device) =>
-    RUNS.map(({ theme, textSize, tags }) => {
+    (device.only ? ONLY_RUNS(device.only) : RUNS).map(({ theme, textSize, tags }) => {
       const fontScale = textSize === "largest" ? LARGEST_FONT_SCALE[platform] : 1;
       const layout = disposition({ width: device.size.width, fontScale }, { sidebar: true, pane: null, workPane: false }).panes;
+      // « Vers le coach » is a full page's (#1333): checked in the dark theme too where the panes open so.
+      const also = !device.only && theme === "dark" && layout === "fullPage" ? (["vers-le-coach"] as const) : [];
       return {
         device,
         platform,
         theme,
         textSize,
         tags,
+        also,
         layout,
         setup: platform === "ios" ? iosSetup(theme, textSize) : androidSetup(device, theme, textSize),
         env: {

@@ -1,6 +1,7 @@
 // The device's side of the app lock, faked for the tests (apps/mobile/__mocks__): its Keychain or Keystore, its Face ID,
 // fingerprint or code prompt, and what its app switcher shows. Every test starts from `fakeDevice.reset()`.
 import type { LocalAuthenticationOptions, LocalAuthenticationResult } from "expo-local-authentication";
+import { AccessibilityInfo } from "react-native";
 
 const { SecurityLevel } = jest.requireActual<typeof import("expo-local-authentication")>("expo-local-authentication");
 
@@ -47,3 +48,11 @@ export const fakeWebView = {
     this.shown = null;
   },
 };
+
+/**
+ * The system's « Réduire les animations » (iOS) or « Supprimer les animations » (Android), as the app reads it
+ * (`AccessibilityInfo.isReduceMotionEnabled`, #1333): on, or off, for the test that sets it (Jest's mocks restored after it).
+ */
+export function reduceMotion(enabled: boolean) {
+  jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(enabled);
+}

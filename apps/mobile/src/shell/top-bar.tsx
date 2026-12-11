@@ -38,7 +38,13 @@ export type TopBarAction = {
 };
 
 /** The id of the screen's own main action (useTopBarPrimary). */
-const PAGE_ACTION = "page";
+export const PAGE_ACTION = "page";
+
+/**
+ * Moves VoiceOver's and TalkBack's focus to where the compact Top Bar has the action `id` now (the screen's own by
+ * default): its icon when it is the one shown, « … » when it is under it.
+ */
+export type FocusPlace = (id?: string) => void;
 
 /** The page's own action first (the Recherches d'offres filter, #898), then the wide bar's order. */
 export const TOP_BAR_RANK = { page: 0, fiche: 10, activity: 20, clear: 30, newConversation: 40 } as const;
@@ -80,13 +86,13 @@ export const useFocusTopBarPrimary = () => useContext(Host).focusPrimary;
  * The Shell's: the screen's main action, the latest offered (`primary`), how a screen offers one (`offer`), and `place`,
  * which CompactTopBarActions sets to focus where it shows that action.
  */
-export function useTopBarPrimaryOffers(): { primary: TopBarAction | null; offer: Offer; place: RefObject<(() => void) | null> } {
+export function useTopBarPrimaryOffers(): { primary: TopBarAction | null; offer: Offer; place: RefObject<FocusPlace | null> } {
   const [offers, setOffers] = useState<readonly { key: string; action: TopBarAction }[]>([]);
   const offer = useCallback<Offer>(
     (key, action) => setOffers((current) => [...current.filter((each) => each.key !== key), ...(action ? [{ key, action }] : [])]),
     [],
   );
-  const place = useRef<(() => void) | null>(null);
+  const place = useRef<FocusPlace | null>(null);
   return { primary: offers.at(-1)?.action ?? null, offer, place };
 }
 
@@ -122,10 +128,11 @@ export function useTopBarPrimary(action: TopBarPrimary | null) {
  * runs, named « Activité IA » and the step, its stop icon before it), then « … » (« Autres actions »), which opens the
  * system's action sheet on iOS, and on Android a menu under it, as Android's overflow menus open: the others, each with
  * its words. When the run ends after its stop icon was pressed, which then goes, VoiceOver's and TalkBack's focus moves
- * to « … », where Activité is again. `placeRef`: set to move that focus to the screen's own action, its icon or « … »
- * (useFocusTopBarPrimary). An icon whose pane or panel is open is drawn pressed, as the web's.
+ * to « … », where Activité is again. `placeRef`: set to move that focus to one of the actions, its icon or « … »: the
+ * screen's own (useFocusTopBarPrimary), or « Fiche » or « Activité » after « Vers le coach » (ADR-0138, ADR-0140). An
+ * icon whose pane or panel is open is drawn pressed, as the web's.
  */
-export function CompactTopBarActions({ actions, placeRef }: { actions: readonly TopBarAction[]; placeRef?: RefObject<(() => void) | null> }) {
+export function CompactTopBarActions({ actions, placeRef }: { actions: readonly TopBarAction[]; placeRef?: RefObject<FocusPlace | null> }) {
   const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const more = useRef<ComponentRef<typeof View>>(null);
@@ -133,11 +140,11 @@ export function CompactTopBarActions({ actions, placeRef }: { actions: readonly 
   const { shown, menu } = arrangeTopBar(actions);
   const running = shown?.running ?? null;
   const shownIcon = useRef<ComponentRef<typeof View>>(null);
-  const primaryShown = shown?.id === PAGE_ACTION;
+  const shownId = shown?.id;
   useLayoutEffect(() => {
     if (!placeRef) return;
-    placeRef.current = () => {
-      const target = primaryShown ? shownIcon.current : more.current;
+    placeRef.current = (id = PAGE_ACTION) => {
+      const target = shownId === id ? shownIcon.current : more.current;
       if (target) AccessibilityInfo.sendAccessibilityEvent(target, "focus");
     };
   });

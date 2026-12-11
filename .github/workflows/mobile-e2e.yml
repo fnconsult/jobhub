@@ -153,6 +153,8 @@ jobs:
       matrix:
         include:
           - { hardware: iphone-se, model: "iPhone SE (3rd generation)", ios: "" }
+          # « Vers le coach » alone, light and dark, on a phone with a Dynamic Island and a home indicator (#1333).
+          - { hardware: iphone-15, model: "iPhone 15", ios: "" }
           # iPadOS 18, whose reference captures are kept, and which has Split View for when Maestro drives it (#904):
           # iPadOS 26 has windows instead, and no multitasking button.
           - { hardware: ipad, model: "iPad Pro 13-inch (M4)", ios: "18.6" }

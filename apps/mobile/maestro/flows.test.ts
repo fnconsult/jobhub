@@ -97,6 +97,7 @@ describe("the Maestro flows (#705)", () => {
       "5-recherches.yaml": ["flow"],
       "6-agenda.yaml": ["flow"],
       "7-conversation.yaml": ["flow"],
+      "8-vers-le-coach.yaml": ["flow", "vers-le-coach"],
     });
   });
 

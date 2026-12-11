@@ -1,8 +1,12 @@
-# Closes the Fiche opened full page (fiche.yaml); a column stays.
+# Closes the Fiche opened full page (fiche.yaml) with « Vers le coach »: the conversation rises over it (ADR-0138); a
+# column stays.
 appId: ai.jobbbox.app
 ---
 - runFlow:
     when:
       true: ${LAYOUT == 'fullPage'}
     commands:
-      - tapOn: "Fermer"
+      - tapOn: "Vers le coach"
+      - extendedWaitUntil:
+          notVisible: "Vers le coach"
+          timeout: 5000

@@ -1,5 +1,5 @@
 import { FileText, Link, Plus, Send, Square, type LucideIcon } from "lucide-react-native";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Animated,
@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import type { DroppedItem } from "../attach/attachment";
 import { DropTarget } from "../attach/DropTarget";
+import { useDraftText, type Draft } from "./draft";
 import { useKeyCommand } from "../keyboard/key-commands";
 import { useOnline } from "../offline/read-cache";
 import { INTER, radius, space, TARGET, type, useTheme } from "../theme/theme";
@@ -54,11 +55,11 @@ const SCROLL_OFFSET = (scrollY: Animated.Value) => [{ nativeEvent: { contentOffs
  * the thread down to its latest message. What it shows and sends is its caller's (CoachConversation). Without network
  * the box, « + » and « Envoyer » are disabled, nothing dropped is taken, and it says why (#701). `closed`: the
  * conversation takes no message (a retired menu's, ADR-0124): its thread is read as it was left, and this takes the box's
- * place.
+ * place. `boxPlace`: where the box, with what sits around it, is drawn; here unless it says otherwise (an object's box at
+ * the foot of the full page over the conversation, #1333): it stays this conversation's box, its draft and its send.
  */
 export function Conversation({
   draft,
-  onDraftChange,
   streaming,
   onSend,
   onStop,
@@ -69,10 +70,11 @@ export function Conversation({
   lead,
   opensAtTop = false,
   closed,
+  boxPlace = here,
   children,
 }: {
-  draft: string;
-  onDraftChange: (draft: string) => void;
+  /** What the box holds (draft.ts): its TextInput reads it itself, wherever the box is drawn. */
+  draft: Draft;
   streaming: boolean;
   /** The draft, trimmed, to send: its caller empties the box. */
   onSend: (text: string) => void;
@@ -90,6 +92,7 @@ export function Conversation({
    */
   opensAtTop?: boolean;
   closed?: ReactNode;
+  boxPlace?: (box: ReactNode) => ReactNode;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -123,7 +126,7 @@ export function Conversation({
     chosen();
   };
   const send = () => {
-    const text = draft.trim();
+    const text = draft.get().trim();
     if (!text || !online || streaming) return;
     onSend(text);
     following.current = true;
@@ -160,22 +163,23 @@ export function Conversation({
       {/* The box is the conversation's bar: its texts grow up to twice their size, as the shell's bars do (BAR_MAX_SCALE)
           and iOS's own. Growing freely, it took 272 of an iPhone SE's 667 points at the largest size, and left the
           thread less than an Application's card title (#705). */}
-      <CappedTextScale scale={BAR_MAX_SCALE}>
-        <View testID="conversation-box" style={{ width: "100%", maxWidth: readingWidth, alignSelf: "center", flexShrink: 1, paddingBottom: space[2], gap: space[1] }}>
-        {/* For the e2e flows (#705), a line a touch target above the box: an element of the thread whose top is above it
-            has room for its tap above the box. Maestro compares elements by their tops only, and a button whose top was
-            just above the box's had its centre, where Maestro taps, in it. Laid over nothing, touched by nothing. */}
-        <View testID="conversation-tap-line" style={{ position: "absolute", left: 0, right: 0, top: -TARGET, height: 1, pointerEvents: "none" }} />
-        {aboveBox ? (
-          <ScrollView testID="conversation-above-box" style={styles.aboveBox} keyboardShouldPersistTaps={TAPS_REACH_CONTROLS}>
-            {aboveBox}
-          </ScrollView>
-        ) : null}
-        {closed ?? null}
-        {online || closed ? null : (
-          <AppText variant="meta" tone="secondary">
-            {t("mobile.offline.conversationDisabled")}
-          </AppText>
+      {boxPlace(
+        <CappedTextScale scale={BAR_MAX_SCALE}>
+          <View testID="conversation-box" style={{ width: "100%", maxWidth: readingWidth, alignSelf: "center", flexShrink: 1, paddingBottom: space[2], gap: space[1] }}>
+          {/* For the e2e flows (#705), a line a touch target above the box: an element of the thread whose top is above it
+              has room for its tap above the box. Maestro compares elements by their tops only, and a button whose top was
+              just above the box's had its centre, where Maestro taps, in it. Laid over nothing, touched by nothing. */}
+          <View testID="conversation-tap-line" style={{ position: "absolute", left: 0, right: 0, top: -TARGET, height: 1, pointerEvents: "none" }} />
+          {aboveBox ? (
+            <ScrollView testID="conversation-above-box" style={styles.aboveBox} keyboardShouldPersistTaps={TAPS_REACH_CONTROLS}>
+              {aboveBox}
+            </ScrollView>
+          ) : null}
+          {closed ?? null}
+          {online || closed ? null : (
+            <AppText variant="meta" tone="secondary">
+              {t("mobile.offline.conversationDisabled")}
+            </AppText>
         )}
         {closed ? null : attaching && online ? (
           <View
@@ -202,14 +206,13 @@ export function Conversation({
           }}
         >
           <Control label={t("mobile.attach")} icon={Plus} iconOnly expanded={attaching && online} disabled={!online} onPress={() => setAttaching((open) => !open)} />
-          <TextInput
+          <DraftInput
             ref={inputRef}
             testID="coach-message"
             aria-label={t("coachPanel.messageLabel")}
             placeholder={t("coachPanel.messageLabel")}
             placeholderTextColor={colors.meta}
-            value={draft}
-            onChangeText={onDraftChange}
+            draft={draft}
             editable={online}
             aria-disabled={!online}
             maxFontSizeMultiplier={BAR_MAX_SCALE}
@@ -234,10 +237,22 @@ export function Conversation({
         )}
         {belowBoxInThread ? null : belowBox}
         </View>
-      </CappedTextScale>
+      </CappedTextScale>,
+      )}
     </View>
   );
 }
+
+/**
+ * The box's TextInput, its text the draft's: drawn again as the draft changes, in the keystroke's own commit, wherever the
+ * box is (draft.ts).
+ */
+function DraftInput({ draft, ...props }: { draft: Draft } & Omit<ComponentProps<typeof TextInput>, "value" | "onChangeText">) {
+  return <TextInput {...props} value={useDraftText(draft)} onChangeText={draft.set} />;
+}
+
+/** The box in its place, at the foot of the conversation. */
+const here = (box: ReactNode) => box;
 
 /** One of « + »'s choices: 44 pt high at least, its icon beside its words, highlighted under a pointer. */
 function MenuItem({ label, icon: Icon, onPress }: { label: string; icon: LucideIcon; onPress: () => void }) {

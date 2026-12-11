@@ -32,6 +32,12 @@ export const MAESTRO_SEED = {
    * « Envoyer » waits for the screen to settle, and a reply streamed at once was over by then.
    */
   coach: { message: "E2E_COACH_LONG E2E_COACH_SLOW=15000 Comment préparer mon entretien ?", replyEnd: "FIN DE LA RÉPONSE" },
+  /**
+   * The message « Vers le coach » (8-vers-le-coach.yaml, #1333) writes in the coach box at the foot of an Application's
+   * Fiche, where the panes open full page: sent, it closes the Fiche and the conversation rises with it. Not seeded: the
+   * flow types it, then looks for it, and flows.test.ts finds here every text a flow looks for.
+   */
+  fromFiche: { message: "E2E Depuis la fiche" },
   /** A Free conversation, titled by its first message as the platform titles it; the key screen « conversation ». */
   conversation: { title: "Préparer mon entretien chez Aéroline" },
   /**

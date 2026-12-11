@@ -1,0 +1,15 @@
+# The Fiche a card of Mes candidatures opened (#1334, ADR-0138): full page at once where the panes open so, with
+# « Vers le coach », nothing tapped (the Top Bar's « Fiche » is under it: a tap there would reach « Vers le coach »);
+# beside the conversation with columns, as before.
+appId: ai.jobbbox.app
+---
+- runFlow:
+    when:
+      true: ${LAYOUT == 'fullPage'}
+    commands:
+      - extendedWaitUntil:
+          visible: "Vers le coach"
+          timeout: 5000
+- extendedWaitUntil:
+    visible: "Statut"
+    timeout: 20000

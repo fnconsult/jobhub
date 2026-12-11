@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { atsBoardOf, readAtsBoard, readAtsPosting, type JsonResult } from "./ats";
+import { createPoliteFetcher, type FeedResult } from "@jobhub/shared/page-reading";
+import { atsBoardOf, atsBoardToolOf, atsToolOf, readAtsBoard, readAtsPosting, type JsonResult } from "./ats";
 
-const fixture = (name: string): unknown => JSON.parse(readFileSync(new URL(`./fixtures/ats/${name}`, import.meta.url), "utf8"));
+const text = (name: string): string => readFileSync(new URL(`./fixtures/ats/${name}`, import.meta.url), "utf8");
+const fixture = (name: string): unknown => JSON.parse(text(name));
 
 /** A pretend set of ATS APIs: what each API URL answers, and the URLs asked. */
 function fakeApis(answers: Record<string, JsonResult>) {
@@ -173,6 +175,100 @@ describe("Reading a Greenhouse, Lever or Ashby posting through its JSON API", ()
     });
   });
 
+  describe("Teamtailor", () => {
+    const FEED = "https://exemple-industrie.teamtailor.com/jobs.rss";
+    const POSTING = "https://exemple-industrie.teamtailor.com/jobs/4821731-directeur-administratif-et-financier-h-f";
+    const now = new Date("2026-11-20T08:00:00Z");
+    /** A pretend Teamtailor careers site: what each feed URL answers, and the URLs asked. */
+    const fakeFeeds = (answers: Record<string, FeedResult>) => {
+      const asked: string[] = [];
+      return {
+        asked,
+        fetchJson: async (url: string): Promise<JsonResult> => {
+          asked.push(url);
+          return { ok: false, reason: "unreachable" };
+        },
+        fetchFeed: async (url: string): Promise<FeedResult> => {
+          asked.push(url);
+          return answers[url] ?? { ok: false, reason: "gone" };
+        },
+      };
+    };
+    const feed = (): FeedResult => ({ ok: true, xml: text("teamtailor-jobs.rss") });
+
+    it("finds the posting in its employer's own feed, with its publication as the posting date", async () => {
+      const feeds = fakeFeeds({ [FEED]: feed() });
+
+      const reading = await readAtsPosting(POSTING, { ...feeds, now });
+
+      expect(feeds.asked).toEqual([FEED]);
+      expect(reading).toEqual({
+        ok: true,
+        details: {
+          title: "Directeur administratif et financier H/F",
+          content: expect.stringContaining("Rattaché au directeur général, vous pilotez la finance de nos trois usines."),
+          location: "Lyon",
+          remoteWork: "hybrid",
+          postedAt: new Date("2026-11-10T08:30:00Z"),
+        },
+      });
+      expect(reading?.ok && reading.details.content).toContain("Trésorerie & financement");
+      expect(reading?.ok && reading.details.content).not.toMatch(/<|&lt;|CDATA/);
+    });
+
+    it("reads the posting from its application page, or a page in another language, on the same feed", async () => {
+      const feeds = fakeFeeds({ [FEED]: feed() });
+
+      expect(await readAtsPosting(`${POSTING}/applications/new`, { ...feeds, now })).toMatchObject({ ok: true });
+      expect(await readAtsPosting("https://exemple-industrie.teamtailor.com/fr/jobs/4821731-directeur-administratif-et-financier-h-f", { ...feeds, now })).toMatchObject({ ok: true });
+      expect(feeds.asked).toEqual([FEED, FEED]);
+    });
+
+    it("drops a closed posting: no longer in the feed, or the careers site is gone", async () => {
+      const closed = "https://exemple-industrie.teamtailor.com/jobs/4999999-acheteur-h-f";
+      expect(await readAtsPosting(closed, { ...fakeFeeds({ [FEED]: feed() }), now })).toEqual({ ok: false, reason: "gone" });
+      expect(await readAtsPosting(POSTING, { ...fakeFeeds({}), now })).toEqual({ ok: false, reason: "gone" });
+    });
+
+    it("drops a posting published more than 30 days ago", async () => {
+      const old = "https://exemple-industrie.teamtailor.com/jobs/4710002-controleur-de-gestion-industriel-h-f";
+
+      expect(await readAtsPosting(old, { ...fakeFeeds({ [FEED]: feed() }), now })).toEqual({ ok: false, reason: "too_old" });
+    });
+
+    it("gives up at an anti-bot check instead of its feed (ADR-0002)", async () => {
+      const fetch = (async (input: string) =>
+        input.endsWith("/robots.txt")
+          ? new Response("User-agent: *\nAllow: /\n")
+          : new Response(text("teamtailor-challenge.html"), { status: 403, headers: { "content-type": "text/html" } })) as typeof globalThis.fetch;
+      const fetcher = createPoliteFetcher({ fetch, userAgent: "JobbboxBot/1.0", forbiddenSites: [], timeoutMs: 1000, maxBytes: 100_000 });
+
+      const reading = await readAtsPosting(POSTING, { fetchJson: fetcher.json, fetchFeed: fetcher.feed, now });
+
+      expect(reading).toEqual({ ok: false, reason: "bot_protection" });
+    });
+
+    it("says nothing of a posting missing from a full page of the feed, or when its feed cannot be read: its page is read instead", async () => {
+      const item = (id: number) => `<item><title>Poste ${id}</title><description>Description ${id}</description><link>https://exemple-industrie.teamtailor.com/jobs/${id}-poste</link><pubDate>Tue, 17 Nov 2026 09:00:00 +0100</pubDate></item>`;
+      const full = `<rss version="2.0"><channel>${Array.from({ length: 100 }, (_, i) => item(1000 + i)).join("")}</channel></rss>`;
+
+      expect(await readAtsPosting(POSTING, { ...fakeFeeds({ [FEED]: { ok: true, xml: full } }), now })).toBeNull();
+      expect(await readAtsPosting(POSTING, { ...fakeFeeds({ [FEED]: { ok: false, reason: "unreachable" } }), now })).toBeNull();
+      expect(await readAtsPosting(POSTING, { ...fakeFeeds({ [FEED]: { ok: true, xml: "<html>pas un flux</html>" } }), now })).toBeNull();
+      // A caller that cannot read feeds.
+      expect(await readAtsPosting(POSTING, { ...fakeApis({}), now })).toBeNull();
+    });
+
+    it("is the Tool reading a posting or a board on a Teamtailor careers site, never Teamtailor's own site", () => {
+      expect(atsToolOf(POSTING)).toBe("teamtailor");
+      expect(atsToolOf("https://exemple-industrie.teamtailor.com/jobs")).toBeNull();
+      expect(atsBoardToolOf("https://exemple-industrie.teamtailor.com/jobs")).toBe("teamtailor");
+      expect(atsToolOf("https://www.teamtailor.com/jobs/4821731-directeur")).toBeNull();
+      expect(atsBoardToolOf("https://app.teamtailor.com/jobs")).toBeNull();
+      expect(atsToolOf("https://exemple-industrie.teamtailor.com.evil.test/jobs/4821731-directeur")).toBeNull();
+    });
+  });
+
   describe("other addresses", () => {
     it("are not ATS postings: a board's own page, another site, or something that is not a URL", async () => {
       const apis = fakeApis({});
@@ -196,6 +292,10 @@ describe("Reading a company's whole board on Greenhouse, Lever or Ashby, for a T
     expect(atsBoardOf("https://jobs.lever.co/leverdemo/ad208490-4052-4f91-a57e-433f2d1e484b/apply")).toBe("https://jobs.lever.co/leverdemo");
     expect(atsBoardOf("https://jobs.eu.lever.co/acme")).toBe("https://jobs.eu.lever.co/acme");
     expect(atsBoardOf("https://jobs.ashbyhq.com/ashby/7458d4e9-da2e-47bd-98cb-adfda43d42b2/application")).toBe("https://jobs.ashbyhq.com/ashby");
+    expect(atsBoardOf("https://exemple-industrie.teamtailor.com/jobs/4821731-directeur-administratif-et-financier-h-f")).toBe("https://exemple-industrie.teamtailor.com/jobs");
+    expect(atsBoardOf("https://exemple-industrie.teamtailor.com/")).toBe("https://exemple-industrie.teamtailor.com/jobs");
+    expect(atsBoardOf("https://exemple-industrie.na.teamtailor.com/en/jobs")).toBe("https://exemple-industrie.na.teamtailor.com/jobs");
+    expect(atsBoardOf("https://www.teamtailor.com/en/")).toBeNull();
     expect(atsBoardOf("https://boards.greenhouse.io/embed/job_board?for=gitlab")).toBeNull();
     expect(atsBoardOf("https://www.acme.fr/carrieres")).toBeNull();
     expect(atsBoardOf("not a url")).toBeNull();
@@ -242,6 +342,49 @@ describe("Reading a company's whole board on Greenhouse, Lever or Ashby, for a T
     const board = await readAtsBoard("https://jobs.ashbyhq.com/ashby", { ...apis, now: new Date(Date.parse(String(listed.publishedAt)) + days(1)) });
 
     expect(board).toMatchObject({ ok: true, tool: "ashby", postings: [{ url: listed.jobUrl, details: { title: listed.title } }] });
+  });
+
+  it("reads a Teamtailor careers site's feed: its employer's postings alone, those published more than 30 days ago left out", async () => {
+    const FEED = "https://exemple-industrie.teamtailor.com/jobs.rss";
+    const asked: string[] = [];
+    const fetchFeed = async (url: string): Promise<FeedResult> => (asked.push(url), url === FEED ? { ok: true, xml: text("teamtailor-jobs.rss") } : { ok: false, reason: "gone" });
+
+    const board = await readAtsBoard("https://exemple-industrie.teamtailor.com/jobs", { ...fakeApis({}), fetchFeed, now: new Date("2026-11-20T08:00:00Z") });
+
+    expect(asked).toEqual([FEED]);
+    expect(board).toEqual({
+      ok: true,
+      tool: "teamtailor",
+      postings: [
+        {
+          url: "https://exemple-industrie.teamtailor.com/jobs/4821731-directeur-administratif-et-financier-h-f",
+          details: expect.objectContaining({ title: "Directeur administratif et financier H/F", location: "Lyon", remoteWork: "hybrid" }),
+        },
+        {
+          url: "https://exemple-industrie.teamtailor.com/jobs/4830450-comptable-fournisseurs-h-f",
+          details: expect.objectContaining({ title: "Comptable fournisseurs H/F", content: "Vous tenez la comptabilité fournisseurs, à distance.", remoteWork: "full_remote" }),
+        },
+      ],
+    });
+  });
+
+  it("leaves out a feed's item on another site than its employer's careers site", async () => {
+    const xml = text("teamtailor-jobs.rss").replace(
+      "https://exemple-industrie.teamtailor.com/jobs/4830450-comptable-fournisseurs-h-f</link>",
+      "https://autre-employeur.teamtailor.com/jobs/4830450-comptable-fournisseurs-h-f</link>",
+    );
+    const board = await readAtsBoard("https://exemple-industrie.teamtailor.com/jobs", { ...fakeApis({}), fetchFeed: async () => ({ ok: true, xml }), now: new Date("2026-11-20T08:00:00Z") });
+
+    expect(board).toMatchObject({ ok: true, postings: [{ url: "https://exemple-industrie.teamtailor.com/jobs/4821731-directeur-administratif-et-financier-h-f" }] });
+    expect(board?.ok && board.postings).toHaveLength(1);
+  });
+
+  it("says a Teamtailor careers site's anti-bot check, and gives null when its feed cannot be read", async () => {
+    const board = (answer: FeedResult) => readAtsBoard("https://exemple-industrie.teamtailor.com/jobs", { ...fakeApis({}), fetchFeed: async () => answer, now: new Date() });
+
+    expect(await board({ ok: false, reason: "bot_protection" })).toEqual({ ok: false, reason: "bot_protection" });
+    expect(await board({ ok: false, reason: "robots" })).toBeNull();
+    expect(await readAtsBoard("https://exemple-industrie.teamtailor.com/jobs", { ...fakeApis({}), now: new Date() })).toBeNull();
   });
 
   it("gives null for no board, or a board whose API cannot be read; an anti-bot check is said", async () => {

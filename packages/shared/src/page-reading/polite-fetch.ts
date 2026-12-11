@@ -317,6 +317,7 @@ const JOB_BOARDS: [host: RegExp, provider: ExternalApiProvider][] = [
   [/(^|\.)greenhouse\.io$/, "greenhouse"],
   [/(^|\.)lever\.co$/, "lever"],
   [/(^|\.)ashbyhq\.com$/, "ashby"],
+  [/(^|\.)teamtailor\.com$/, "teamtailor"],
   [/(^|\.)apec\.fr$/, "apec"],
 ];
 

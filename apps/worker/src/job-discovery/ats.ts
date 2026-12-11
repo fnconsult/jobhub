@@ -1,18 +1,20 @@
 /**
  * Reading a posting hosted by an applicant tracking system (Greenhouse, Lever,
- * Ashby) through that ATS's public JSON API instead of its HTML page: the API
- * states the posting date, whether the posting is still open and its deadline.
+ * Ashby, Teamtailor) through that ATS's public API instead of its HTML page: the
+ * API states the posting date, whether the posting is still open and its deadline.
  *
- *   const reading = await readAtsPosting(url, { fetchJson, now });
+ *   const reading = await readAtsPosting(url, { fetchJson, fetchFeed, now });
  *   // null: not an ATS posting URL, or its API could not be read: read the page as usual.
  *
  * Only the one posting the URL names is asked for, at the employer's own
  * board: never a list of boards, never another employer's postings.
+ * Greenhouse, Lever and Ashby answer JSON; Teamtailor, the RSS feed of the
+ * employer's careers site (`fetchFeed`: without it, a Teamtailor posting is read as a page).
  */
 import { isPostingTooOld, MAX_POSTING_AGE_DAYS, type JobOfferDetails, type RemoteWork, type SalaryRange } from "@jobhub/shared";
-import { decodeEntities, htmlToText, type JsonResult, type RefusalReason } from "@jobhub/shared/page-reading";
+import { decodeEntities, htmlToText, type FeedResult, type JsonResult, type RefusalReason } from "@jobhub/shared/page-reading";
 
-export type { JsonResult } from "@jobhub/shared/page-reading";
+export type { FeedResult, JsonResult } from "@jobhub/shared/page-reading";
 
 export { MAX_POSTING_AGE_DAYS };
 
@@ -27,6 +29,8 @@ export type AtsReading =
 export interface AtsReadOptions {
   /** Reads an API URL (politely: robots.txt, site terms). */
   fetchJson: (url: string) => Promise<JsonResult>;
+  /** Reads a feed URL (politely, as `fetchJson`): a Teamtailor careers site's. Without it, Teamtailor is not read through its feed. */
+  fetchFeed?: (url: string) => Promise<FeedResult>;
   now: Date;
   /** The oldest a posting may be, in days (the web search's setting, #402). Default: MAX_POSTING_AGE_DAYS. */
   maxAgeDays?: number;
@@ -54,7 +58,9 @@ interface AtsPosting {
 /** One ATS: the API URL for a posting URL it hosts, and how to read the API's answer. */
 interface Ats {
   /** The ATS as a Tool: a step of the Job Offer's Provenance. */
-  tool: "greenhouse" | "lever" | "ashby";
+  tool: "greenhouse" | "lever" | "ashby" | "teamtailor";
+  /** What its API answers: JSON (the default), or an RSS feed, whose XML `read` and `readBoard` are given as is. */
+  format?: "feed";
   /** The API URL of the posting `url` names, or null when `url` is not one of its postings. */
   apiUrl(url: URL): string | null;
   /** The posting, or null when the answer does not hold it. */
@@ -63,8 +69,10 @@ interface Ats {
   board(url: URL): string | null;
   /** The API URL listing every posting of the board `board` (as `board` gives it). */
   boardApiUrl(board: URL): string;
-  /** The postings of a board's API answer, each at its own address, unlisted ones left out. */
-  readBoard(data: unknown): { url: string; posting: AtsPosting }[];
+  /** The postings of the API's answer for the board `board`, each at its own address, unlisted ones left out. */
+  readBoard(data: unknown, board: URL): { url: string; posting: AtsPosting }[];
+  /** Whether the answer may lack a posting still open (one page of a longer feed): one it lacks is then not said to be closed. */
+  mayLack?(data: unknown): boolean;
 }
 
 /** The first path segment of `url`: an ATS board's name ("acme" in jobs.lever.co/acme/…), or null. */
@@ -234,9 +242,126 @@ function readAshbyJob(job: Json): AtsPosting | null {
   return { details };
 }
 
-const ATS: readonly Ats[] = [greenhouse, lever, ashby];
+/**
+ * A Teamtailor careers site, `{employer}.teamtailor.com` (`{employer}.na.teamtailor.com` in North America): its public
+ * RSS feed, `/jobs.rss`, lists the employer's published postings, each with its publication date. Teamtailor documents
+ * no single-posting endpoint: the posting is picked from the feed by its id, and absent from it means closed, unless the
+ * feed is a full page (it may hold more). A careers site on the employer's own domain is not recognised: it is read as a page.
+ */
+const teamtailor: Ats = {
+  tool: "teamtailor",
+  format: "feed",
+  apiUrl(url) {
+    const site = teamtailorSite(url);
+    return site && teamtailorPostingId(url.pathname) ? `${site}/jobs.rss` : null;
+  },
+  read(data, url) {
+    const id = teamtailorPostingId(url.pathname);
+    const site = teamtailorSite(url);
+    const item = feedItems(data).find((each) => {
+      const link = teamtailorLink(each);
+      return link !== null && teamtailorSite(link) === site && teamtailorPostingId(link.pathname) === id;
+    });
+    return item ? readTeamtailorItem(item) : null;
+  },
+  board(url) {
+    const site = teamtailorSite(url);
+    return site ? `${site}/jobs` : null;
+  },
+  boardApiUrl(board) {
+    return `${teamtailorSite(board)}/jobs.rss`;
+  },
+  readBoard(data, board) {
+    const site = teamtailorSite(board);
+    return feedItems(data).flatMap((item) => {
+      const link = teamtailorLink(item);
+      // Its employer's postings alone, at their own address on its careers site.
+      if (!link || teamtailorSite(link) !== site || !teamtailorPostingId(link.pathname)) return [];
+      const posting = readTeamtailorItem(item);
+      return posting ? [{ url: link.toString(), posting }] : [];
+    });
+  },
+  mayLack(data) {
+    return feedItems(data).length >= TEAMTAILOR_FEED_PAGE;
+  },
+};
 
-/** The ATS whose API `readAtsPosting` reads for `address` (a Tool), or null when it is not a Greenhouse, Lever or Ashby posting. */
+/** The most postings one page of a Teamtailor feed is said to hold. */
+const TEAMTAILOR_FEED_PAGE = 100;
+
+/** Teamtailor's own sub-domains, never an employer's careers site. */
+const TEAMTAILOR_OWN = new Set(["www", "app", "api", "docs", "support", "help", "status", "partner", "partners", "developer", "developers", "assets", "cdn", "trust", "na"]);
+
+/** The origin of the Teamtailor careers site `url` is on ("https://acme.teamtailor.com"), or null. */
+function teamtailorSite(url: URL): string | null {
+  const host = /^([a-z0-9][a-z0-9-]*)\.(?:na\.)?teamtailor\.com$/.exec(url.hostname.toLowerCase());
+  return host && !TEAMTAILOR_OWN.has(host[1]!) ? `https://${host[0]}` : null;
+}
+
+/** The id of the posting a Teamtailor path names (/jobs/4821731-daf, its application page, under a language), or null. */
+const teamtailorPostingId = (path: string) => /^(?:\/[a-z]{2}(?:-[a-z]{2})?)?\/jobs\/(\d+)(?:-[^/]*)?(?:\/applications(?:\/new)?)?\/?$/i.exec(path)?.[1] ?? null;
+
+/** The address a feed item links to, or null. */
+function teamtailorLink(item: string): URL | null {
+  const link = feedText(item, "link") ?? feedText(item, "guid");
+  return link && URL.canParse(link) ? new URL(link) : null;
+}
+
+/** How much remote work Teamtailor's remote status means ("fully", "hybrid", "none"); left out for any other. */
+const TEAMTAILOR_REMOTE: Record<string, RemoteWork> = { fully: "full_remote", hybrid: "hybrid", none: "on_site" };
+
+/** One item of a Teamtailor feed, or null without a title or a description. */
+function readTeamtailorItem(item: string): AtsPosting | null {
+  const title = str(feedText(item, "title"));
+  const description = feedText(item, "description");
+  const content = description ? htmlToText(description) : "";
+  if (!title || !content) return null;
+  const details: JobOfferDetails = { title, content };
+  const place = feedElement(item, "tt:location") ?? item;
+  const location = str(feedText(place, "tt:city")) ?? str(feedText(place, "tt:name"));
+  if (location) details.location = location;
+  const status = feedText(item, "remoteStatus")?.trim().toLowerCase() ?? "";
+  const remote = TEAMTAILOR_REMOTE[status] ?? remoteWork(status);
+  if (remote) details.remoteWork = remote;
+  const postedAt = date(feedText(item, "pubDate"));
+  if (postedAt) details.postedAt = postedAt;
+  return { details };
+}
+
+/** The items of an RSS feed's XML, each as its XML. */
+const feedItems = (xml: unknown): string[] =>
+  typeof xml === "string" ? [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item\s*>/gi)].map((match) => match[1]!) : [];
+
+/** The XML inside the first `name` element of `xml`, or undefined. */
+function feedElement(xml: string, name: string): string | undefined {
+  return new RegExp(`<${name}\\b[^>]*>([\\s\\S]*?)<\\/${name}\\s*>`, "i").exec(xml)?.[1];
+}
+
+/** The text of the first `name` element of `xml`: its CDATA as is, else its entities decoded. */
+function feedText(xml: string, name: string): string | undefined {
+  const inner = feedElement(xml, name);
+  if (inner === undefined) return undefined;
+  return inner.includes("<![CDATA[") ? inner.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1") : decodeEntities(inner);
+}
+
+/** Whether `xml` is an RSS feed. */
+const isFeed = (xml: string) => /<rss\b[\s\S]*<channel\b/i.test(xml);
+
+const ATS: readonly Ats[] = [greenhouse, lever, ashby, teamtailor];
+
+/**
+ * What `ats`'s API answers at `apiUrl`, as JSON or as a feed's XML (`data`); null when it cannot be asked (a feed without
+ * `fetchFeed`). An answer that is no feed where one is expected is unreachable.
+ */
+async function answerOf(ats: Ats, apiUrl: string, options: AtsReadOptions): Promise<JsonResult | null> {
+  if (ats.format !== "feed") return options.fetchJson(apiUrl);
+  if (!options.fetchFeed) return null;
+  const answer = await options.fetchFeed(apiUrl);
+  if (!answer.ok) return answer;
+  return isFeed(answer.xml) ? { ok: true, data: answer.xml } : { ok: false, reason: "unreachable" };
+}
+
+/** The ATS whose API `readAtsPosting` reads for `address` (a Tool), or null when it is not a Greenhouse, Lever, Ashby or Teamtailor posting. */
 export function atsToolOf(address: string): Ats["tool"] | null {
   if (!URL.canParse(address)) return null;
   const url = new URL(address);
@@ -244,11 +369,12 @@ export function atsToolOf(address: string): Ats["tool"] | null {
 }
 
 /**
- * The posting a Greenhouse, Lever or Ashby URL names, read through that ATS's
- * JSON API, or null when the URL is not such a posting or the API could not be
- * read (down, too large, not JSON, or kept out by the API's robots.txt): its
- * page is then read as any other, under its own site's rules. Only an API
- * stating the posting is gone, or showing an anti-bot check, ends there.
+ * The posting a Greenhouse, Lever, Ashby or Teamtailor URL names, read through
+ * that ATS's public API, or null when the URL is not such a posting or the API
+ * could not be read (down, too large, not JSON or no feed, kept out by the API's
+ * robots.txt), or a page of a feed lacks it: its page is then read as any other,
+ * under its own site's rules. Only an API stating the posting is gone, or
+ * showing an anti-bot check, ends there.
  */
 export async function readAtsPosting(address: string, options: AtsReadOptions): Promise<AtsReading | null> {
   let url: URL;
@@ -260,9 +386,11 @@ export async function readAtsPosting(address: string, options: AtsReadOptions): 
   for (const ats of ATS) {
     const apiUrl = ats.apiUrl(url);
     if (!apiUrl) continue;
-    const answer = await options.fetchJson(apiUrl);
+    const answer = await answerOf(ats, apiUrl, options);
+    if (!answer) return null;
     if (!answer.ok) return answer.reason === "gone" || answer.reason === "bot_protection" ? { ok: false, reason: answer.reason } : null;
     const posting = ats.read(answer.data, url);
+    if (!posting && ats.mayLack?.(answer.data)) return null;
     if (!posting || (posting.closesAt && posting.closesAt < options.now)) return { ok: false, reason: "gone" };
     const { postedAt } = posting.details;
     if (isPostingTooOld(postedAt, options.now, options.maxAgeDays)) return { ok: false, reason: "too_old" };
@@ -271,7 +399,10 @@ export async function readAtsPosting(address: string, options: AtsReadOptions): 
   return null;
 }
 
-/** The company board (its hosted page: job-boards.greenhouse.io/acme, jobs.lever.co/acme, jobs.ashbyhq.com/acme) `address` is on, or null. */
+/**
+ * The company board (its hosted page: job-boards.greenhouse.io/acme, jobs.lever.co/acme, jobs.ashbyhq.com/acme,
+ * acme.teamtailor.com/jobs) `address` is on, or null.
+ */
 export function atsBoardOf(address: string): string | null {
   if (!URL.canParse(address)) return null;
   const url = new URL(address);
@@ -282,7 +413,7 @@ export function atsBoardOf(address: string): string | null {
   return null;
 }
 
-/** The ATS (a Tool) whose board `address` is, or null when it is no board on Greenhouse, Lever or Ashby. */
+/** The ATS (a Tool) whose board `address` is, or null when it is no board on Greenhouse, Lever, Ashby or Teamtailor. */
 export function atsBoardToolOf(address: string): Ats["tool"] | null {
   if (!URL.canParse(address)) return null;
   const url = new URL(address);
@@ -294,20 +425,22 @@ export type AtsBoardReading =
   | { ok: false; reason: "gone" | Extract<RefusalReason, "bot_protection"> };
 
 /**
- * Every open posting of a company's board on Greenhouse, Lever or Ashby (a Target Company's careers site, #406),
- * through that ATS's public JSON API: those closed, past their deadline or first published more than
+ * Every open posting of a company's board on Greenhouse, Lever, Ashby or Teamtailor (a Target Company's careers site,
+ * #406), through that ATS's public API (Teamtailor's: the first page of its feed): those closed, past their deadline or first published more than
  * MAX_POSTING_AGE_DAYS ago left out, each at its own address. Null when `board` is no such board, or its API
- * could not be read (down, too large, not JSON, kept out by robots.txt); `gone` when the board is no more.
+ * could not be read (down, too large, not JSON or no feed, kept out by robots.txt, a feed without `fetchFeed`);
+ * `gone` when the board is no more.
  */
 export async function readAtsBoard(board: string, options: AtsReadOptions): Promise<AtsBoardReading | null> {
   const address = atsBoardOf(board);
   if (!address) return null;
   const url = new URL(address);
   const ats = ATS.find((each) => each.board(url) !== null)!;
-  const answer = await options.fetchJson(ats.boardApiUrl(url));
+  const answer = await answerOf(ats, ats.boardApiUrl(url), options);
+  if (!answer) return null;
   if (!answer.ok) return answer.reason === "gone" || answer.reason === "bot_protection" ? { ok: false, reason: answer.reason } : null;
   const postings = ats
-    .readBoard(answer.data)
+    .readBoard(answer.data, url)
     .filter(({ posting }) => !(posting.closesAt && posting.closesAt < options.now) && !isPostingTooOld(posting.details.postedAt, options.now))
     .map(({ url: postingUrl, posting }) => ({ url: postingUrl, details: posting.details }));
   return { ok: true, tool: ats.tool, postings };

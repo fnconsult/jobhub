@@ -1,6 +1,7 @@
 import type { JobOfferDetails } from "@jobhub/shared";
 import { describe, expect, it } from "vitest";
-import { hasMatchablePlace, matchEmployerPosting, sameJobTitle, type FoundPosting } from "./employer-match";
+import { searchLocation } from "../job-discovery/fantastic-jobs/location";
+import { hasMatchablePlace, matchEmployerPosting, sameJobTitle, searchedPlace, type FoundPosting } from "./employer-match";
 
 /** Société Exemple Industrie's careers site, invented: each posting at its own address. */
 const posting = (slug: string, details: Partial<JobOfferDetails> & { title: string }): FoundPosting => ({
@@ -132,11 +133,43 @@ describe("hasMatchablePlace: whether any posting could be placed as the email's 
     expect(hasMatchablePlace({ title: "Comptable", excerpt: "Poste en full remote" })).toBe(true);
   });
 
+  it("the place beside télétravail or « hybride » words is the place: never those words", () => {
+    expect(hasMatchablePlace({ title: "Comptable", location: "Hybride" })).toBe(false);
+    const lyon = [posting("1", { title: "Comptable", location: "Lyon, Auvergne-Rhône-Alpes, France", remoteWork: "hybrid" })];
+    for (const location of ["Lyon (69) - Hybride", "Lyon - télétravail partiel", "Lyon (Hybrid)"]) {
+      expect(matchEmployerPosting({ title: "Comptable", location }, lyon, when)).toMatchObject({ found: expect.anything() });
+    }
+  });
+
   it("no place, or only France, and no télétravail: no posting could ever match", () => {
     expect(hasMatchablePlace({ title: "Comptable" })).toBe(false);
     expect(hasMatchablePlace({ title: "Comptable", location: "France" })).toBe(false);
     // Each agrees with matchEmployerPosting: nothing found among postings everywhere.
     const everywhere = [posting("1", { title: "Comptable", location: "Lyon" }), posting("2", { title: "Comptable", location: "France", remoteWork: "hybrid" })];
     expect(matchEmployerPosting({ title: "Comptable", location: "France" }, everywhere, when)).toEqual({ notFound: "no_posting" });
+  });
+});
+
+describe("searchedPlace: the place Fantastic.jobs is asked for, the one the matching reads, written in full (#1318)", () => {
+  const searched = (location: string | undefined, excerpt?: string) =>
+    searchLocation(searchedPlace({ title: "Comptable", ...(location !== undefined ? { location } : {}), ...(excerpt ? { excerpt } : {}) }));
+
+  it("télétravail words are never sent: the place beside them, else France", () => {
+    expect(searched("Télétravail")).toBe("France");
+    expect(searched("100 % à distance")).toBe("France");
+    expect(searched(undefined, "Poste en full remote")).toBe("France");
+    expect(searched("Paris (Télétravail)")).toBe("Paris, Île-de-France, France");
+    expect(searched("Lyon - télétravail partiel")).toBe("Lyon, Auvergne-Rhône-Alpes, France");
+    expect(searched("Lyon (69) - Hybride")).toBe("Lyon, Auvergne-Rhône-Alpes, France");
+  });
+
+  it("a commune, a département or a région however the email writes it, with its région and France", () => {
+    expect(searched("Lyon 3e")).toBe("Lyon, Auvergne-Rhône-Alpes, France");
+    expect(searched("69003 Lyon")).toBe("Lyon, Auvergne-Rhône-Alpes, France");
+    expect(searched("Écully (69)")).toBe("Écully, Auvergne-Rhône-Alpes, France");
+    expect(searched("Écully, Rhône")).toBe("Écully, Auvergne-Rhône-Alpes, France");
+    expect(searched("Rhône (69)")).toBe("Rhône, Auvergne-Rhône-Alpes, France");
+    expect(searched("IDF")).toBe("Île-de-France, France");
+    expect(searched("Lyon, France")).toBe("Lyon, Auvergne-Rhône-Alpes, France");
   });
 });

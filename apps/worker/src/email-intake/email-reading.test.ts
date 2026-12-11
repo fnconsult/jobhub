@@ -1020,8 +1020,25 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
 
         await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
 
-        expect(api.asked).toHaveLength(1);
+        // Searched in France: « Télétravail » names no place Fantastic.jobs knows.
+        expect(api.asked.map((url) => url.searchParams.get("location"))).toEqual(["France"]);
         expect(await shownLookups()).toEqual([[{ found: { site: "jobs.ats-fictif.test", foundBy: "employer", via: "fantastic_jobs" } }]]);
+      });
+
+      it("an offer at a place in télétravail or « hybride »: searched at that place in full, never the words around it", async () => {
+        alertOf([
+          { title: "Ingénieur automaticien H/F", employer: "Exemple Introuvable", location: "Lyon - télétravail partiel" },
+          { title: "Technicien automatisme", employer: "Exemple Introuvable", location: "Lyon (69) - Hybride" },
+          { title: "Automaticien", employer: "Exemple Introuvable", location: "Paris (Télétravail)" },
+        ]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        // The posting at Lyon is the first offer's: its place is Lyon, « télétravail partiel » aside.
+        expect((await emailOf(id!)).offers.map((offer) => offer.disposition)).toEqual(["new", "to_capture", "to_capture"]);
+
+        expect(api.asked.map((url) => url.searchParams.get("location"))).toEqual(["Lyon, Auvergne-Rhône-Alpes, France", "Lyon, Auvergne-Rhône-Alpes, France", "Paris, Île-de-France, France"]);
       });
 
       it("its quota spent: no call, the step skipped, « À capturer » at once without a try again", async () => {

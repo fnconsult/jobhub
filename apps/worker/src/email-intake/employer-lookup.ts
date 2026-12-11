@@ -30,7 +30,8 @@
  *  6. the matching, by rules only (`matchEmployerPosting`): the one posting that is the offer, or none;
  *  7. the last resort (#1318), when nothing of the offer was found at the company's site (no careers site known, no site
  *     found, no posting matching), under a name the register lists as a company (ADR-0007), while the « Fantastic.jobs »
- *     source is on and its key set: one Fantastic.jobs `active-ats` search for the email's title and place, posted in
+ *     source is on and its key set: one Fantastic.jobs `active-ats` search for the email's title and place (the place the
+ *     matching reads, in full, without its télétravail words; France for télétravail alone: `searchedPlace`), posted in
  *     the last 30 days, asking for no more jobs than EMAIL_INTAKE_EMPLOYER_LOOKUP_FANTASTIC_MAX (its client's own bound
  *     and the credits left may ask for fewer). Its quota guard (ADR-0031) is Job discovery's, the client being shared:
  *     a search it holds back makes no call, and the step is skipped. `active-ats` offers no organisation filter the
@@ -61,7 +62,7 @@ import { searchResultUrls } from "../job-discovery/search-results";
 import type { WebSearchSettings } from "../job-discovery/search-settings";
 import { careersSiteOf } from "../job-discovery/target-companies/careers-site";
 import type { FantasticJobs } from "../job-discovery/fantastic-jobs";
-import { hasMatchablePlace, matchEmployerPosting, type EmployerMatch, type FoundPosting } from "./employer-match";
+import { hasMatchablePlace, matchEmployerPosting, searchedPlace, type EmployerMatch, type FoundPosting } from "./employer-match";
 
 /** A transient failure of the lookup: the email is tried again, as for an unread source. */
 export class EmployerLookupUnavailable extends Error {
@@ -359,8 +360,10 @@ export function createEmployerLookup(options: EmployerLookupOptions): EmployerLo
     const client = fantastic.client();
     if (!client) return null;
     const { offer } = request;
-    // Of no Candidate: the offer's title and the email's place are all that leave.
-    const criteria = { targetRole: offer.title, locations: offer.location ? [offer.location] : [], contractTypes: [], remoteWorkOptions: [], sectors: [], subsectors: [], domains: [] };
+    // Of no Candidate: the offer's title and the email's place are all that leave. Its place is the one the matching
+    // reads, written in full by the client, France for télétravail: never the email's words around it (« Télétravail »,
+    // « (Hybride) »), which Fantastic.jobs' place filter knows not and would answer with nothing.
+    const criteria = { targetRole: offer.title, locations: [searchedPlace(offer)], contractTypes: [], remoteWorkOptions: [], sectors: [], subsectors: [], domains: [] };
     const searched = await part.step({ tool: "fantastic-jobs" }, () => client.search(criteria, { max: fantastic.max(), now: request.now }));
     if (!searched.ok) {
       if (searched.reason === "refused") return null;

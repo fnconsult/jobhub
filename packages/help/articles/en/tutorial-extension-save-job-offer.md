@@ -3,7 +3,7 @@ kind: tutorial
 audience: candidate
 topic: extension
 title: Save a job offer with the extension
-synonyms: [extension, browser, offers to handle, followed, follow, chrome, capture, save a job offer, add a job offer, new application, choose a profile, profile used, change profile, signed in]
+synonyms: [extension, browser, offers to handle, followed, follow, chrome, capture, save a job offer, add a job offer, new application, choose a profile, profile used, change profile, signed in, already in your inbox, duplicate, duplicate offer]
 ---
 Signed in, the Jobbbox extension works out a job offer's Match Score with one of your profiles, then saves it to your applications, without copying it out.
 
@@ -15,3 +15,5 @@ Signed in, the Jobbbox extension works out a job offer's Match Score with one of
 6. Click « Save as an application ». The offer joins your applications, as “To apply”; « See my application » opens it in Jobbbox.
 
 A job offer saved as an application from the extension also joins « Offers to handle », in the Inbox, already « Followed », with the chip « Extension », which finds it again. A job offer only analysed, without « Save as an application », does not enter it.
+
+If the job offer is already in your Inbox, the panel says so: « This job offer is already in your Inbox: open it or follow it. » This is often the case on LinkedIn, Indeed or Glassdoor, for an alert's offer Jobbbox already found on the employer's site: the job board's page and the employer's are the same job offer, and capturing it does not make a second one. The panel then shows the job offer as read at the employer's, not the job board's text. « Open in your Inbox » opens it in Jobbbox, in a new tab; « Follow » saves it as an application with the profile chosen at the bottom of the panel, like « Save as an application ».

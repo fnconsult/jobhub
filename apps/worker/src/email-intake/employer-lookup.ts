@@ -61,7 +61,7 @@ import { searchResultUrls } from "../job-discovery/search-results";
 import type { WebSearchSettings } from "../job-discovery/search-settings";
 import { careersSiteOf } from "../job-discovery/target-companies/careers-site";
 import type { FantasticJobs } from "../job-discovery/fantastic-jobs";
-import { matchEmployerPosting, type EmployerMatch, type FoundPosting } from "./employer-match";
+import { hasMatchablePlace, matchEmployerPosting, type EmployerMatch, type FoundPosting } from "./employer-match";
 
 /** A transient failure of the lookup: the email is tried again, as for an unread source. */
 export class EmployerLookupUnavailable extends Error {
@@ -300,7 +300,8 @@ export function createEmployerLookup(options: EmployerLookupOptions): EmployerLo
     const company = resolvedWebSearchName(resolved);
     const atSite = await atCompanySite(request, resolved.companyKey, "name" in company ? company.name : null, part, atsApis, search);
     if ("found" in atSite) return { ...atSite, foundBy };
-    if (!fantastic || !("name" in company) || !LAST_RESORT_AFTER.includes(atSite.notFound)) return notFound(atSite.notFound);
+    // Without a precise place (nor télétravail) no posting could match: a France-wide search would only spend credits.
+    if (!fantastic || !("name" in company) || !LAST_RESORT_AFTER.includes(atSite.notFound) || !hasMatchablePlace(offer)) return notFound(atSite.notFound);
     // The last resort: Fantastic.jobs, for a posting of the company under the email's name or the register's.
     const match = await atFantasticJobs(request, [company.name, name], fantastic, part);
     if (!match || ("notFound" in match && match.notFound === "no_posting")) return notFound(atSite.notFound);

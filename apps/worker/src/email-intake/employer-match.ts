@@ -81,6 +81,15 @@ function samePlace(email: FrenchPlace | null, posting: FrenchPlace | null): bool
   }
 }
 
+/**
+ * Whether a posting could ever be placed as the email's offer by matchEmployerPosting: the email names a commune, a
+ * département or a région, or says télétravail. Without either (no place, or only France), none can.
+ */
+export function hasMatchablePlace(offer: AlertOffer): boolean {
+  const place = emailPlace(offer);
+  return (place !== null && place.kind !== "france") || saysRemote(offer);
+}
+
 /** The one posting that is the alert's offer, or why none is (see above). */
 export function matchEmployerPosting(offer: AlertOffer, postings: readonly FoundPosting[], when: { receivedAt: Date; now: Date }): EmployerMatch {
   const place = emailPlace(offer);

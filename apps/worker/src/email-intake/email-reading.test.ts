@@ -998,6 +998,32 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
         expect(await shownLookups()).toEqual([[{ notFound: "no_site_found" }]]);
       });
 
+      it("an offer without a precise place (none, or France) and not in télétravail: the step is skipped, no call, what the steps before found kept", async () => {
+        alertOf([
+          { title: "Ingénieur automaticien H/F", employer: "Exemple Introuvable" },
+          { title: "Technicien automatisme", employer: "Exemple Introuvable", location: "France" },
+        ]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        expect(api.asked).toEqual([]);
+        expect((await emailOf(id!)).offers.map((offer) => offer.disposition)).toEqual(["to_capture", "to_capture"]);
+        expect(await shownLookups()).toEqual([[{ notFound: "no_site_found" }, { notFound: "no_site_found" }]]);
+        expect(await createEmployerLookups(database, { now: () => now }).recall(boardLink(0))).toEqual({ notFound: "no_site_found" });
+      });
+
+      it("an offer in télétravail without a place: searched, a fully remote posting of the organisation found", async () => {
+        jobs = [{ ...theOne(), locations_normalized: ["France"], ai_work_arrangement: "Remote Solely" }];
+        alertOf([{ title: "Ingénieur automaticien H/F", employer: "Exemple Introuvable", location: "Télétravail" }]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        expect(api.asked).toHaveLength(1);
+        expect(await shownLookups()).toEqual([[{ found: { site: "jobs.ats-fictif.test", foundBy: "employer", via: "fantastic_jobs" } }]]);
+      });
+
       it("its quota spent: no call, the step skipped, « À capturer » at once without a try again", async () => {
         // An earlier search (Job discovery's, on the same client) was told the plan's Jobs credits are spent.
         status = 402;

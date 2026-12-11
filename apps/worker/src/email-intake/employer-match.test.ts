@@ -1,6 +1,6 @@
 import type { JobOfferDetails } from "@jobhub/shared";
 import { describe, expect, it } from "vitest";
-import { matchEmployerPosting, sameJobTitle, type FoundPosting } from "./employer-match";
+import { hasMatchablePlace, matchEmployerPosting, sameJobTitle, type FoundPosting } from "./employer-match";
 
 /** Société Exemple Industrie's careers site, invented: each posting at its own address. */
 const posting = (slug: string, details: Partial<JobOfferDetails> & { title: string }): FoundPosting => ({
@@ -117,5 +117,26 @@ describe("matchEmployerPosting: an alert's offer found among its employer's post
     it("no posting at all", () => {
       expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, [], when)).toEqual({ notFound: "no_posting" });
     });
+  });
+});
+
+describe("hasMatchablePlace: whether any posting could be placed as the email's offer (#1318: Fantastic.jobs is asked only then)", () => {
+  it("a commune, a département or a région: yes", () => {
+    expect(hasMatchablePlace({ title: "Comptable", location: "Lyon" })).toBe(true);
+    expect(hasMatchablePlace({ title: "Comptable", location: "Rhône (69)" })).toBe(true);
+    expect(hasMatchablePlace({ title: "Comptable", location: "Île-de-France" })).toBe(true);
+  });
+
+  it("télétravail said anywhere in the email: yes, a fully remote posting can match", () => {
+    expect(hasMatchablePlace({ title: "Comptable", location: "Télétravail" })).toBe(true);
+    expect(hasMatchablePlace({ title: "Comptable", excerpt: "Poste en full remote" })).toBe(true);
+  });
+
+  it("no place, or only France, and no télétravail: no posting could ever match", () => {
+    expect(hasMatchablePlace({ title: "Comptable" })).toBe(false);
+    expect(hasMatchablePlace({ title: "Comptable", location: "France" })).toBe(false);
+    // Each agrees with matchEmployerPosting: nothing found among postings everywhere.
+    const everywhere = [posting("1", { title: "Comptable", location: "Lyon" }), posting("2", { title: "Comptable", location: "France", remoteWork: "hybrid" })];
+    expect(matchEmployerPosting({ title: "Comptable", location: "France" }, everywhere, when)).toEqual({ notFound: "no_posting" });
   });
 });

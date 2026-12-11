@@ -14,15 +14,24 @@
 //   E2E_WEB_SEARCH      the Search provider (#1317): "on" (default; Perplexity answers WEB_SEARCH_RESULTS by company),
 //                       "no_key" (no key: the web search is unavailable) or "down" (it answers 503, a transient failure)
 //   E2E_WEB_SOURCE      "0": the « Recherche web » source is off in the Back Office (default on)
+//   E2E_FANTASTIC       Fantastic.jobs, the last resort (#1318): none = its key is missing (the step is skipped); else JSON
+//                       { jobs: [{ id, title, organization, place, daysAgo, organizationUrl? }], status?, remaining? }: what its
+//                       `active-ats` answers (invented), its HTTP status (default 200) and the Jobs credits its headers state left.
+//                       Its client is Job discovery's, its calls recorded in external_api_usage; the most jobs asked is the Platform
+//                       Setting EMAIL_INTAKE_EMPLOYER_LOOKUP_FANTASTIC_MAX as the Back Office holds it. The « Fantastic.jobs »
+//                       source is the Back Office's (job_discovery_source).
 // Prints `FETCHED <json>` (the URLs the sites were asked), `REGISTER <json>` (the names the register was asked),
-// `SEARCHED <json>` (the queries the Search provider was asked, nothing of which names a Candidate) and, for
+// `SEARCHED <json>` (the queries the Search provider was asked, nothing of which names a Candidate),
+// `FANTASTIC <json>` (the `active-ats` searches asked, as URLs) and, for
 // a try that fails, `READ_FAILED <id> <message>` (the runner would try again); exits 1 then.
 import { createAiLayerFromEnv } from "@jobhub/ai";
 import pg from "pg";
 import type { CompanyRegister } from "@jobhub/web/company-register";
 import { createEmployerLookups } from "@jobhub/web/email-intake/employer-lookups";
+import { emailIntakeLimits } from "@jobhub/web/email-intake/domain";
 import { createEmailReadings } from "@jobhub/web/email-intake/reading";
 import { workerGuardrails } from "@jobhub/web/guardrails/checks";
+import { withEmployerDomains } from "@jobhub/web/employer-domains";
 import { createJobOffers } from "@jobhub/web/job-offers";
 import { createOfficialDomains } from "@jobhub/web/official-domains";
 import { createProfiles } from "@jobhub/web/profiles";
@@ -30,10 +39,14 @@ import { secretCipherFromEnv } from "@jobhub/web/provider-secrets";
 import { createSearchSites } from "@jobhub/web/search-sites";
 import { companyKeyOf, createTargetCompanies } from "@jobhub/web/target-companies";
 import { taskPlaybooksReader } from "@jobhub/web/task-playbooks";
+import { createPostgresExternalApiLog } from "../../apps/web/src/ai-usage";
+import { watchPlatformSettings } from "../../apps/web/src/platform-settings/watch";
+import { recordingFetch } from "@jobhub/shared";
+import { chargedCostEur, createFantasticJobs, DEFAULT_EUR_PER_JOB } from "../../apps/worker/src/job-discovery/fantastic-jobs";
 import { createEmailReading } from "../../apps/worker/src/email-intake";
 import { createEmployerLookup, knownCompanies } from "../../apps/worker/src/email-intake/employer-lookup";
 import { DEFAULT_WEB_SEARCH_SETTINGS } from "../../apps/worker/src/job-discovery/search-settings";
-import { employerSites, fakeWeb, registeredCompanies, WEB_SEARCH_RESULTS } from "../../apps/worker/src/email-intake/fixtures/employer-sites";
+import { employerSites, fakeFantasticJobs, fakeWeb, fantasticJob, registeredCompanies, WEB_SEARCH_RESULTS } from "../../apps/worker/src/email-intake/fixtures/employer-sites";
 import { createEmailSourceReader } from "../../apps/worker/src/email-intake/source-reading";
 import { createJobs } from "../../apps/worker/src/jobs";
 import { emailSourceFetch } from "./email-source-pages";
@@ -94,6 +107,33 @@ for (const [name, url] of Object.entries(JSON.parse(process.env.E2E_CAREERS_SITE
 const caps = JSON.parse(process.env.E2E_LOOKUP_CAPS ?? '{"perMailbox":30,"platform":1000}') as { perMailbox: number; platform: number };
 const searchSites = createSearchSites(database);
 
+// Fantastic.jobs (#1318): Job discovery's client on a pretend `active-ats`, each call recorded as the worker's is.
+const fantasticSetup = process.env.E2E_FANTASTIC
+  ? (JSON.parse(process.env.E2E_FANTASTIC) as {
+      jobs: { id: number; title: string; organization: string; place: string; daysAgo: number; organizationUrl?: string }[];
+      status?: number;
+      remaining?: number;
+    })
+  : null;
+const fantasticApi = fantasticSetup
+  ? fakeFantasticJobs({
+      jobs: () => fantasticSetup.jobs.map((job) => fantasticJob({ ...job, postedAt: new Date(now.getTime() - job.daysAgo * 86_400_000) })),
+      status: () => fantasticSetup.status ?? 200,
+      jobsRemaining: () => fantasticSetup.remaining,
+    })
+  : null;
+const externalApis = createPostgresExternalApiLog(database);
+const fantasticClient = fantasticApi
+  ? createFantasticJobs({
+      apiKey: "e2e-fantastic-key",
+      apiUrl: "https://fantastic.e2e.test/v1",
+      fetch: recordingFetch(fantasticApi.fetch, externalApis, { provider: "fantastic_jobs", costEur: (_, __, response) => (response ? chargedCostEur(response.headers, DEFAULT_EUR_PER_JOB) : null) }),
+      externalApis,
+    })
+  : null;
+const platformSettings = watchPlatformSettings({ database, env: {} });
+await platformSettings.ready;
+
 const jobs = createJobs({
   database,
   discovery: { unavailable: "not run by e2e/support/worker-employer-lookup.ts" },
@@ -102,7 +142,8 @@ const jobs = createJobs({
   emailReading: createEmailReading({
     readings: createEmailReadings(database, { cipher: () => cipher }),
     readSource: createEmailSourceReader({ fetch: emailSourceFetch, clock: { now: () => Date.now(), sleep: async () => {} } }),
-    jobOffers: createJobOffers(database),
+    // As the worker's: a feed's organisation URL kept as its company's Official domain `feed` (#1263, #1318).
+    jobOffers: withEmployerDomains(createJobOffers(database), database, officialDomains),
     profiles: createProfiles(database),
     ai,
     guardrails: workerGuardrails(database, ai),
@@ -110,6 +151,7 @@ const jobs = createJobs({
     employerLookup: createEmployerLookup({
       sources: async () => ({ ...(await searchSites.jobDiscoverySources()), ...(process.env.E2E_WEB_SOURCE === "0" ? { web_search: false } : {}) }),
       webSearch: async () => ({ settings: DEFAULT_WEB_SEARCH_SETTINGS }),
+      fantasticJobs: { client: () => fantasticClient, max: () => emailIntakeLimits(platformSettings.resolver.current()).employerLookups.fantasticJobsMax },
       memory: createEmployerLookups(database),
       caps: () => caps,
       companies: knownCompanies(targets, officialDomains),
@@ -132,6 +174,8 @@ try {
   console.log(`FETCHED ${JSON.stringify(web.fetched)}`);
   console.log(`REGISTER ${JSON.stringify(registerAsked)}`);
   console.log(`SEARCHED ${JSON.stringify(searched)}`);
+  console.log(`FANTASTIC ${JSON.stringify((fantasticApi?.asked ?? []).map((url) => url.toString()))}`);
+  await platformSettings.stop();
   await database.end();
 }
 process.exit(failed ? 1 : 0);

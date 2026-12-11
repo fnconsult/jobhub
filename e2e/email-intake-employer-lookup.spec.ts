@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import pg from "pg";
+import { platformSettingsStore } from "../apps/web/src/platform-settings";
 import { inboundEmail, inboundRequest, type InboundTestEmail } from "../apps/web/src/email-intake/fixtures/inbound-emails";
 import { offerBoxResponseSchema } from "@jobhub/shared/reads";
 import { signInWithMagicLink } from "./support/candidate";
@@ -98,6 +99,8 @@ interface WorkerRun {
   fetched: string[];
   registerAsked: string[];
   searched: string[];
+  /** The `active-ats` searches Fantastic.jobs was asked (#1318), as URLs. */
+  fantastic: URL[];
 }
 
 /** Posts the alert as the MTA does. */
@@ -135,7 +138,7 @@ function workerTry(alerts: Alert[], ids: string[], env: Record<string, string> =
   });
   const output = `${run.stdout}\n${run.stderr}`;
   const grab = (name: string) => JSON.parse(new RegExp(`^${name} (.*)$`, "m").exec(run.stdout)?.[1] ?? "[]") as string[];
-  return { status: run.status, output, fetched: grab("FETCHED"), registerAsked: grab("REGISTER"), searched: grab("SEARCHED") };
+  return { status: run.status, output, fetched: grab("FETCHED"), registerAsked: grab("REGISTER"), searched: grab("SEARCHED"), fantastic: grab("FANTASTIC").map((url) => new URL(url)) };
 }
 
 /** The Received offer email still awaiting its reading (one at a time in this spec). */
@@ -516,5 +519,158 @@ test.describe("Email intake: the Employer lookup's web search « title + company
     expect(again.status, again.output).toBe(0);
     expect(again.searched).toHaveLength(1);
     expect(await lookupsOf(retryId)).toEqual([{ notFound: "no_site_found" }]);
+  });
+});
+
+// Issue #1318 (ADR-0136): Fantastic.jobs, the Employer lookup's last resort. When nothing of the offer was found at the company's
+// own site (here: its web search shows no site of « Exemple Introuvable »), one `active-ats` search for the email's title and
+// place, its jobs kept by their organisation then matched by rules. The Internet is a stand-in (e2e/support/worker-employer-lookup.ts:
+// invented `active-ats` answers, E2E_FANTASTIC; no key = unset); the calls and credits land in External API usage.
+test.describe("Email intake: Fantastic.jobs, the Employer lookup's last resort (#1318, ADR-0136)", () => {
+  test.describe.configure({ mode: "serial", timeout: 240_000 });
+  let page: Page;
+  let address: string;
+  const FANTASTIC_MAX = "EMAIL_INTAKE_EMPLOYER_LOOKUP_FANTASTIC_MAX";
+  const ADMIN = "settings-office@e2e.jobbbox.test";
+  const introuvable = { title: "Ingénieur automaticien H/F", employer: "Exemple Introuvable", location: "Lyon" };
+  const place = "Lyon, Auvergne-Rhône-Alpes, France";
+  const theJob = (id: number, extra: Record<string, unknown> = {}) => ({
+    id,
+    title: "Ingénieur Automaticien (H/F)",
+    organization: "Exemple Introuvable",
+    place,
+    daysAgo: 3,
+    organizationUrl: "https://www.exemple-introuvable.test/",
+    ...extra,
+  });
+  const fantastic = (jobs: Record<string, unknown>[], extra: Record<string, unknown> = {}) => ({ E2E_FANTASTIC: JSON.stringify({ jobs, ...extra }) });
+  const setFantasticSource = (on: boolean) => query(`INSERT INTO job_discovery_source (source, enabled) VALUES ('fantastic_jobs', $1) ON CONFLICT (source) DO UPDATE SET enabled = EXCLUDED.enabled`, [on]);
+  const usage = (since: Date) =>
+    query<{ ok: boolean; reason: string | null; cost_eur: number | null }>(`SELECT ok, reason, cost_eur FROM external_api_usage WHERE provider = 'fantastic_jobs' AND at >= $1 ORDER BY id`, [since]);
+
+  async function readAlert(postings: Posting[], env: Record<string, string>) {
+    const alert = linkedInAlert(postings);
+    await sendAlert(page.request, address, alert);
+    const id = await waitingEmail(page);
+    const run = workerTry([alert], [id], env);
+    expect(run.status, run.output).toBe(0);
+    return { alert, id, run, email: await emailById(page, id) };
+  }
+
+  test.beforeAll(async ({ browser }) => {
+    page = await (await browser.newContext({ baseURL: origin })).newPage();
+    await signInWithMagicLink(page, newAddress("employer-fantastic"));
+    const created = await page.request.post("/api/profiles", { headers: { origin }, data: { masterCv, searchCriteria: { targetRole: "Ingénieur automaticien", locations: ["Lyon"], contractTypes: ["cdi"] } } });
+    expect(created.status(), await created.text()).toBe(201);
+    const on = await page.request.put("/api/account/email-intake", { headers: { origin } });
+    expect(on.status()).toBe(200);
+    address = (await on.json()).address as string;
+    await setSource(true);
+    await setFantasticSource(true);
+  });
+
+  test("one posting of the organisation: found at its ATS address, « trouvée par Fantastic.jobs », its organisation's URL the Official domain, credits in External API usage", async () => {
+    const since = new Date();
+    // A second job of another organisation, same title and place: never the alert's offer.
+    const { id, run, email } = await readAlert([introuvable], fantastic([theJob(301), theJob(302, { organization: "Autre Exemple Ingénierie", organizationUrl: undefined })]));
+
+    expect(email.outcome).toBe("offers_found");
+    expect(email.offers).toMatchObject([{ disposition: "new", jobOfferId: expect.any(String) }]);
+    const stored = await (await page.request.get(`/api/job-offers/${email.offers[0]!.jobOfferId}`)).json();
+    expect(stored).toMatchObject({ title: "Ingénieur Automaticien (H/F)", source: { url: "https://jobs.ats-fictif.test/exemple-introuvable/301" } });
+    expect(await lookupsOf(id)).toEqual([{ found: { site: "jobs.ats-fictif.test", foundBy: "employer", via: "fantastic_jobs" } }]);
+    // One search: the email's title and place only, posted in the last 30 days; never anything of the Candidate.
+    expect(run.fantastic).toHaveLength(1);
+    expect(run.fantastic[0]!.pathname).toBe("/v1/active-ats");
+    expect(run.fantastic[0]!.searchParams.get("title")).toBe("Ingénieur automaticien H/F");
+    expect(run.fantastic[0]!.searchParams.get("location")).toBe(place);
+    expect(run.fantastic[0]!.searchParams.get("date_posted_gte")).toBeTruthy();
+    expect(run.fantastic[0]!.toString()).not.toMatch(/castafiore|berenice/i);
+    // The organisation's URL, proposed as its Official domain « feed » (#1263).
+    expect(await query(`SELECT domain, domain_source FROM company WHERE domain = 'exemple-introuvable.test'`)).toEqual([{ domain: "exemple-introuvable.test", domain_source: "feed" }]);
+    // The call and the credits charged, under fantastic_jobs.
+    const calls = await usage(since);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ ok: true });
+    expect(calls[0]!.cost_eur).toBeGreaterThan(0);
+  });
+
+  test("« trouvée par Fantastic.jobs » is what Activité › Emails reçus shows for the email", async () => {
+    const { id } = await readAlert([introuvable], fantastic([theJob(311)]));
+    const [row] = await query<{ employer_lookups: { found?: { via?: string } }[] }>(
+      `SELECT a.employer_lookups FROM received_email_activity a JOIN received_offer_email e ON e.activity_id = a.id WHERE e.id = $1`,
+      [id],
+    );
+    expect(row!.employer_lookups[0]!.found!.via).toBe("fantastic_jobs");
+  });
+
+  test("two postings of the organisation matching: « À capturer », remembered, no Job Offer", async () => {
+    const { alert, id, email } = await readAlert([introuvable], fantastic([theJob(321), theJob(322)]));
+
+    expect(email.outcome).toBe("offers_found");
+    expect(email.offers).toMatchObject([{ disposition: "to_capture", jobOfferId: null, link: alert.links[0] }]);
+    expect(await lookupsOf(id)).toEqual([{ notFound: "several_postings" }]);
+    expect((await offerBoxOf(page)).some((line) => line.jobOffer.jobBoardAlias?.url === alert.links[0])).toBe(false);
+  });
+
+  test("its quota spent: the next offer makes no call, « À capturer » at once with no try again", async () => {
+    const since = new Date();
+    // The first search states no Jobs credit left: the second offer of the same email asks nothing.
+    const { alert, id, run, email } = await readAlert(
+      [{ ...introuvable, title: "Ingénieur méthodes H/F" }, { title: "Technicien de maintenance H/F", employer: "Exemple Introuvable", location: "Lyon" }],
+      fantastic([theJob(331, { title: "Ingénieur Méthodes (H/F)" })], { remaining: 0 }),
+    );
+
+    expect(run.fantastic).toHaveLength(1);
+    expect(email.outcome).toBe("offers_found");
+    expect(email.offers.map((offer) => [offer.disposition, offer.link])).toEqual([["new", null], ["to_capture", alert.links[1]]]);
+    expect(await lookupsOf(id)).toEqual([{ found: { site: "jobs.ats-fictif.test", foundBy: "employer", via: "fantastic_jobs" } }, { notFound: "no_site_found" }]);
+    // The held search is recorded as a failed call never made, with its reason.
+    expect(await usage(since)).toMatchObject([{ ok: true }, { ok: false, reason: "quota_exhausted", cost_eur: 0 }]);
+  });
+
+  test("a quota refused by Fantastic.jobs itself (402): « À capturer » without a try again", async () => {
+    const { email, id, run } = await readAlert([introuvable], fantastic([], { status: 402 }));
+
+    expect(run.fantastic).toHaveLength(1);
+    expect(email.outcome).toBe("offers_found");
+    expect(email.offers).toMatchObject([{ disposition: "to_capture" }]);
+    expect(await lookupsOf(id)).toEqual([{ notFound: "no_site_found" }]);
+  });
+
+  test("its key missing, or its source switched off: the step is skipped, no call, « À capturer » with what the steps before found", async () => {
+    // No key: the harness has no Fantastic.jobs client.
+    const noKey = await readAlert([introuvable], {});
+    expect(noKey.run.fantastic).toEqual([]);
+    expect(noKey.email.offers).toMatchObject([{ disposition: "to_capture", jobOfferId: null }]);
+    expect(await lookupsOf(noKey.id)).toEqual([{ notFound: "no_site_found" }]);
+
+    await setFantasticSource(false);
+    try {
+      const off = await readAlert([introuvable], fantastic([theJob(341)]));
+      expect(off.run.fantastic).toEqual([]);
+      expect(off.email.offers).toMatchObject([{ disposition: "to_capture", jobOfferId: null }]);
+      expect(await lookupsOf(off.id)).toEqual([{ notFound: "no_site_found" }]);
+    } finally {
+      await setFantasticSource(true);
+    }
+  });
+
+  test("the jobs asked never exceed the setting: 5 by default, then what the Back Office sets (never more than 50)", async () => {
+    const database = new pg.Pool({ connectionString: databaseUrl });
+    const settings = platformSettingsStore(database, {});
+    try {
+      const byDefault = await readAlert([introuvable], fantastic([theJob(351)]));
+      expect(byDefault.run.fantastic.map((url) => Number(url.searchParams.get("limit")))).toEqual([5]);
+
+      expect(await settings.set(FANTASTIC_MAX, "2", ADMIN)).toMatchObject({ ok: true });
+      const lowered = await readAlert([introuvable], fantastic([theJob(352)]));
+      expect(lowered.run.fantastic.map((url) => Number(url.searchParams.get("limit")))).toEqual([2]);
+
+      expect(await settings.set(FANTASTIC_MAX, "51", ADMIN)).toMatchObject({ ok: false });
+    } finally {
+      await settings.restore(FANTASTIC_MAX);
+      await database.end();
+    }
   });
 });

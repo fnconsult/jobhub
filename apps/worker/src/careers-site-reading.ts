@@ -6,6 +6,7 @@
  *   // { read: "board", tool, postings } | { read: "refused", tool, reason } | { read: "page", tool }
  *   const postings = await careersPagePostings(site, { fetcher, ai, step }); // Employer lookup: the page as a listing page
  *   await careersPagePostings(`https://${domain}/`, { ..., home: true });     // its home page's careers page
+ *   await careersPostingAt(postingUrl, { fetcher, ai, step });              // one posting page: the posting, or null
  *
  * A board on Greenhouse, Lever or Ashby is read through that ATS's public JSON API (ats.ts), while the ATS APIs source
  * is on: every open posting of the employer's own board, never a list of an ATS's employers. When the site is no such
@@ -140,6 +141,16 @@ export async function careersPagePostings(site: string, options: CareersPageOpti
     if (one) postings.push(one);
   }
   return postings;
+}
+
+/**
+ * The posting one page of a Careers site describes, for the Employer lookup (a posting page its web search showed, #1317):
+ * its JobPosting, else the AI reading of a page holding at most one; null when it refused or describes none. A page that
+ * does not answer throws CareersPageUnread (retryable).
+ */
+export async function careersPostingAt(url: string, options: CareersPageOptions): Promise<CareersSitePosting | null> {
+  const page = await read(url, options);
+  return page ? posting(page, options) : null;
 }
 
 /** A page read politely, as a step; null when it refused; throws when it did not answer. */

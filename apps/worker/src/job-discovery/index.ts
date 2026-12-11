@@ -141,6 +141,7 @@ import { DEFAULT_WEB_SEARCH_SETTINGS, type WebSearchSettings } from "./search-se
 import type { FantasticJobs } from "./fantastic-jobs";
 import type { FranceTravail } from "./france-travail";
 import { listingPageLinks } from "./listing-page";
+import { searchResultUrls } from "./search-results";
 import { searchPages } from "./search-pages";
 import type { TargetCompanies, TargetCompanyVisit } from "./target-companies";
 import { careersSiteOf, isForTheJob } from "./target-companies/careers-site";
@@ -759,7 +760,7 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
               .searchWeb({ candidateId, criteria, query: first, employer, filters: searchFilters, route: queryWording.searchRoute, warnings: queryWording.warnings, run: webSearches })
               .finally(() => (report.searchFallback = webSearches.fallback));
             const searched = searching.provenance();
-            const results = [...new Set([...search.sources, ...urlsIn(search.answer)])];
+            const results = searchResultUrls(search);
             const careersSite = results.map((url) => careersSiteOf(url, visit.name)).find((site) => site !== null);
             if (careersSite) await targets.keepCareersSite(visit, careersSite, now());
             const fresh = results.filter((url) => !providerUrls.has(url));
@@ -872,7 +873,7 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
             .finally(() => (report.searchFallback = webSearches.fallback));
           const searched = searching.provenance();
           // The answer text only points at pages to read: a Job Offer always comes from a page read.
-          const given = [...new Set([...search.sources, ...urlsIn(search.answer)])];
+          const given = searchResultUrls(search);
           const fresh = given.filter((url) => !providerUrls.has(url));
           for (const url of fresh) providerUrls.add(url);
           funnel.providerUrls = providerUrls.size;
@@ -943,11 +944,6 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
       return report;
     },
   };
-}
-
-/** The web addresses written in a text, in order (a Markdown link's too), without the punctuation that follows them. */
-function urlsIn(text: string): string[] {
-  return (text.match(/https?:\/\/[^\s<>"'`()[\]{}«»]+/g) ?? []).map((url) => url.replace(/[.,;:!?]+$/, ""));
 }
 
 /** The AI layer, each call it sends stopped once `signal` aborts (#331). Without a signal, the layer itself. */

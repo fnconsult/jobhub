@@ -1,7 +1,9 @@
 /**
  * Employers' Careers sites for the Employer lookup's tests (ADR-0136), all invented: « Société Exemple Industrie »
- * (its board on Greenhouse), « Exemple Mécanique » (its careers page on its own domain, its postings in JSON-LD) and
- * « Cabinet Fictif Conseil » (a recruiting firm with its own board). No real company, posting or email.
+ * (its board on Greenhouse), « Exemple Mécanique » (its careers page on its own domain, its postings in JSON-LD),
+ * « Cabinet Fictif Conseil » (a recruiting firm with its own board) and « Exemple Robotique » (its careers page on its
+ * own domain, which only a web search shows, #1317), beside a job board of no company (`annonces-fictives.test`).
+ * No real company, posting or email.
  */
 
 const DAY = 86_400_000;
@@ -76,8 +78,36 @@ export function employerSites(now: Date): FakePages {
     "https://www.exemple-mecanique.test/carrieres/offres/103-acheteur-industriel": html(
       jsonLdPostingPage({ title: "Acheteur industriel", locality: "Lyon", datePosted: daysAgo(8).toISOString().slice(0, 10), employer: "Exemple Mécanique" }),
     ),
+    // Exemple Robotique: its careers page on its own domain, no careers site known for it until a web search shows it.
+    "https://www.exemple-robotique.test/carrieres": html(
+      careersListingPage([
+        { href: "/carrieres/offres/201-ingenieur-automaticien", title: "Ingénieur automaticien" },
+        { href: "/carrieres/offres/202-technicien-robotique", title: "Technicien robotique" },
+        { href: "/carrieres/offres/203-responsable-bureau-d-etudes", title: "Responsable bureau d'études" },
+      ]),
+    ),
+    "https://www.exemple-robotique.test/carrieres/offres/201-ingenieur-automaticien": html(
+      jsonLdPostingPage({ title: "Ingénieur automaticien (H/F)", locality: "Lyon", postalCode: "69003", datePosted: daysAgo(2).toISOString().slice(0, 10), employer: "Exemple Robotique" }),
+    ),
+    "https://www.exemple-robotique.test/carrieres/offres/202-technicien-robotique": html(
+      jsonLdPostingPage({ title: "Technicien robotique", locality: "Villeurbanne", postalCode: "69100", datePosted: daysAgo(3).toISOString().slice(0, 10), employer: "Exemple Robotique" }),
+    ),
+    "https://www.exemple-robotique.test/carrieres/offres/203-responsable-bureau-d-etudes": html(
+      jsonLdPostingPage({ title: "Responsable bureau d'études", locality: "Lyon", datePosted: daysAgo(9).toISOString().slice(0, 10), employer: "Exemple Robotique" }),
+    ),
+    // A job board of no company, which a web search may give too: never read by the Employer lookup.
+    "https://www.annonces-fictives.test/emplois/9001-ingenieur-automaticien": html(
+      jsonLdPostingPage({ title: "Ingénieur automaticien", locality: "Lyon", datePosted: daysAgo(2).toISOString().slice(0, 10), employer: "Exemple Robotique" }),
+    ),
   };
 }
+
+/** What a web search « title + company » gives for each invented company (#1317): its pages, and others'. */
+export const WEB_SEARCH_RESULTS: Record<string, string[]> = {
+  "Exemple Robotique": ["https://www.annonces-fictives.test/emplois/9001-ingenieur-automaticien", "https://www.exemple-robotique.test/carrieres/offres/201-ingenieur-automaticien"],
+  // A company whose site no result shows.
+  "Exemple Introuvable": ["https://www.annonces-fictives.test/emplois/9001-ingenieur-automaticien"],
+};
 
 /** A pretend Internet answering `pages` by URL ("down": a network failure), robots.txt allowing everything, and the URLs asked. */
 export function fakeWeb(pages: FakePages) {

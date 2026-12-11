@@ -30,6 +30,12 @@
  *  6. the matching, by rules only (`matchEmployerPosting`): the one posting that is the offer, or none.
  * Steps 3 to 6 are steps of the offer's Provenance (the register, the web search, each API or page read, `employer_match`).
  *
+ * Workday is never read (ADR-0143), neither page nor API: its sites (WORKDAY_SITES) are Forbidden sites to the lookup's
+ * reader, redirects included, and its web search asks for none. A Careers site kept on Workday is drilled down from: the
+ * company's own site is read instead, its Official domain, else the site a web search shows (`careersSiteOf` never
+ * gives Workday's). None, the posting not there, or its page refused: the lookup goes back to the last site found, the
+ * job board's link, and the offer stays « À capturer ».
+ *
  * A transient failure (the register, the web search, a site or an API that did not answer) throws
  * EmployerLookupUnavailable and is not remembered. A definite answer is remembered (but the cap reached): no company
  * named, not a company, no careers site known, no site found, no posting matching, several matching. The found one is
@@ -40,7 +46,7 @@
  * ATS. Never the email's text.
  */
 import { createWebSearchRun, WebSearchUnavailable, type AiLayer, type AiWarning, type EmailOffer, type ProvenanceRecorder, type Route, type SearchResult } from "@jobhub/ai";
-import { FORBIDDEN_SITES, type EmployerLookupFinder, type ExternalApiLog, type JobDiscoverySource } from "@jobhub/shared";
+import { FORBIDDEN_SITES, isWorkdayAddress, WORKDAY_SITES, type EmployerLookupFinder, type ExternalApiLog, type JobDiscoverySource } from "@jobhub/shared";
 import { createPoliteFetcher, DEFAULT_USER_AGENT, recordingSiteFetch, type Clock } from "@jobhub/shared/page-reading";
 import type { EmployerLookupCaps, EmployerLookupMiss, EmployerLookups, EmployerLookupVia } from "@jobhub/web/email-intake/employer-lookups";
 import { urlKey } from "@jobhub/web/job-offers";
@@ -66,7 +72,10 @@ export type KnownCareersSite = { careersSite: string } | { home: string };
 export interface EmployerLookupCompanies {
   /** The company `name` is, in the register; throws when the register does not answer. */
   resolve(name: string): Promise<ResolvedTargetCompany>;
-  /** The company's Careers site, else its Official domain from `admin`, `dossier` or `careers_site`; null for none. */
+  /**
+   * The company's Careers site, else its Official domain from `admin`, `dossier` or `careers_site`; null for none. Never
+   * one on Workday (ADR-0143): a Careers site kept there gives way to the company's Official domain.
+   */
   careersSite(companyKey: string): Promise<KnownCareersSite | null>;
   /** Keeps the Careers site a web search showed for the company, for every Profile and lookup, as its Official domain too. */
   keepCareersSite(companyKey: string, url: string, at: Date): Promise<void>;
@@ -76,6 +85,7 @@ export interface EmployerLookupCompanies {
  * What the lookup knows of companies, from the Target Companies' register and the companies' Official domains: the
  * register's answer, which throws when it does not answer; the Careers site kept for the company (ADR-0046), else its
  * Official domain when an Administrator, its Company Dossier or a Careers site gave it, never a job board's feed (ADR-0128).
+ * A Careers site on Workday is passed over for the Official domain: Workday is never read (ADR-0143).
  */
 export function knownCompanies(
   targets: {
@@ -89,9 +99,9 @@ export function knownCompanies(
     resolve: (name) => targets.resolve(name, { unreachable: "throw" }),
     async careersSite(companyKey) {
       const careersSite = (await targets.careersSites([companyKey])).get(companyKey);
-      if (careersSite) return { careersSite };
+      if (careersSite && !isWorkdayAddress(careersSite)) return { careersSite };
       const official = await officialDomains.of(companyKey);
-      return official?.domain && official.source !== "feed" ? { home: `https://${official.domain}/` } : null;
+      return official?.domain && official.source !== "feed" && !isWorkdayAddress(official.domain) ? { home: `https://${official.domain}/` } : null;
     },
     keepCareersSite: (companyKey, url, at) => targets.keepCareersSite(companyKey, url, at),
   };
@@ -127,6 +137,7 @@ export interface EmployerLookupOptions {
   ai?: AiLayer;
   fetch?: typeof globalThis.fetch;
   externalApis?: ExternalApiLog;
+  /** Default: FORBIDDEN_SITES. Workday's sites (WORKDAY_SITES) are always added: never read (ADR-0143). */
   forbiddenSites?: readonly string[];
   clock?: Clock;
 }
@@ -172,7 +183,7 @@ type Searched = { site: string; postings: string[] } | { site: null };
 
 export function createEmployerLookup(options: EmployerLookupOptions): EmployerLookup {
   const fetch = options.fetch ?? globalThis.fetch;
-  const forbiddenSites = options.forbiddenSites ?? FORBIDDEN_SITES;
+  const forbiddenSites = [...(options.forbiddenSites ?? FORBIDDEN_SITES), ...WORKDAY_SITES];
   const fetcher = createPoliteFetcher({
     fetch: options.externalApis ? recordingSiteFetch(fetch, options.externalApis) : fetch,
     userAgent: DEFAULT_USER_AGENT,
@@ -265,6 +276,8 @@ export function createEmployerLookup(options: EmployerLookupOptions): EmployerLo
     if (!resolved.ok) return notFound(resolved.error === "not_a_company" ? "not_a_company" : "no_company");
 
     let known = await options.companies.careersSite(resolved.companyKey);
+    // A site on Workday is never read (ADR-0143): drilled down from, through the web search, to the company's own.
+    if (known && isWorkdayAddress("home" in known ? known.home : known.careersSite)) known = null;
     /** The posting pages a web search showed on the site it found, read besides it. */
     let shown: string[] = [];
     let via: EmployerLookupVia | undefined;

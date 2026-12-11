@@ -42,8 +42,8 @@ export function careersListingPage(links: { href: string; title: string }[]): st
 const json = (data: unknown) => ({ body: JSON.stringify(data), headers: { "content-type": "application/json" } });
 const html = (body: string) => ({ body, headers: { "content-type": "text/html; charset=utf-8" } });
 
-/** Pages by URL, as `fakeWeb` serves them. */
-export type FakePages = Record<string, { body: string; headers?: Record<string, string> } | "down">;
+/** Pages by URL, as `fakeWeb` serves them; `status` (default 200), e.g. a redirect with its `location` header. */
+export type FakePages = Record<string, { body: string; status?: number; headers?: Record<string, string> } | "down">;
 
 /** The invented employers' sites, as of `now`. */
 export function employerSites(now: Date): FakePages {
@@ -102,6 +102,14 @@ export function employerSites(now: Date): FakePages {
   };
 }
 
+/**
+ * Invented Workday addresses for the Employer lookup's tests (ADR-0143, #1322): an employer's board on Workday, a posting
+ * on it and its « cxs » JSON. Never requested: the tests prove no request leaves for them.
+ */
+export const workdayBoard = (tenant: string) => `https://${tenant}.wd3.myworkdayjobs.com/careers`;
+export const workdayPosting = (tenant: string, path: string) => `${workdayBoard(tenant)}/job/Lyon/${path}`;
+export const workdayCxs = (tenant: string) => `https://${tenant}.wd3.myworkdayjobs.com/wday/cxs/${tenant}/careers/jobs`;
+
 /** What a web search « title + company » gives for each invented company (#1317): its pages, and others'. */
 /**
  * The companies the company register lists (their SIRENs invented): the web search « title + company » goes only under a
@@ -124,16 +132,21 @@ export const WEB_SEARCH_RESULTS: Record<string, string[]> = {
   "Exemple Introuvable": ["https://www.annonces-fictives.test/emplois/9001-ingenieur-automaticien"],
 };
 
-/** A pretend Internet answering `pages` by URL ("down": a network failure), robots.txt allowing everything, and the URLs asked. */
+/**
+ * A pretend Internet answering `pages` by URL ("down": a network failure), robots.txt allowing everything, and the URLs
+ * asked: `fetched` without the robots.txt, `requested` every request that left, robots.txt included.
+ */
 export function fakeWeb(pages: FakePages) {
   const fetched: string[] = [];
+  const requested: string[] = [];
   const fetch = async (input: string | URL | Request) => {
-    const url = String(input);
+    const url = String(input instanceof Request ? input.url : input);
+    requested.push(url);
     if (url.endsWith("/robots.txt")) return new Response("User-agent: *\nAllow: /\n", { headers: { "content-type": "text/plain" } });
     fetched.push(url);
     const page = pages[url];
     if (page === "down") throw new TypeError("fetch failed");
-    return page ? new Response(page.body, { headers: page.headers ?? { "content-type": "text/html" } }) : new Response("introuvable", { status: 404 });
+    return page ? new Response(page.body || null, { status: page.status ?? 200, headers: page.headers ?? { "content-type": "text/html" } }) : new Response("introuvable", { status: 404 });
   };
-  return { fetch: fetch as typeof globalThis.fetch, fetched };
+  return { fetch: fetch as typeof globalThis.fetch, fetched, requested };
 }

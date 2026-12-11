@@ -14,21 +14,21 @@ import { createEmailReadings, migrateEmailReadings, type EmailReadings } from "@
 import { createApplications, migrateApplications } from "../../../web/src/applications";
 import { connectionString, signInWithMagicLink, startTestAuth, type TestAuth } from "../../../web/src/auth/test-support";
 import { createEmailIntake, emailIntakeOf, migrateEmailIntake } from "../../../web/src/email-intake";
-import { inboundRequest, type InboundTestEmail } from "../../../web/src/email-intake/fixtures/inbound-emails";
+import { inboundEmail, inboundRequest, type InboundTestEmail } from "../../../web/src/email-intake/fixtures/inbound-emails";
 import { cadremploiAlert, jobijobaPromo, linkedInDigest, newsletter, recruiterMessage, replyToOfferEmail } from "../../../web/src/email-intake/fixtures/offer-emails";
 import { offerBoxOf, recordArrivals } from "../../../web/src/offer-box";
 import { createAesGcmCipher, type SecretCipher } from "../../../web/src/provider-secrets/cipher";
 import { createGuardrails, DEFAULT_GUARDRAIL_MESSAGES, GUARDRAIL_IDS, type GuardrailId, type GuardrailSetting, type GuardrailTrigger } from "@jobhub/web/guardrails/checks";
 import { offerLink } from "./offer-links";
 import { createEmailReading, MAX_READING_TRIES, type EmailReading } from "./index";
-import { DEFAULT_JOB_DISCOVERY_SETTINGS } from "@jobhub/shared";
+import { DEFAULT_JOB_DISCOVERY_SETTINGS, isWorkdayAddress } from "@jobhub/shared";
 import type { CompanyRegister } from "@jobhub/web/company-register";
 import { createEmployerLookups } from "@jobhub/web/email-intake/employer-lookups";
 import { createOfficialDomains } from "@jobhub/web/official-domains";
 import { companyKeyOf, createTargetCompanies, migrateTargetCompanies } from "@jobhub/web/target-companies";
 import { createEmployerLookup, knownCompanies } from "./employer-lookup";
 import { EmailSourceUnread } from "./source-reading";
-import { careersListingPage, employerSites, fakeWeb, REGISTERED_COMPANIES, registeredCompanies, WEB_SEARCH_RESULTS, type FakePages } from "./fixtures/employer-sites";
+import { careersListingPage, employerSites, fakeWeb, REGISTERED_COMPANIES, registeredCompanies, WEB_SEARCH_RESULTS, workdayBoard, workdayCxs, workdayPosting, type FakePages } from "./fixtures/employer-sites";
 import { DEFAULT_WEB_SEARCH_SETTINGS } from "../job-discovery/search-settings";
 
 const masterCv: MasterCvContent = {
@@ -420,6 +420,8 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
     let search: FakeProvider | null;
     /** The Job discovery source « Recherche web » (Back Office). */
     let webSearchOn: boolean;
+    /** The offers' own links Email intake read (a public source): each refuses, so its offer is looked up. */
+    let sourcesRead: string[];
 
     /** The email reading with the Employer lookup on the invented employers' sites (`pages`), and its web search. */
     function withEmployerLookup(pages: FakePages = employerSites(now)) {
@@ -447,7 +449,11 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
         usage,
         warn: () => {},
       });
-      reading = createEmailReading({ readings, jobOffers, profiles: createProfiles(database), ai: searching, guardrails, taskPlaybooks: async () => SERVED, now: () => now, log: (line) => void logged.push(line), employerLookup });
+      const readSource = async (link: string): Promise<never> => {
+        sourcesRead.push(link);
+        throw new EmailSourceUnread("robots", false);
+      };
+      reading = createEmailReading({ readings, jobOffers, profiles: createProfiles(database), ai: searching, guardrails, taskPlaybooks: async () => SERVED, now: () => now, log: (line) => void logged.push(line), employerLookup, readSource });
     }
 
     /** The Search provider answering WEB_SEARCH_RESULTS for the company each query names; `fail`: every search fails so. */
@@ -476,6 +482,7 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
       lookupOn = true;
       search = null;
       webSearchOn = true;
+      sourcesRead = [];
       caps = { perMailbox: 30, platform: 1000 };
       await keepCareersSite("Société Exemple Industrie", "https://job-boards.greenhouse.io/exemple-industrie");
       await keepCareersSite("Exemple Mécanique", "https://www.exemple-mecanique.test/carrieres");
@@ -885,6 +892,143 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
         await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
         expect((await emailOf(id!)).offers.map((offer) => [offer.disposition, offer.link])).toEqual([["to_capture", boardLink(0)]]);
         expect(await shownLookups()).toEqual([[{ notFound: "unreachable" }]]);
+      });
+    });
+
+    describe("Workday (ADR-0143, #1322): never read, neither page nor API; the posting looked for on the employer's own careers site, else back to the last site found", () => {
+      const robotique = { title: "Ingénieur automaticien H/F", employer: "Exemple Robotique", location: "Lyon" };
+      const robotiqueKey = companyKeyOf({ siren: REGISTERED_COMPANIES["Exemple Robotique"]!, name: "Exemple Robotique" });
+      const ownPosting = "https://www.exemple-robotique.test/carrieres/offres/201-ingenieur-automaticien";
+      const workdayShown = workdayPosting("exemple-robotique", "Ingenieur-automaticien-H-F_R-0201");
+      /** Every request that left for Workday: none, ever. */
+      const sentToWorkday = () => web.requested.filter((url) => isWorkdayAddress(url));
+
+      beforeEach(async () => {
+        // Its Careers site kept on Workday (kept before ADR-0143, or by an Administrator): never read.
+        await createTargetCompanies(database).keepCareersSite(robotiqueKey, workdayBoard("exemple-robotique"), now);
+        // A web search shows its Workday posting first, then its own careers site's.
+        search = searchProvider(undefined, { "Exemple Robotique": [workdayShown, ownPosting] });
+      });
+
+      it("its Careers site on Workday: drilled down through a web search to its own careers site, where the posting is found; nothing sent to Workday", async () => {
+        alertOf([robotique]);
+        // Were Workday read, its board and its « cxs » JSON would list the posting (invented).
+        const pages = employerSites(now);
+        withEmployerLookup({ ...pages, [workdayBoard("exemple-robotique")]: pages[ownPosting]!, [workdayCxs("exemple-robotique")]: { body: "{}", headers: { "content-type": "application/json" } } });
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        const [offer] = (await emailOf(id!)).offers;
+        expect(offer).toMatchObject({ disposition: "new" });
+        expect(await jobOffers.get(offer!.jobOfferId!)).toMatchObject({ source: { url: ownPosting }, jobBoardAlias: { url: boardLink(0), foundBy: "employer" } });
+        expect(await shownLookups()).toEqual([[{ found: { site: "exemple-robotique.test", foundBy: "employer", via: "web_search" } }]]);
+        // Its own careers site replaces Workday's for the company's next email.
+        expect(await createTargetCompanies(database).careersSites([robotiqueKey])).toEqual(new Map([[robotiqueKey, "https://www.exemple-robotique.test/carrieres"]]));
+        // The web search asks for no Workday page, and none of its results on Workday is read.
+        expect(search!.searches[0]!.filters?.excludeDomains).toEqual(expect.arrayContaining(["myworkdayjobs.com", "workday.com"]));
+        expect(sentToWorkday()).toEqual([]);
+        expect(web.requested).toContain(ownPosting);
+      });
+
+      it("its Careers site on Workday and its Official domain known: drilled down to its own site's careers page, no search", async () => {
+        const mecaniqueKey = companyKeyOf({ name: "Exemple Mécanique" });
+        await createTargetCompanies(database).keepCareersSite(mecaniqueKey, workdayBoard("exemple-mecanique"), now);
+        await createOfficialDomains(database).keep(mecaniqueKey, "https://www.exemple-mecanique.test/", "dossier");
+        alertOf([{ title: "Contrôleur de gestion industriel F/H", employer: "Exemple Mécanique", location: "Lyon" }]);
+        // Its Official domain's home page sends to its « www. » one, which links to its careers page.
+        withEmployerLookup({ ...employerSites(now), "https://exemple-mecanique.test/": { body: "", status: 301, headers: { location: "https://www.exemple-mecanique.test/" } } });
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await reading.read(id!);
+
+        const [offer] = (await emailOf(id!)).offers;
+        expect(offer).toMatchObject({ disposition: "new" });
+        expect(await jobOffers.get(offer!.jobOfferId!)).toMatchObject({ source: { url: "https://www.exemple-mecanique.test/carrieres/offres/101-controleur-de-gestion-industriel" } });
+        expect(await shownLookups()).toEqual([[{ found: { site: "exemple-mecanique.test", foundBy: "employer" } }]]);
+        expect(search!.searches).toEqual([]);
+        expect(sentToWorkday()).toEqual([]);
+      });
+
+      it("no careers site of its own (the web search shows Workday's only): back to the last site found, the job board's link kept « À capturer »", async () => {
+        search = searchProvider(undefined, { "Exemple Robotique": [workdayShown, workdayBoard("exemple-robotique"), "https://www.annonces-fictives.test/emplois/9001-ingenieur-automaticien"] });
+        alertOf([robotique]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        expect((await emailOf(id!)).offers).toEqual([
+          { disposition: "to_capture", jobOfferId: null, profileId: null, matchScore: null, title: robotique.title, link: boardLink(0), employer: "Exemple Robotique" },
+        ]);
+        expect(await shownLookups()).toEqual([[{ notFound: "no_site_found" }]]);
+        expect(sentToWorkday()).toEqual([]);
+        expect(web.requested).toEqual([]);
+      });
+
+      it("the posting not on its own careers site: back to the last site found, « À capturer »", async () => {
+        alertOf([{ ...robotique, title: "Directeur d'usine" }]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await reading.read(id!);
+
+        expect((await emailOf(id!)).offers.map((offer) => [offer.disposition, offer.link])).toEqual([["to_capture", boardLink(0)]]);
+        expect(await shownLookups()).toEqual([[{ notFound: "no_posting" }]]);
+        expect(sentToWorkday()).toEqual([]);
+      });
+
+      it("its own careers page refused (it redirects to Workday): the redirect is not followed, back to the last site found, « À capturer »", async () => {
+        alertOf([{ title: "Contrôleur de gestion industriel F/H", employer: "Exemple Mécanique", location: "Lyon" }]);
+        withEmployerLookup({ ...employerSites(now), "https://www.exemple-mecanique.test/carrieres": { body: "", status: 302, headers: { location: workdayBoard("exemple-mecanique") } } });
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        expect((await emailOf(id!)).offers.map((offer) => [offer.disposition, offer.link])).toEqual([["to_capture", boardLink(0)]]);
+        expect(await shownLookups()).toEqual([[{ notFound: "no_posting" }]]);
+        expect(web.requested).toContain("https://www.exemple-mecanique.test/carrieres");
+        expect(sentToWorkday()).toEqual([]);
+      });
+
+      describe("an alert's own link on Workday", () => {
+        /** An alert whose offer links to its Workday posting (invented). */
+        const workdayAlert = (messageId: string) =>
+          inboundEmail({
+            from: "jobalerts-noreply@linkedin.com",
+            to: address,
+            messageId,
+            subject: "« ingénieur automaticien » : 1 nouvelle offre",
+            text: null,
+            html: `<html><body><h2>Votre alerte emploi pour « ingénieur automaticien »</h2><a href="${workdayShown}">Ingénieur automaticien H/F</a><br>Exemple Robotique · Lyon</body></html>`,
+          });
+
+        beforeEach(async () => {
+          useAi(JSON.stringify({ kind: "alerte", offers: [{ ...robotique, link: workdayShown }] }));
+        });
+
+        it("is never read by Email intake: the posting is looked for on the employer's own careers site, the Workday link its Job board alias", async () => {
+          withEmployerLookup();
+          const [id] = await deliver(workdayAlert("<workday-found@linkedin.test>"));
+
+          await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+          const [offer] = (await emailOf(id!)).offers;
+          expect(offer).toMatchObject({ disposition: "new" });
+          expect(await jobOffers.get(offer!.jobOfferId!)).toMatchObject({ source: { url: ownPosting }, jobBoardAlias: { url: workdayShown, foundBy: "employer" } });
+          expect(sourcesRead).toEqual([]);
+          expect(sentToWorkday()).toEqual([]);
+        });
+
+        it("nothing found at the employer, or the lookup off: back to the last site found, its Workday link kept « À capturer », unread", async () => {
+          lookupOn = false;
+          withEmployerLookup();
+          const [id] = await deliver(workdayAlert("<workday-off@linkedin.test>"));
+
+          await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+          expect((await emailOf(id!)).offers.map((offer) => [offer.disposition, offer.link])).toEqual([["to_capture", workdayShown]]);
+          expect(sourcesRead).toEqual([]);
+          expect(sentToWorkday()).toEqual([]);
+        });
       });
     });
 

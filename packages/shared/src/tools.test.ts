@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hasQuota } from "./quota-refusals";
+import { WORKDAY_SITE_TERMS } from "./search-sites";
 import { BILLING_URL_SETTINGS, billingUrlSettingName, externalApiProvidersOf, HOSTS, isRecipientOutsideEu, LOCAL_ROUTE_GROUPS, localRouteTool, RECIPIENT_DATA, RECIPIENT_DATA_TEXT, type RecipientFacts, recipientList, type Tool, TOOL_CATEGORIES, toolById, toolOfUsage, TOOLS, toolsByCategory, TRANSFER_SAFEGUARD_TEXT, TRANSFER_SAFEGUARDS } from "./tools";
 
 describe("the Tools", () => {
@@ -20,6 +21,15 @@ describe("the Tools", () => {
       ["reference_data", ["insee-naf", "rome-open-data", "entity-logos", "logo-dev"]],
       ["delivery", ["github"]],
     ]);
+  });
+
+  it("never Workday: the « Sites d'emploi » Tool says Email intake and its Employer lookup never read it, with the terms why (ADR-0143, #1322)", () => {
+    const sites = toolById("job-site")!;
+    expect(sites.purpose.fr).toContain("Workday");
+    expect(sites.purpose.fr).toContain(WORKDAY_SITE_TERMS.url);
+    expect(sites.purpose.en).toContain("Workday");
+    expect(sites.purpose.en).toContain(WORKDAY_SITE_TERMS.url);
+    expect(TOOLS.some((tool) => /workday/i.test(tool.id) || tool.officialDomain === "workday.com")).toBe(false);
   });
 
   it("leave no category empty", () => {

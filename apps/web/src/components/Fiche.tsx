@@ -19,6 +19,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { AiActivityButton, AiActivityContent } from "@/components/AiActivity";
 import { ActivityColumnControl, type ActivityColumn } from "@/components/activity-column";
+import { useOpenedFromCard } from "@/components/card-opening";
 import { playCoachMotion } from "@/components/coach-motion";
 import { ColumnCoachBoxPlace } from "@/components/column-coach-box";
 import { ColumnHead } from "@/components/ColumnHead";
@@ -70,6 +71,17 @@ export type FicheState = { view: PanelView | null };
 
 /** A view's icon: its button in the Top Bar shows it on that view, or closes it when it shows it already. */
 export const toggleView = (state: FicheState, view: PanelView): FicheState => ({ view: state.view === view ? null : view });
+
+/**
+ * The panel's view as a page opens, before any icon is used: from 64rem, beside the conversation, an object's Fiche, the
+ * first welcome's Activité (`split`, #1051), else closed. Below, over the conversation, closed: the page is its
+ * conversation; but an object's page opened from a card of a list (`fromCard`: « Mes candidatures », the Boîte de
+ * réception) opens on its Fiche (#1332, ADR-0138).
+ */
+export function initialPanelView({ wide, object, split, fromCard }: { wide: boolean; object: boolean; split: boolean; fromCard: boolean }): PanelView | null {
+  if (object) return wide || fromCard ? "fiche" : null;
+  return wide && split ? "activity" : null;
+}
 
 /** The views a page offers: Activity alone without an object; an object's Fiche and Results, and an Application's offer. */
 export function panelViews(content: FicheContent | null): PanelView[] {
@@ -171,7 +183,8 @@ const FicheControl = createContext<Control | null>(null);
 /**
  * The side panel's state (#980, ADR-0070), shared by the Top Bar's icons, which open it on their view and close it, and by
  * the panel itself. On an object's page it opens on the Fiche when the page loads on a wide screen, and is closed on a
- * narrower one; on the home page and the menus (`object={false}`, #607) it has Activity alone, closed when the page loads.
+ * narrower one, unless a card's link opened the page (#1332, `initialPanelView`); on the home page and the menus
+ * (`object={false}`, #607) it has Activity alone, closed when the page loads.
  *
  * Without room for both beside the conversation, the Work Pane takes the panel's place while it is open, and the panel
  * comes back as it was when it closes. Its icons then say it is not shown, and bring it back, closing the Work Pane.
@@ -206,7 +219,8 @@ export function FicheProvider({
   const toCoach = !wide && conversation;
   // Untouched, the panel is as the screen has it; once an icon is used, as the Candidate left it.
   const [changed, setChanged] = useState<FicheState | null>(null);
-  const state = useMemo<FicheState>(() => changed ?? { view: !wide ? null : object ? "fiche" : split ? "activity" : null }, [changed, object, split, wide]);
+  const fromCard = useOpenedFromCard(workPane?.item ?? null);
+  const state = useMemo<FicheState>(() => changed ?? { view: initialPanelView({ wide, object, split, fromCard }) }, [changed, object, split, wide, fromCard]);
   const widthSpec = split ? FIRST_WELCOME_SPLIT_WIDTH : SIDE_PANEL_WIDTH;
   const [widthReset, setWidthReset] = useState(0);
   const ficheId = `${useId()}-panel`;

@@ -5,7 +5,7 @@
  *  - `createJobOffers(database)` — `capture` a posting (validated here; field
  *    errors come back, never an exception; a text that is not one posting's, too
  *    long or holding several, is refused: `postingContentProblem`, #1303), `get` one by id, and
- *    `findBySourceUrl` (so Job discovery does not fetch a known posting again).
+ *    `findBySourceUrl` (so Job discovery does not fetch a known posting again), by its address or its Job board alias.
  *  - `migrateJobOffers(database)` — creates / upgrades the table.
  * Capturing a posting already stored returns the stored Job Offer: postings
  * are told apart by their source URL (without tracking parameters) and by
@@ -41,7 +41,11 @@
  * Like the Job Offer, it names no Candidate. None for an offer captured before it was
  * kept, or by the extension: « modèle non enregistré ».
  * A shared Job Offer an Employer lookup found at its employer (ADR-0136) keeps the job board's link of the alert as
- * its Job board alias (`keepJobBoardAlias`, read with it by `get`; `findByJobBoardAlias` finds it by that link).
+ * its Job board alias (`keepJobBoardAlias`, read with it by `get`): another address of it, which names that one Job Offer
+ * and goes with it. `findBySourceUrl` finds it by that link too, so the same link in a later email is « déjà vue »; a
+ * shared Capture at that address (the extension, a Guest's) gives it, `created: false`, and leaves its text, the one
+ * read at the employer's, as it is (#1319). A private Job Offer's Capture is told apart from it as from any shared one.
+ * A Job Offer stored at that very address comes first.
  */
 import { createHash } from "node:crypto";
 import {
@@ -174,7 +178,8 @@ export interface JobOffers {
   get(id: string, candidateId?: string | null): Promise<JobOffer | null>;
   /**
    * The Job Offer captured from this source URL (ignoring tracking parameters) that `candidateId` may see, their
-   * private one first; without `candidateId`, only a shared one. Null if none.
+   * private one first; without `candidateId`, only a shared one. Else the shared Job Offer it is the Job board alias of
+   * (ADR-0136). Null if none.
    */
   findBySourceUrl(url: string, candidateId?: string | null): Promise<JobOffer | null>;
   /**
@@ -204,8 +209,6 @@ export interface JobOffers {
    * (ADR-0136), at its employer or at the recruiting firm the alert named (`foundBy`). A link kept already stays as it is.
    */
   keepJobBoardAlias(id: string, url: string, foundBy: EmployerLookupFinder): Promise<void>;
-  /** The shared Job Offer a job board's link is the Job board alias of (ignoring tracking parameters), or null. */
-  findByJobBoardAlias(url: string): Promise<JobOffer | null>;
 }
 
 /** Drops NUL characters: text scraped from a page can carry them, and Postgres cannot store them in text columns. */
@@ -275,6 +278,9 @@ interface JobOfferRow {
 
 const COLUMNS = `id, source_url, source_name, title, content, employer, location, contract_type, remote_work,
   salary_min, salary_max, skills, required_experience_years, posted_at, expired_at, summary, sector, subsector, recapture_needed_at`;
+
+/** SQL: the id of the shared Job Offer whose Job board alias has the url_key `keyParam` (ADR-0136); null for none. */
+const ALIASED = (keyParam: string) => `(SELECT job_offer_id FROM job_board_alias WHERE url_key = ${keyParam})`;
 
 /** SQL: the first Job board alias of the Job Offer of the row (ADR-0136), as `JobBoardAlias`; null for none. */
 const JOB_BOARD_ALIAS = `(SELECT json_build_object('url', a.url, 'foundBy', a.found_by) FROM job_board_alias a
@@ -456,6 +462,19 @@ export function createJobOffers(database: Pool, { queueLogo }: JobOffersOptions 
     const keys = [url ? urlKey(url) : null, contentFingerprint(offer.content)];
     // Deduplicated within its visibility only: shared with shared, private with the same Candidate's private.
     const privateTo = trusted.privateTo ?? null;
+    // At a Job board alias (ADR-0136, #1319), with no shared Job Offer at that very address: the Job Offer found at the
+    // employer's, as it is. The text captured on the job board's page replaces nothing, and makes no second Job Offer.
+    if (keys[0] !== null && privateTo === null) {
+      const aliased = await db.query<JobOfferRow>(
+        `SELECT ${COLUMNS} FROM job_offer WHERE id = ${ALIASED("$1")} AND private_to_candidate_id IS NULL
+            AND NOT EXISTS (SELECT 1 FROM job_offer own WHERE own.url_key = $1 AND own.private_to_candidate_id IS NULL)`,
+        [keys[0]],
+      );
+      if (aliased.rows[0]) {
+        if (capturedBy === "candidate") await db.query(`UPDATE job_offer SET guest_expires_at = NULL WHERE id = $1 AND guest_expires_at IS NOT NULL`, [aliased.rows[0].id]);
+        return { ok: true, jobOffer: jobOfferFrom(aliased.rows[0]), created: false };
+      }
+    }
     const employerDomain = trusted.employerUrl ? officialDomainIn(trusted.employerUrl) : null;
 
     const { rows } = await db.query<JobOfferRow>(
@@ -601,20 +620,11 @@ export function createJobOffers(database: Pool, { queueLogo }: JobOffersOptions 
       );
     },
 
-    async findByJobBoardAlias(url) {
-      if (!URL.canParse(url)) return null;
-      const { rows } = await database.query<JobOfferRow>(
-        `SELECT ${COLUMNS} FROM job_offer WHERE id = (SELECT job_offer_id FROM job_board_alias WHERE url_key = $1) AND private_to_candidate_id IS NULL`,
-        [urlKey(url)],
-      );
-      return rows[0] ? jobOfferFrom(rows[0]) : null;
-    },
-
     async findBySourceUrl(url, candidateId = null) {
       if (!URL.canParse(url)) return null;
       const { rows } = await database.query<JobOfferRow>(
-        `SELECT ${COLUMNS} FROM job_offer WHERE url_key = $1 AND ${visibleTo("$2")}
-          ORDER BY private_to_candidate_id IS NULL, created_at LIMIT 1`,
+        `SELECT ${COLUMNS} FROM job_offer WHERE (url_key = $1 OR id = ${ALIASED("$1")}) AND ${visibleTo("$2")}
+          ORDER BY private_to_candidate_id IS NULL, url_key IS NOT DISTINCT FROM $1 DESC, created_at LIMIT 1`,
         [urlKey(url), candidateId],
       );
       return rows[0] ? jobOfferFrom(rows[0]) : null;

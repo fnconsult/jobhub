@@ -519,6 +519,9 @@
       "forgetCv": "Effacer ce CV de ce navigateur",
       "signUpHint": "Une fois votre compte créé ou après vous être connecté, revenez sur cette page : votre CV deviendra votre premier profil et cette offre votre première candidature.",
       "saveTitle": "Enregistrer dans mes candidatures",
+      "inOfferBox": "Cette offre est déjà dans votre Boîte de réception : ouvrez-la ou suivez-la.",
+      "openInOfferBox": "Ouvrir dans la Boîte de réception",
+      "follow": "Suivre",
       "profileLabel": "Profil utilisé pour cette candidature",
       "newProfileFromCv": "Un nouveau profil, à partir de ce CV",
       "save": "Enregistrer en candidature",
@@ -7874,7 +7877,9 @@
     "scoring": "Calcul du score…",
     "scored": "Score de correspondance : {{score}} / 100 contre « {{profile}} »",
     "noProfile": "Pour scorer cette offre, créez d'abord un profil sur jobbbox.ai.",
-    "scoreFailed": "Le score n'a pas pu être calculé. Réessayez."
+    "scoreFailed": "Le score n'a pas pu être calculé. Réessayez.",
+    "inOfferBox": "Cette offre est déjà dans votre Boîte de réception : ouvrez-la pour la suivre.",
+    "openInOfferBox": "Ouvrir dans la Boîte de réception"
   },
   "coachSpaceV2": {
     "pages": {

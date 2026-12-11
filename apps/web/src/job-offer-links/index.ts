@@ -4,7 +4,8 @@
  * One deep module. Callers get `findJobOfferLink(message)`, the first web link in a message, and
  * `createJobOfferLinks({ ai, jobOffers }).read(candidateId, url)`, which never throws:
  *  - a Forbidden site (FORBIDDEN_SITES) is never requested, nor a redirect to one: "forbidden_site",
- *    so the Candidate is sent to the browser extension, which captures what they are viewing;
+ *    so the Candidate is sent to the browser extension, which captures what they are viewing; unless the link is the
+ *    Job board alias of a Job Offer an Employer lookup found at its employer's (ADR-0136, #1319), which it gives;
  *  - a link to a Job Offer already stored gives it, without reading the page again;
  *  - otherwise the page is read the polite way Job discovery reads one (ADR-0002: robots.txt and the
  *    page's robots meta tag, as ourselves, never a private address, giving up at the first sign of bot
@@ -97,7 +98,6 @@ export function createJobOfferLinks(deps: JobOfferLinksDeps): JobOfferLinks {
     async read(candidateId, url, provenance, options = {}) {
       const host = hostOf(url);
       if (host === null) return { ok: false, reason: "unreadable" };
-      if (isForbiddenSite(host, FORBIDDEN_SITES)) return { ok: false, reason: "forbidden_site" };
       const privateTo = options.privately ? candidateId : undefined;
       /** A Job Offer already stored, given as is, or read privately, captured again as the Candidate's own. */
       const known = async (stored: JobOffer): Promise<JobOfferLinkResult> => {
@@ -109,6 +109,13 @@ export function createJobOfferLinks(deps: JobOfferLinksDeps): JobOfferLinks {
         const captured = await deps.jobOffers.capture(posting, "candidate", trusted);
         return captured.ok ? { ok: true, jobOffer: captured.jobOffer } : { ok: false, reason: "not_a_job_offer" };
       };
+      if (isForbiddenSite(host, FORBIDDEN_SITES)) {
+        // Never requested. Unless it is the Job board alias of a Job Offer found at its employer's (ADR-0136, #1319): that one, as stored.
+        const aliased = await deps.jobOffers.findBySourceUrl(url, privateTo).catch(() => null);
+        const at = aliased?.source.url ? hostOf(aliased.source.url) : null;
+        if (!aliased || at === null || isForbiddenSite(at, FORBIDDEN_SITES)) return { ok: false, reason: "forbidden_site" };
+        return known(aliased).catch((): JobOfferLinkResult => ({ ok: false, reason: "forbidden_site" }));
+      }
       try {
         // A Job Offer already read from this page: the reply is built from that page, not read again.
         const stored = await deps.jobOffers.findBySourceUrl(url, privateTo);

@@ -2,6 +2,7 @@ import { getAi } from "@/ai/server";
 import { getCoachConversations } from "@/coach-conversations/server";
 import { getJobOfferLinks } from "@/job-offer-links/server";
 import { getJobOffers } from "@/job-offers/server";
+import { getOfferBox } from "@/offer-box/server";
 import { servedTaskRun } from "@/task-playbooks";
 import { getTaskPlaybooks } from "@/task-playbooks/server";
 import { createShareCaptures, type ShareCaptures } from "./index";
@@ -19,6 +20,7 @@ export function getShareCaptures(): ShareCaptures {
     links: getJobOfferLinks(),
     jobOffers: getJobOffers(),
     conversations: getCoachConversations(),
+    offerBox: getOfferBox(),
     reading: async () => (await servedTaskRun(getTaskPlaybooks(), "job-offer-reading", getAi()))?.instructions() ?? null,
   });
   return instance;

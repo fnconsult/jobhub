@@ -609,7 +609,7 @@ Email intake looking for an alert's offer at the company the email names for it 
 _Avoid_: Employer search, cross-posting resolution, deep link
 
 **Job board alias**:
-A job board's link kept as another address of the Job Offer an Employer lookup found at its employer (ADR-0136). Looking a Job Offer up by its address finds it by its alias too: the same link in a later email is « déjà vue », and a Capture at that address finds the existing Job Offer rather than making a second one.
+A job board's link kept as another address of the Job Offer an Employer lookup found at its employer (ADR-0136). Looking a Job Offer up by its address finds it by its alias too: the same link in a later email is « déjà vue », and a Capture at that address finds the existing Job Offer rather than making a second one. A Capture or a Share capture whose Job Offer is already in the Candidate's Boîte de réception makes nothing and says so (`inOfferBox`).
 _Avoid_: Redirect, duplicate URL
 
 **Linked mailbox event**:

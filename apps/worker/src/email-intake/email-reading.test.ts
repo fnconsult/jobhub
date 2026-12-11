@@ -2,6 +2,7 @@ import { AiProviderError, createAiLayer, type AiLayer } from "@jobhub/ai";
 import { createFakeProvider, createMemoryUsageLog, type FakeProvider, type FakeProviderOptions } from "@jobhub/ai/testing";
 import type { JobOfferDetails, MasterCvContent, ProvenanceEvent } from "@jobhub/shared";
 import { createSecretKey, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type { Pool } from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createJobOffers, migrateJobOffers, privateJobOffersOf, type JobOffers } from "@jobhub/web/job-offers";
@@ -525,6 +526,33 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
       expect(registerAsked).toEqual(["Société Exemple Industrie"]);
       expect(web.fetched).toEqual(["https://boards-api.greenhouse.io/v1/boards/exemple-industrie/jobs?content=true"]);
       expect(await shownLookups()).toEqual([[{ found: { site: "job-boards.greenhouse.io", foundBy: "employer" } }]]);
+    });
+
+    it("found on its employer's Teamtailor careers site, through its RSS feed (#1321)", async () => {
+      await keepCareersSite("Société Exemple Industrie", "https://exemple-industrie.teamtailor.com/jobs");
+      alertOf([{ title: "Directeur administratif et financier H/F", employer: "Société Exemple Industrie", location: "Lyon" }]);
+      const feed = readFileSync(new URL("../job-discovery/fixtures/ats/teamtailor-jobs.rss", import.meta.url), "utf8").replace(
+        "Tue, 10 Nov 2026 09:30:00 +0100",
+        new Date(now.getTime() - 2 * 86_400_000).toUTCString(),
+      );
+      withEmployerLookup({ ...employerSites(now), "https://exemple-industrie.teamtailor.com/jobs.rss": { body: feed, headers: { "content-type": "application/rss+xml" } } });
+      const [id] = await deliver(linkedInDigest.email(address));
+
+      await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+      const [offer] = (await emailOf(id!)).offers;
+      expect(offer).toMatchObject({ disposition: "new" });
+      expect(await jobOffers.get(offer!.jobOfferId!)).toMatchObject({
+        title: "Directeur administratif et financier H/F",
+        location: "Lyon",
+        remoteWork: "hybrid",
+        source: { url: "https://exemple-industrie.teamtailor.com/jobs/4821731-directeur-administratif-et-financier-h-f" },
+        jobBoardAlias: { url: boardLink(0), foundBy: "employer" },
+      });
+      const provenance = await jobOffers.provenance(offer!.jobOfferId!);
+      expect(provenance?.steps.map((step) => ("tool" in step ? step.tool : "rule" in step ? step.rule : step.task))).toContain("teamtailor");
+      // What left: the employer's own feed alone, never a list of Teamtailor's employers.
+      expect(web.fetched).toEqual(["https://exemple-industrie.teamtailor.com/jobs.rss"]);
     });
 
     it("found on a careers page of the employer's own domain, in JSON-LD; « du recruteur » when the email named only the recruiting firm", async () => {

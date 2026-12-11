@@ -2725,7 +2725,7 @@
           "france_travail": "France Travail API",
           "fantastic_jobs": "Fantastic.jobs API (ATS postings)",
           "web_search": "Web search (search provider)",
-          "ats_apis": "Public ATS APIs (Greenhouse, Lever, Ashby)",
+          "ats_apis": "Public ATS APIs (Greenhouse, Lever, Ashby, Teamtailor)",
           "email_intake": "Email intake (Jobbbox's MTA)",
           "employer_lookup": "Employer lookup (unreadable alert offers)"
         },

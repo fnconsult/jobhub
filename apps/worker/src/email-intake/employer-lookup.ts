@@ -24,7 +24,7 @@
  *     Target Company's: the first Careers site they show (`careersSiteOf`) is kept for the company (`keepCareersSite`,
  *     which offers it as Official domain `careers_site`), so the company's next email needs no search; none: no site
  *     found. The search is in AI Usage under the web search, of no Candidate;
- *  5. that site read: an ATS board through its public API (`careersSiteBoard`: Greenhouse, Lever, Ashby), else its
+ *  5. that site read: an ATS board through its public API (`careersSiteBoard`: Greenhouse, Lever, Ashby, Teamtailor), else its
  *     page as a listing page (`careersPagePostings`: JSON-LD, else the AI reading), politely (ADR-0002); after a web
  *     search, a page with the posting pages it showed on that site (`careersPostingAt`, at most MAX_SHOWN_POSTINGS);
  *  6. the matching, by rules only (`matchEmployerPosting`): the one posting that is the offer, or none.
@@ -196,7 +196,7 @@ export function createEmployerLookup(options: EmployerLookupOptions): EmployerLo
   async function postingsAt(known: KnownCareersSite, shown: readonly string[], atsApis: boolean, now: Date, part: ProvenanceRecorder): Promise<CareersSitePosting[]> {
     const reading = readingFor(part);
     if ("home" in known) return careersPagePostings(known.home, { ...reading, home: true });
-    const board = await careersSiteBoard(known.careersSite, { atsApis, fetchJson: (url) => fetcher.json(url), now, step: reading.step });
+    const board = await careersSiteBoard(known.careersSite, { atsApis, fetchJson: (url) => fetcher.json(url), fetchFeed: (url) => fetcher.feed(url), now, step: reading.step });
     if (board.read === "board") return board.postings;
     if (board.read === "refused") return [];
     const postings = await careersPagePostings(known.careersSite, reading);

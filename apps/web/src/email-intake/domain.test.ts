@@ -27,7 +27,7 @@ describe("Email intake's limits (#442)", () => {
       dailyCap: 50,
       broadFilterThreshold: 20,
       mtaIpRanges: ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"],
-      employerLookups: { perMailbox: 30, platform: 1000 },
+      employerLookups: { perMailbox: 30, platform: 1000, fantasticJobsMax: 5 },
     });
   });
 
@@ -39,7 +39,7 @@ describe("Email intake's limits (#442)", () => {
       ),
     );
 
-    expect(limits).toEqual({ dailyCap: 30, broadFilterThreshold: 12, mtaIpRanges: ["127.0.0.1/32", "::1"], employerLookups: { perMailbox: 30, platform: 1000 } });
+    expect(limits).toEqual({ dailyCap: 30, broadFilterThreshold: 12, mtaIpRanges: ["127.0.0.1/32", "::1"], employerLookups: { perMailbox: 30, platform: 1000, fantasticJobsMax: 5 } });
   });
 
   it("cap the Employer lookups a day per Linked mailbox and for the platform (ADR-0136), the Back Office's over env's", () => {
@@ -48,7 +48,14 @@ describe("Email intake's limits (#442)", () => {
     );
 
     // A platform cap of 0 is out of bounds: its default.
-    expect(limits.employerLookups).toEqual({ perMailbox: 5, platform: 1000 });
+    expect(limits.employerLookups).toEqual({ perMailbox: 5, platform: 1000, fantasticJobsMax: 5 });
+  });
+
+  it("ask Fantastic.jobs, the Employer lookup's last resort (#1318), for no more jobs than EMAIL_INTAKE_EMPLOYER_LOOKUP_FANTASTIC_MAX", () => {
+    expect(emailIntakeLimits(snapshotOfSettings({ EMAIL_INTAKE_EMPLOYER_LOOKUP_FANTASTIC_MAX: "3" }, {})).employerLookups.fantasticJobsMax).toBe(3);
+    expect(emailIntakeLimits(snapshotOfSettings({ EMAIL_INTAKE_EMPLOYER_LOOKUP_FANTASTIC_MAX: "3" }, { EMAIL_INTAKE_EMPLOYER_LOOKUP_FANTASTIC_MAX: { value: "2", ...setBy } })).employerLookups.fantasticJobsMax).toBe(2);
+    // None asked is out of bounds: its default.
+    expect(emailIntakeLimits(snapshotOfSettings({ EMAIL_INTAKE_EMPLOYER_LOOKUP_FANTASTIC_MAX: "0" }, {})).employerLookups.fantasticJobsMax).toBe(5);
   });
 
   it("keep the defaults for a value that does not read: a cap out of bounds, IP ranges with none that reads", () => {

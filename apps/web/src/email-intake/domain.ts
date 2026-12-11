@@ -21,9 +21,10 @@ export interface EmailIntakeLimits {
   mtaIpRanges: string[];
   /**
    * The Employer lookup's daily caps (ADR-0136), Paris calendar days: per Linked mailbox
-   * (EMAIL_INTAKE_EMPLOYER_LOOKUPS_PER_DAY) and for the whole platform (EMAIL_INTAKE_EMPLOYER_LOOKUPS_PLATFORM_PER_DAY).
+   * (EMAIL_INTAKE_EMPLOYER_LOOKUPS_PER_DAY) and for the whole platform (EMAIL_INTAKE_EMPLOYER_LOOKUPS_PLATFORM_PER_DAY);
+   * and the most jobs its last resort, one Fantastic.jobs search, asks for (EMAIL_INTAKE_EMPLOYER_LOOKUP_FANTASTIC_MAX, #1318).
    */
-  employerLookups: { perMailbox: number; platform: number };
+  employerLookups: { perMailbox: number; platform: number; fantasticJobsMax: number };
 }
 
 /** The setting in use as its type reads it, else its default (which its type always reads: the catalog's tests hold it). */
@@ -52,6 +53,7 @@ export function emailIntakeLimits(settings: PlatformSettingsSnapshot): EmailInta
     employerLookups: {
       perMailbox: Number(settingOf(settings, "EMAIL_INTAKE_EMPLOYER_LOOKUPS_PER_DAY")),
       platform: Number(settingOf(settings, "EMAIL_INTAKE_EMPLOYER_LOOKUPS_PLATFORM_PER_DAY")),
+      fantasticJobsMax: Number(settingOf(settings, "EMAIL_INTAKE_EMPLOYER_LOOKUP_FANTASTIC_MAX")),
     },
   };
 }

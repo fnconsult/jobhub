@@ -108,6 +108,9 @@ export const PLATFORM_SETTINGS: readonly PlatformSetting[] = [
   // memory gives counts against neither. Counted against no Plan Quota.
   { name: "EMAIL_INTAKE_EMPLOYER_LOOKUPS_PER_DAY", group: "email_intake", type: whole(1, 500), default: "30" },
   { name: "EMAIL_INTAKE_EMPLOYER_LOOKUPS_PLATFORM_PER_DAY", group: "email_intake", type: whole(1, 100000), default: "1000" },
+  // Its last resort, one Fantastic.jobs search (#1318): how many jobs it asks for, at most. Each job returned costs a Jobs
+  // credit: a few are enough to find the one posting of the organisation, title and place the email names.
+  { name: "EMAIL_INTAKE_EMPLOYER_LOOKUP_FANTASTIC_MAX", group: "email_intake", type: whole(1, 50), default: "5" },
   // An Application's Exchanges (#1099, ADR-0115, proposed): off by default. Off, Email intake keeps no text of an email
   // about an Application (« autre », as ADR-0051 had it), and there is no « Échanges » Section nor Coach Action on them;
   // on, an email tied to an Application by rules is kept on it. Switched on only once its Legal Review is done.

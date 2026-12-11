@@ -18,11 +18,16 @@ import "../activite.css";
 
 type Search = Record<string, string | string[] | undefined>;
 
-/** What an Employer lookup made of an offer, in words: « Trouvée sur <site> », or « Non trouvée : <why> ». */
+/**
+ * What an Employer lookup made of an offer, in words: « Trouvée sur <site> » (« par recherche web » when a web search
+ * found its site, #1317), or « Non trouvée : <why> ».
+ */
 function employerLookupText(lookup: EmployerLookupOutcome, t: Awaited<ReturnType<typeof getServerT>>): string {
   const outcome =
     "found" in lookup
-      ? t(`admin.receivedEmails.employerLookups.found_${lookup.found.foundBy}`, { site: lookup.found.site })
+      ? lookup.found.via
+        ? t(`admin.receivedEmails.employerLookups.found_${lookup.found.foundBy}_${lookup.found.via}`, { site: lookup.found.site })
+        : t(`admin.receivedEmails.employerLookups.found_${lookup.found.foundBy}`, { site: lookup.found.site })
       : t("admin.receivedEmails.employerLookups.notFound", { reason: t(`admin.receivedEmails.employerLookups.reasons.${lookup.notFound}`) });
   return lookup.remembered ? t("admin.receivedEmails.employerLookups.remembered", { outcome }) : outcome;
 }

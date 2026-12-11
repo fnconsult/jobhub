@@ -4590,12 +4590,15 @@
       "employerLookups": {
         "found_employer": "Trouvée sur {{site}}",
         "found_intermediary": "Trouvée chez le recruteur, sur {{site}}",
+        "found_employer_web_search": "Trouvée par recherche web, sur {{site}}",
+        "found_intermediary_web_search": "Trouvée chez le recruteur par recherche web, sur {{site}}",
         "notFound": "Non trouvée : {{reason}}",
         "remembered": "{{outcome}} (déjà cherchée)",
         "reasons": {
           "no_company": "pas d'entreprise nommée",
           "not_a_company": "pas une entreprise",
           "no_careers_site": "pas de site connu",
+          "no_site_found": "pas de site trouvé",
           "no_posting": "aucune annonce",
           "several_postings": "plusieurs annonces",
           "cap_reached": "plafond atteint",

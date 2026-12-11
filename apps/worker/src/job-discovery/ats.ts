@@ -67,6 +67,8 @@ interface Ats {
   read(data: unknown, url: URL): AtsPosting | null;
   /** The company board a posting or board URL is on (its hosted page), or null when `url` is not on this ATS. */
   board(url: URL): string | null;
+  /** The name the board `board` (as `board` gives it) bears: the company's, as the ATS spells it ("acme"). */
+  boardName(board: URL): string;
   /** The API URL listing every posting of the board `board` (as `board` gives it). */
   boardApiUrl(board: URL): string;
   /** The postings of the API's answer for the board `board`, each at its own address, unlisted ones left out. */
@@ -77,6 +79,8 @@ interface Ats {
 
 /** The first path segment of `url`: an ATS board's name ("acme" in jobs.lever.co/acme/…), or null. */
 const boardName = (url: URL) => /^\/([^/?#]+)/.exec(url.pathname)?.[1] ?? null;
+/** The name of a board whose address is its name's path (job-boards.greenhouse.io/acme). */
+const pathBoardName = (board: URL) => boardName(board) ?? "";
 /** Path segments that are an ATS's own pages, never a company's board. */
 const NOT_BOARDS = new Set(["embed", "api", "v1", "v0", "jobs", "careers"]);
 
@@ -106,6 +110,7 @@ const greenhouse: Ats = {
     const name = /^(job-)?boards\.greenhouse\.io$/i.test(url.hostname) ? boardName(url) : null;
     return name && !NOT_BOARDS.has(name.toLowerCase()) ? `https://job-boards.greenhouse.io/${name}` : null;
   },
+  boardName: pathBoardName,
   boardApiUrl(board) {
     return `https://boards-api.greenhouse.io/v1/boards/${boardName(board)}/jobs?content=true`;
   },
@@ -175,6 +180,7 @@ const lever: Ats = {
     const name = host ? boardName(url) : null;
     return name && !NOT_BOARDS.has(name.toLowerCase()) ? `https://jobs.${host![1] ?? ""}lever.co/${name}` : null;
   },
+  boardName: pathBoardName,
   boardApiUrl(board) {
     const eu = /^jobs\.eu\./i.test(board.hostname) ? "eu." : "";
     return `https://api.${eu}lever.co/v0/postings/${boardName(board)}?mode=json`;
@@ -210,6 +216,7 @@ const ashby: Ats = {
     const name = url.hostname.toLowerCase() === "jobs.ashbyhq.com" ? boardName(url) : null;
     return name && !NOT_BOARDS.has(name.toLowerCase()) ? `https://jobs.ashbyhq.com/${name}` : null;
   },
+  boardName: pathBoardName,
   boardApiUrl(board) {
     return `https://api.ashbyhq.com/posting-api/job-board/${boardName(board)}`;
   },
@@ -267,6 +274,9 @@ const teamtailor: Ats = {
   board(url) {
     const site = teamtailorSite(url);
     return site ? `${site}/jobs` : null;
+  },
+  boardName(board) {
+    return board.hostname.toLowerCase().split(".")[0]!;
   },
   boardApiUrl(board) {
     return `${teamtailorSite(board)}/jobs.rss`;
@@ -411,6 +421,14 @@ export function atsBoardOf(address: string): string | null {
     if (board) return board;
   }
   return null;
+}
+
+/** The name the company board `address` is on bears ("acme" for jobs.lever.co/acme or acme.teamtailor.com/jobs), or null for no board. */
+export function atsBoardNameOf(address: string): string | null {
+  const board = atsBoardOf(address);
+  if (!board) return null;
+  const url = new URL(board);
+  return ATS.find((ats) => ats.board(url) !== null)!.boardName(url);
 }
 
 /** The ATS (a Tool) whose board `address` is, or null when it is no board on Greenhouse, Lever, Ashby or Teamtailor. */

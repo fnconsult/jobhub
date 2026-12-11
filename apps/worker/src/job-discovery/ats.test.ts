@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createPoliteFetcher, type FeedResult } from "@jobhub/shared/page-reading";
-import { atsBoardOf, atsBoardToolOf, atsToolOf, readAtsBoard, readAtsPosting, type JsonResult } from "./ats";
+import { atsBoardNameOf, atsBoardOf, atsBoardToolOf, atsToolOf, readAtsBoard, readAtsPosting, type JsonResult } from "./ats";
 
 const text = (name: string): string => readFileSync(new URL(`./fixtures/ats/${name}`, import.meta.url), "utf8");
 const fixture = (name: string): unknown => JSON.parse(text(name));
@@ -299,6 +299,12 @@ describe("Reading a company's whole board on Greenhouse, Lever or Ashby, for a T
     expect(atsBoardOf("https://boards.greenhouse.io/embed/job_board?for=gitlab")).toBeNull();
     expect(atsBoardOf("https://www.acme.fr/carrieres")).toBeNull();
     expect(atsBoardOf("not a url")).toBeNull();
+  });
+
+  it("knows the name a company's board bears: its path's on Greenhouse, Lever or Ashby, its careers site's on Teamtailor", () => {
+    expect(atsBoardNameOf("https://jobs.lever.co/leverdemo/ad208490-4052-4f91-a57e-433f2d1e484b")).toBe("leverdemo");
+    expect(atsBoardNameOf("https://Exemple-Industrie.teamtailor.com/jobs/4821731-daf")).toBe("exemple-industrie");
+    expect(atsBoardNameOf("https://www.acme.fr/carrieres")).toBeNull();
   });
 
   const greenhouseJob = fixture("greenhouse-job.json") as Record<string, unknown>;

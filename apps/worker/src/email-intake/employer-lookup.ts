@@ -18,8 +18,9 @@
  *     careers page. Never guessed (ADR-0128);
  *     else one web search « title + company » (#1317), as a Target Company's visit makes it (`searchWeb` with
  *     `employer`, its filters, the « job-search-queries » task Playbook's route, the fallback Search provider), only
- *     under a company's name (`resolvedWebSearchName`, ADR-0007: a sole trader's never leaves), while the « Recherche
- *     web » source is on and its Search provider has its key (else skipped: no careers site). Its results are read as a
+ *     under a name the register lists as a company (`resolvedWebSearchName`, ADR-0007: never a sole trader's, nor a
+ *     name it does not list), while the « Recherche web » source is on and its Search provider has its key (else
+ *     skipped: no careers site). Its results are read as a
  *     Target Company's: the first Careers site they show (`careersSiteOf`) is kept for the company (`keepCareersSite`,
  *     which offers it as Official domain `careers_site`), so the company's next email needs no search; none: no site
  *     found. The search is in AI Usage under the web search, of no Candidate;
@@ -42,6 +43,7 @@ import { createWebSearchRun, WebSearchUnavailable, type AiLayer, type AiWarning,
 import { FORBIDDEN_SITES, type EmployerLookupFinder, type ExternalApiLog, type JobDiscoverySource } from "@jobhub/shared";
 import { createPoliteFetcher, DEFAULT_USER_AGENT, recordingSiteFetch, type Clock } from "@jobhub/shared/page-reading";
 import type { EmployerLookupCaps, EmployerLookupMiss, EmployerLookups, EmployerLookupVia } from "@jobhub/web/email-intake/employer-lookups";
+import { urlKey } from "@jobhub/web/job-offers";
 import { resolvedWebSearchName, type ResolvedTargetCompany } from "@jobhub/web/target-companies";
 import { careersPagePostings, CareersPageUnread, careersPostingAt, careersSiteBoard, type CareersSitePosting, type ReadingStep } from "../careers-site-reading";
 import { searchResultUrls } from "../job-discovery/search-results";
@@ -198,10 +200,15 @@ export function createEmployerLookup(options: EmployerLookupOptions): EmployerLo
     if (board.read === "board") return board.postings;
     if (board.read === "refused") return [];
     const postings = await careersPagePostings(known.careersSite, reading);
+    // Compared as Job Offers are (`urlKey`): a page shown with a trailing slash, « www. » or a tracking parameter is the
+    // posting the site lists, never read twice nor counted twice by the matching.
+    const listed = new Set(postings.map((posting) => urlKey(posting.url)));
     for (const url of shown) {
-      if (postings.some((posting) => posting.url === url)) continue;
+      if (listed.has(urlKey(url))) continue;
       const posting = await careersPostingAt(url, reading);
-      if (posting && !postings.some((each) => each.url === posting.url)) postings.push(posting);
+      if (!posting || listed.has(urlKey(posting.url))) continue;
+      listed.add(urlKey(posting.url));
+      postings.push(posting);
     }
     return postings;
   }
@@ -262,7 +269,7 @@ export function createEmployerLookup(options: EmployerLookupOptions): EmployerLo
     let shown: string[] = [];
     let via: EmployerLookupVia | undefined;
     if (!known) {
-      // No careers site known: one web search, only under a company's name (ADR-0007).
+      // No careers site known: one web search, only under a name the register lists as a company (ADR-0007).
       const company = resolvedWebSearchName(resolved);
       const found = search && "name" in company ? await searched(offer, company.name, search, part) : null;
       if (!found) return notFound("no_careers_site");

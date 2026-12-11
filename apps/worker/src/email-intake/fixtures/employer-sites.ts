@@ -103,6 +103,21 @@ export function employerSites(now: Date): FakePages {
 }
 
 /** What a web search « title + company » gives for each invented company (#1317): its pages, and others'. */
+/**
+ * The companies the company register lists (their SIRENs invented): the web search « title + company » goes only under a
+ * name it lists as a company (#1317, ADR-0007). Every other name is unknown to it.
+ */
+export const REGISTERED_COMPANIES: Record<string, string> = {
+  "Exemple Robotique": "904123452",
+  "Exemple Introuvable": "904678919",
+};
+
+/** The register's answer to `query`: the company it lists by that name, if any (a sole trader's is the caller's). */
+export const registeredCompanies = (query: string) => {
+  const siren = REGISTERED_COMPANIES[query];
+  return siren ? [{ siren, name: query, active: true, financials: [], executiveRoles: [] }] : [];
+};
+
 export const WEB_SEARCH_RESULTS: Record<string, string[]> = {
   "Exemple Robotique": ["https://www.annonces-fictives.test/emplois/9001-ingenieur-automaticien", "https://www.exemple-robotique.test/carrieres/offres/201-ingenieur-automaticien"],
   // A company whose site no result shows.

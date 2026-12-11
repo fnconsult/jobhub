@@ -93,8 +93,8 @@ describe("resolvedWebSearchName: the name a company `resolve` gave carries to th
     expect(resolvedWebSearchName({ ok: true, name: "EXEMPLE ROBOTIQUE", companyKey: "siren:552100554", siren: "552100554" })).toEqual({ name: "EXEMPLE ROBOTIQUE" });
   });
 
-  it("the name given when the register does not list it, unless that name is a SIREN or a SIRET", () => {
-    expect(resolvedWebSearchName({ ok: true, name: "Exemple Robotique", companyKey: "name:exemple robotique", siren: null })).toEqual({ name: "Exemple Robotique" });
+  it("no name when the register does not list it: neither the name given, nor a SIREN or a SIRET (#1317)", () => {
+    expect(resolvedWebSearchName({ ok: true, name: "Exemple Robotique", companyKey: "name:exemple robotique", siren: null })).toEqual({ refused: "not_a_company" });
     expect(resolvedWebSearchName({ ok: true, name: "812 345 678", companyKey: "name:812 345 678", siren: null })).toEqual({ refused: "not_a_company" });
     expect(resolvedWebSearchName({ ok: true, name: "812 345 678 00014", companyKey: "name:812 345 678 00014", siren: null })).toEqual({ refused: "not_a_company" });
   });

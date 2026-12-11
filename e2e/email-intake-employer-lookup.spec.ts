@@ -373,10 +373,11 @@ test.describe("Email intake: the Employer lookup's web search « title + company
 
   const robotique = { title: "Ingénieur automaticien (H/F)", employer: "Exemple Robotique", location: "Lyon" };
 
-  test("a name the register refuses never leaves for the web search: a sole trader's, or a SIREN it does not list", async () => {
+  test("only a name the register lists as a company leaves for the web search: never a sole trader's, a SIREN, nor a name it does not list", async () => {
     const alert = linkedInAlert([
       { title: "Consultant automatisme", employer: "Camille Fictif", location: "Lyon" },
       { title: "Ingénieur automaticien", employer: "812 345 678", location: "Lyon" },
+      { title: "Technicien automatisme", employer: "Exemple Inconnue", location: "Lyon" },
     ]);
     await sendAlert(page.request, address, alert);
     const id = await waitingEmail(page);
@@ -389,7 +390,7 @@ test.describe("Email intake: the Employer lookup's web search « title + company
     const email = await emailById(page, id);
     expect(email.outcome).toBe("offers_found");
     expect(email.offers.map((offer) => [offer.disposition, offer.link])).toEqual(alert.links.map((link) => ["to_capture", link]));
-    expect(await lookupsOf(id)).toEqual([{ notFound: "not_a_company" }, { notFound: "no_careers_site" }]);
+    expect(await lookupsOf(id)).toEqual([{ notFound: "not_a_company" }, { notFound: "no_careers_site" }, { notFound: "no_careers_site" }]);
   });
 
   test("a Careers site the search shows is kept and read; the company's next email reuses it without a new search", async () => {

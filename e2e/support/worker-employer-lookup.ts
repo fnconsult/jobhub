@@ -2,7 +2,8 @@
 // (« Recherche chez l'employeur », ADR-0136, #1316) wired as apps/worker/src/main.ts wires it: the Job discovery
 // sources as the Back Office sets them (search-sites), the shared lookup memory and the daily caps, the company
 // register and the Careers sites of the Target Companies. Only the Internet is a stand-in: the invented employers'
-// sites of apps/worker/src/email-intake/fixtures/employer-sites.ts, and a company register that lists no company.
+// sites of apps/worker/src/email-intake/fixtures/employer-sites.ts, and a company register that lists only its
+// REGISTERED_COMPANIES (the web search goes only under a name it lists as a company).
 //
 //   tsx e2e/support/worker-employer-lookup.ts <id>…
 //   E2E_CAREERS_SITES   JSON { "<company name>": "<careers site url>" }, kept for the company before the reading
@@ -32,7 +33,7 @@ import { taskPlaybooksReader } from "@jobhub/web/task-playbooks";
 import { createEmailReading } from "../../apps/worker/src/email-intake";
 import { createEmployerLookup, knownCompanies } from "../../apps/worker/src/email-intake/employer-lookup";
 import { DEFAULT_WEB_SEARCH_SETTINGS } from "../../apps/worker/src/job-discovery/search-settings";
-import { employerSites, fakeWeb, WEB_SEARCH_RESULTS } from "../../apps/worker/src/email-intake/fixtures/employer-sites";
+import { employerSites, fakeWeb, registeredCompanies, WEB_SEARCH_RESULTS } from "../../apps/worker/src/email-intake/fixtures/employer-sites";
 import { createEmailSourceReader } from "../../apps/worker/src/email-intake/source-reading";
 import { createJobs } from "../../apps/worker/src/jobs";
 import { emailSourceFetch } from "./email-source-pages";
@@ -84,7 +85,7 @@ const register: CompanyRegister = {
   async search(query) {
     registerAsked.push(query);
     if (process.env.E2E_REGISTER_DOWN === "1") throw new Error("register down");
-    return { companies: [], soleTraderNamed: soleTraders.has(query) };
+    return { companies: registeredCompanies(query), soleTraderNamed: soleTraders.has(query) };
   },
 };
 const targets = createTargetCompanies(database, { register });

@@ -266,13 +266,12 @@ export async function webSearchableName(register: CompanyRegister, company: Pick
 
 /**
  * The name a web search « title + company » may carry for a company `resolve` gave (the Employer lookup, ADR-0136),
- * without asking the register again: its registered name when the register lists it as a company; else the name given,
- * unless that name is a SIREN or a SIRET the register does not list (ADR-0007), as `webSearchableName` decides. A sole
- * trader's name never reaches here: `resolve` refuses it as `not_a_company`.
+ * without asking the register again: its registered name, only when the register lists it as a company (#1317). A name
+ * the register does not list never goes, whatever it looks like (a person's name, a SIREN or a SIRET, ADR-0007); a sole
+ * trader's never reaches here: `resolve` refuses it as `not_a_company`.
  */
 export function resolvedWebSearchName(resolved: Extract<ResolvedTargetCompany, { ok: true }>): WebSearchableName {
-  if (resolved.siren === null && sirenIn(resolved.name)) return { refused: "not_a_company" };
-  return { name: resolved.name };
+  return resolved.siren === null ? { refused: "not_a_company" } : { name: resolved.name };
 }
 
 /** The longest name kept for a company. */

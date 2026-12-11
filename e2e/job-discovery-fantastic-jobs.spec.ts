@@ -201,7 +201,10 @@ async function jobSearchRun(page: Page, scenario: Scenario, label: string) {
       stored,
       output: () => output,
       fantasticJobsRequests: requests.filter((r) => new URL(r.url).hostname === "data.fantastic.jobs"),
-      atsPages: requests.filter((r) => new URL(r.url).hostname === "ats-e2e.example"),
+      // The postings' pages on the ATS: never read, their jobs are API answers. Not the site's robots.txt: the site of a
+      // Job Offer stored has its logo queued, and when an earlier spec already drained the Tools' logos the worker fetches
+      // it within the run, robots.txt first. That is the logo of the domain, not a posting read.
+      atsPages: requests.filter((r) => r.url.startsWith("https://ats-e2e.example/fantastic/")),
       webSearches: requests.filter((r) => r.url.startsWith("https://api.perplexity.ai")),
     };
   } finally {

@@ -75,10 +75,17 @@ describe("a company's Careers site, read as the Target Companies' visit and the 
     expect(bare.web.fetched).toEqual(["https://www.exemple-sans-carrieres.test/"]);
   });
 
-  it("a page that does not answer throws, to be tried again; one that is gone gives nothing", async () => {
-    const { fetcher, step, ai } = reader({ "https://www.exemple-mecanique.test/carrieres": "down" });
+  it("a page that does not answer throws, to be tried again; one that is gone or refuses throws too, not to be tried again (#1322)", async () => {
+    const { fetcher, step, ai } = reader({
+      "https://www.exemple-mecanique.test/carrieres": "down",
+      "https://www.exemple-protege.test/robots.txt": { body: "User-agent: *\nDisallow: /\n" },
+    });
 
-    await expect(careersPagePostings("https://www.exemple-mecanique.test/carrieres", { fetcher, ai, step })).rejects.toBeInstanceOf(CareersPageUnread);
-    await expect(careersPagePostings("https://www.exemple-mecanique.test/ailleurs", { fetcher, ai, step })).resolves.toEqual([]);
+    const unread = (site: string) => careersPagePostings(site, { fetcher, ai, step }).then(() => null, (error: unknown) => error);
+    expect(await unread("https://www.exemple-mecanique.test/carrieres")).toMatchObject({ reason: "unreachable", retryable: true });
+    expect(await unread("https://www.exemple-mecanique.test/ailleurs")).toMatchObject({ reason: "gone", retryable: false });
+    expect(await unread("https://www.exemple-protege.test/carrieres")).toMatchObject({ reason: "robots", retryable: false });
+    expect(await unread("https://www.linkedin.com/company/exemple/jobs")).toMatchObject({ reason: "site_terms", retryable: false });
+    expect(await unread("https://www.exemple-mecanique.test/ailleurs")).toBeInstanceOf(CareersPageUnread);
   });
 });

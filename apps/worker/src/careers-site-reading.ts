@@ -118,16 +118,17 @@ export function careersPageLinkOf(page: { url: string; html: string }): string |
  * The postings a Careers page shows, for the Employer lookup: the page's own posting when it describes one (its
  * JobPosting, else the AI reading of a page holding at most one), else the postings it links to as a listing page
  * (listing-page.ts: at most MAX_FOLLOWED_LINKS, on its own site), each read the same way. A page or posting that does
- * not answer throws CareersPageUnread (retryable); one that refuses (robots, bot protection, a sign-in) gives nothing.
+ * not answer throws CareersPageUnread (retryable). The Careers page itself (or the careers page a home page links to)
+ * refusing (robots, its site's terms, bot protection, a sign-in) or gone throws CareersPageUnread too, not retryable:
+ * the Employer lookup drills down past that site (#1322); a posting page that refuses gives nothing.
  */
 export async function careersPagePostings(site: string, options: CareersPageOptions): Promise<CareersSitePosting[]> {
-  let page = await read(site, options);
-  if (!page) return [];
+  let page = await readOrThrow(site, options);
   if (options.home && listingPageLinks(page).length === 0) {
     // A home page: its careers page, when it links to one.
     const careers = careersPageLinkOf(page);
-    page = careers ? await read(careers, options) : null;
-    if (!page) return [];
+    if (!careers) return [];
+    page = await readOrThrow(careers, options);
   }
   const links = listingPageLinks(page);
   if (links.length === 0) {
@@ -153,13 +154,21 @@ export async function careersPostingAt(url: string, options: CareersPageOptions)
   return page ? posting(page, options) : null;
 }
 
-/** A page read politely, as a step; null when it refused; throws when it did not answer. */
-async function read(url: string, options: CareersPageOptions): Promise<{ url: string; html: string } | null> {
+/** A page read politely, as a step; throws CareersPageUnread when it was not read, whatever the reason. */
+async function readOrThrow(url: string, options: CareersPageOptions): Promise<{ url: string; html: string }> {
   const page = await options.step(pageReadTool(url), () => options.fetcher.page(url));
   if (page.ok === true) return page;
-  const reason = page.ok === false ? page.reason : "unreachable";
-  if (reason === "unreachable") throw new CareersPageUnread(url, reason);
-  return null;
+  throw new CareersPageUnread(url, page.ok === false ? page.reason : "unreachable");
+}
+
+/** A page read politely, as a step; null when it refused or is gone; throws when it did not answer. */
+async function read(url: string, options: CareersPageOptions): Promise<{ url: string; html: string } | null> {
+  try {
+    return await readOrThrow(url, options);
+  } catch (error) {
+    if (error instanceof CareersPageUnread && !error.retryable) return null;
+    throw error;
+  }
 }
 
 /** The one posting a page describes: its JobPosting, else the AI's reading of a page holding at most one; null for none. */

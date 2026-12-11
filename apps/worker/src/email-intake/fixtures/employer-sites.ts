@@ -133,8 +133,8 @@ export const WEB_SEARCH_RESULTS: Record<string, string[]> = {
 };
 
 /**
- * A pretend Internet answering `pages` by URL ("down": a network failure), robots.txt allowing everything, and the URLs
- * asked: `fetched` without the robots.txt, `requested` every request that left, robots.txt included.
+ * A pretend Internet answering `pages` by URL ("down": a network failure), robots.txt allowing everything unless `pages`
+ * gives it, and the URLs asked: `fetched` without the robots.txt, `requested` every request that left, robots.txt included.
  */
 export function fakeWeb(pages: FakePages) {
   const fetched: string[] = [];
@@ -142,7 +142,8 @@ export function fakeWeb(pages: FakePages) {
   const fetch = async (input: string | URL | Request) => {
     const url = String(input instanceof Request ? input.url : input);
     requested.push(url);
-    if (url.endsWith("/robots.txt")) return new Response("User-agent: *\nAllow: /\n", { headers: { "content-type": "text/plain" } });
+    const robots = pages[url];
+    if (url.endsWith("/robots.txt")) return new Response(robots && robots !== "down" ? robots.body : "User-agent: *\nAllow: /\n", { headers: { "content-type": "text/plain" } });
     fetched.push(url);
     const page = pages[url];
     if (page === "down") throw new TypeError("fetch failed");

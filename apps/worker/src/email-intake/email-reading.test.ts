@@ -1032,6 +1032,83 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
       });
     });
 
+    describe("a site that blocks the reading (the product owner, 11/12/2026, #1320): drilled down past to the company's own careers site, never got round; a block known beforehand skipped without a request", () => {
+      const robotique = { title: "Ingénieur automaticien H/F", employer: "Exemple Robotique", location: "Lyon" };
+      const robotiqueKey = companyKeyOf({ siren: REGISTERED_COMPANIES["Exemple Robotique"]!, name: "Exemple Robotique" });
+      const ownPosting = "https://www.exemple-robotique.test/carrieres/offres/201-ingenieur-automaticien";
+      /** A Careers site kept for it elsewhere than its own careers page (invented). */
+      const elsewhere = "https://emplois.exemple-robotique-groupe.test/postes";
+
+      beforeEach(async () => {
+        await createTargetCompanies(database).keepCareersSite(robotiqueKey, elsewhere, now);
+        search = searchProvider(undefined, { "Exemple Robotique": [elsewhere, ownPosting] });
+      });
+
+      it.each([
+        ["answers 403", { [elsewhere]: { body: "Accès refusé", status: 403 } }],
+        ["answers 429", { [elsewhere]: { body: "Trop de requêtes", status: 429 } }],
+        ["asks robots to stay out", { "https://emplois.exemple-robotique-groupe.test/robots.txt": { body: "User-agent: *\nDisallow: /\n" } }],
+        ["asks to sign in", { [elsewhere]: { body: "", status: 401 } }],
+        ["is gone", {}],
+      ] satisfies [string, FakePages][])("its Careers site %s: drilled down past it, through a web search, to its own careers site, where the posting is found; not tried again", async (_, blocking) => {
+        alertOf([robotique]);
+        withEmployerLookup({ ...employerSites(now), ...blocking });
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        const [offer] = (await emailOf(id!)).offers;
+        expect(offer).toMatchObject({ disposition: "new" });
+        expect(await jobOffers.get(offer!.jobOfferId!)).toMatchObject({ source: { url: ownPosting } });
+        expect(await shownLookups()).toEqual([[{ found: { site: "exemple-robotique.test", foundBy: "employer", via: "web_search" } }]]);
+        expect(web.fetched.filter((url) => url.startsWith(elsewhere)).length).toBeLessThanOrEqual(1);
+        // Its own careers site replaces the one that blocked.
+        expect(await createTargetCompanies(database).careersSites([robotiqueKey])).toEqual(new Map([[robotiqueKey, "https://www.exemple-robotique.test/carrieres"]]));
+      });
+
+      it("its Careers site blocking and its Official domain known: drilled down to its own site's careers page, no search", async () => {
+        await createOfficialDomains(database).keep(robotiqueKey, "https://www.exemple-robotique.test/", "dossier");
+        alertOf([robotique]);
+        withEmployerLookup({
+          ...employerSites(now),
+          [elsewhere]: { body: "Accès refusé", status: 403 },
+          "https://exemple-robotique.test/": { body: "", status: 301, headers: { location: "https://www.exemple-robotique.test/" } },
+          "https://www.exemple-robotique.test/": { body: `<html><body><a href="/carrieres">Nous rejoindre</a></body></html>`, headers: { "content-type": "text/html" } },
+        });
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await reading.read(id!);
+
+        expect((await emailOf(id!)).offers).toMatchObject([{ disposition: "new" }]);
+        expect(await shownLookups()).toEqual([[{ found: { site: "exemple-robotique.test", foundBy: "employer" } }]]);
+        expect(search!.searches).toEqual([]);
+      });
+
+      it("every site blocking: back to the last site found, « À capturer », never got round (no other address of the site tried)", async () => {
+        search = searchProvider(undefined, { "Exemple Robotique": [elsewhere] });
+        alertOf([robotique]);
+        withEmployerLookup({ ...employerSites(now), [elsewhere]: { body: "Accès refusé", status: 403 } });
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        expect((await emailOf(id!)).offers.map((offer) => [offer.disposition, offer.link])).toEqual([["to_capture", boardLink(0)]]);
+        expect(await shownLookups()).toEqual([[{ notFound: "no_posting" }]]);
+        expect(web.fetched).toEqual([elsewhere]);
+      });
+
+      it("the SmartRecruiters API, whose robots.txt keeps every robot out: a block known beforehand, skipped without a request", async () => {
+        await createTargetCompanies(database).keepCareersSite(robotiqueKey, "https://api.smartrecruiters.com/v1/companies/ExempleRobotique/postings", now);
+        alertOf([robotique]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await reading.read(id!);
+
+        expect((await emailOf(id!)).offers).toMatchObject([{ disposition: "new" }]);
+        expect(web.requested.filter((url) => url.includes("smartrecruiters"))).toEqual([]);
+      });
+    });
+
     it("an offer whose public source could not be read is looked up too, once that is definite", async () => {
       useAi(JSON.stringify({ kind: "alerte", offers: [{ ...cadremploiAlert.reply.offers[0], title: "Contrôleur de gestion industriel F/H", employer: "Exemple Mécanique", location: "Lyon (69)" }] }));
       withEmployerLookup();

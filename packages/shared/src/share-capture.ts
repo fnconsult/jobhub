@@ -57,14 +57,16 @@ export function readShareLink(link: string | null | undefined): SharedContent | 
 export const TEXT_NEEDED_REASONS = ["forbidden_site", "unreadable", "not_a_job_offer"] as const;
 
 /**
- * The answer of `POST /api/share-captures`: 200 the Private Job Offer and the conversation it opened in; 422 the text
- * needed (and why) or no Job Offer in the text; 400 nothing a share can be; 503 the AI could not read the text.
+ * The answer of `POST /api/share-captures`: 200 the Private Job Offer and the conversation it opened in, or the Job Offer
+ * already in the Candidate's Boîte de réception (`inOfferBox`, #1319: its link, or its Job board alias, nothing made);
+ * 422 the text needed (and why) or no Job Offer in the text; 400 nothing a share can be; 503 the AI could not read the text.
  */
 export const shareCaptureAnswerSchema = z.union([
   z.object({
     jobOffer: z.object({ id: z.string(), title: z.string(), employer: z.string().nullable() }),
     conversation: z.object({ id: z.string(), title: z.string() }),
   }),
+  z.object({ inOfferBox: z.literal(true), jobOffer: z.object({ id: z.string(), title: z.string(), employer: z.string().nullable() }) }),
   z.object({ error: z.literal("text_needed"), reason: z.enum(TEXT_NEEDED_REASONS) }),
   z.object({ error: z.enum(["not_a_job_offer", "unavailable", "invalid"]) }),
 ]);

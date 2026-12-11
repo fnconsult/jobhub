@@ -12,7 +12,7 @@ import { Dimensions } from "react-native";
 import { withCoach, type FakeCoachWeb } from "../src/coach/testing";
 import type { AppSession } from "../src/session/app-session";
 import type { fakeWebApp } from "../src/session/testing";
-import { LINKEDIN_URL, OFFER_TEXT, READABLE_URL, serveShareCapture, type ShareRoute } from "./share-web";
+import { ALIAS_URL, ALIASED_OFFER, LINKEDIN_URL, OFFER_TEXT, READABLE_URL, serveShareCapture, type ShareRoute } from "./share-web";
 
 jest.setTimeout(60_000);
 
@@ -111,6 +111,21 @@ describe("Share capture: « Partager → Jobbbox » from another app (#697)", ()
 
     expect(await screen.findByText("Offre partagée depuis une autre app : Contrôleur de gestion H/F")).toBeOnTheScreen();
     expect(share.sent.at(-1)).toEqual({ url: LINKEDIN_URL, text: OFFER_TEXT });
+  });
+
+  it("says a link already in the Boîte de réception is there, a job board's page of a posting found at its employer's, and opens it there (#1319)", async () => {
+    await sharedFromAnotherApp({ url: ALIAS_URL });
+    const user = userEvent.setup();
+
+    await user.press(await screen.findByRole("button", { name: "Envoyer à Jobbbox" }));
+
+    expect(await screen.findByText("Cette offre est déjà dans votre Boîte de réception : ouvrez-la pour la suivre.")).toBeOnTheScreen();
+    expect(screen.getByText(ALIASED_OFFER.title)).toBeOnTheScreen();
+    await user.press(button("Ouvrir dans la Boîte de réception"));
+
+    await waitFor(() => expect(screen).toHavePathname("/recherches"));
+    expect(screen).toHaveSearchParams({ offre: ALIASED_OFFER.id });
+    expect(share.sent).toEqual([{ url: ALIAS_URL }]);
   });
 
   it("creates the offer from a text shared alone", async () => {

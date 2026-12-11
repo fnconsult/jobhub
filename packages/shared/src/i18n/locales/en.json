@@ -7877,7 +7877,9 @@
     "scoring": "Scoring…",
     "scored": "Match Score: {{score}} / 100 against “{{profile}}”",
     "noProfile": "To score this job offer, first create a profile on jobbbox.ai.",
-    "scoreFailed": "The score could not be computed. Try again."
+    "scoreFailed": "The score could not be computed. Try again.",
+    "inOfferBox": "This job offer is already in your Inbox: open it to follow it.",
+    "openInOfferBox": "Open in your Inbox"
   },
   "coachSpaceV2": {
     "pages": {

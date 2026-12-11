@@ -39,6 +39,7 @@ describe("what the web app answers a Share capture", () => {
   it("is the Private Job Offer and its conversation, or what the screen must ask", () => {
     expect(shareCaptureAnswerSchema.parse({ jobOffer: { id: "o1", title: "DAF H/F", employer: null }, conversation: { id: "c1", title: "DAF H/F" } })).toBeTruthy();
     expect(shareCaptureAnswerSchema.parse({ error: "text_needed", reason: "forbidden_site" })).toBeTruthy();
+    expect(shareCaptureAnswerSchema.parse({ inOfferBox: true, jobOffer: { id: "o1", title: "DAF H/F", employer: null } })).toEqual({ inOfferBox: true, jobOffer: { id: "o1", title: "DAF H/F", employer: null } });
     expect(shareCaptureAnswerSchema.safeParse({ error: "text_needed", reason: "other" }).success).toBe(false);
   });
 });

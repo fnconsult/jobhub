@@ -7877,7 +7877,9 @@
     "scoring": "Calcul du score…",
     "scored": "Score de correspondance : {{score}} / 100 contre « {{profile}} »",
     "noProfile": "Pour scorer cette offre, créez d'abord un profil sur jobbbox.ai.",
-    "scoreFailed": "Le score n'a pas pu être calculé. Réessayez."
+    "scoreFailed": "Le score n'a pas pu être calculé. Réessayez.",
+    "inOfferBox": "Cette offre est déjà dans votre Boîte de réception : ouvrez-la pour la suivre.",
+    "openInOfferBox": "Ouvrir dans la Boîte de réception"
   },
   "coachSpaceV2": {
     "pages": {

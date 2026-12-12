@@ -134,7 +134,7 @@ function setup(options: {
     targetCompanies: targets,
     ...(options.settings ? { settings: async () => options.settings! } : {}),
   });
-  return { discovery, search, web, store, jobOffers };
+  return { discovery, search, web, store, jobOffers, llm };
 }
 
 const ACME_BOARD_API = "https://boards-api.greenhouse.io/v1/boards/acme/jobs?content=true";
@@ -208,7 +208,7 @@ describe("Job discovery visits the Profile's Target Companies (#406)", () => {
   it("reuses a careers site found for another Profile: its board is read, with no web search, and only postings for the job are captured", async () => {
     const store = memoryTargetCompanies();
     await store.keepCareersSite("siren:552100554", "https://job-boards.greenhouse.io/acme", NOW);
-    const { discovery, jobOffers, search, web } = setup({
+    const { discovery, jobOffers, search, web, llm } = setup({
       store,
       pages: {
         [ACME_BOARD_API]: json({
@@ -227,6 +227,8 @@ describe("Job discovery visits the Profile's Target Companies (#406)", () => {
     expect(search.queries.filter((query) => query.includes("BETA"))).toHaveLength(1);
     expect(web.fetched).toContain(ACME_BOARD_API);
     expect(jobOffers.all.map((offer) => offer.source.url)).toEqual(["https://job-boards.greenhouse.io/acme/jobs/2001"]);
+    // What Greenhouse does not state is read by the AI for the posting captured alone, never for each one of the board (#1357).
+    expect(llm.calls.map((call) => String(call.messages[0]!.content).split("\n\n")[0])).toEqual(["Directrice financière Groupe"]);
     expect(report.targetCompanies).toMatchObject({ visited: 2, offers: 1 });
   });
 

@@ -136,6 +136,7 @@ import {
 } from "@jobhub/shared";
 import { atsToolOf, readAtsPosting } from "./ats";
 import { careersSiteBoard } from "../careers-site-reading";
+import { completeOfferFields } from "../offer-fields";
 import { DEFAULT_BUDGET, type JobDiscoveryBudget } from "./budget";
 import { DEFAULT_WEB_SEARCH_SETTINGS, type WebSearchSettings } from "./search-settings";
 import type { FantasticJobs } from "./fantastic-jobs";
@@ -575,16 +576,26 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
        * The store may answer with a Job Offer stored earlier with the same text (a mirror, an aggregator): that one
        * keeps its own Posting date, so the rule is applied to it too. `howFound`: the steps that led to it, for its Provenance.
        * `employerUrl`: the company URL a job board's feed states for it, for its Official domain (#1263).
+       * `complete`: `details` are what an ATS's API states: what they do not state (skills, experience, place, salary,
+       * contract, remote work) is read by the AI from the posting's text first, a step of its Provenance (#1357).
        */
-      const capture = async (url: string, details: JobOfferDetails, searchDate: Date | undefined, howFound: Provenance | null, employerUrl?: string) => {
+      const capture = async (url: string, read: JobOfferDetails, searchDate: Date | undefined, howFound: Provenance | null, employerUrl?: string, complete = false) => {
         const now = new Date(clock.now());
-        const { postedAt: stated, summary, sector, subsector, ...untrusted } = details;
-        const postedAt = believablePostingDate(stated, now) ?? believablePostingDate(searchDate, now);
+        const postedAt = believablePostingDate(read.postedAt, now) ?? believablePostingDate(searchDate, now);
         if (tooOld(postedAt, now)) {
           skipped.push({ url, reason: "too_old" });
           return;
         }
         funnel.extracted++;
+        let details = read;
+        if (complete) {
+          const completing = recording();
+          details = await completeOfferFields(completing.aiFor("read_job_page"), read, { candidateId });
+          howFound = joinProvenance(howFound, completing.provenance());
+        }
+        const { summary, sector, subsector, ...untrusted } = details;
+        // Its Posting date, read above, is trusted alone.
+        delete untrusted.postedAt;
         // The Posting date is what the worker read from the source itself, and the Job Offer Summary what its AI wrote
         // from the page: trusted, unlike anything a browser sends.
         const provenance = onItsPage(howFound, url);
@@ -636,7 +647,7 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
             return;
           }
           pageRead();
-          await capture(url, ats.details, searchDate, joinProvenance(howFound, reading.provenance()));
+          await capture(url, ats.details, searchDate, joinProvenance(howFound, reading.provenance()), undefined, true);
           return;
         }
         // A result can redirect to a page captured earlier (in this run or before): use that Job Offer.
@@ -843,7 +854,7 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
           pageRead();
           const known = await storedAt(posting.url);
           if (known) alreadyStored(posting.url, known);
-          else await capture(posting.url, posting.details, undefined, howFound);
+          else await capture(posting.url, posting.details, undefined, howFound, undefined, true);
         }
       };
 

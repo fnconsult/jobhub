@@ -30,6 +30,8 @@ vi.mock("@/auth/server", () => ({
   isFromTrustedOrigin: (request: Request) => isTrustedOrigin(request.headers, [WEB, EXTENSION]),
 }));
 vi.mock("@/job-offers/server", () => ({ getJobOffers: () => handled.modules.jobOffers }));
+// Nothing in a Boîte de réception here: a Capture says nothing of it (#1319).
+vi.mock("@/offer-box/server", () => ({ getOfferBox: () => ({ entryOf: async () => null }) }));
 vi.mock("@/match-score/server", () => ({ getMatchScoring: () => handled.modules.matchScoring }));
 vi.mock("@/profiles/server", () => ({ getProfiles: () => handled.modules.profiles, profileUpgradePromptFor: async () => null }));
 vi.mock("@/applications/server", () => ({ getApplications: () => handled.modules.applications }));

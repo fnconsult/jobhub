@@ -42,6 +42,8 @@ export type KeptMatchScore = { jobOfferId: string; matchScore: MatchScore } & ({
 
 export interface GuestSessionContent {
   jobOffer?: JobOffer;
+  /** The Job Offer is already in the signed-in Candidate's Boîte de réception (#1319): the panel offers to open it there or follow it. */
+  inOfferBox?: true;
   cv?: CvContent;
   searchCriteria?: SearchCriteriaDraft;
   /** What read the CV, when the AI did (a signed-in Candidate's): sent with the Profile made from it, to count a CV read (#926). */
@@ -63,7 +65,8 @@ export interface GuestSessionContent {
 export interface GuestSession {
   /** What the session holds; empty once it has expired. */
   read(): Promise<GuestSessionContent>;
-  keepJobOffer(jobOffer: JobOffer): Promise<void>;
+  /** Keeps the Job Offer captured; `inOfferBox`: it is already in the Candidate's Boîte de réception (#1319). */
+  keepJobOffer(jobOffer: JobOffer, options?: { inOfferBox?: boolean }): Promise<void>;
   /** Keeps the CV, with the Search Criteria read from it and the reading's Provenance when the AI read it (replacing any earlier CV's). */
   keepCv(cv: CvContent, searchCriteria?: SearchCriteriaDraft, provenance?: CvReadingProvenance): Promise<void>;
   /** Keeps the Match Score, only if the session still holds the Job Offer (and, for a CV's, the CV) it was computed for. */
@@ -101,9 +104,9 @@ export function createGuestSession(storage: SessionStorage, now: () => number = 
   return {
     read,
     // A kept Match Score goes with the Job Offer, and the CV or Profile, it was computed for.
-    async keepJobOffer(jobOffer) {
+    async keepJobOffer(jobOffer, { inOfferBox = false } = {}) {
       const { matchScore } = await read();
-      await keep({ jobOffer, saved: undefined, ...(matchScore?.jobOfferId === jobOffer.id ? {} : { matchScore: undefined }) });
+      await keep({ jobOffer, inOfferBox: inOfferBox ? true : undefined, saved: undefined, ...(matchScore?.jobOfferId === jobOffer.id ? {} : { matchScore: undefined }) });
     },
     async keepCv(cv, searchCriteria, provenance) {
       const { matchScore } = await read();

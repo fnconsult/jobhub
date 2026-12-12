@@ -519,6 +519,9 @@
       "forgetCv": "Effacer ce CV de ce navigateur",
       "signUpHint": "Une fois votre compte créé ou après vous être connecté, revenez sur cette page : votre CV deviendra votre premier profil et cette offre votre première candidature.",
       "saveTitle": "Enregistrer dans mes candidatures",
+      "inOfferBox": "Cette offre est déjà dans votre Boîte de réception : ouvrez-la ou suivez-la.",
+      "openInOfferBox": "Ouvrir dans la Boîte de réception",
+      "follow": "Suivre",
       "profileLabel": "Profil utilisé pour cette candidature",
       "newProfileFromCv": "Un nouveau profil, à partir de ce CV",
       "save": "Enregistrer en candidature",
@@ -2722,7 +2725,7 @@
           "france_travail": "API France Travail",
           "fantastic_jobs": "API Fantastic.jobs (offres des ATS)",
           "web_search": "Recherche web (fournisseur de recherche)",
-          "ats_apis": "API publiques des ATS (Greenhouse, Lever, Ashby)",
+          "ats_apis": "API publiques des ATS (Greenhouse, Lever, Ashby, Teamtailor)",
           "email_intake": "Réception par email (MTA de Jobbbox)",
           "employer_lookup": "Recherche chez l'employeur (offres d'alerte illisibles)"
         },
@@ -3161,6 +3164,7 @@
         "EMAIL_INTAKE_BROAD_FILTER_THRESHOLD": "Emails par jour à partir desquels le filtre est « trop large »",
         "EMAIL_INTAKE_EMPLOYER_LOOKUPS_PER_DAY": "Recherches chez l'employeur par jour et par boîte reliée, au plus (Réception par email)",
         "EMAIL_INTAKE_EMPLOYER_LOOKUPS_PLATFORM_PER_DAY": "Recherches chez l'employeur par jour pour toute la plateforme, au plus (Réception par email)",
+        "EMAIL_INTAKE_EMPLOYER_LOOKUP_FANTASTIC_MAX": "Jobs demandés à Fantastic.jobs par une Recherche chez l'employeur, au plus (Réception par email)",
         "EMAIL_INTAKE_MTA_IP_RANGES": "Réseaux d'où le MTA de réception poste les emails (CIDR)",
         "APPLICATION_EXCHANGES_ENABLED": "Échanges des candidatures allumés (e-mails du recruteur gardés sur la candidature ; seulement après la Legal Review)",
         "MAIL_TRANSPORT": "Envoi des e-mails",
@@ -4590,12 +4594,17 @@
       "employerLookups": {
         "found_employer": "Trouvée sur {{site}}",
         "found_intermediary": "Trouvée chez le recruteur, sur {{site}}",
+        "found_employer_web_search": "Trouvée par recherche web, sur {{site}}",
+        "found_intermediary_web_search": "Trouvée chez le recruteur par recherche web, sur {{site}}",
+        "found_employer_fantastic_jobs": "Trouvée par Fantastic.jobs, sur {{site}}",
+        "found_intermediary_fantastic_jobs": "Trouvée chez le recruteur par Fantastic.jobs, sur {{site}}",
         "notFound": "Non trouvée : {{reason}}",
         "remembered": "{{outcome}} (déjà cherchée)",
         "reasons": {
           "no_company": "pas d'entreprise nommée",
           "not_a_company": "pas une entreprise",
           "no_careers_site": "pas de site connu",
+          "no_site_found": "pas de site trouvé",
           "no_posting": "aucune annonce",
           "several_postings": "plusieurs annonces",
           "cap_reached": "plafond atteint",
@@ -7874,7 +7883,9 @@
     "scoring": "Calcul du score…",
     "scored": "Score de correspondance : {{score}} / 100 contre « {{profile}} »",
     "noProfile": "Pour scorer cette offre, créez d'abord un profil sur jobbbox.ai.",
-    "scoreFailed": "Le score n'a pas pu être calculé. Réessayez."
+    "scoreFailed": "Le score n'a pas pu être calculé. Réessayez.",
+    "inOfferBox": "Cette offre est déjà dans votre Boîte de réception : ouvrez-la pour la suivre.",
+    "openInOfferBox": "Ouvrir dans la Boîte de réception"
   },
   "coachSpaceV2": {
     "pages": {

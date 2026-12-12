@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { hasQuota } from "./quota-refusals";
+import { WORKDAY_SITE_TERMS } from "./search-sites";
 import { BILLING_URL_SETTINGS, billingUrlSettingName, externalApiProvidersOf, HOSTS, isRecipientOutsideEu, LOCAL_ROUTE_GROUPS, localRouteTool, RECIPIENT_DATA, RECIPIENT_DATA_TEXT, type RecipientFacts, recipientList, type Tool, TOOL_CATEGORIES, toolById, toolOfUsage, TOOLS, toolsByCategory, TRANSFER_SAFEGUARD_TEXT, TRANSFER_SAFEGUARDS } from "./tools";
 
 describe("the Tools", () => {
@@ -8,7 +9,7 @@ describe("the Tools", () => {
       ["ai_model", ["anthropic", "anthropic-bedrock", "anthropic-vertex", "mistral", "openai"]],
       ["web_search", ["perplexity", "brave", "tavily"]],
       ["local_routes", ["applications", "agenda", "profile", "job-searches", "job-digests", "documents"]],
-      ["job_discovery", ["france-travail", "fantastic-jobs", "greenhouse", "lever", "ashby", "apec", "job-site", "email-intake"]],
+      ["job_discovery", ["france-travail", "fantastic-jobs", "greenhouse", "lever", "ashby", "teamtailor", "apec", "job-site", "email-intake"]],
       ["company_data", ["recherche-entreprises"]],
       ["contact_enrichment", ["lusha", "kaspr", "apollo"]],
       ["billing", ["stripe"]],
@@ -20,6 +21,24 @@ describe("the Tools", () => {
       ["reference_data", ["insee-naf", "rome-open-data", "entity-logos", "logo-dev"]],
       ["delivery", ["github"]],
     ]);
+  });
+
+  it("never Workday: the « Sites d'emploi » Tool says Email intake and its Employer lookup never read it, with the terms why (ADR-0143, #1322)", () => {
+    const sites = toolById("job-site")!;
+    expect(sites.purpose.fr).toContain("Workday");
+    expect(sites.purpose.fr).toContain(WORKDAY_SITE_TERMS.url);
+    expect(sites.purpose.en).toContain("Workday");
+    expect(sites.purpose.en).toContain(WORKDAY_SITE_TERMS.url);
+    expect((TOOLS as readonly Tool[]).some((tool) => /workday/i.test(tool.id) || tool.officialDomain === "workday.com")).toBe(false);
+  });
+
+  it("never the SmartRecruiters API either: the « Sites d'emploi » Tool says so, with its robots.txt (#1320), and no Tool reads it", () => {
+    const sites = toolById("job-site")!;
+    for (const text of [sites.purpose.fr, sites.purpose.en]) {
+      expect(text).toContain("SmartRecruiters");
+      expect(text).toContain("https://api.smartrecruiters.com/robots.txt");
+    }
+    expect(toolById("smartrecruiters")).toBeUndefined();
   });
 
   it("leave no category empty", () => {
@@ -46,6 +65,8 @@ describe("the Tools", () => {
     // Email intake's reading of an email runs in the EU (ADR-0052): Brevo receives it on its EU servers.
     expect(toolById("email-intake")?.residency).toBe("eu");
     expect(toolById("oidc")?.residency).toBe("unknown");
+    // A Swedish company whose careers sites' hosting was not established (#1321): not claimed in the EU.
+    expect(toolById("teamtailor")).toMatchObject({ residency: "unknown", receivesPersonalData: false, residencyNote: { fr: expect.stringContaining("suédoise") } });
   });
 
   it("say whether they receive personal data, or queries drawn from it: a recipient (ADR-0064)", () => {
@@ -176,7 +197,7 @@ describe("the Tools", () => {
     expect(names("tavily")).toEqual([...search, "TAVILY_SEARCH_DEPTH", "AI_WEB_SEARCH_MODEL", "TAVILY_CREDIT_PRICE_USD", "TAVILY_BILLING_URL", ...filters]);
     expect(names("brevo-api")).toEqual(["MAIL_FROM", "MAIL_TRANSPORT", "COACH_SEND_ENABLED", "COACH_SENDS_PER_DAY"]);
     // Jobbbox's own MTA receives the emails sent to the Forwarding addresses (#580), within Email intake's limits (#442).
-    expect(names("email-intake")).toEqual(["EMAIL_INTAKE_DOMAIN", "EMAIL_INTAKE_MTA_IP_RANGES", "EMAIL_INTAKE_DAILY_CAP", "EMAIL_INTAKE_BROAD_FILTER_THRESHOLD", "EMAIL_INTAKE_EMPLOYER_LOOKUPS_PER_DAY", "EMAIL_INTAKE_EMPLOYER_LOOKUPS_PLATFORM_PER_DAY", "APPLICATION_EXCHANGES_ENABLED"]);
+    expect(names("email-intake")).toEqual(["EMAIL_INTAKE_DOMAIN", "EMAIL_INTAKE_MTA_IP_RANGES", "EMAIL_INTAKE_DAILY_CAP", "EMAIL_INTAKE_BROAD_FILTER_THRESHOLD", "EMAIL_INTAKE_EMPLOYER_LOOKUPS_PER_DAY", "EMAIL_INTAKE_EMPLOYER_LOOKUPS_PLATFORM_PER_DAY", "EMAIL_INTAKE_EMPLOYER_LOOKUP_FANTASTIC_MAX", "APPLICATION_EXCHANGES_ENABLED"]);
     expect(names("brevo-smtp")).toEqual(["MAIL_FROM", "MAIL_TRANSPORT", "COACH_SEND_ENABLED", "COACH_SENDS_PER_DAY"]);
     for (const id of ["lusha", "kaspr", "apollo"]) expect(names(id), id).toEqual(["CONTACT_ENRICHMENT_PROVIDER", "CONTACT_ENRICHMENT_DPA_SIGNED", `${id.toUpperCase()}_BILLING_URL`]);
     expect(names("stripe")).toEqual(["STRIPE_PRICE_STANDARD", "STRIPE_PRICE_PREMIUM", "STRIPE_PRICE_COACHING_SESSION", "STRIPE_PRICE_COACHING_SESSION_PREMIUM"]);

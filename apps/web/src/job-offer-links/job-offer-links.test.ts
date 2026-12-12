@@ -27,8 +27,8 @@ function fakeWeb(pages: Record<string, Page | "down">) {
   return { fetch: fetch as typeof globalThis.fetch, requests };
 }
 
-/** Job Offers in memory: what was captured, and those already stored by source URL. */
-function memoryJobOffers(stored: JobOffer[] = []) {
+/** Job Offers in memory: what was captured, and those already stored by source URL, or by Job board alias (`aliases`: link → id). */
+function memoryJobOffers(stored: JobOffer[] = [], aliases: Record<string, string> = {}) {
   const captures: { input: Record<string, unknown>; capturedBy: string | undefined; trusted: unknown }[] = [];
   const jobOffers: Pick<JobOffers, "capture" | "findBySourceUrl"> = {
     async capture(input, capturedBy, trusted) {
@@ -40,18 +40,18 @@ function memoryJobOffers(stored: JobOffer[] = []) {
       return { ok: true, jobOffer, created: true };
     },
     async findBySourceUrl(url) {
-      return stored.find((jobOffer) => jobOffer.source.url === url) ?? null;
+      return stored.find((jobOffer) => jobOffer.source.url === url) ?? stored.find((jobOffer) => aliases[url] === jobOffer.id) ?? null;
     },
   };
   return { jobOffers, captures };
 }
 
-function setUp(pages: Record<string, Page | "down">, { reply = '{"isJobOffer": false}', stored = [] as JobOffer[] } = {}) {
+function setUp(pages: Record<string, Page | "down">, { reply = '{"isJobOffer": false}', stored = [] as JobOffer[], aliases = {} as Record<string, string> } = {}) {
   const web = fakeWeb(pages);
   const llm = createFakeProvider({ id: "mistral", reply });
   const usage = createMemoryUsageLog();
   const ai = createAiLayer({ providers: [llm], routes: { offer_analysis: "mistral" }, euAiConsent: async () => false, warn: () => {}, usage });
-  const { jobOffers, captures } = memoryJobOffers(stored);
+  const { jobOffers, captures } = memoryJobOffers(stored, aliases);
   const links = createJobOfferLinks({ ai, jobOffers, fetch: web.fetch, clock: { now: () => Date.now(), sleep: async () => {} } });
   return { links, web, llm, usage, captures, ai };
 }
@@ -93,6 +93,24 @@ describe("reading a Job Offer from a link the Candidate pasted", () => {
       expect(llm.calls).toEqual([]);
       expect(captures).toEqual([]);
     }
+  });
+
+  it("gives the Job Offer a Forbidden site's link is the Job board alias of, found at its employer's, never requesting either (ADR-0136, #1319)", async () => {
+    const board = "https://www.linkedin.com/jobs/view/4099000001/";
+    const found: JobOffer = { id: "offer-found", source: { url: "https://carrieres.exemple-industrie.test/offres/7001" }, title: "Contrôleur de gestion industriel H/F", content: "Texte lu chez l'employeur." };
+    const { links, web, llm, captures } = setUp({}, { stored: [found], aliases: { [board]: found.id } });
+
+    expect(await links.read("cand-1", board)).toEqual({ ok: true, jobOffer: found });
+    expect(web.requests).toEqual([]);
+    expect(llm.calls).toEqual([]);
+    expect(captures).toEqual([]);
+  });
+
+  it("a Job Offer stored at a Forbidden site's own address is not given: the Candidate is still sent to the extension", async () => {
+    const board = "https://www.linkedin.com/jobs/view/4099000001/";
+    const { links } = setUp({}, { stored: [{ id: "offer-captured", source: { url: board }, title: "DAF", content: "Capturée par l'extension." }] });
+
+    expect(await links.read("cand-1", board)).toEqual({ ok: false, reason: "forbidden_site" });
   });
 
   it("refuses a page that redirects to a Forbidden site, without requesting it", async () => {
@@ -311,6 +329,18 @@ describe("reading a link as the Candidate's Private Job Offer (Share capture, #6
         trusted: { privateTo: "cand-1", summary: "Le DAF du groupe." },
       },
     ]);
+    expect(web.requests).toEqual([]);
+  });
+
+  it("makes the Job Offer a Forbidden site's link is the Job board alias of the Candidate's own, from what is stored (#1319)", async () => {
+    const board = "https://www.linkedin.com/jobs/view/4099000001/";
+    const found: JobOffer = { id: "offer-found", source: { url: "https://carrieres.exemple-industrie.test/offres/7001" }, title: "Contrôleur de gestion industriel H/F", content: "Texte lu chez l'employeur." };
+    const { links, web, captures } = setUp({}, { stored: [found], aliases: { [board]: found.id } });
+
+    const read = await links.read("cand-1", board, undefined, { privately: true });
+
+    expect(read).toMatchObject({ ok: true, jobOffer: { title: found.title, content: found.content, source: found.source } });
+    expect(captures).toEqual([{ input: { source: found.source, title: found.title, content: found.content }, capturedBy: "candidate", trusted: { privateTo: "cand-1" } }]);
     expect(web.requests).toEqual([]);
   });
 

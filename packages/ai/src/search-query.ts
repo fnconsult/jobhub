@@ -120,15 +120,17 @@ export function buildSearchQuery(
 
 /**
  * The only text sent to the web-search provider to find a Target Company's postings (#406): one of the Job
- * Search's job titles, as `planJobSearch` issued it, and the company's name, both cleaned like Search Criteria.
- * The name must be a company's, never a person's (ADR-0007, #406 amendment): the caller passes it only once the company
- * register lists it as a company (`webSearchableName` in @jobhub/web/target-companies), so no sole trader's name is sent.
+ * Search's job titles, as `planJobSearch` issued it, else (no query, as for any search) the Search Criteria's own
+ * title, `criteria`'s (the Employer lookup's: the alert's offer title, ADR-0136), and the company's name, both cleaned
+ * like Search Criteria. The name must be a company's, never a person's (ADR-0007, #406 amendment): the caller passes it
+ * only once the company register lists it as a company (`webSearchableName` in @jobhub/web/target-companies), so no
+ * sole trader's name is sent.
  */
-export function buildTargetCompanyQuery(query: JobSearchQuery | undefined, company: string): string {
-  if (query === undefined || !issued.has(query)) {
+export function buildTargetCompanyQuery(query: JobSearchQuery | undefined, company: string, criteria: Pick<SearchCriteria, "targetRole">): string {
+  if (query !== undefined && !issued.has(query)) {
     throw new DataResidencyError("A Target Company query must name a job title planJobSearch issued: no other text may reach the web-search provider");
   }
-  return `${clean(query.title)} "${clean(company).replace(/"/g, "")}"`;
+  return `${clean(query?.title ?? criteria.targetRole)} "${clean(company).replace(/"/g, "")}"`;
 }
 
 /**

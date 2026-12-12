@@ -240,6 +240,49 @@ function atsSite(url) {
 }
 const ATS_HOSTS = ["boards-api.greenhouse.io", "api.lever.co", "api.ashbyhq.com", "job-boards.greenhouse.io", "boards.greenhouse.io", "jobs.lever.co", "jobs.ashbyhq.com"];
 
+// Teamtailor mode (e2e/job-discovery-teamtailor.spec.ts, #1321): when E2E_DISCOVERY_TEAMTAILOR is set, the web search returns
+// postings on two invented Teamtailor careers sites (fresh, too old, closed: absent from the feed; and one behind an anti-bot
+// check). Each site's public RSS feed (/jobs.rss) answers for its own employer; the pages themselves and any listing of
+// employers must never be requested.
+const teamtailor = Boolean(process.env.E2E_DISCOVERY_TEAMTAILOR);
+const ttCo = `exemple-tt-${tag}`;
+const ttBlockedCo = `bloque-tt-${tag}`;
+const ttPostingUrl = (co, id, slug) => `https://${co}.teamtailor.com/jobs/${id}-${slug}`;
+export const TT_POSTINGS = {
+  fresh: ttPostingUrl(ttCo, 4821731, "directeur-financier"),
+  old: ttPostingUrl(ttCo, 4710002, "ancien-poste"),
+  closed: ttPostingUrl(ttCo, 4600001, "poste-clos"),
+  blocked: ttPostingUrl(ttBlockedCo, 5000001, "poste-bloque"),
+};
+export const TT_POSTED = { fresh: daysAgo(4) };
+const ttItem = (co, id, slug, title, publishedMs) => `<item>
+  <title>${title}</title>
+  <description><![CDATA[<p>${title} (réf. ${tag}) chez Société Exemple Industrie.</p><ul><li>Piloter le budget</li></ul>]]></description>
+  <pubDate>${new Date(publishedMs).toUTCString()}</pubDate>
+  <guid>${ttPostingUrl(co, id, slug)}</guid>
+  <link>${ttPostingUrl(co, id, slug)}</link>
+  <remoteStatus>hybrid</remoteStatus>
+  <tt:locations><tt:location><tt:name>Siège de Lyon</tt:name><tt:city>Lyon</tt:city><tt:country>France</tt:country></tt:location></tt:locations>
+</item>`;
+
+function teamtailorSite(url) {
+  if (url.pathname === "/robots.txt") return text("User-agent: *\nDisallow:\n");
+  if (url.pathname !== "/jobs.rss") return html(page("Introuvable", "<p>404</p>"), { status: 404 });
+  if (url.hostname === `${ttBlockedCo}.teamtailor.com`) {
+    return html(
+      page("Just a moment...", '<div id="challenge-running">Checking your browser before accessing this site.</div><script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script>'),
+      { status: 403, headers: { "cf-mitigated": "challenge" } },
+    );
+  }
+  if (url.hostname !== `${ttCo}.teamtailor.com`) return html(page("Introuvable", "<p>404</p>"), { status: 404 });
+  const feed = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:tt="https://teamtailor.com/locations"><channel><title>Société Exemple Industrie</title><link>https://${ttCo}.teamtailor.com/jobs</link>${[
+    ttItem(ttCo, 4821731, "directeur-financier", `Directeur financier TT – ${tag}`, TT_POSTED.fresh),
+    ttItem(ttCo, 4710002, "ancien-poste", `Ancien poste TT – ${tag}`, daysAgo(60)),
+  ].join("")}</channel></rss>`;
+  return new Response(feed, { status: 200, headers: { "content-type": "application/rss+xml; charset=utf-8" } });
+}
+const TT_HOSTS = [`${ttCo}.teamtailor.com`, `${ttBlockedCo}.teamtailor.com`];
+
 // Freshness mode (e2e/job-freshness.spec.ts, #116): when E2E_DISCOVERY_FRESHNESS is set, the web search returns
 // three otherwise identical JobPosting pages: one dated 3 days ago, one dated 45 days ago, one with no date.
 // The undated one comes first, so ranking (not discovery order) has to put the dated one above it.
@@ -374,6 +417,8 @@ export const RESULT_PAGES = freshness
   ? Object.keys(FRESHNESS_PAGES).map(freshnessUrl)
   : ats
   ? Object.values(ATS_POSTINGS)
+  : teamtailor
+  ? Object.values(TT_POSTINGS)
   : listing
   ? [LISTING_PAGE, LISTING_LATER]
   : volume
@@ -473,6 +518,7 @@ globalThis.fetch = async (input, init = {}) => {
   if (ftMode && FT_HOSTS.includes(url.hostname)) return franceTravailSite(url);
   if (freshness && url.hostname === FRESHNESS_HOST) return freshnessSite(url);
   if (ats && ATS_HOSTS.includes(url.hostname)) return atsSite(url);
+  if (teamtailor && TT_HOSTS.includes(url.hostname)) return teamtailorSite(url);
   if (listing && (url.hostname === LISTING_HOST || url.hostname === "autre-e2e.example")) return listingSite(url);
   if (volume && url.hostname === "volume-e2e.example") return volumeSite(url);
   const site = sites[url.hostname];

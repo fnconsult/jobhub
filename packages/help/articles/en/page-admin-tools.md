@@ -3,7 +3,7 @@ kind: page
 audience: administrator
 topic: fournisseurs-et-tools
 title: Tools
-synonyms: [logo.dev, logo fallback, tools, outils, local routes, coach actions, external tool, third-party service, status, calls, failures, cost, residency, outside the EU, tool details, latest calls, reason]
+synonyms: [teamtailor, rss feed, ats, careers site, logo.dev, logo fallback, tools, outils, local routes, coach actions, external tool, third-party service, status, calls, failures, cost, residency, outside the EU, tool details, latest calls, reason]
 route: /admin/outils
 ---
 Tools lists every external tool Jobbbox calls, from the web app and the worker, sorted by category: what it is for (« Purpose »), who calls it (« Called by »), where it processes data (« Data processed »: « In the EU », « Outside the EU » or « Not established »), its « Status », its « Keys », its « Calls (30 d) », its « Failures » and its « Cost (30 d) ». Neither what the calls said nor the keys are shown. Each tool comes after its provider's logo, which Jobbbox keeps and serves from its own address; a tool with no official site, such as « Logos des sites » or the State's company register, shows its initials, and the « Local routes », Jobbbox's own code, no logo.
@@ -20,7 +20,11 @@ APNs (Apple, for iPhone and iPad) and FCM (Google, for Android), under « App no
 
 « Logo.dev », also under « Reference data », is the fallback of « Logos des sites »: when a company's or a job site's own site gives no usable icon, the worker asks Logo.dev's API for its logo, by its domain only, never by its name, then Jobbbox keeps it and serves it like the others. It is never called by a Candidate's browser, the app or the extension, nor when a page is shown. It receives no personal data, only company and site domains; its « Data processed » is « Outside the EU » (Logodev, Inc., in the United States). It is « Disabled » while « Logo.dev fallback for logos (by domain only, server-side) » is false, its default, and « Key missing » without `LOGO_DEV_SECRET_KEY`: the fallback then does not run. Each call counts in its « Calls (30 d) » under the domain asked only, never the key.
 
+« Teamtailor », under « Job discovery » with Greenhouse, Lever and Ashby, reads an employer's careers site published on Teamtailor (`{employer}.teamtailor.com`) through its public RSS feed, `/jobs.rss`: an offer Job discovery found, the offers of a Target Company's careers site, and those the Employer lookup compares with an alert's offer. Only that employer's careers site is read, never Teamtailor's list of employers. The worker reads it as a page, following its robots.txt, and gives up at an anti-bot check; a posting missing from the feed is closed, and a feed that cannot be read sends the page to be read instead. « No key needed », it receives no personal data; its « Data processed » is « Not established » (a Swedish company; where its careers sites are hosted was not established). Each call counts in its « Calls (30 d) ». It is called only while the « Public ATS APIs (Greenhouse, Lever, Ashby, Teamtailor) » source is enabled, on Settings, « Sources » tab; disabled, a Teamtailor posting is read as a page.
+
 GitHub, under « Delivery », serves the Delivery page: its read-only token is entered on Settings, « Environment » tab.
+
+« Sites d'emploi », under « Job discovery », reads the pages of other job and company sites. Workday is not among them and has no tool: Email intake and the Employer lookup never read its pages or its API (myworkdayjobs.com, workday.com), because its terms (https://www.workday.com/en-us/legal/site-terms.html, last updated 08/13/2026) forbid automated data extraction; the offer is looked for on the employer's own careers site. No data is sent to Workday. SmartRecruiters has no tool either: its API is never read, as its robots.txt (https://api.smartrecruiters.com/robots.txt) keeps every robot out.
 
 Tools is read-only: a key, a setting or a provider is changed on Settings. « All tools » leads back to the list.
 

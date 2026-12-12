@@ -2,12 +2,13 @@
  * Reading a company's Careers site (CONTEXT.md, ADR-0046): what the Target Companies' visit in Job discovery (#406)
  * and the Employer lookup of Email intake (ADR-0136) share.
  *
- *   const board = await careersSiteBoard(site, { atsApis, fetchJson, now, maxAgeDays, step });
+ *   const board = await careersSiteBoard(site, { atsApis, fetchJson, fetchFeed, now, maxAgeDays, step });
  *   // { read: "board", tool, postings } | { read: "refused", tool, reason } | { read: "page", tool }
  *   const postings = await careersPagePostings(site, { fetcher, ai, step }); // Employer lookup: the page as a listing page
  *   await careersPagePostings(`https://${domain}/`, { ..., home: true });     // its home page's careers page
+ *   await careersPostingAt(postingUrl, { fetcher, ai, step });              // one posting page: the posting, or null
  *
- * A board on Greenhouse, Lever or Ashby is read through that ATS's public JSON API (ats.ts), while the ATS APIs source
+ * A board on Greenhouse, Lever, Ashby or Teamtailor is read through that ATS's public API (ats.ts), while the ATS APIs source
  * is on: every open posting of the employer's own board, never a list of an ATS's employers. When the site is no such
  * board, or its API could not be read (down, too large, kept out by robots.txt), its page is read instead, as a listing
  * page: Job discovery reads it with its own reader, within its budget; the Employer lookup with `careersPagePostings`.
@@ -17,7 +18,7 @@
  */
 import { readJobPage, type AiLayer, type StepTool } from "@jobhub/ai";
 import type { JobOfferDetails } from "@jobhub/shared";
-import { countJobPostings, htmlToText, metaRobots, pageReadTool, readJobPosting, statedJobTitle, type createPoliteFetcher, type JsonResult, type RefusalReason } from "@jobhub/shared/page-reading";
+import { countJobPostings, htmlToText, metaRobots, pageReadTool, readJobPosting, statedJobTitle, type createPoliteFetcher, type FeedResult, type JsonResult, type RefusalReason } from "@jobhub/shared/page-reading";
 import { atsBoardToolOf, readAtsBoard } from "./job-discovery/ats";
 import { listingPageLinks } from "./job-discovery/listing-page";
 
@@ -46,6 +47,8 @@ export interface CareersSiteBoardOptions {
   atsApis: boolean;
   /** Reads an API URL, politely. */
   fetchJson: (url: string) => Promise<JsonResult>;
+  /** Reads a feed URL, politely: a Teamtailor careers site's. Without it, such a site is read as a page. */
+  fetchFeed?: (url: string) => Promise<FeedResult>;
   now: Date;
   /** The oldest a posting may be, in days. */
   maxAgeDays?: number;
@@ -56,7 +59,7 @@ export interface CareersSiteBoardOptions {
 export async function careersSiteBoard(site: string, options: CareersSiteBoardOptions): Promise<CareersSiteBoard> {
   const tool = options.atsApis ? atsBoardToolOf(site) : null;
   if (!tool) return { read: "page", tool: null };
-  const answer = await options.step(tool, () => readAtsBoard(site, { fetchJson: options.fetchJson, now: options.now, ...(options.maxAgeDays ? { maxAgeDays: options.maxAgeDays } : {}) }));
+  const answer = await options.step(tool, () => readAtsBoard(site, { fetchJson: options.fetchJson, ...(options.fetchFeed ? { fetchFeed: options.fetchFeed } : {}), now: options.now, ...(options.maxAgeDays ? { maxAgeDays: options.maxAgeDays } : {}) }));
   if (!answer) return { read: "page", tool };
   if (!answer.ok) return { read: "refused", tool, reason: answer.reason };
   return { read: "board", tool, postings: answer.postings };
@@ -117,16 +120,17 @@ export function careersPageLinkOf(page: { url: string; html: string }): string |
  * The postings a Careers page shows, for the Employer lookup: the page's own posting when it describes one (its
  * JobPosting, else the AI reading of a page holding at most one), else the postings it links to as a listing page
  * (listing-page.ts: at most MAX_FOLLOWED_LINKS, on its own site), each read the same way. A page or posting that does
- * not answer throws CareersPageUnread (retryable); one that refuses (robots, bot protection, a sign-in) gives nothing.
+ * not answer throws CareersPageUnread (retryable). The Careers page itself (or the careers page a home page links to)
+ * refusing (robots, its site's terms, bot protection, a sign-in) or gone throws CareersPageUnread too, not retryable:
+ * the Employer lookup drills down past that site (#1322); a posting page that refuses gives nothing.
  */
 export async function careersPagePostings(site: string, options: CareersPageOptions): Promise<CareersSitePosting[]> {
-  let page = await read(site, options);
-  if (!page) return [];
+  let page = await readOrThrow(site, options);
   if (options.home && listingPageLinks(page).length === 0) {
     // A home page: its careers page, when it links to one.
     const careers = careersPageLinkOf(page);
-    page = careers ? await read(careers, options) : null;
-    if (!page) return [];
+    if (!careers) return [];
+    page = await readOrThrow(careers, options);
   }
   const links = listingPageLinks(page);
   if (links.length === 0) {
@@ -142,13 +146,31 @@ export async function careersPagePostings(site: string, options: CareersPageOpti
   return postings;
 }
 
-/** A page read politely, as a step; null when it refused; throws when it did not answer. */
-async function read(url: string, options: CareersPageOptions): Promise<{ url: string; html: string } | null> {
+/**
+ * The posting one page of a Careers site describes, for the Employer lookup (a posting page its web search showed, #1317):
+ * its JobPosting, else the AI reading of a page holding at most one; null when it refused or describes none. A page that
+ * does not answer throws CareersPageUnread (retryable).
+ */
+export async function careersPostingAt(url: string, options: CareersPageOptions): Promise<CareersSitePosting | null> {
+  const page = await read(url, options);
+  return page ? posting(page, options) : null;
+}
+
+/** A page read politely, as a step; throws CareersPageUnread when it was not read, whatever the reason. */
+async function readOrThrow(url: string, options: CareersPageOptions): Promise<{ url: string; html: string }> {
   const page = await options.step(pageReadTool(url), () => options.fetcher.page(url));
   if (page.ok === true) return page;
-  const reason = page.ok === false ? page.reason : "unreachable";
-  if (reason === "unreachable") throw new CareersPageUnread(url, reason);
-  return null;
+  throw new CareersPageUnread(url, page.ok === false ? page.reason : "unreachable");
+}
+
+/** A page read politely, as a step; null when it refused or is gone; throws when it did not answer. */
+async function read(url: string, options: CareersPageOptions): Promise<{ url: string; html: string } | null> {
+  try {
+    return await readOrThrow(url, options);
+  } catch (error) {
+    if (error instanceof CareersPageUnread && !error.retryable) return null;
+    throw error;
+  }
 }
 
 /** The one posting a page describes: its JobPosting, else the AI's reading of a page holding at most one; null for none. */

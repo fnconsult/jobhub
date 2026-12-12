@@ -14,6 +14,8 @@ import { forgetShare, usePendingShare } from "./pending-share";
 
 /** What the screen says after « Envoyer à Jobbbox », when no Job Offer came of it. */
 type Problem = Exclude<ShareCaptureAnswer, { jobOffer: unknown }> | { error: "failed" };
+/** The Job Offer already in the Candidate's Boîte de réception (#1319): nothing was made. */
+type InOfferBox = Extract<ShareCaptureAnswer, { inOfferBox: true }>;
 
 const NEEDS_TEXT = { forbidden_site: "shareCapture.needsText.forbiddenSite", unreadable: "shareCapture.needsText.unreadable", not_a_job_offer: "shareCapture.needsText.notAJobOffer" } as const;
 const PROBLEMS = { not_a_job_offer: "shareCapture.notAJobOffer", invalid: "shareCapture.invalid", unavailable: "shareCapture.failed", failed: "shareCapture.failed" } as const;
@@ -47,7 +49,9 @@ async function send(api: ApiFetch, shared: SharedContent): Promise<ShareCaptureA
  * Jobbbox » (as Android asks of an app receiving a share). The web app reads the link under the job discovery rules, never the device; where they refuse, the screen
  * says why and asks to share or paste the offer's text, then send again. The Private Job Offer made, what was shared is
  * forgotten and its conversation opens in the screen's place, « Scorer contre mon profil » suggested. « Annuler »
- * forgets it too. Nothing is sent offline (ADR-0076's amendment).
+ * forgets it too. Nothing is sent offline (ADR-0076's amendment). A link whose Job Offer is already in the Candidate's
+ * Boîte de réception (a job board's page of a posting found at its employer's, its Job board alias: ADR-0136, #1319)
+ * makes nothing: the screen says so, and « Ouvrir dans la Boîte de réception » opens it there, where « Suivre » is.
  */
 export function ShareCapture() {
   const { t } = useTranslation();
@@ -71,13 +75,19 @@ function ShareForm({ shared }: { shared: SharedContent }) {
   const [url, setUrl] = useState(linkShared(shared) ?? "");
   const [text, setText] = useState(shared.text ?? "");
   const [problem, setProblem] = useState<Problem | null>(null);
+  const [inOfferBox, setInOfferBox] = useState<InOfferBox | null>(null);
   const [sending, setSending] = useState(false);
 
   const submit = async () => {
     setSending(true);
     setProblem(null);
+    setInOfferBox(null);
     const answer = await send(api, { ...(url.trim() ? { url: url.trim() } : {}), ...(text.trim() ? { text } : {}) });
     setSending(false);
+    if ("inOfferBox" in answer) {
+      setInOfferBox(answer);
+      return;
+    }
     if ("jobOffer" in answer) {
       router.replace(paths.conversation(answer.conversation.id));
       forgetShare();
@@ -87,6 +97,10 @@ function ShareForm({ shared }: { shared: SharedContent }) {
   };
   const cancel = () => {
     router.replace(paths.home);
+    forgetShare();
+  };
+  const openInOfferBox = (jobOfferId: string) => {
+    router.replace(paths.offerBoxOffer(jobOfferId));
     forgetShare();
   };
 
@@ -104,6 +118,16 @@ function ShareForm({ shared }: { shared: SharedContent }) {
         </View>
       ) : problem ? (
         <FieldError message={t(PROBLEMS[problem.error])} />
+      ) : null}
+      {inOfferBox ? (
+        <View role="status" style={{ gap: space[2] }}>
+          <AppText weight="semiBold">{t("shareCapture.inOfferBox")}</AppText>
+          <AppText>{inOfferBox.jobOffer.title}</AppText>
+          {inOfferBox.jobOffer.employer ? <AppText tone="secondary">{inOfferBox.jobOffer.employer}</AppText> : null}
+          <View style={{ flexDirection: "row" }}>
+            <Control look="primary" label={t("shareCapture.openInOfferBox")} onPress={() => openInOfferBox(inOfferBox.jobOffer.id)} />
+          </View>
+        </View>
       ) : null}
       {online ? null : <AppText tone="secondary">{t("mobile.offline.writeDisabled")}</AppText>}
       {sending ? (

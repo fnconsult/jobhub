@@ -3,15 +3,15 @@
  * looked for at an employer, and how many lookups it may still make today. Shared, of no Candidate but for the caps.
  *
  *   const lookups = createEmployerLookups(database, { now });
- *   await lookups.recall(link);                                  // { found: { jobOfferId, foundBy } } | { notFound: reason } | null
+ *   await lookups.recall(link);                                  // { found: { jobOfferId, foundBy, via? } } | { notFound: reason } | null
  *   await lookups.rememberNotFound(link, "several_postings");    // kept EMPLOYER_LOOKUP_MEMORY_DAYS
  *   await lookups.claim(candidateId, { perMailbox, platform });   // true: one more lookup counted today; false: a cap is reached
  *
  * The outcome of a lookup is kept by job board's link (its url_key, as Job Offers tell links apart):
  *  - found: the link is the Job board alias of the Job Offer found at the employer (`JobOffers.keepJobBoardAlias`), for
- *    as long as the Job Offer lives;
+ *    as long as the Job Offer lives, with how when not on a Careers site already known (`via`, #1348);
  *  - not found, with why, for EMPLOYER_LOOKUP_MEMORY_DAYS: no company named, not a company, no careers site known, no
- *    posting matching, several matching.
+ *    site of the company in a web search's results (#1317), no posting matching, several matching.
  * A transient failure (`unreachable`) and the cap reached are not kept: another try, another Linked mailbox, or
  * tomorrow, may do better. So the same link received by several Candidates, or the same email tried again, is looked
  * up once.
@@ -20,31 +20,34 @@
  * Candidate's, EMAIL_INTAKE_EMPLOYER_LOOKUPS_PER_DAY) and for the platform (EMAIL_INTAKE_EMPLOYER_LOOKUPS_PLATFORM_PER_DAY).
  * Only the current day's counts are kept, and a Candidate's go with their account. No Plan Quota is involved.
  */
-import type { EmployerLookupFinder } from "@jobhub/shared";
+import type { EmployerLookupFinder, EmployerLookupVia } from "@jobhub/shared";
 import type { Pool } from "pg";
 import { inTransaction, type Queryable } from "../database/pool";
 import { urlKey } from "../job-offers";
 
 /** Why an Employer lookup found no posting (Activité › Emails reçus names each). */
-export const EMPLOYER_LOOKUP_MISSES = ["no_company", "not_a_company", "no_careers_site", "no_posting", "several_postings", "cap_reached", "unreachable"] as const;
+export const EMPLOYER_LOOKUP_MISSES = ["no_company", "not_a_company", "no_careers_site", "no_site_found", "no_posting", "several_postings", "cap_reached", "unreachable"] as const;
 export type EmployerLookupMiss = (typeof EMPLOYER_LOOKUP_MISSES)[number];
 
 /** The definite answers the memory keeps: every miss but the cap reached and a transient failure. */
-export const REMEMBERED_MISSES: readonly EmployerLookupMiss[] = ["no_company", "not_a_company", "no_careers_site", "no_posting", "several_postings"];
+export const REMEMBERED_MISSES: readonly EmployerLookupMiss[] = ["no_company", "not_a_company", "no_careers_site", "no_site_found", "no_posting", "several_postings"];
 
 /** How long a « not found » is remembered. */
 export const EMPLOYER_LOOKUP_MEMORY_DAYS = 7;
 
+export type { EmployerLookupVia };
+
 /**
- * What an Employer lookup made of an alert's offer, as Activité › Emails reçus shows it: found, on which site (its host)
- * and at whom, or why not; `remembered` when the memory answered, nothing being looked up.
+ * What an Employer lookup made of an alert's offer, as Activité › Emails reçus shows it: found, on which site (its host),
+ * at whom and, when not on a Careers site already known, how (`via`); or why not; `remembered` when the memory answered,
+ * nothing being looked up.
  */
 export type EmployerLookupOutcome =
-  | { found: { site: string; foundBy: EmployerLookupFinder }; remembered?: true }
+  | { found: { site: string; foundBy: EmployerLookupFinder; via?: EmployerLookupVia }; remembered?: true }
   | { notFound: EmployerLookupMiss; remembered?: true };
 
-/** What the memory holds of a link. */
-export type RecalledLookup = { found: { jobOfferId: string; foundBy: EmployerLookupFinder } } | { notFound: EmployerLookupMiss };
+/** What the memory holds of a link: found, at whom and how (`via`, #1348: none for a Careers site already known), or not. */
+export type RecalledLookup = { found: { jobOfferId: string; foundBy: EmployerLookupFinder; via?: EmployerLookupVia } } | { notFound: EmployerLookupMiss };
 
 /** The daily caps, as Platform Settings set them (`emailIntakeLimits(...).employerLookups`). */
 export interface EmployerLookupCaps {
@@ -84,8 +87,12 @@ export function createEmployerLookups(database: Pool, options: { now?: () => Dat
     async recall(link) {
       const key = keyOf(link);
       if (!key) return null;
-      const found = await database.query<{ job_offer_id: string; found_by: EmployerLookupFinder }>(`SELECT job_offer_id, found_by FROM job_board_alias WHERE url_key = $1`, [key]);
-      if (found.rows[0]) return { found: { jobOfferId: found.rows[0].job_offer_id, foundBy: found.rows[0].found_by } };
+      const found = await database.query<{ job_offer_id: string; found_by: EmployerLookupFinder; via: EmployerLookupVia | null }>(
+        `SELECT job_offer_id, found_by, via FROM job_board_alias WHERE url_key = $1`,
+        [key],
+      );
+      const alias = found.rows[0];
+      if (alias) return { found: { jobOfferId: alias.job_offer_id, foundBy: alias.found_by, ...(alias.via ? { via: alias.via } : {}) } };
       const missed = await database.query<{ reason: EmployerLookupMiss }>(`SELECT reason FROM employer_lookup_miss WHERE url_key = $1 AND decided_at > $2`, [
         key,
         new Date(now().getTime() - EMPLOYER_LOOKUP_MEMORY_DAYS * DAY_MS),
@@ -140,5 +147,15 @@ export async function migrateEmployerLookups(database: Pick<Pool, "query">): Pro
       lookups integer NOT NULL
     );
     CREATE UNIQUE INDEX IF NOT EXISTS employer_lookup_day_per_mailbox ON employer_lookup_day (day, (coalesce(candidate_id, '')));
+  `);
+  // A table made before a reason was added (`no_site_found`, #1317) checks the reasons anew.
+  const reasons = REMEMBERED_MISSES.map((reason) => `'${reason}'`);
+  const { rows } = await database.query<{ check: string }>(
+    `SELECT pg_get_constraintdef(oid) AS check FROM pg_constraint WHERE conrelid = 'employer_lookup_miss'::regclass AND conname = 'employer_lookup_miss_reason_check'`,
+  );
+  if (rows[0] && reasons.every((reason) => rows[0]!.check.includes(reason))) return;
+  await database.query(`
+    ALTER TABLE employer_lookup_miss DROP CONSTRAINT IF EXISTS employer_lookup_miss_reason_check;
+    ALTER TABLE employer_lookup_miss ADD CONSTRAINT employer_lookup_miss_reason_check CHECK (reason IN (${reasons.join(", ")}));
   `);
 }

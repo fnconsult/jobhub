@@ -24,7 +24,7 @@ function fakeWeb(pages: Record<string, Page>) {
 }
 
 /** Job Offers in memory, deduplicated by source URL then by text within one visibility, as the real ones are (ADR-0013). */
-function memoryJobOffers() {
+function memoryJobOffers(aliases: Record<string, string> = {}) {
   const stored: (JobOffer & { privateTo?: string })[] = [];
   const jobOffers: Pick<JobOffers, "capture" | "findBySourceUrl"> = {
     async capture(input, _capturedBy, trusted = {}) {
@@ -37,7 +37,11 @@ function memoryJobOffers() {
       return { ok: true, jobOffer, created: true };
     },
     async findBySourceUrl(url, candidateId) {
-      return stored.find((offer) => offer.source.url === url && (!offer.privateTo || offer.privateTo === candidateId)) ?? null;
+      return (
+        stored.find((offer) => offer.source.url === url && (!offer.privateTo || offer.privateTo === candidateId)) ??
+        stored.find((offer) => !offer.privateTo && aliases[url] === offer.id) ??
+        null
+      );
     },
   };
   return { jobOffers, stored };
@@ -55,14 +59,19 @@ function memoryConversations() {
   return { conversations, started };
 }
 
-function setUp(pages: Record<string, Page> = {}, { reply = '{"isJobOffer": false}', fail }: { reply?: string; fail?: Error } = {}) {
+function setUp(
+  pages: Record<string, Page> = {},
+  { reply = '{"isJobOffer": false}', fail, aliases = {}, inOfferBox = [] }: { reply?: string; fail?: Error; aliases?: Record<string, string>; inOfferBox?: string[] } = {},
+) {
   const web = fakeWeb(pages);
   const llm = createFakeProvider({ id: "mistral", reply, ...(fail ? { fail } : {}) });
   const ai = createAiLayer({ providers: [llm], routes: { offer_analysis: "mistral" }, euAiConsent: async () => false, warn: () => {}, usage: createMemoryUsageLog() });
-  const { jobOffers, stored } = memoryJobOffers();
+  const { jobOffers, stored } = memoryJobOffers(aliases);
   const { conversations, started } = memoryConversations();
   const links = createJobOfferLinks({ ai, jobOffers, fetch: web.fetch, clock: { now: () => Date.now(), sleep: async () => {} } });
-  const shares = createShareCaptures({ ai, links, jobOffers, conversations });
+  // The Candidate's Boîte de réception: the Job Offers `inOfferBox` names.
+  const offerBox = { entryOf: async (candidateId: string, jobOfferId: string) => (candidateId === MARIE && inOfferBox.includes(jobOfferId) ? ({ id: `entry-${jobOfferId}` } as never) : null) };
+  const shares = createShareCaptures({ ai, links, jobOffers, conversations, offerBox });
   return { shares, web, llm, stored, started };
 }
 
@@ -173,6 +182,40 @@ describe("Share capture: a job posting sent to Jobbbox from another app's share 
     expect(again).toMatchObject({ ok: true, jobOffer: { id: "offer-1" }, conversation: { id: "conversation-2" } });
     expect(stored).toHaveLength(1);
     expect(started).toHaveLength(2);
+  });
+
+  describe("a job board's link that is the Job board alias of a Job Offer found at its employer's (ADR-0136, #1319)", () => {
+    const BOARD = "https://www.linkedin.com/jobs/view/4099000001/";
+    /** The shared Job Offer an Employer lookup found for an alert (invented). */
+    function foundAtEmployer(stored: (JobOffer & { privateTo?: string })[]) {
+      stored.push({ id: "offer-found", source: { url: "https://carrieres.exemple-industrie.test/offres/7001" }, title: "Contrôleur de gestion industriel H/F", content: "Texte lu chez l'employeur.", employer: "Société Exemple Industrie" });
+    }
+
+    it("already in the Candidate's Boîte de réception: nothing made, no conversation, and it says so", async () => {
+      const { shares, web, llm, stored, started } = setUp({}, { aliases: { [BOARD]: "offer-found" }, inOfferBox: ["offer-found"] });
+      foundAtEmployer(stored);
+
+      const shared = await shares.capture(MARIE, { url: BOARD, text: OFFER_TEXT }, "fr");
+
+      expect(shared).toEqual({ ok: true, inOfferBox: true, jobOffer: { id: "offer-found", title: "Contrôleur de gestion industriel H/F", employer: "Société Exemple Industrie" } });
+      expect(stored).toHaveLength(1);
+      expect(started).toEqual([]);
+      expect(web.requests).toEqual([]);
+      expect(llm.calls).toEqual([]);
+    });
+
+    it("not in it: made theirs from the text read at the employer's, never from the text shared, nothing fetched", async () => {
+      const { shares, web, llm, stored, started } = setUp({}, { aliases: { [BOARD]: "offer-found" } });
+      foundAtEmployer(stored);
+
+      const shared = await shares.capture(MARIE, { url: BOARD, text: OFFER_TEXT }, "fr");
+
+      expect(shared).toMatchObject({ ok: true, jobOffer: { title: "Contrôleur de gestion industriel H/F" }, conversation: { id: "conversation-1" } });
+      expect(stored[1]).toMatchObject({ privateTo: MARIE, content: "Texte lu chez l'employeur.", source: { url: "https://carrieres.exemple-industrie.test/offres/7001" } });
+      expect(started).toHaveLength(1);
+      expect(web.requests).toEqual([]);
+      expect(llm.calls).toEqual([]);
+    });
   });
 
   it("refuses what is no share: nothing, a link that is not the web's, too long a text", async () => {

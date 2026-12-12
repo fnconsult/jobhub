@@ -905,6 +905,27 @@ describe.skipIf(!connectionString)("The Offer box (needs Postgres: DATABASE_URL)
       expect(await offerBoxOf(database, marie)).toHaveLength(1);
     });
 
+    it("becomes « Suivie » once the Job Offer its link is the Job board alias of is followed (ADR-0136, #1319)", async () => {
+      await emailed([{ title: "Contrôleur de gestion industriel", link: LINK }]);
+      const [entry] = await toCapture();
+      // Another Candidate's alert since: an Employer lookup found the posting at the employer's, the link its alias.
+      const atEmployer = await capturedAt("https://carrieres.exemple-industrie.test/offres/7001", "Contrôleur de gestion industriel");
+      await jobOffers.keepJobBoardAlias(atEmployer, LINK, "employer");
+      // Marie's Capture at the link gives that Job Offer, which she follows.
+      const captured = await jobOffers.capture({ source: { url: LINK }, title: "Contrôleur de gestion industriel", content: "Le texte du job board." }, "candidate");
+      expect(captured.ok && captured.jobOffer.id).toBe(atEmployer);
+
+      const saved = await following.save(marie, { jobOfferId: atEmployer, profileId: daf }, { extension: { candidateId: marie, extensionVersion: null } });
+      if (!saved.ok) throw new Error("not saved");
+
+      const box = await offerBox.read(marie);
+      expect(box.toCapture).toEqual([]);
+      expect(box.entries).toEqual([expect.objectContaining({ id: entry!.id, jobOffer: expect.objectContaining({ id: atEmployer }), firstArrivalAt: READ_AT, state: "followed" })]);
+      // The same link from a later email adds nothing.
+      await emailed([{ title: "Contrôleur de gestion industriel", link: LINK }], { at: new Date("2026-11-06T08:00:00Z") });
+      expect(await offerBoxOf(database, marie)).toHaveLength(1);
+    });
+
     it("becomes « Suivie » once its Job Offer is saved by a Share capture, « Partage » added", async () => {
       await emailed([{ title: "DAF H/F", link: LINK }]);
       const captured = await capturedAt(LINK);

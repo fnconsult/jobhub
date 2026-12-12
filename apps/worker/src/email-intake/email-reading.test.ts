@@ -1,7 +1,8 @@
-import { createAiLayer, type AiLayer } from "@jobhub/ai";
+import { AiProviderError, createAiLayer, type AiLayer } from "@jobhub/ai";
 import { createFakeProvider, createMemoryUsageLog, type FakeProvider, type FakeProviderOptions } from "@jobhub/ai/testing";
 import type { JobOfferDetails, MasterCvContent, ProvenanceEvent } from "@jobhub/shared";
 import { createSecretKey, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type { Pool } from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createJobOffers, migrateJobOffers, privateJobOffersOf, type JobOffers } from "@jobhub/web/job-offers";
@@ -14,21 +15,25 @@ import { createEmailReadings, migrateEmailReadings, type EmailReadings } from "@
 import { createApplications, migrateApplications } from "../../../web/src/applications";
 import { connectionString, signInWithMagicLink, startTestAuth, type TestAuth } from "../../../web/src/auth/test-support";
 import { createEmailIntake, emailIntakeOf, migrateEmailIntake } from "../../../web/src/email-intake";
-import { inboundRequest, type InboundTestEmail } from "../../../web/src/email-intake/fixtures/inbound-emails";
+import { inboundEmail, inboundRequest, type InboundTestEmail } from "../../../web/src/email-intake/fixtures/inbound-emails";
 import { cadremploiAlert, jobijobaPromo, linkedInDigest, newsletter, recruiterMessage, replyToOfferEmail } from "../../../web/src/email-intake/fixtures/offer-emails";
 import { offerBoxOf, recordArrivals } from "../../../web/src/offer-box";
 import { createAesGcmCipher, type SecretCipher } from "../../../web/src/provider-secrets/cipher";
 import { createGuardrails, DEFAULT_GUARDRAIL_MESSAGES, GUARDRAIL_IDS, type GuardrailId, type GuardrailSetting, type GuardrailTrigger } from "@jobhub/web/guardrails/checks";
 import { offerLink } from "./offer-links";
 import { createEmailReading, MAX_READING_TRIES, type EmailReading } from "./index";
-import { DEFAULT_JOB_DISCOVERY_SETTINGS } from "@jobhub/shared";
+import { DEFAULT_JOB_DISCOVERY_SETTINGS, isWorkdayAddress } from "@jobhub/shared";
 import type { CompanyRegister } from "@jobhub/web/company-register";
 import { createEmployerLookups } from "@jobhub/web/email-intake/employer-lookups";
 import { createOfficialDomains } from "@jobhub/web/official-domains";
 import { companyKeyOf, createTargetCompanies, migrateTargetCompanies } from "@jobhub/web/target-companies";
 import { createEmployerLookup, knownCompanies } from "./employer-lookup";
 import { EmailSourceUnread } from "./source-reading";
-import { employerSites, fakeWeb, type FakePages } from "./fixtures/employer-sites";
+import { careersListingPage, employerSites, fakeFantasticJobs, fakeWeb, fantasticJob, REGISTERED_COMPANIES, registeredCompanies, WEB_SEARCH_RESULTS, workdayBoard, workdayCxs, workdayPosting, type FakePages } from "./fixtures/employer-sites";
+import { createFantasticJobs, type FantasticJobs } from "../job-discovery/fantastic-jobs";
+import { withEmployerDomains } from "@jobhub/web/employer-domains";
+import { migrateCompanyDossiers } from "../../../web/src/company-dossiers";
+import { DEFAULT_WEB_SEARCH_SETTINGS } from "../job-discovery/search-settings";
 
 const masterCv: MasterCvContent = {
   fullName: "Marie Dupont",
@@ -405,37 +410,75 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
     /** The LinkedIn digest's links, as its email gives them: a Forbidden site's. */
     const links = linkedInDigest.reply.offers.map((offer) => offer.link!);
     const boardLink = (index: number) => `https://www.linkedin.com/jobs/view/${["4012345601", "4012345602", "4012345603", "4012345604", "4012345605", "4012345606"][index]}/`;
-    /** The company register: every name unknown to it (a company kept by its name key), unless it is down. */
+    /**
+     * The company register: REGISTERED_COMPANIES listed, every other name unknown to it (a company kept by its name key)
+     * but sole traders', unless it is down.
+     */
     let registerDown: boolean;
     let registerAsked: string[];
+    let soleTraders: Set<string>;
     let web: ReturnType<typeof fakeWeb>;
     let lookupOn: boolean;
     let caps: { perMailbox: number; platform: number };
+    /** The Search provider (outside the EU), giving WEB_SEARCH_RESULTS by the company searched; null: its key is missing. */
+    let search: FakeProvider | null;
+    /** The Job discovery source « Recherche web » (Back Office). */
+    let webSearchOn: boolean;
+    /** The offers' own links Email intake read (a public source): each refuses, so its offer is looked up. */
+    let sourcesRead: string[];
+    /** Fantastic.jobs, the last resort (#1318): its client (null: its key is missing), its source, the most jobs asked. */
+    let fantastic: FantasticJobs | null;
+    let fantasticOn: boolean;
+    let fantasticMax: number;
 
-    /** The email reading with the Employer lookup on the invented employers' sites (`pages`). */
+    /** The email reading with the Employer lookup on the invented employers' sites (`pages`), and its web search. */
     function withEmployerLookup(pages: FakePages = employerSites(now)) {
       web = fakeWeb(pages);
       const register: CompanyRegister = {
         async search(query) {
           registerAsked.push(query);
           if (registerDown) throw new Error("register down");
-          return { companies: [], soleTraderNamed: false };
+          return { companies: registeredCompanies(query), soleTraderNamed: soleTraders.has(query) };
         },
       };
       const employerLookup = createEmployerLookup({
-        sources: async () => ({ ...DEFAULT_JOB_DISCOVERY_SETTINGS.sources, employer_lookup: lookupOn }),
+        sources: async () => ({ ...DEFAULT_JOB_DISCOVERY_SETTINGS.sources, employer_lookup: lookupOn, web_search: webSearchOn, fantastic_jobs: fantasticOn }),
         memory: createEmployerLookups(database, { now: () => now }),
         caps: () => caps,
         companies: knownCompanies(createTargetCompanies(database, { register }), createOfficialDomains(database)),
+        webSearch: async () => ({ settings: DEFAULT_WEB_SEARCH_SETTINGS }),
+        fantasticJobs: { client: () => fantastic, max: () => fantasticMax },
         fetch: web.fetch,
         clock: { now: () => now.getTime(), sleep: async () => {} },
       });
-      reading = createEmailReading({ readings, jobOffers, profiles: createProfiles(database), ai, guardrails, taskPlaybooks: async () => SERVED, now: () => now, log: (line) => void logged.push(line), employerLookup });
+      // The reading's AI layer: the email's on Mistral, the web search on its Search provider.
+      const searching = createAiLayer({
+        providers: [mistral, ...(search ? [search] : [])],
+        routes: { offer_email_reading: "mistral", email_guardrail: "mistral", web_search: "perplexity" },
+        usage,
+        warn: () => {},
+      });
+      const readSource = async (link: string): Promise<never> => {
+        sourcesRead.push(link);
+        throw new EmailSourceUnread("robots", false);
+      };
+      // As the worker's: a feed's organisation URL kept as its company's Official domain `feed` (#1263).
+      const offers = withEmployerDomains(jobOffers, database, createOfficialDomains(database));
+      reading = createEmailReading({ readings, jobOffers: offers, profiles: createProfiles(database), ai: searching, guardrails, taskPlaybooks: async () => SERVED, now: () => now, log: (line) => void logged.push(line), employerLookup, readSource });
     }
 
-    /** The alert's offers as the AI reads them, each with its LinkedIn link of the digest. */
-    function alertOf(offers: { title: string; employer?: string; intermediary?: string; location?: string }[], kind = "alerte") {
-      useAi(JSON.stringify({ kind, offers: offers.map((offer, index) => ({ ...offer, link: links[index] })) }));
+    /** The Search provider answering WEB_SEARCH_RESULTS for the company each query names; `fail`: every search fails so. */
+    const searchProvider = (fail?: Error, results: Record<string, string[]> = WEB_SEARCH_RESULTS) =>
+      createFakeProvider({
+        id: "perplexity",
+        residency: "outside_eu",
+        sources: (query) => Object.entries(results).find(([company]) => query.includes(`"${company}"`))?.[1] ?? [],
+        ...(fail ? { fail } : {}),
+      });
+
+    /** The alert's offers as the AI reads them, each with its LinkedIn link of the digest (`at`: which, by default its rank). */
+    function alertOf(offers: { title: string; employer?: string; intermediary?: string; location?: string; at?: number }[], kind = "alerte") {
+      useAi(JSON.stringify({ kind, offers: offers.map(({ at, ...offer }, index) => ({ ...offer, link: links[at ?? index] })) }));
       withEmployerLookup();
     }
 
@@ -444,9 +487,18 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
 
     beforeEach(async () => {
       await migrateTargetCompanies(database);
+      // The Official domains the worker's Job Offers read with each one (#1263).
+      await migrateCompanyDossiers(database);
       registerDown = false;
       registerAsked = [];
+      soleTraders = new Set();
       lookupOn = true;
+      search = null;
+      webSearchOn = true;
+      sourcesRead = [];
+      fantastic = null;
+      fantasticOn = true;
+      fantasticMax = 5;
       caps = { perMailbox: 30, platform: 1000 };
       await keepCareersSite("Société Exemple Industrie", "https://job-boards.greenhouse.io/exemple-industrie");
       await keepCareersSite("Exemple Mécanique", "https://www.exemple-mecanique.test/carrieres");
@@ -496,6 +548,33 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
       expect(registerAsked).toEqual(["Société Exemple Industrie"]);
       expect(web.fetched).toEqual(["https://boards-api.greenhouse.io/v1/boards/exemple-industrie/jobs?content=true"]);
       expect(await shownLookups()).toEqual([[{ found: { site: "job-boards.greenhouse.io", foundBy: "employer" } }]]);
+    });
+
+    it("found on its employer's Teamtailor careers site, through its RSS feed (#1321)", async () => {
+      await keepCareersSite("Société Exemple Industrie", "https://exemple-industrie.teamtailor.com/jobs");
+      alertOf([{ title: "Directeur administratif et financier H/F", employer: "Société Exemple Industrie", location: "Lyon" }]);
+      const feed = readFileSync(new URL("../job-discovery/fixtures/ats/teamtailor-jobs.rss", import.meta.url), "utf8").replace(
+        "Tue, 10 Nov 2026 09:30:00 +0100",
+        new Date(now.getTime() - 2 * 86_400_000).toUTCString(),
+      );
+      withEmployerLookup({ ...employerSites(now), "https://exemple-industrie.teamtailor.com/jobs.rss": { body: feed, headers: { "content-type": "application/rss+xml" } } });
+      const [id] = await deliver(linkedInDigest.email(address));
+
+      await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+      const [offer] = (await emailOf(id!)).offers;
+      expect(offer).toMatchObject({ disposition: "new" });
+      expect(await jobOffers.get(offer!.jobOfferId!)).toMatchObject({
+        title: "Directeur administratif et financier H/F",
+        location: "Lyon",
+        remoteWork: "hybrid",
+        source: { url: "https://exemple-industrie.teamtailor.com/jobs/4821731-directeur-administratif-et-financier-h-f" },
+        jobBoardAlias: { url: boardLink(0), foundBy: "employer" },
+      });
+      const provenance = await jobOffers.provenance(offer!.jobOfferId!);
+      expect(provenance?.steps.map((step) => ("tool" in step ? step.tool : "rule" in step ? step.rule : step.task))).toContain("teamtailor");
+      // What left: the employer's own feed alone, never a list of Teamtailor's employers.
+      expect(web.fetched).toEqual(["https://exemple-industrie.teamtailor.com/jobs.rss"]);
     });
 
     it("found on a careers page of the employer's own domain, in JSON-LD; « du recruteur » when the email named only the recruiting firm", async () => {
@@ -631,12 +710,11 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
         ["seen", found],
         ["to_capture", null],
       ]);
-      expect((await shownLookups())[0]).toEqual([
-        { found: { site: "exemple-mecanique.test", foundBy: "employer" }, remembered: true },
-        { notFound: "several_postings", remembered: true },
-      ]);
+      // The one found is « déjà vue » by its Job board alias (#1319), nothing looked up; the other is answered from memory.
+      expect((await shownLookups())[0]).toEqual([{ notFound: "several_postings", remembered: true }]);
 
       // Another Candidate receiving the same link gets the same Job Offer, nothing read either.
+      now = new Date(now.getTime() + 3_600_000);
       const cookie = await signInWithMagicLink(testAuth, "paul.martin@example.fr");
       const paul = ((await (await testAuth.request("/api/auth/get-session", { cookie })).json()) as { user: { id: string } }).user.id;
       const paulAddress = (await createEmailIntake(database, { domain: () => "alertes.jobbbox.test", now: () => now }).switchOn(paul)).address;
@@ -647,6 +725,29 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
         ["to_capture", null],
       ]);
       expect(web.fetched).toHaveLength(fetchedBefore);
+      // Found on a Careers site already known: « Trouvée sur », from memory, never « par recherche web » (#1348).
+      expect((await shownLookups())[0]).toEqual([
+        { found: { site: "exemple-mecanique.test", foundBy: "employer" }, remembered: true },
+        { notFound: "several_postings", remembered: true },
+      ]);
+    });
+
+    it("its Job board alias: the same link in a later email is « déjà vue », found by findBySourceUrl, even once the source is switched off (#1319)", async () => {
+      alertOf([{ title: "Contrôleur de gestion industriel F/H", employer: "Exemple Mécanique", location: "Lyon" }]);
+      const [first] = await deliver(linkedInDigest.email(address, { messageId: "<first@linkedin.test>" }));
+      await reading.read(first!);
+      const found = (await emailOf(first!)).offers[0]!.jobOfferId!;
+      expect((await jobOffers.findBySourceUrl(`${boardLink(0)}?trk=eml-email_job_alert_digest`))?.id).toBe(found);
+      const fetchedBefore = web.fetched.length;
+
+      lookupOn = false;
+      now = new Date(now.getTime() + 3_600_000);
+      const [second] = await deliver(linkedInDigest.email(address, { messageId: "<second@linkedin.test>" }));
+      await reading.read(second!);
+
+      expect((await emailOf(second!)).offers.map(({ disposition, jobOfferId }) => [disposition, jobOfferId])).toEqual([["seen", found]]);
+      expect(web.fetched).toHaveLength(fetchedBefore);
+      expect(await offerBoxOf(database, marie)).toHaveLength(1);
     });
 
     it("past the Linked mailbox's daily cap: « À capturer » at once, without a try again; an answer from memory costs nothing", async () => {
@@ -679,6 +780,620 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
       await reading.read(id!);
 
       expect(await shownLookups()).toEqual([[{ found: { site: "exemple-mecanique.test", foundBy: "employer" } }, { notFound: "cap_reached" }]]);
+    });
+
+    describe("its web search « title + company » (#1317): no careers site known, the offer's title and the company's name searched", () => {
+      const robotique = { title: "Ingénieur automaticien H/F", employer: "Exemple Robotique", location: "Lyon" };
+      const robotiqueKey = companyKeyOf({ siren: REGISTERED_COMPANIES["Exemple Robotique"]!, name: "Exemple Robotique" });
+
+      beforeEach(() => {
+        search = searchProvider();
+      });
+
+      it("searched as a Target Company is: its careers site among the results kept for the company and read, the posting matched by rules", async () => {
+        alertOf([robotique]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        const [offer] = (await emailOf(id!)).offers;
+        expect(offer).toMatchObject({ disposition: "new", profileId: expect.any(String) });
+        expect(await jobOffers.get(offer!.jobOfferId!)).toMatchObject({
+          title: "Ingénieur automaticien (H/F)",
+          source: { url: "https://www.exemple-robotique.test/carrieres/offres/201-ingenieur-automaticien" },
+          jobBoardAlias: { url: boardLink(0), foundBy: "employer" },
+        });
+        // What left for the Search provider: the offer's title and the company's name, nothing of the Candidate; as a
+        // Target Company's search, no Forbidden site in its results.
+        expect(search!.queries).toEqual(['Ingénieur automaticien H/F "Exemple Robotique"']);
+        expect(search!.searches[0]!.filters?.excludeDomains).toEqual(expect.arrayContaining(["linkedin.com", "indeed.com"]));
+        expect(JSON.stringify(search!.searches)).not.toMatch(/marie|dupont/i);
+        // Its careers site is kept for the company, and offered as its Official domain.
+        expect(await createTargetCompanies(database).careersSites([robotiqueKey])).toEqual(new Map([[robotiqueKey, "https://www.exemple-robotique.test/carrieres"]]));
+        expect(await createOfficialDomains(database).of(robotiqueKey)).toEqual({ domain: "exemple-robotique.test", source: "careers_site" });
+        // A result on another site is never read.
+        expect(web.fetched.filter((url) => url.includes("annonces-fictives"))).toEqual([]);
+        // In AI Usage under the web search, of no Candidate; in its Provenance between the register and the match.
+        expect(usage.entries.filter((entry) => entry.task === "web_search").map((entry) => entry.candidateId)).toEqual([null]);
+        const steps = (await jobOffers.provenance(offer!.jobOfferId!))?.steps.map((step) => ("tool" in step ? step.tool : "rule" in step ? step.rule : step.task));
+        expect(steps?.slice(steps.indexOf("recherche-entreprises"), steps.indexOf("employer_match") + 1)).toEqual(["recherche-entreprises", "web_search", expect.any(String), "employer_match"]);
+        expect(await shownLookups()).toEqual([[{ found: { site: "exemple-robotique.test", foundBy: "employer", via: "web_search" } }]]);
+      });
+
+      it("a posting page it showed on that site, though its careers page does not list it, goes through the same matching", async () => {
+        alertOf([robotique]);
+        const pages = employerSites(now);
+        // Its careers page lists other postings only (invented).
+        withEmployerLookup({
+          ...pages,
+          "https://www.exemple-robotique.test/carrieres": {
+            body: careersListingPage([
+              { href: "/carrieres/offres/202-technicien-robotique", title: "Technicien robotique" },
+              { href: "/carrieres/offres/203-responsable-bureau-d-etudes", title: "Responsable bureau d'études" },
+              { href: "/carrieres/offres/204-acheteur", title: "Acheteur" },
+            ]),
+            headers: { "content-type": "text/html" },
+          },
+        });
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await reading.read(id!);
+
+        const [offer] = (await emailOf(id!)).offers;
+        expect(offer).toMatchObject({ disposition: "new" });
+        expect(await jobOffers.get(offer!.jobOfferId!)).toMatchObject({ source: { url: "https://www.exemple-robotique.test/carrieres/offres/201-ingenieur-automaticien" } });
+        expect(web.fetched).toContain("https://www.exemple-robotique.test/carrieres/offres/201-ingenieur-automaticien");
+      });
+
+      it("a posting page it showed that differs from the one listed only by a trailing slash or a tracking parameter is the same posting, read once", async () => {
+        const listedAt = "https://www.exemple-robotique.test/carrieres/offres/201-ingenieur-automaticien";
+        const shownAt = `${listedAt}/?utm_source=moteur`;
+        search = searchProvider(undefined, { "Exemple Robotique": [shownAt] });
+        alertOf([robotique]);
+        const pages = employerSites(now);
+        // The site answers that address too, as a real one would: the same posting.
+        withEmployerLookup({ ...pages, [shownAt]: pages[listedAt]! });
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        expect((await emailOf(id!)).offers.map((offer) => offer.disposition)).toEqual(["new"]);
+        expect(web.fetched).not.toContain(shownAt);
+        expect(await shownLookups()).toEqual([[{ found: { site: "exemple-robotique.test", foundBy: "employer", via: "web_search" } }]]);
+      });
+
+      it("the same link received by another Candidate: its Job Offer from memory, still « par recherche web » (#1348)", async () => {
+        alertOf([robotique]);
+        const [first] = await deliver(linkedInDigest.email(address, { messageId: "<first@linkedin.test>" }));
+        await reading.read(first!);
+        const found = (await emailOf(first!)).offers[0]!.jobOfferId!;
+
+        now = new Date(now.getTime() + 3_600_000);
+        const cookie = await signInWithMagicLink(testAuth, "paul.martin@example.fr");
+        const paul = ((await (await testAuth.request("/api/auth/get-session", { cookie })).json()) as { user: { id: string } }).user.id;
+        const paulAddress = (await createEmailIntake(database, { domain: () => "alertes.jobbbox.test", now: () => now }).switchOn(paul)).address;
+        const [paulsEmail] = await deliver(linkedInDigest.email(paulAddress, { messageId: "<paul@linkedin.test>" }));
+        await reading.read(paulsEmail!);
+
+        expect(search!.queries).toHaveLength(1);
+        expect((await emailIntakeOf(database, paul)).receivedOfferEmails[0]!.offers.map(({ disposition, jobOfferId }) => [disposition, jobOfferId])).toEqual([["new", found]]);
+        expect((await shownLookups())[0]).toEqual([{ found: { site: "exemple-robotique.test", foundBy: "employer", via: "web_search" }, remembered: true }]);
+      });
+
+      it("the careers site found is used by the company's next email without a new search, and the same link is « déjà vue » by its Job board alias", async () => {
+        alertOf([robotique]);
+        const [first] = await deliver(linkedInDigest.email(address, { messageId: "<first@linkedin.test>" }));
+        await reading.read(first!);
+        expect(search!.queries).toHaveLength(1);
+
+        now = new Date(now.getTime() + 3_600_000);
+        alertOf([{ title: "Technicien robotique", employer: "Exemple Robotique", location: "Villeurbanne", at: 1 }, { ...robotique, at: 0 }]);
+        const [second] = await deliver(linkedInDigest.email(address, { messageId: "<second@linkedin.test>" }));
+        await reading.read(second!);
+
+        expect(search!.queries).toHaveLength(1);
+        expect((await emailOf(second!)).offers.map((offer) => offer.disposition)).toEqual(["new", "seen"]);
+        // The same link is « déjà vue » by its Job board alias (#1319), nothing looked up; the new one goes straight to the site found.
+        expect((await shownLookups())[0]).toEqual([{ found: { site: "exemple-robotique.test", foundBy: "employer" } }]);
+      });
+
+      it("only a name the register lists as a company leaves for the web search: never a sole trader's, a SIREN, nor a name it does not list (ADR-0007)", async () => {
+        soleTraders = new Set(["Camille Fictif"]);
+        alertOf([
+          { title: "Consultant automatisme", employer: "Camille Fictif", location: "Lyon" },
+          { title: "Ingénieur automaticien", employer: "812 345 678", location: "Lyon" },
+          { title: "Technicien automatisme", employer: "Exemple Inconnue", location: "Lyon" },
+        ]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        expect(search!.searches).toEqual([]);
+        expect((await emailOf(id!)).offers.map((offer) => offer.disposition)).toEqual(["to_capture", "to_capture", "to_capture"]);
+        expect(await shownLookups()).toEqual([[{ notFound: "not_a_company" }, { notFound: "no_careers_site" }, { notFound: "no_careers_site" }]]);
+      });
+
+      it("no site of the company among its results: « pas de site trouvé », at once and remembered", async () => {
+        alertOf([{ title: "Ingénieur automaticien", employer: "Exemple Introuvable", location: "Lyon" }]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        expect((await emailOf(id!)).offers.map((offer) => offer.disposition)).toEqual(["to_capture"]);
+        expect(await shownLookups()).toEqual([[{ notFound: "no_site_found" }]]);
+        expect(await createEmployerLookups(database, { now: () => now }).recall(boardLink(0))).toEqual({ notFound: "no_site_found" });
+        expect(web.fetched).toEqual([]);
+      });
+
+      it("the web search unavailable (its Search provider's key missing) or switched off: the step is skipped, « À capturer » at once, no try again", async () => {
+        search = null;
+        alertOf([robotique]);
+        const [id] = await deliver(linkedInDigest.email(address, { messageId: "<no-key@linkedin.test>" }));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+        expect((await emailOf(id!)).offers.map((offer) => offer.disposition)).toEqual(["to_capture"]);
+
+        // Its source switched off in the Back Office: no search, though its provider is there.
+        search = searchProvider();
+        webSearchOn = false;
+        alertOf([{ ...robotique, at: 1 }]);
+        const [off] = await deliver(linkedInDigest.email(address, { messageId: "<off@linkedin.test>" }));
+
+        await expect(reading.read(off!)).resolves.toEqual({ outcome: "offers_found" });
+        expect((await emailOf(off!)).offers.map((offer) => offer.disposition)).toEqual(["to_capture"]);
+        expect(search.searches).toEqual([]);
+        expect(await shownLookups()).toEqual([[{ notFound: "no_careers_site" }], [{ notFound: "no_careers_site" }]]);
+        expect(web.fetched).toEqual([]);
+      });
+
+      it(`a transient failure of the web search tries the email again, nothing remembered; its ${MAX_READING_TRIES}rd try leaves the offer « À capturer »`, async () => {
+        search = searchProvider(new AiProviderError("perplexity", "HTTP 503", 503));
+        alertOf([robotique]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).rejects.toThrow(/Employer lookup unavailable: the web search did not answer/);
+        expect(await emailOf(id!)).toMatchObject({ outcome: "awaiting_reading" });
+        expect(await createEmployerLookups(database, { now: () => now }).recall(boardLink(0))).toBeNull();
+        await expect(reading.read(id!)).rejects.toThrow(/the web search did not answer/);
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+        expect((await emailOf(id!)).offers.map((offer) => [offer.disposition, offer.link])).toEqual([["to_capture", boardLink(0)]]);
+        expect(await shownLookups()).toEqual([[{ notFound: "unreachable" }]]);
+      });
+    });
+
+    describe("Workday (ADR-0143, #1322): never read, neither page nor API; the posting looked for on the employer's own careers site, else back to the last site found", () => {
+      const robotique = { title: "Ingénieur automaticien H/F", employer: "Exemple Robotique", location: "Lyon" };
+      const robotiqueKey = companyKeyOf({ siren: REGISTERED_COMPANIES["Exemple Robotique"]!, name: "Exemple Robotique" });
+      const ownPosting = "https://www.exemple-robotique.test/carrieres/offres/201-ingenieur-automaticien";
+      const workdayShown = workdayPosting("exemple-robotique", "Ingenieur-automaticien-H-F_R-0201");
+      /** Every request that left for Workday: none, ever. */
+      const sentToWorkday = () => web.requested.filter((url) => isWorkdayAddress(url));
+
+      beforeEach(async () => {
+        // Its Careers site kept on Workday (kept before ADR-0143, or by an Administrator): never read.
+        await createTargetCompanies(database).keepCareersSite(robotiqueKey, workdayBoard("exemple-robotique"), now);
+        // A web search shows its Workday posting first, then its own careers site's.
+        search = searchProvider(undefined, { "Exemple Robotique": [workdayShown, ownPosting] });
+      });
+
+      it("its Careers site on Workday: drilled down through a web search to its own careers site, where the posting is found; nothing sent to Workday", async () => {
+        alertOf([robotique]);
+        // Were Workday read, its board and its « cxs » JSON would list the posting (invented).
+        const pages = employerSites(now);
+        withEmployerLookup({ ...pages, [workdayBoard("exemple-robotique")]: pages[ownPosting]!, [workdayCxs("exemple-robotique")]: { body: "{}", headers: { "content-type": "application/json" } } });
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        const [offer] = (await emailOf(id!)).offers;
+        expect(offer).toMatchObject({ disposition: "new" });
+        expect(await jobOffers.get(offer!.jobOfferId!)).toMatchObject({ source: { url: ownPosting }, jobBoardAlias: { url: boardLink(0), foundBy: "employer" } });
+        expect(await shownLookups()).toEqual([[{ found: { site: "exemple-robotique.test", foundBy: "employer", via: "web_search" } }]]);
+        // Its own careers site replaces Workday's for the company's next email.
+        expect(await createTargetCompanies(database).careersSites([robotiqueKey])).toEqual(new Map([[robotiqueKey, "https://www.exemple-robotique.test/carrieres"]]));
+        // The web search asks for no Workday page, and none of its results on Workday is read.
+        expect(search!.searches[0]!.filters?.excludeDomains).toEqual(expect.arrayContaining(["myworkdayjobs.com", "workday.com"]));
+        expect(sentToWorkday()).toEqual([]);
+        expect(web.requested).toContain(ownPosting);
+      });
+
+      it("its Careers site on Workday and its Official domain known: drilled down to its own site's careers page, no search", async () => {
+        const mecaniqueKey = companyKeyOf({ name: "Exemple Mécanique" });
+        await createTargetCompanies(database).keepCareersSite(mecaniqueKey, workdayBoard("exemple-mecanique"), now);
+        await createOfficialDomains(database).keep(mecaniqueKey, "https://www.exemple-mecanique.test/", "dossier");
+        alertOf([{ title: "Contrôleur de gestion industriel F/H", employer: "Exemple Mécanique", location: "Lyon" }]);
+        // Its Official domain's home page sends to its « www. » one, which links to its careers page.
+        withEmployerLookup({ ...employerSites(now), "https://exemple-mecanique.test/": { body: "", status: 301, headers: { location: "https://www.exemple-mecanique.test/" } } });
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await reading.read(id!);
+
+        const [offer] = (await emailOf(id!)).offers;
+        expect(offer).toMatchObject({ disposition: "new" });
+        expect(await jobOffers.get(offer!.jobOfferId!)).toMatchObject({ source: { url: "https://www.exemple-mecanique.test/carrieres/offres/101-controleur-de-gestion-industriel" } });
+        expect(await shownLookups()).toEqual([[{ found: { site: "exemple-mecanique.test", foundBy: "employer" } }]]);
+        expect(search!.searches).toEqual([]);
+        expect(sentToWorkday()).toEqual([]);
+      });
+
+      it("no careers site of its own (the web search shows Workday's only): back to the last site found, the job board's link kept « À capturer »", async () => {
+        search = searchProvider(undefined, { "Exemple Robotique": [workdayShown, workdayBoard("exemple-robotique"), "https://www.annonces-fictives.test/emplois/9001-ingenieur-automaticien"] });
+        alertOf([robotique]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        expect((await emailOf(id!)).offers).toEqual([
+          { disposition: "to_capture", jobOfferId: null, profileId: null, matchScore: null, title: robotique.title, link: boardLink(0), employer: "Exemple Robotique" },
+        ]);
+        expect(await shownLookups()).toEqual([[{ notFound: "no_site_found" }]]);
+        expect(sentToWorkday()).toEqual([]);
+        expect(web.requested).toEqual([]);
+      });
+
+      it("the posting not on its own careers site: back to the last site found, « À capturer »", async () => {
+        alertOf([{ ...robotique, title: "Directeur d'usine" }]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await reading.read(id!);
+
+        expect((await emailOf(id!)).offers.map((offer) => [offer.disposition, offer.link])).toEqual([["to_capture", boardLink(0)]]);
+        expect(await shownLookups()).toEqual([[{ notFound: "no_posting" }]]);
+        expect(sentToWorkday()).toEqual([]);
+      });
+
+      it("its own careers page refused (it redirects to Workday): the redirect is not followed, back to the last site found, « À capturer »", async () => {
+        alertOf([{ title: "Contrôleur de gestion industriel F/H", employer: "Exemple Mécanique", location: "Lyon" }]);
+        withEmployerLookup({ ...employerSites(now), "https://www.exemple-mecanique.test/carrieres": { body: "", status: 302, headers: { location: workdayBoard("exemple-mecanique") } } });
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        expect((await emailOf(id!)).offers.map((offer) => [offer.disposition, offer.link])).toEqual([["to_capture", boardLink(0)]]);
+        expect(await shownLookups()).toEqual([[{ notFound: "no_posting" }]]);
+        expect(web.requested).toContain("https://www.exemple-mecanique.test/carrieres");
+        expect(sentToWorkday()).toEqual([]);
+      });
+
+      describe("an alert's own link on Workday", () => {
+        /** An alert whose offer links to its Workday posting (invented). */
+        const workdayAlert = (messageId: string) =>
+          inboundEmail({
+            from: "jobalerts-noreply@linkedin.com",
+            to: address,
+            messageId,
+            subject: "« ingénieur automaticien » : 1 nouvelle offre",
+            text: null,
+            html: `<html><body><h2>Votre alerte emploi pour « ingénieur automaticien »</h2><a href="${workdayShown}">Ingénieur automaticien H/F</a><br>Exemple Robotique · Lyon</body></html>`,
+          });
+
+        beforeEach(async () => {
+          useAi(JSON.stringify({ kind: "alerte", offers: [{ ...robotique, link: workdayShown }] }));
+        });
+
+        it("is never read by Email intake: the posting is looked for on the employer's own careers site, the Workday link its Job board alias", async () => {
+          withEmployerLookup();
+          const [id] = await deliver(workdayAlert("<workday-found@linkedin.test>"));
+
+          await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+          const [offer] = (await emailOf(id!)).offers;
+          expect(offer).toMatchObject({ disposition: "new" });
+          expect(await jobOffers.get(offer!.jobOfferId!)).toMatchObject({ source: { url: ownPosting }, jobBoardAlias: { url: workdayShown, foundBy: "employer" } });
+          expect(sourcesRead).toEqual([]);
+          expect(sentToWorkday()).toEqual([]);
+        });
+
+        it("nothing found at the employer, or the lookup off: back to the last site found, its Workday link kept « À capturer », unread", async () => {
+          lookupOn = false;
+          withEmployerLookup();
+          const [id] = await deliver(workdayAlert("<workday-off@linkedin.test>"));
+
+          await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+          expect((await emailOf(id!)).offers.map((offer) => [offer.disposition, offer.link])).toEqual([["to_capture", workdayShown]]);
+          expect(sourcesRead).toEqual([]);
+          expect(sentToWorkday()).toEqual([]);
+        });
+      });
+    });
+
+    describe("a site that blocks the reading (the product owner, 11/12/2026, #1320): drilled down past to the company's own careers site, never got round; a block known beforehand skipped without a request", () => {
+      const robotique = { title: "Ingénieur automaticien H/F", employer: "Exemple Robotique", location: "Lyon" };
+      const robotiqueKey = companyKeyOf({ siren: REGISTERED_COMPANIES["Exemple Robotique"]!, name: "Exemple Robotique" });
+      const ownPosting = "https://www.exemple-robotique.test/carrieres/offres/201-ingenieur-automaticien";
+      /** A Careers site kept for it elsewhere than its own careers page (invented). */
+      const elsewhere = "https://emplois.exemple-robotique-groupe.test/postes";
+
+      beforeEach(async () => {
+        await createTargetCompanies(database).keepCareersSite(robotiqueKey, elsewhere, now);
+        search = searchProvider(undefined, { "Exemple Robotique": [elsewhere, ownPosting] });
+      });
+
+      it.each([
+        ["answers 403", { [elsewhere]: { body: "Accès refusé", status: 403 } }],
+        ["answers 429", { [elsewhere]: { body: "Trop de requêtes", status: 429 } }],
+        ["asks robots to stay out", { "https://emplois.exemple-robotique-groupe.test/robots.txt": { body: "User-agent: *\nDisallow: /\n" } }],
+        ["asks to sign in", { [elsewhere]: { body: "", status: 401 } }],
+        ["is gone", {}],
+        ["shows a bot-protection challenge", { [elsewhere]: { body: `<html><body><div class="cf-turnstile" data-sitekey="x"></div></body></html>`, headers: { "content-type": "text/html" } } }],
+        ["answers a page that cannot be read (not HTML)", { [elsewhere]: { body: "%PDF-1.4 offres", headers: { "content-type": "application/pdf" } } }],
+      ] satisfies [string, FakePages][])("its Careers site %s: drilled down past it, through a web search, to its own careers site, where the posting is found; not tried again", async (_, blocking) => {
+        alertOf([robotique]);
+        withEmployerLookup({ ...employerSites(now), ...blocking });
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        const [offer] = (await emailOf(id!)).offers;
+        expect(offer).toMatchObject({ disposition: "new" });
+        expect(await jobOffers.get(offer!.jobOfferId!)).toMatchObject({ source: { url: ownPosting } });
+        expect(await shownLookups()).toEqual([[{ found: { site: "exemple-robotique.test", foundBy: "employer", via: "web_search" } }]]);
+        expect(web.fetched.filter((url) => url.startsWith(elsewhere)).length).toBeLessThanOrEqual(1);
+        // Its own careers site replaces the one that blocked.
+        expect(await createTargetCompanies(database).careersSites([robotiqueKey])).toEqual(new Map([[robotiqueKey, "https://www.exemple-robotique.test/carrieres"]]));
+      });
+
+      it("its Careers site blocking and its Official domain known: drilled down to its own site's careers page, no search", async () => {
+        await createOfficialDomains(database).keep(robotiqueKey, "https://www.exemple-robotique.test/", "dossier");
+        alertOf([robotique]);
+        withEmployerLookup({
+          ...employerSites(now),
+          [elsewhere]: { body: "Accès refusé", status: 403 },
+          "https://exemple-robotique.test/": { body: "", status: 301, headers: { location: "https://www.exemple-robotique.test/" } },
+          "https://www.exemple-robotique.test/": { body: `<html><body><a href="/carrieres">Nous rejoindre</a></body></html>`, headers: { "content-type": "text/html" } },
+        });
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await reading.read(id!);
+
+        expect((await emailOf(id!)).offers).toMatchObject([{ disposition: "new" }]);
+        expect(await shownLookups()).toEqual([[{ found: { site: "exemple-robotique.test", foundBy: "employer" } }]]);
+        expect(search!.searches).toEqual([]);
+      });
+
+      it.each([
+        ["answering 403", { body: "Accès refusé", status: 403 }],
+        ["answering a page that cannot be read (not HTML)", { body: "%PDF-1.4 offres", headers: { "content-type": "application/pdf" } }],
+      ] satisfies [string, FakePages[string]][])("every site blocking, %s: back to the last site found, « À capturer », never got round (no other address of the site tried)", async (_, blocking) => {
+        search = searchProvider(undefined, { "Exemple Robotique": [elsewhere] });
+        alertOf([robotique]);
+        withEmployerLookup({ ...employerSites(now), [elsewhere]: blocking });
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        expect((await emailOf(id!)).offers.map((offer) => [offer.disposition, offer.link])).toEqual([["to_capture", boardLink(0)]]);
+        expect(await shownLookups()).toEqual([[{ notFound: "no_posting" }]]);
+        expect(web.fetched).toEqual([elsewhere]);
+      });
+
+      it("the SmartRecruiters API, whose robots.txt keeps every robot out: a block known beforehand, skipped without a request", async () => {
+        await createTargetCompanies(database).keepCareersSite(robotiqueKey, "https://api.smartrecruiters.com/v1/companies/ExempleRobotique/postings", now);
+        alertOf([robotique]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await reading.read(id!);
+
+        expect((await emailOf(id!)).offers).toMatchObject([{ disposition: "new" }]);
+        expect(web.requested.filter((url) => url.includes("smartrecruiters"))).toEqual([]);
+      });
+    });
+
+    describe("Fantastic.jobs, the last resort (#1318): one `active-ats` search once the steps before found nothing", () => {
+      const introuvable = { title: "Ingénieur automaticien H/F", employer: "Exemple Introuvable", location: "Lyon" };
+      const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
+      /** The postings Fantastic.jobs answers (invented), and its status: 200 unless set. */
+      let jobs: unknown[];
+      let status: number;
+      let jobsRemaining: number | undefined;
+      let api: ReturnType<typeof fakeFantasticJobs>;
+      /** The jobs each search asked for: its `limit`. */
+      const limits = () => api.asked.map((url) => Number(url.searchParams.get("limit")));
+      const useFantastic = (options: { maxPerSearch?: number } = {}) => {
+        api = fakeFantasticJobs({ jobs: () => jobs, status: () => status, jobsRemaining: () => jobsRemaining });
+        fantastic = createFantasticJobs({ apiKey: "fantastic-test-key", apiUrl: "https://fantastic.test/v1", fetch: api.fetch, ...options });
+      };
+      const theOne = () =>
+        fantasticJob({ id: 301, title: "Ingénieur Automaticien (H/F)", organization: "Exemple Introuvable", place: "Lyon, Auvergne-Rhône-Alpes, France", postedAt: daysAgo(3), organizationUrl: "https://www.exemple-introuvable.test/" });
+
+      beforeEach(() => {
+        // Its web search shows no site of the company: « pas de site trouvé » before this step.
+        search = searchProvider();
+        status = 200;
+        jobsRemaining = undefined;
+        jobs = [
+          theOne(),
+          // The same title and place at another organisation: never the alert's offer.
+          fantasticJob({ id: 302, title: "Ingénieur automaticien", organization: "Autre Exemple Ingénierie", place: "Lyon, Auvergne-Rhône-Alpes, France", postedAt: daysAgo(2) }),
+        ];
+        useFantastic();
+      });
+
+      it("one posting of the organisation matching: found at its ATS address, its organisation's URL offered as Official domain « feed », « trouvée par Fantastic.jobs »", async () => {
+        alertOf([introuvable]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        const [offer] = (await emailOf(id!)).offers;
+        expect(offer).toMatchObject({ disposition: "new", profileId: expect.any(String) });
+        expect(await jobOffers.get(offer!.jobOfferId!)).toMatchObject({
+          title: "Ingénieur Automaticien (H/F)",
+          employer: "Exemple Introuvable",
+          source: { url: "https://jobs.ats-fictif.test/exemple-introuvable/301" },
+          jobBoardAlias: { url: boardLink(0), foundBy: "employer" },
+        });
+        expect(await createOfficialDomains(database).of(companyKeyOf({ name: "Exemple Introuvable" }))).toEqual({ domain: "exemple-introuvable.test", source: "feed" });
+        // One search: the organisation's postings by the email's title and place, posted in the last 30 days.
+        expect(api.asked).toHaveLength(1);
+        const [asked] = api.asked;
+        expect(asked!.pathname).toBe("/v1/active-ats");
+        expect(asked!.searchParams.get("title")).toBe("Ingénieur automaticien H/F");
+        expect(asked!.searchParams.get("location")).toBe("Lyon, Auvergne-Rhône-Alpes, France");
+        expect(asked!.searchParams.get("date_posted_gte")).toBe(new Date(now.getTime() - 30 * 86_400_000).toISOString().replace(/\.\d{3}Z$/, "Z"));
+        expect(limits()).toEqual([5]);
+        // Nothing of the Candidate leaves.
+        expect(asked!.toString()).not.toMatch(/marie|dupont/i);
+        const steps = (await jobOffers.provenance(offer!.jobOfferId!))?.steps.map((step) => ("tool" in step ? step.tool : "rule" in step ? step.rule : step.task));
+        expect(steps?.slice(steps.indexOf("recherche-entreprises"), steps.indexOf("employer_match") + 1)).toEqual(["recherche-entreprises", "web_search", "fantastic-jobs", "employer_match"]);
+        expect(await shownLookups()).toEqual([[{ found: { site: "jobs.ats-fictif.test", foundBy: "employer", via: "fantastic_jobs" } }]]);
+      });
+
+      it("also when no careers site is known and there is no web search", async () => {
+        search = null;
+        alertOf([introuvable]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await reading.read(id!);
+
+        expect((await emailOf(id!)).offers.map((offer) => offer.disposition)).toEqual(["new"]);
+        expect(await shownLookups()).toEqual([[{ found: { site: "jobs.ats-fictif.test", foundBy: "employer", via: "fantastic_jobs" } }]]);
+      });
+
+      it("two postings of the organisation matching: none is chosen, « À capturer », remembered", async () => {
+        jobs = [theOne(), { ...theOne(), id: "303", url: "https://jobs.ats-fictif.test/exemple-introuvable/303" }];
+        alertOf([introuvable]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        expect((await emailOf(id!)).offers.map((offer) => offer.disposition)).toEqual(["to_capture"]);
+        expect(await jobOfferCount()).toBe(0);
+        expect(await shownLookups()).toEqual([[{ notFound: "several_postings" }]]);
+        expect(await createEmployerLookups(database, { now: () => now }).recall(boardLink(0))).toEqual({ notFound: "several_postings" });
+      });
+
+      it("none of the organisation's postings matching: « À capturer » with what the steps before found", async () => {
+        jobs = [jobs[1]!];
+        alertOf([introuvable]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await reading.read(id!);
+
+        expect(api.asked).toHaveLength(1);
+        expect(await shownLookups()).toEqual([[{ notFound: "no_site_found" }]]);
+      });
+
+      it("an offer without a precise place (none, or France) and not in télétravail: the step is skipped, no call, what the steps before found kept", async () => {
+        alertOf([
+          { title: "Ingénieur automaticien H/F", employer: "Exemple Introuvable" },
+          { title: "Technicien automatisme", employer: "Exemple Introuvable", location: "France" },
+        ]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        expect(api.asked).toEqual([]);
+        expect((await emailOf(id!)).offers.map((offer) => offer.disposition)).toEqual(["to_capture", "to_capture"]);
+        expect(await shownLookups()).toEqual([[{ notFound: "no_site_found" }, { notFound: "no_site_found" }]]);
+        expect(await createEmployerLookups(database, { now: () => now }).recall(boardLink(0))).toEqual({ notFound: "no_site_found" });
+      });
+
+      it("an offer in télétravail without a place: searched, a fully remote posting of the organisation found", async () => {
+        jobs = [{ ...theOne(), locations_normalized: ["France"], ai_work_arrangement: "Remote Solely" }];
+        alertOf([{ title: "Ingénieur automaticien H/F", employer: "Exemple Introuvable", location: "Télétravail" }]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        // Searched in France: « Télétravail » names no place Fantastic.jobs knows.
+        expect(api.asked.map((url) => url.searchParams.get("location"))).toEqual(["France"]);
+        expect(await shownLookups()).toEqual([[{ found: { site: "jobs.ats-fictif.test", foundBy: "employer", via: "fantastic_jobs" } }]]);
+      });
+
+      it("an offer at a place in télétravail or « hybride »: searched at that place in full, never the words around it", async () => {
+        alertOf([
+          { title: "Ingénieur automaticien H/F", employer: "Exemple Introuvable", location: "Lyon - télétravail partiel" },
+          { title: "Technicien automatisme", employer: "Exemple Introuvable", location: "Lyon (69) - Hybride" },
+          { title: "Automaticien", employer: "Exemple Introuvable", location: "Paris (Télétravail)" },
+        ]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        // The posting at Lyon is the first offer's: its place is Lyon, « télétravail partiel » aside.
+        expect((await emailOf(id!)).offers.map((offer) => offer.disposition)).toEqual(["new", "to_capture", "to_capture"]);
+
+        expect(api.asked.map((url) => url.searchParams.get("location"))).toEqual(["Lyon, Auvergne-Rhône-Alpes, France", "Lyon, Auvergne-Rhône-Alpes, France", "Paris, Île-de-France, France"]);
+      });
+
+      it("its quota spent: no call, the step skipped, « À capturer » at once without a try again", async () => {
+        // An earlier search (Job discovery's, on the same client) was told the plan's Jobs credits are spent.
+        status = 402;
+        await fantastic!.search({ targetRole: "Comptable", locations: [], contractTypes: [], remoteWorkOptions: [], sectors: [], subsectors: [], domains: [] }, { max: 5, now });
+        status = 200;
+        const before = api.asked.length;
+        alertOf([introuvable]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        expect(api.asked).toHaveLength(before);
+        expect((await emailOf(id!)).offers.map((offer) => offer.disposition)).toEqual(["to_capture"]);
+        expect(await shownLookups()).toEqual([[{ notFound: "no_site_found" }]]);
+        expect(await createEmployerLookups(database, { now: () => now }).recall(boardLink(0))).toEqual({ notFound: "no_site_found" });
+      });
+
+      it("its key missing, or its source switched off: the step is skipped, no call", async () => {
+        fantastic = null;
+        alertOf([introuvable]);
+        const [id] = await deliver(linkedInDigest.email(address, { messageId: "<no-key@linkedin.test>" }));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+        expect((await emailOf(id!)).offers.map((offer) => offer.disposition)).toEqual(["to_capture"]);
+
+        useFantastic();
+        fantasticOn = false;
+        alertOf([{ ...introuvable, at: 1 }]);
+        const [off] = await deliver(linkedInDigest.email(address, { messageId: "<off@linkedin.test>" }));
+
+        await expect(reading.read(off!)).resolves.toEqual({ outcome: "offers_found" });
+        expect(api.asked).toEqual([]);
+        expect(await shownLookups()).toEqual([[{ notFound: "no_site_found" }], [{ notFound: "no_site_found" }]]);
+      });
+
+      it("never asks for more jobs than EMAIL_INTAKE_EMPLOYER_LOOKUP_FANTASTIC_MAX, nor than its client's own bound or the credits left", async () => {
+        fantasticMax = 2;
+        alertOf([introuvable, { ...introuvable, title: "Technicien automatisme" }]);
+        await reading.read((await deliver(linkedInDigest.email(address, { messageId: "<two@linkedin.test>" })))[0]!);
+        expect(limits()).toEqual([2, 2]);
+
+        // A setting above FANTASTIC_JOBS_MAX_PER_SEARCH: that bound, below the setting still.
+        fantasticMax = 50;
+        useFantastic({ maxPerSearch: 10 });
+        alertOf([{ ...introuvable, title: "Automaticien", at: 2 }]);
+        await reading.read((await deliver(linkedInDigest.email(address, { messageId: "<fifty@linkedin.test>" })))[0]!);
+        expect(limits()).toEqual([10]);
+      });
+
+      it("only a name the register lists as a company leaves for Fantastic.jobs: never a sole trader's, nor a name it does not list (ADR-0007)", async () => {
+        soleTraders = new Set(["Camille Fictif"]);
+        alertOf([
+          { title: "Consultant automatisme", employer: "Camille Fictif", location: "Lyon" },
+          { title: "Technicien automatisme", employer: "Exemple Inconnue", location: "Lyon" },
+        ]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await reading.read(id!);
+
+        expect(api.asked).toEqual([]);
+        expect(await shownLookups()).toEqual([[{ notFound: "not_a_company" }, { notFound: "no_careers_site" }]]);
+      });
+
+      it(`its failure tries the email again, nothing remembered; its ${MAX_READING_TRIES}rd try leaves the offer « À capturer »`, async () => {
+        status = 503;
+        alertOf([introuvable]);
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).rejects.toThrow(/Employer lookup unavailable: Fantastic.jobs did not answer/);
+        expect(await createEmployerLookups(database, { now: () => now }).recall(boardLink(0))).toBeNull();
+        await expect(reading.read(id!)).rejects.toThrow(/Fantastic.jobs did not answer/);
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+        expect(await shownLookups()).toEqual([[{ notFound: "unreachable" }]]);
+      });
     });
 
     it("an offer whose public source could not be read is looked up too, once that is definite", async () => {

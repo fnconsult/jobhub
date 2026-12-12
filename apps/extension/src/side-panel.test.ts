@@ -52,7 +52,12 @@ function webApp() {
       });
     },
   } as unknown as JobbboxApi;
-  return { api, calls, accept: (jobOffer: JobOffer) => answer({ ok: true, jobOffer }), refuse: () => answer({ ok: false, error: "invalid" }) };
+  return {
+    api,
+    calls,
+    accept: (jobOffer: JobOffer, { inOfferBox = false } = {}) => answer({ ok: true, jobOffer, ...(inOfferBox ? { inOfferBox: true as const } : {}) }),
+    refuse: () => answer({ ok: false, error: "invalid" }),
+  };
 }
 
 const posting: CapturedJobOffer = { source: { url: "https://www.welcometothejungle.com/fr/companies/seb/jobs/daf-lyon" }, title: "DAF H/F", content: "Poste de DAF à Lyon." };
@@ -105,6 +110,16 @@ describe("the Side Panel (ADR-0054)", () => {
     expect(await captured).toEqual({ ok: true });
     expect(browser.opened).toEqual([]);
     expect((await session.read()).jobOffer).toEqual(stored);
+  });
+
+  it("keeps that the Job Offer is already in the Candidate's Boîte de réception, which the panel then says (#1319)", async () => {
+    const { web, session, panel } = extension();
+
+    const captured = panel.capture(posting, badgeTab);
+    web.accept(stored, { inOfferBox: true });
+
+    expect(await captured).toEqual({ ok: true });
+    expect(await session.read()).toMatchObject({ jobOffer: stored, inOfferBox: true });
   });
 
   it("keeps nothing when Jobbbox refuses the Capture, and says why", async () => {

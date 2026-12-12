@@ -262,8 +262,9 @@ export interface SearchRequest {
   /** The NAF labels the Search Criteria's Sectors are named by (#236); without them, none is named. */
   industries?: IndustryReference;
   /**
-   * A Target Company's name (#406): the search is then `query`'s job title and that name alone (« title + company »),
-   * nothing else of the Search Criteria, to find that company's postings. A company's name only, as the company register
+   * A Target Company's name (#406): the search is then `query`'s job title (else the Search Criteria's own, as the
+   * Employer lookup's alert offer title, ADR-0136) and that name alone (« title + company »), nothing else of the Search
+   * Criteria, to find that company's postings. A company's name only, as the company register
    * lists it: never a sole trader's, a private person's (ADR-0007, #406 amendment).
    */
   employer?: string;
@@ -1184,7 +1185,7 @@ export function createAiLayer(options: AiLayerOptions): AiLayer {
         candidateId: request.candidateId,
         queries:
           request.employer !== undefined
-            ? [buildTargetCompanyQuery(request.query, request.employer)]
+            ? [buildTargetCompanyQuery(request.query, request.employer, request.criteria)]
             : (request.queries ?? [request.query]).map((query) => buildSearchQuery(request.criteria, query, location, request.industries)),
         ...(request.filters ? { filters: request.filters } : {}),
         ...(request.page ? { page: request.page } : {}),

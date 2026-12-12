@@ -84,6 +84,20 @@ describe("a Guest session", () => {
     expect(await session.read()).toEqual({ jobOffer: { ...jobOffer, id: "jo-2" }, expiresAt: 23 * HOUR });
   });
 
+  it("keeps that the Job Offer is already in the Candidate's Boîte de réception (#1319), until another is captured or it is saved", async () => {
+    const session = createGuestSession(memoryStorage(), () => 0);
+
+    await session.keepJobOffer(jobOffer, { inOfferBox: true });
+    expect(await session.read()).toEqual({ jobOffer, inOfferBox: true, expiresAt: 23 * HOUR });
+
+    await session.keepJobOffer({ ...jobOffer, id: "jo-2" });
+    expect(await session.read()).toEqual({ jobOffer: { ...jobOffer, id: "jo-2" }, expiresAt: 23 * HOUR });
+
+    await session.keepJobOffer(jobOffer, { inOfferBox: true });
+    await session.keepSaved({ applicationId: "a-1", jobOffer, newProfile: null });
+    expect(await session.read()).toEqual({ saved: { applicationId: "a-1", jobOffer, newProfile: null }, expiresAt: 23 * HOUR });
+  });
+
   it("forgets everything when the Guest asks", async () => {
     const storage = memoryStorage();
     const session = createGuestSession(storage, () => 0);

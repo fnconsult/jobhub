@@ -16,7 +16,8 @@
  *     Offer: it is kept « À capturer », as is an inaccessible public source. Public postings are read before scoring;
  *     one published more than 30 days ago (its stated posting date, never reception) makes no Job Offer. An alert's
  *     offer « À capturer » is first looked for at the company the email names (the Employer lookup, ADR-0136, while its
- *     source is on; employer-lookup.ts): the one posting found there is the offer, at the employer's address, the job
+ *     source is on; employer-lookup.ts: its known Careers site, else one web search « title + company », #1317): the
+ *     one posting found there is the offer, at the employer's address, the job
  *     board's link its Job board alias; a transient failure tries the email again like an unread source, the last try
  *     leaving the offer « À capturer »;
  *  4. the Match Score rules: each offer against each of the Candidate's active Profiles, counted against no Plan
@@ -37,9 +38,11 @@ import {
   isPostingTooOld,
   joinProvenance,
   scoreMatch,
+  WORKDAY_SITES,
   type ContractType,
   type CvContent,
   type EmployerLookupFinder,
+  type EmployerLookupVia,
   type JobOfferDetails,
   type SearchCriteria,
 } from "@jobhub/shared";
@@ -84,7 +87,10 @@ export interface EmailReadingOptions {
   guardrails: Pick<Guardrails, "guardEmail">;
   /** The task Playbooks at the version this environment serves. Without it, no version is served: no email is read. */
   taskPlaybooks?: TaskPlaybookReader;
-  /** Default: FORBIDDEN_SITES. */
+  /**
+   * Default: FORBIDDEN_SITES. Workday's sites (WORKDAY_SITES) are always added: an offer's link there is never read
+   * (ADR-0143), but looked for at its employer as a Forbidden site's is, else left « À capturer ».
+   */
   forbiddenSites?: readonly string[];
   now?: () => Date;
   /** Public postings only; never receives email text or recruiter correspondence. */
@@ -144,7 +150,7 @@ const hostOf = (link: string): string | null => (URL.canParse(link) ? new URL(li
 
 export function createEmailReading(options: EmailReadingOptions): EmailReading {
   const now = options.now ?? (() => new Date());
-  const forbiddenSites = options.forbiddenSites ?? FORBIDDEN_SITES;
+  const forbiddenSites = [...(options.forbiddenSites ?? FORBIDDEN_SITES), ...WORKDAY_SITES];
   const { readings, jobOffers } = options;
   const readSource = options.readSource ?? createEmailSourceReader({ forbiddenSites });
 
@@ -215,9 +221,11 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
               postedAt: Date | undefined;
               details: JobOfferDetails;
               part: ProvenanceRecorder;
-              /** Found by an Employer lookup: the job board's link to keep as its Job board alias, and the lookup's outcome. */
-              alias?: { link: string; foundBy: EmployerLookupFinder };
+              /** Found by an Employer lookup: the job board's link to keep as its Job board alias (at whom, how), and the lookup's outcome. */
+              alias?: { link: string; foundBy: EmployerLookupFinder; via?: EmployerLookupVia };
               employerLookup?: EmployerLookupOutcome;
+              /** The organisation's URL the job feed it was found in states (Fantastic.jobs', #1318): its Official domain `feed`. */
+              employerUrl?: string;
             }
           | { disposition: "to_capture"; title: string; link: string; employer: string | null; employerLookup?: EmployerLookupOutcome }
           | { disposition: "too_old" }
@@ -226,7 +234,7 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
         const seenHere = new Set<string>();
         let linkless = 0;
         /** An offer to score, unless published more than 30 days ago (its source's date, else the email's). */
-        const toScore = (offer: EmailOffer, link: string | null, details: JobOfferDetails, part: ProvenanceRecorder, found: Pick<Extract<Planned, { disposition: "candidate" }>, "alias" | "employerLookup"> = {}): Planned => {
+        const toScore = (offer: EmailOffer, link: string | null, details: JobOfferDetails, part: ProvenanceRecorder, found: Pick<Extract<Planned, { disposition: "candidate" }>, "alias" | "employerLookup" | "employerUrl"> = {}): Planned => {
           const postedAt = believablePostingDate(details.postedAt, at) ?? believablePostingDate(offer.postedAt, at);
           if (isPostingTooOld(postedAt, at)) return { disposition: "too_old" };
           return { disposition: "candidate", offer, link, postedAt, details, part, ...found };
@@ -253,10 +261,11 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
           }
           if ("notFound" in result) return toCapture({ notFound: result.notFound, ...(result.remembered ? { remembered: true as const } : {}) });
           if ("remembered" in result) {
-            // Found by an earlier lookup (another try, another Candidate): its Job Offer, nothing read again.
-            const stored = await jobOffers.get(result.remembered.jobOfferId);
+            // Found by an earlier lookup (another try, another Candidate): its Job Offer, nothing read again; how, as then (#1348).
+            const { jobOfferId, foundBy, via } = result.remembered;
+            const stored = await jobOffers.get(jobOfferId);
             if (!stored?.source.url) return toCapture();
-            const employerLookup: EmployerLookupOutcome = { found: { site: hostOf(stored.source.url)?.replace(/^www\./, "") ?? "", foundBy: result.remembered.foundBy }, remembered: true };
+            const employerLookup: EmployerLookupOutcome = { found: { site: hostOf(stored.source.url)?.replace(/^www\./, "") ?? "", foundBy, ...(via ? { via } : {}) }, remembered: true };
             if (seenHere.has(stored.id) || (await readings.alreadyThere(email.candidateId, stored.id))) {
               seenHere.add(stored.id);
               return { disposition: "seen", jobOfferId: stored.id, employerLookup };
@@ -268,15 +277,28 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
           // Its Provenance names the job board's domain beside the employer's (whose address the capture adds).
           part.site(link);
           return toScore(offer, result.found.url, result.found.details, part, {
-            alias: { link, foundBy: result.foundBy },
-            employerLookup: { found: { site: result.site, foundBy: result.foundBy } },
+            alias: { link, foundBy: result.foundBy, ...(result.via ? { via: result.via } : {}) },
+            employerLookup: { found: { site: result.site, foundBy: result.foundBy, ...(result.via ? { via: result.via } : {}) } },
+            ...(result.found.employerUrl ? { employerUrl: result.found.employerUrl } : {}),
           });
+        };
+        /**
+         * An alert's offer the Candidate already has, by its link (its Job Offer's address, or its Job board alias, #1319):
+         * « déjà vue » without reading its source again nor looking it up. Only a lookup: the deduplication step below,
+         * after the reading, is the one the Provenance records.
+         */
+        const alreadySeen = async (link: string): Promise<Planned | null> => {
+          const stored = await jobOffers.findBySourceUrl(link);
+          if (!stored || !(seenHere.has(stored.id) || (await readings.alreadyThere(email.candidateId, stored.id)))) return null;
+          seenHere.add(stored.id);
+          return { disposition: "seen", jobOfferId: stored.id };
         };
         for (const offer of offers) {
           const link = emailOfferLink(offer, text);
           const host = link ? hostOf(link) : offer.link ? hostOf(offer.link) : null;
           if (host && isForbiddenSite(host, forbiddenSites)) {
-            if (link) planned.push(kind === "alert" ? await atEmployer(offer, link) : { disposition: "to_capture" as const, title: offer.title, link, employer: companyOf(offer) });
+            if (link && kind === "alert") planned.push((await alreadySeen(link)) ?? (await atEmployer(offer, link)));
+            else if (link) planned.push({ disposition: "to_capture" as const, title: offer.title, link, employer: companyOf(offer) });
             continue;
           }
           const part = run.part();
@@ -290,13 +312,9 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
               linkless += 1;
               continue;
             }
-            // An offer the Candidate already has is « déjà vue » without reading its source again. Only a lookup: the
-            // deduplication step below, after the reading, is the one the Provenance records.
-            const stored = await jobOffers.findBySourceUrl(link);
-            const known = stored && (seenHere.has(stored.id) || (await readings.alreadyThere(email.candidateId, stored.id))) ? stored.id : null;
-            if (known) {
-              seenHere.add(known);
-              planned.push({ disposition: "seen" as const, jobOfferId: known });
+            const seen = await alreadySeen(link);
+            if (seen) {
+              planned.push(seen);
               continue;
             }
             try {
@@ -338,7 +356,7 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
           const lookedUp = plan.employerLookup ? { employerLookup: plan.employerLookup } : {};
           if (known) {
             inThisEmail.add(known);
-            if (plan.alias) await jobOffers.keepJobBoardAlias(known, plan.alias.link, plan.alias.foundBy);
+            if (plan.alias) await jobOffers.keepJobBoardAlias(known, plan.alias.link, plan.alias.foundBy, plan.alias.via);
             recorded.push({ disposition: "seen", jobOfferId: known, ...lookedUp });
             continue;
           }
@@ -347,7 +365,15 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
           const captured = await jobOffers.capture(
             { source: plan.link ? { url: plan.link } : {}, ...details },
             "candidate",
-            { postedAt: plan.postedAt, summary, sector, subsector, provenance: joinProvenance(howRead, part.provenance()) ?? undefined, ...(privateTo ? { privateTo } : {}) },
+            {
+              postedAt: plan.postedAt,
+              summary,
+              sector,
+              subsector,
+              provenance: joinProvenance(howRead, part.provenance()) ?? undefined,
+              ...(privateTo ? { privateTo } : {}),
+              ...(plan.employerUrl ? { employerUrl: plan.employerUrl } : {}),
+            },
           );
           if (!captured.ok) {
             // A source the Job Offers refuse (too long, malformed): the Candidate can still capture it themselves, from
@@ -358,7 +384,7 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
           }
           const jobOfferId = captured.jobOffer.id;
           // Found at its employer: the job board's link is its Job board alias, which the lookup memory reads (ADR-0136).
-          if (plan.alias) await jobOffers.keepJobBoardAlias(jobOfferId, plan.alias.link, plan.alias.foundBy);
+          if (plan.alias) await jobOffers.keepJobBoardAlias(jobOfferId, plan.alias.link, plan.alias.foundBy, plan.alias.via);
           if (!captured.created && (inThisEmail.has(jobOfferId) || (await readings.alreadyThere(email.candidateId, jobOfferId)))) {
             inThisEmail.add(jobOfferId);
             recorded.push({ disposition: "seen", jobOfferId, ...lookedUp });

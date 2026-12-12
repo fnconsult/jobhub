@@ -11,7 +11,8 @@ const STATUS = { text_needed: 422, not_a_job_offer: 422, invalid: 400, unavailab
  * Private Job Offer, opened in a new Coach Conversation (see ../../../share-captures). A signed-in Candidate only.
  * Body: { url?, text? }, as shared and checked on the capture screen. The link is read here, never on the device.
  * Nothing of the body is kept but the Private Job Offer.
- * 200 { jobOffer: { id, title, employer }, conversation: { id, title } } · 400 { error: "invalid" } · 401 · 403
+ * 200 { jobOffer: { id, title, employer }, conversation: { id, title } }, or { inOfferBox: true, jobOffer } when the link's Job
+ * Offer is already in their Boîte de réception (its Job board alias, say: #1319; nothing made) · 400 { error: "invalid" } · 401 · 403
  * · 422 { error: "text_needed", reason: "forbidden_site" | "unreadable" | "not_a_job_offer" } (the screen asks for the
  * offer's text) · 422 { error: "not_a_job_offer" } · 503 { error: "unavailable" }.
  */
@@ -25,6 +26,7 @@ export async function POST(request: Request) {
     const answer: ShareCaptureAnswer = result.error === "text_needed" ? { error: result.error, reason: result.reason } : { error: result.error };
     return NextResponse.json(answer, { status: STATUS[result.error] });
   }
-  const answer: ShareCaptureAnswer = { jobOffer: { id: result.jobOffer.id, title: result.jobOffer.title, employer: result.jobOffer.employer ?? null }, conversation: result.conversation };
+  const jobOffer = { id: result.jobOffer.id, title: result.jobOffer.title, employer: result.jobOffer.employer ?? null };
+  const answer: ShareCaptureAnswer = "inOfferBox" in result ? { inOfferBox: true, jobOffer } : { jobOffer, conversation: result.conversation };
   return NextResponse.json(answer);
 }

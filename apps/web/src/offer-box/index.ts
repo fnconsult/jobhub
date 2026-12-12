@@ -13,7 +13,7 @@
  *    whose existence makes the entry « Suivie »; a Capture not followed records nothing.
  *  - `recordToCapture(database, arrival)`: the « À capturer » links of one Received offer email (a Forbidden site's, or a
  *    public source that could not be read: no Job Offer, ADR-0124), one entry per Candidate and link (told apart as Job
- *    Offers are, by `urlKey`), dated by when the email was read, source « Email », no Profile, with the company the email
+ *    Offers are, by `urlKey`; a Job Offer's Job board alias ties a link to it too, #1319), dated by when the email was read, source « Email », no Profile, with the company the email
  *    names for its offer when it names one (#1257). The same link again adds nothing; so does one the Exit Page refuses, or whose Job Offer the Candidate already has (in the box or followed).
  *    Once that link's Job Offer reaches the box or is followed (`attachToCapture`, which `recordArrivals` and
  *    `applications.save` run), the entry becomes that Job Offer's: its day and decision kept, the new source added, so a
@@ -64,7 +64,7 @@ import type { Pool } from "pg";
 import { utcBefore } from "../database/before";
 import type { Queryable } from "../database/pool";
 import { exitDestination } from "../external-links";
-import { urlKey, visibleTo, type JobOffers } from "../job-offers";
+import { atAddress, urlKey, visibleTo, type JobOffers } from "../job-offers";
 import type { Profiles } from "../profiles";
 
 /** How long an entry is kept after its first Arrival (ADR-0090). */
@@ -327,7 +327,7 @@ export async function recordToCapture(database: Queryable, { candidateId, sender
        SELECT $1, $2::timestamptz, jsonb_build_object('email', ${ISO("$2::timestamptz")}), $3, $4, $5, $6, $7
         WHERE NOT EXISTS (
           SELECT 1 FROM job_offer o
-           WHERE o.url_key = $3 AND ${visibleTo("$1", "o")}
+           WHERE ${atAddress("o", "$3")} AND ${visibleTo("$1", "o")}
              AND (EXISTS (SELECT 1 FROM offer_box_entry e WHERE e.candidate_id = $1 AND e.job_offer_id = o.id)
                OR EXISTS (SELECT 1 FROM application a WHERE a.candidate_id = $1 AND a.job_offer_id = o.id))
         )
@@ -338,7 +338,7 @@ export async function recordToCapture(database: Queryable, { candidateId, sender
 }
 
 /**
- * Makes the Candidate's « À capturer » entries whose link is one of `jobOfferIds` (by `urlKey`) those Job Offers'
+ * Makes the Candidate's « À capturer » entries whose link is one of `jobOfferIds` (by `urlKey`, its own address or its Job board alias, #1319) those Job Offers'
  * entries (ADR-0124): the entry keeps its day, its sources and its decision, and a Job Offer that already had an entry
  * gets the link's merged into it (the earliest day, its own Profile, every source at its earliest date), the link's
  * removed. The Job Offer's next Arrival with a Profile gives one to an entry the link made (`MERGE`).
@@ -347,7 +347,7 @@ export async function recordToCapture(database: Queryable, { candidateId, sender
 export async function attachToCapture(database: Queryable, candidateId: string, jobOfferIds: readonly string[]): Promise<void> {
   if (jobOfferIds.length === 0) return;
   const linked = `SELECT c.id AS capture_id, o.id AS job_offer_id
-                    FROM offer_box_entry c JOIN job_offer o ON o.url_key = c.capture_key
+                    FROM offer_box_entry c JOIN job_offer o ON ${atAddress("o", "c.capture_key")}
                    WHERE c.candidate_id = $1 AND c.job_offer_id IS NULL AND o.id = ANY ($2::uuid[]) AND ${visibleTo("$1", "o")}`;
   const ids = [...new Set(jobOfferIds)];
   // The Job Offer has its entry already: the link's is merged into it.

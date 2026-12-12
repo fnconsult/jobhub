@@ -322,6 +322,44 @@ test.describe("Email intake: the Employer lookup finds an alert's offer at its e
     expect(await lookupsOf(id)).toEqual([{ notFound: "several_postings", remembered: true }]);
   });
 
+  test("the same link received by another Candidate, found on a Careers site already known: « Trouvée sur … (déjà cherchée) », never « par recherche web », in FR and EN (#1348)", async ({ browser }) => {
+    const other = await (await browser.newContext({ baseURL: origin })).newPage();
+    await signInWithMagicLink(other, newAddress("employer-lookup-other"));
+    const on = await other.request.put("/api/account/email-intake", { headers: { origin } });
+    expect(on.status()).toBe(200);
+    // The second link of the first alert, found on a careers page in JSON-LD: the lookup memory is by link.
+    const alert = linkedInAlert([{ title: "Contrôleur de gestion industriel (H/F)", employer: "Exemple Mécanique", location: "Lyon 7e" }]);
+    alert.links[0] = first.alert.links[1]!;
+    alert.reply.offers[0]!.link = alert.links[0];
+    await sendAlert(other.request, (await on.json()).address as string, alert);
+    const id = await waitingEmail(other);
+
+    const run = workerTry([alert], [id]);
+
+    expect(run.status, run.output).toBe(0);
+    expect(run.fetched).toEqual([]);
+    expect(run.registerAsked).toEqual([]);
+    expect((await emailById(other, id)).offers).toMatchObject([{ disposition: "new", jobOfferId: first.email.offers[1]!.jobOfferId }]);
+    expect(await lookupsOf(id)).toEqual([{ found: { site: "exemple-mecanique.test", foundBy: "employer" }, remembered: true }]);
+    const row = (await query<{ activity_id: string }>(`SELECT activity_id FROM received_offer_email WHERE id = $1`, [id]))[0]!.activity_id;
+    const office = await supportPage(browser);
+    for (const [language, messages] of [
+      ["fr", fr],
+      ["en", en],
+    ] as const) {
+      const switched = await office.request.post("/api/auth/update-user", { data: { interfaceLanguage: language }, headers: { origin } });
+      expect(switched.status(), await switched.text()).toBe(200);
+      const { employerLookups } = messages.admin.receivedEmails;
+      const shown = employerLookups.remembered.replace("{{outcome}}", employerLookups.found_employer.replace("{{site}}", "exemple-mecanique.test"));
+      await office.goto("/admin/activite/emails-recus?periode=all");
+      const rowOnPage = office.locator(`[data-testid="received-emails"] tr[data-received-email="${row}"]`);
+      await expect(rowOnPage).toContainText(shown);
+      await expect(rowOnPage).not.toContainText(employerLookups.found_employer_web_search.replace("{{site}}", "").trim());
+    }
+    await office.context().close();
+    await other.context().close();
+  });
+
   test("a transient failure (the register does not answer): tried again, then « À capturer » on the 3rd try, and not remembered", async () => {
     const alert = linkedInAlert([
       { title: "Directeur financier H/F", employer: "Société Exemple Industrie", location: "Lyon" },

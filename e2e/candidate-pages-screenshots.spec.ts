@@ -1101,6 +1101,11 @@ test.describe("a Job Offer found at its employer by the Employer lookup (#1316, 
         await expect(found.getByRole("link", { name: words.jobOffer.receivedPosting })).toBeVisible();
         await expect(main.getByLabel(words.jobOffer.profileLabel)).toHaveValue(profile.id);
         await expect(main.locator(".profile-match .score")).toHaveText(/\d/);
+        // Its Posting date (#1358), seeded as now(): a day written out, then one fixed day, as fixDates does for a French
+        // date, so the English one (« December 12, 2026 ») does not change the screen from one day to the next.
+        const postedOn = main.locator(".job-offer-details dt", { hasText: words.jobOffer.postedAt }).locator("+ dd");
+        await expect(postedOn).toHaveText(language === "fr" ? MONTHS : /^[A-Z][a-z]+ \d{1,2}, \d{4}$/);
+        await postedOn.evaluate((element, text) => (element.textContent = text), language === "fr" ? "30 octobre 2026" : "October 30, 2026");
         await entityLogosSettled(page);
         await check(page, main, "#main", `found-at-employer-offer-${language}-${name}`, width);
 

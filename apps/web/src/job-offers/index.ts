@@ -57,7 +57,9 @@ import {
   readProvenance,
   REMOTE_WORK_OPTIONS,
   EMPLOYER_LOOKUP_FINDERS,
+  EMPLOYER_LOOKUP_VIAS,
   type EmployerLookupFinder,
+  type EmployerLookupVia,
   type JobBoardAlias,
   type JobOffer,
   type Provenance,
@@ -206,9 +208,10 @@ export interface JobOffers {
   provenances(ids: readonly string[]): Promise<Map<string, Provenance | null>>;
   /**
    * Keeps the job board's link `url` an alert gave as a Job board alias of the shared Job Offer an Employer lookup found
-   * (ADR-0136), at its employer or at the recruiting firm the alert named (`foundBy`). A link kept already stays as it is.
+   * (ADR-0136), at its employer or at the recruiting firm the alert named (`foundBy`), and how when not on a Careers site
+   * already known (`via`, #1348). A link kept already stays as it is.
    */
-  keepJobBoardAlias(id: string, url: string, foundBy: EmployerLookupFinder): Promise<void>;
+  keepJobBoardAlias(id: string, url: string, foundBy: EmployerLookupFinder, via?: EmployerLookupVia): Promise<void>;
 }
 
 /** Drops NUL characters: text scraped from a page can carry them, and Postgres cannot store them in text columns. */
@@ -616,13 +619,13 @@ export function createJobOffers(database: Pool, { queueLogo }: JobOffersOptions 
       return jobOffer;
     },
 
-    async keepJobBoardAlias(id, url, foundBy) {
-      if (!UUID.test(id) || !URL.canParse(url) || !EMPLOYER_LOOKUP_FINDERS.includes(foundBy)) return;
+    async keepJobBoardAlias(id, url, foundBy, via) {
+      if (!UUID.test(id) || !URL.canParse(url) || !EMPLOYER_LOOKUP_FINDERS.includes(foundBy) || (via !== undefined && !EMPLOYER_LOOKUP_VIAS.includes(via))) return;
       await database.query(
-        `INSERT INTO job_board_alias (url_key, url, job_offer_id, found_by)
-         SELECT $1, $2, id, $4 FROM job_offer WHERE id = $3 AND private_to_candidate_id IS NULL
+        `INSERT INTO job_board_alias (url_key, url, job_offer_id, found_by, via)
+         SELECT $1, $2, id, $4, $5 FROM job_offer WHERE id = $3 AND private_to_candidate_id IS NULL
          ON CONFLICT (url_key) DO NOTHING`,
-        [urlKey(url), url, id, foundBy],
+        [urlKey(url), url, id, foundBy, via ?? null],
       );
     },
 
@@ -756,5 +759,7 @@ export async function migrateJobOffers(database: Pool): Promise<void> {
       created_at timestamptz NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS job_board_alias_job_offer ON job_board_alias (job_offer_id);
+    -- How the lookup found it when not on a Careers site already known (#1348): none for an alias kept before.
+    ALTER TABLE job_board_alias ADD COLUMN IF NOT EXISTS via text CHECK (via IN (${EMPLOYER_LOOKUP_VIAS.map((via) => `'${via}'`).join(", ")}));
   `);
 }

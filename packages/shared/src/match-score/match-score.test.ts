@@ -570,6 +570,9 @@ describe("reading the years of experience a posting's text asks for (#1358)", ()
     ["Expérience de 5 ans minimum sur un poste similaire.", 5],
     ["Vous avez une expérience significative (5 ans) en audit.", 5],
     ["You bring 5+ years of hands-on experience with treasury.", 5],
+    ["3 ans d'expériences minimum en contrôle de gestion.", 3],
+    ["5 years of experiences in treasury.", 5],
+    ["Expériences de 4 ans minimum en audit.", 4],
   ])("reads « %s » as %i years", (content, years) => {
     expect(asked(content)).toBe(years);
   });

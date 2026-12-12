@@ -369,9 +369,9 @@ const WORDS = (most: number) => String.raw`(?:\p{L}+ ){0,${most}}?`;
 /**
  * Where a posting's sentence asks for years of experience: the years, then the experience (« 5 ans minimum
  * d'expérience », « 5 années d'expérience », « 5+ years of hands-on experience »), or the experience, then the years
- * (« Expérience de 5 ans minimum », « expérience significative (5 ans) »).
+ * (« Expérience de 5 ans minimum », « expérience significative (5 ans) »), the plural as well (« 3 ans d'expériences »).
  */
-const REQUIRED_YEARS = [new RegExp(`${YEARS} ${WORDS(3)}exp(?:erience|ertise)?\\b`, "gu"), new RegExp(`\\bexperience ${WORDS(4)}${YEARS}`, "gu")];
+const REQUIRED_YEARS = [new RegExp(`${YEARS} ${WORDS(3)}exp(?:eriences?|ertises?)?\\b`, "gu"), new RegExp(`\\bexperiences? ${WORDS(4)}${YEARS}`, "gu")];
 
 /** Where one sentence ends: the years and the experience it asks for are said in the same one. */
 const SENTENCE_END = /[.!?;\n•]+/;

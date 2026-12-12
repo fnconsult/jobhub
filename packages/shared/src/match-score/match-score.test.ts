@@ -418,6 +418,49 @@ describe("Match Score", () => {
       });
       expect(scoreMatch({ cv, searchCriteria: criteria, jobOffer: offer }).breakdown.location).toEqual({ status: "unknown", wanted: ["Lyon"] });
     });
+
+    describe("by geography, when both are French places (#1354)", () => {
+      const wanting = (...locations: string[]): SearchCriteria => ({ ...criteria, locations });
+      const statusOf = (location: string, searchCriteria: SearchCriteria) => scoreMatch({ cv, searchCriteria, jobOffer: { ...offer, location } }).breakdown.location.status;
+
+      it("matches a commune in the région wanted", () => {
+        expect(statusOf("Antony (92)", wanting("Île-de-France"))).toBe("match");
+        // A commune's INSEE code written as its postcode, as some sites state it.
+        expect(statusOf("Antony (92002)", wanting("Île-de-France", "Paris (75)", "Lille (59)"))).toBe("match");
+      });
+
+      it("does not match a commune outside the only département wanted", () => {
+        expect(statusOf("Antony (92)", wanting("Paris (75)"))).toBe("mismatch");
+      });
+
+      it("matches a commune in the département wanted, its arrondissement left out", () => {
+        expect(statusOf("Lyon 3e", wanting("Rhône"))).toBe("match");
+        expect(statusOf("Nanterre", wanting("Hauts-de-Seine"))).toBe("match");
+      });
+
+      it("matches the same commune, whatever its département is written as", () => {
+        expect(statusOf("Écully (69130)", wanting("Écully (69)"))).toBe("match");
+      });
+
+      it("matches any French place when France is wanted, never a foreign one", () => {
+        expect(statusOf("Brest (29)", wanting("France"))).toBe("match");
+        expect(statusOf("Hauts-de-France", wanting("France"))).toBe("match");
+        expect(statusOf("Genève", wanting("France"))).toBe("mismatch");
+      });
+
+      it("does not match a foreign place with a French région", () => {
+        expect(statusOf("Genève", wanting("Île-de-France"))).toBe("mismatch");
+      });
+
+      it("compares a commune without a known département as text", () => {
+        expect(statusOf("Antony", wanting("Île-de-France"))).toBe("mismatch");
+        expect(statusOf("Antony", wanting("Antony (92)"))).toBe("match");
+      });
+
+      it("matches a fully remote Job Offer based elsewhere", () => {
+        expect(scoreMatch({ cv, searchCriteria: wanting("Rhône"), jobOffer: { ...offer, location: "Genève", remoteWork: "full_remote" } }).breakdown.location.status).toBe("match");
+      });
+    });
   });
 
   describe("salary", () => {

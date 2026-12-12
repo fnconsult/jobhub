@@ -17,6 +17,7 @@ import type { DroppedItem } from "../attach/attachment";
 import { DropTarget } from "../attach/DropTarget";
 import { useDraftText, type Draft } from "./draft";
 import { useKeyCommand } from "../keyboard/key-commands";
+import { useListCoachBoxStyle } from "../shell/card-opening";
 import { useOnline } from "../offline/read-cache";
 import { INTER, radius, space, TARGET, type, useTheme } from "../theme/theme";
 import { TAPS_REACH_CONTROLS } from "../session/GateScreen";
@@ -114,6 +115,11 @@ export function Conversation({
   const [contentTop, setContentTop] = useState<number | null>(null);
   const threadScroll = useMemo(() => ({ y: scrollY, top: contentTop }), [scrollY, contentTop]);
   const [attaching, setAttaching] = useState(false);
+  // A list's box, as a card opens: it leaves by the bottom (#1334, ListCoachBox). An Animated.View only then: Animated
+  // keeps its view from being flattened, and on Android the e2e flows' line above the box (conversation-tap-line), out of
+  // that view's frame, would no longer be found.
+  const leaving = useListCoachBoxStyle();
+  const BoxView = (leaving ? Animated.View : View) as typeof Animated.View;
   // From the size where texts are shown whole, the box's own button (« Envoyer », « Arrêter ») is its icon, named by its
   // words: in words, at iOS's largest size on an iPhone SE, it took the whole box, cut in two and past the screen's edge,
   // and left the message field no width (#705).
@@ -165,7 +171,10 @@ export function Conversation({
           thread less than an Application's card title (#705). */}
       {boxPlace(
         <CappedTextScale scale={BAR_MAX_SCALE}>
-          <View testID="conversation-box" style={{ width: "100%", maxWidth: readingWidth, alignSelf: "center", flexShrink: 1, paddingBottom: space[2], gap: space[1] }}>
+          <BoxView
+            testID="conversation-box"
+            style={[{ width: "100%", maxWidth: readingWidth, alignSelf: "center", flexShrink: 1, paddingBottom: space[2], gap: space[1] }, leaving]}
+          >
           {/* For the e2e flows (#705), a line a touch target above the box: an element of the thread whose top is above it
               has room for its tap above the box. Maestro compares elements by their tops only, and a button whose top was
               just above the box's had its centre, where Maestro taps, in it. Laid over nothing, touched by nothing. */}
@@ -236,7 +245,7 @@ export function Conversation({
         </DropTarget>
         )}
         {belowBoxInThread ? null : belowBox}
-        </View>
+        </BoxView>
       </CappedTextScale>,
       )}
     </View>

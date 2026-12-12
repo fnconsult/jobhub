@@ -1,7 +1,7 @@
 import { Activity, ChevronLeft, Menu, MessageSquare, PanelLeftClose, PanelRight, SquarePen, X } from "lucide-react-native";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Animated, BackHandler, Pressable, ScrollView, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
+import { AccessibilityInfo, Animated, BackHandler, Pressable, ScrollView, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { OfflineBanner } from "../offline/OfflineBanner";
 import { space, radius, TARGET, useTheme } from "../theme/theme";
@@ -10,6 +10,7 @@ import { AppText, BAR_MAX_SCALE, CappedTextScale } from "../ui/AppText";
 import { Control } from "../ui/Control";
 import { Logo } from "../ui/Logo";
 import { usePointerHover } from "../ui/pointer";
+import { CardOpeningProvider, initialPaneOpen } from "./card-opening";
 import { useConversationMotion } from "./coach-motion";
 import { ColumnFootPlace, ColumnFootProvider, type ColumnFoot } from "./column-foot";
 import { disposition, type Disposition, type PaneKind, type ShownPane } from "./disposition";
@@ -40,6 +41,10 @@ type State = {
   /** The page's column open or closed; null until the person uses « Fiche » or « Activité », and then as the window has it. */
   paneOpen: boolean | null;
   workPane: WorkPaneItem | null;
+  /** The page a card is opening (#1334): it opens on its Fiche below 64rem; read once as it comes. */
+  fromCard: string | null;
+  /** The full page a card opened, whose title VoiceOver and TalkBack read as it shows (#1334). */
+  announce: ShownPane | null;
 };
 
 /**
@@ -54,6 +59,10 @@ type State = {
  * Where the panes open full page (below 64rem), the Top Bar is compact (#899, ADR-0101): Menu, the title, one action as
  * an icon and « … » with the others (CompactTopBarActions); with columns, each action is a button with its words.
  *
+ * There too, a card of « Mes candidatures » or the Boîte de réception opens its object on what it is (#1334, ADR-0138,
+ * card-opening.tsx): its page on its Fiche, full page, or its Job Offer in the Work Pane, once the list's box has left by
+ * the bottom; VoiceOver and TalkBack read its title. Every other way to a page opens it on its conversation.
+ *
  * There too, a full page whose closing shows the conversation says so (#1333, ADR-0138): « Vers le coach », with the
  * coach's bubble, in place of ✕ « Fermer », and it, Android's back and Échap close it the same way, the conversation and
  * its Top Bar rising from the bottom over it, which stays still until they have risen (ADR-0140); the Fiche or Activité
@@ -66,6 +75,7 @@ export function Shell({
   sidebar,
   onNewConversation,
   onUp,
+  navigate = () => {},
   actions = [],
   aiRun = null,
   children,
@@ -73,6 +83,8 @@ export function Shell({
   page: ShellPage;
   /** Goes to the page `page.up` names, from its title in the Top Bar. */
   onUp?: (path: string) => void;
+  /** Goes to the page at `path`: a card's object (useOpenFromCard). */
+  navigate?: (path: string) => void;
   paneContent: ReactNode;
   /** The page's own actions in the Top Bar, buttons before « Fiche » or « Activité » on the wide bar (a conversation's « Effacer »). */
   actions?: readonly TopBarAction[];
@@ -87,13 +99,16 @@ export function Shell({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
-  const [state, setState] = useState<State>({ pageKey: page.key, drawerOpen: false, sidebarWanted: true, paneOpen: null, workPane: null });
+  const [state, setState] = useState<State>({ pageKey: page.key, drawerOpen: false, sidebarWanted: true, paneOpen: null, workPane: null, fromCard: null, announce: null });
   // The screen's own main action (useTopBarPrimary), ahead of the others.
   const { primary, offer, place } = useTopBarPrimaryOffers();
-  // A new page: its own panes, closed, and the drawer that led there closes too.
-  if (state.pageKey !== page.key) setState({ ...state, pageKey: page.key, drawerOpen: false, paneOpen: null, workPane: null });
-
   const wide = disposition(window, { sidebar: state.sidebarWanted, pane: null, workPane: false }).panes === "columns";
+  // A new page: its own panes, closed (on its Fiche when a card opened it, #1334), and the drawer that led there closes too.
+  if (state.pageKey !== page.key) {
+    const paneOpen = initialPaneOpen({ columns: wide, pane: page.pane, fromCard: state.fromCard === page.key });
+    setState({ ...state, pageKey: page.key, drawerOpen: false, paneOpen, workPane: null, fromCard: null, announce: paneOpen ? page.pane : null });
+  }
+
   const paneOpen = page.pane !== null && (state.paneOpen ?? (wide && page.pane === "fiche"));
   const layout = disposition(window, { sidebar: state.sidebarWanted, pane: paneOpen ? page.pane : null, workPane: state.workPane !== null });
   const fullPages = layout.panes === "fullPage" ? layout.shown : [];
@@ -102,12 +117,12 @@ export function Shell({
 
   const update = (change: Partial<State>) => setState((current) => ({ ...current, ...change }));
   const closeDrawer = () => update({ drawerOpen: false });
-  const close = (pane: ShownPane) => update(pane === "workPane" ? { workPane: null } : { paneOpen: false });
+  const close = (pane: ShownPane) => update(pane === "workPane" ? { workPane: null, announce: null } : { paneOpen: false, announce: null });
   const givenWay = paneOpen && !layout.shown.includes(page.pane ?? "fiche");
   const togglePane = () => {
     // Opened full page over the conversation: the conversation goes down to show it.
     if (!givenWay && !paneOpen && !wide && state.workPane === null) motion.play("fall");
-    update(givenWay ? { workPane: null } : { paneOpen: !paneOpen });
+    update(givenWay ? { workPane: null, announce: null } : { paneOpen: !paneOpen, announce: null });
   };
   const onMenu = () =>
     layout.sidebar === "column" ? update({ sidebarWanted: false }) : layout.sidebar === "hidden" ? update({ sidebarWanted: true }) : update({ drawerOpen: true });
@@ -155,9 +170,15 @@ export function Shell({
   useKeyCommand("closePane", drawerShown ? closeDrawer : top ? () => closeFullPage(top) : workPaneColumn ? () => close("workPane") : null);
 
   const workPane = useMemo(
-    () => ({ open: (item: WorkPaneItem) => setState((current) => ({ ...current, workPane: item })), close: () => setState((current) => ({ ...current, workPane: null })) }),
+    () => ({
+      open: (item: WorkPaneItem) => setState((current) => ({ ...current, workPane: item, announce: null })),
+      close: () => setState((current) => ({ ...current, workPane: null, announce: null })),
+    }),
     [],
   );
+  // A card's: its Job Offer in the Work Pane, its title read; the page it opens, remembered until it comes (#1334).
+  const openFromCard = (item: WorkPaneItem) => setState((current) => ({ ...current, workPane: item, announce: "workPane" }));
+  const rememberFromCard = (path: string | null) => setState((current) => ({ ...current, fromCard: path }));
   const paneTitle = (pane: ShownPane) => (pane === "workPane" ? (state.workPane?.title ?? "") : t(pane === "fiche" ? "fiche.label" : "fiche.activity"));
   const paneBody = (pane: ShownPane) => (pane === "workPane" ? state.workPane?.content : paneContent);
   const fills = (pane: ShownPane) => pane === "workPane" && state.workPane?.fill === true;
@@ -190,6 +211,7 @@ export function Shell({
 
   return (
     <WorkPaneContext.Provider value={workPane}>
+      <CardOpeningProvider columns={wide} covered={pageCovered} distance={window.height} navigate={navigate} openItem={openFromCard} remember={rememberFromCard}>
       <ColumnFootProvider foot={foot}>
         <View style={{ flex: 1, flexDirection: "row", backgroundColor: colors.background, paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
           {layout.sidebar === "column" ? (
@@ -257,6 +279,7 @@ export function Shell({
               covered={pane !== top}
               fill={fills(pane)}
               toCoach={toCoachShown(pane)}
+              announce={pane === state.announce}
               foot={pane === footPane ? <ColumnFootPlace /> : null}
               onClose={() => closeFullPage(pane)}
             >
@@ -270,6 +293,7 @@ export function Shell({
           ) : null}
         </View>
       </ColumnFootProvider>
+      </CardOpeningProvider>
     </WorkPaneContext.Provider>
   );
 }
@@ -358,14 +382,24 @@ function TopBarContent({ title, up, compact, menu, end }: TopBarProps) {
   );
 }
 
-/** A pane's head: its title, and « Fermer », or « Vers le coach » with the coach's bubble where closing it shows the conversation (`toCoach`). */
-function PaneHeader({ title, toCoach = false, onClose }: { title: string; toCoach?: boolean; onClose: (() => void) | null }) {
+/**
+ * A pane's head: its title, and « Fermer », or « Vers le coach » with the coach's bubble where closing it shows the
+ * conversation (`toCoach`). `announce`: VoiceOver's and TalkBack's focus goes to its title as it shows (a card opened it,
+ * #1334).
+ */
+function PaneHeader({ title, toCoach = false, announce = false, onClose }: { title: string; toCoach?: boolean; announce?: boolean; onClose: (() => void) | null }) {
   const { t } = useTranslation();
+  const titleView = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    if (announce && titleView.current) AccessibilityInfo.sendAccessibilityEvent(titleView.current, "focus");
+    // As it shows only: what the person does then keeps the focus where they put it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // A bar, as the Top Bar: its words grow up to twice their size, the pane's content keeping its room under it.
   return (
     <CappedTextScale scale={BAR_MAX_SCALE}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space[2], paddingLeft: space[4], paddingRight: space[2], paddingVertical: space[1] }}>
-        <View style={{ flex: 1 }}>
+        <View ref={titleView} testID="pane-title" accessible role="heading" style={{ flex: 1 }}>
           <AppText variant="h3" lines={2}>
             {title}
           </AppText>
@@ -435,6 +469,7 @@ function FullPage({
   covered,
   fill,
   toCoach,
+  announce,
   foot,
   onClose,
   children,
@@ -443,6 +478,8 @@ function FullPage({
   covered: boolean;
   fill: boolean;
   toCoach: boolean;
+  /** Its title read by VoiceOver and TalkBack as it shows: a card opened it (#1334). */
+  announce: boolean;
   foot: ReactNode;
   onClose: () => void;
   children: ReactNode;
@@ -455,7 +492,7 @@ function FullPage({
       aria-hidden={covered}
       style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom }}
     >
-      <PaneHeader title={title} toCoach={toCoach} onClose={onClose} />
+      <PaneHeader title={title} toCoach={toCoach} announce={announce} onClose={onClose} />
       <PaneBody fill={fill}>{children}</PaneBody>
       {foot}
     </View>

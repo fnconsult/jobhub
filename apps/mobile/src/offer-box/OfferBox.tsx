@@ -9,7 +9,7 @@ import { openPostingAction, shareLinkAction } from "../navigation/links";
 import { paths } from "../navigation/pages";
 import { ReadState } from "../screens/ReadState";
 import { useThreadScroll } from "../conversation/Conversation";
-import { useWorkPane } from "../shell/Shell";
+import { useOpenFromCard } from "../shell/card-opening";
 import { useFocusTopBarPrimary } from "../shell/top-bar";
 import { space, TARGET, useTheme } from "../theme/theme";
 import { AppText, BAR_MAX_SCALE, CappedTextScale, ROW_MAX_SCALE, WHOLE_FROM_FONT_SCALE } from "../ui/AppText";
@@ -385,11 +385,12 @@ function ToCaptureLine({ entry, showDay, decisions }: { entry: OfferBoxToCapture
 
 /**
  * One Job Offer's entry: its row (opened in the Work Pane, its context menu), its facts, where it stands and what can be
- * decided (OfferDecision).
+ * decided (OfferDecision); once followed, « Voir la candidature » (as the web's). Both are the card's ways to what it
+ * shows: on a phone, the list's box leaves first, and the Application opens on its Fiche (#1334, ADR-0138).
  */
 function JobOfferLine({ entry, today, showDay, decisions }: { entry: OfferBoxEntryRead; today: string; showDay: boolean; decisions: OfferBoxDecisions }) {
   const { t, i18n } = useTranslation();
-  const workPane = useWorkPane();
+  const cards = useOpenFromCard();
   const { jobOffer } = entry;
   const tier = importanceTier(entry.matchScore);
   const label = [jobOffer.title, jobOffer.employer].filter(Boolean).join(" · ");
@@ -405,7 +406,7 @@ function JobOfferLine({ entry, today, showDay, decisions }: { entry: OfferBoxEnt
     entry.profile?.name ?? t("offerBox.unsorted"),
   ].filter(Boolean);
   const open = () =>
-    workPane.open({
+    cards.item({
       title: jobOffer.title,
       content: entry.scoredWith ? (
         <EntryPane entryId={entry.id} />
@@ -442,7 +443,25 @@ function JobOfferLine({ entry, today, showDay, decisions }: { entry: OfferBoxEnt
       {/* Found by an Employer lookup (ADR-0136): where, and the posting the alert gave, as the web says it. */}
       {jobOffer.jobBoardAlias ? <FoundAtEmployer alias={jobOffer.jobBoardAlias} title={jobOffer.title} /> : null}
       {/* « Suivre » is not offered on one « Expirée sans décision » (#817): it still opens, and « Écarter » stays. */}
-      <OfferDecision entry={entry} decisions={decisions} canFollow={entry.scoredWith !== null && entry.state !== "expired"} offerLater />
+      <OfferDecision
+        entry={entry}
+        decisions={decisions}
+        canFollow={entry.scoredWith !== null && entry.state !== "expired"}
+        offerLater
+        followed={
+          entry.applicationId ? (
+            <View style={{ gap: space[2], alignItems: "flex-start" }}>
+              <AppText tone="success">{t("offerBox.followed")}</AppText>
+              <Control
+                label={t("offerBox.seeApplication")}
+                accessibleName={`${t("offerBox.seeApplication")} : ${jobOffer.title}`}
+                look="secondary"
+                onPress={() => cards.page(paths.application(entry.applicationId!))}
+              />
+            </View>
+          ) : undefined
+        }
+      />
     </OfferEntryCard>
   );
 }

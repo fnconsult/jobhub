@@ -1,11 +1,11 @@
 import type { ApplicationRow } from "@jobhub/shared/reads";
-import { screen, userEvent, within } from "@testing-library/react-native";
+import { screen, userEvent, waitFor, within } from "@testing-library/react-native";
 import { Linking } from "react-native";
-import { renderInApp } from "../testing";
+import { Shell } from "../shell/Shell";
+import { renderInApp, setWindow } from "../testing";
 import { ApplicationCard } from "./ApplicationCard";
 
-const mockNavigate = jest.fn();
-jest.mock("expo-router", () => ({ ...jest.requireActual("expo-router"), useRouter: () => ({ navigate: mockNavigate, push: jest.fn(), replace: jest.fn(), back: jest.fn() }) }));
+const navigate = jest.fn();
 
 function row(id: string, overrides: Partial<ApplicationRow> = {}): ApplicationRow {
   return {
@@ -31,15 +31,20 @@ function row(id: string, overrides: Partial<ApplicationRow> = {}): ApplicationRo
 }
 
 describe("an Application's card on Mes candidatures (#1325), as the web's", () => {
-  beforeEach(() => mockNavigate.mockClear());
+  beforeEach(() => navigate.mockClear());
 
-  it("is named by its title, its employer and its status, and opens the Application", async () => {
-    await renderInApp(<ApplicationCard row={row("a1", { title: "Acheteuse industrielle" })} />);
+  it("is named by its title, its employer and its status, and opens the Application (on its Fiche on a phone, #1334)", async () => {
+    setWindow({ width: 375, height: 667 });
+    await renderInApp(
+      <Shell page={{ key: "/candidatures", title: "Mes candidatures", pane: "activite" }} navigate={navigate} paneContent={null} sidebar={() => null} onNewConversation={() => {}}>
+        <ApplicationCard row={row("a1", { title: "Acheteuse industrielle" })} />
+      </Shell>,
+    );
 
     const card = screen.getByLabelText("Acheteuse industrielle, Atlantique Agro, Postulée");
     expect(within(card).getByText("Match Score 72")).toBeTruthy();
     await userEvent.press(within(card).getByRole("link", { name: "Acheteuse industrielle · Atlantique Agro" }));
-    expect(mockNavigate).toHaveBeenCalledWith("/candidatures/a1");
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/candidatures/a1"));
   });
 
   it("dates it by its Job Offer's publication, else by the day it was saved, then its next Interview, its Profile and what is à traiter", async () => {

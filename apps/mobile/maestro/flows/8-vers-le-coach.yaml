@@ -1,7 +1,9 @@
 # « Vers le coach » (#1333, ADR-0138), where the panes open full page (an iPhone SE, a folded foldable): an
-# Application's Fiche opened from its conversation, a message written in the coach box at its foot and sent, the Fiche
-# closing as the conversation rises with the message in it; then the Fiche again, closed by « Vers le coach » without
-# sending. With columns (a tablet), nothing changes: the box stays in the conversation, as the other flows check.
+# Application's card in Mes candidatures opens its Fiche first (#1334), a message written in the coach box at its foot
+# and sent, the Fiche closing as the conversation rises with the message in it; then the Fiche again from the Top Bar,
+# closed by « Vers le coach » without sending. Last, an entry of the Boîte de réception opens its Job Offer first, over
+# the page, then « Vers le coach » leads to the conversation. With columns (a tablet), nothing changes: the box stays in
+# the conversation, as the other flows check.
 # Run with every flow in the light theme, then alone in the dark (devices.ts), and on the iPhone 15 alone in each: its
 # screenshots, before and after the conversation rises (vers-le-coach/, in the run's output), go in the PR.
 appId: ai.jobbbox.app
@@ -25,7 +27,9 @@ tags:
             TEXT: "Contrôleuse de gestion · Transports Ravel Démo"
             DIRECTION: UP
       - tapOn: "Contrôleuse de gestion · Transports Ravel Démo"
-      - runFlow: ../subflows/fiche.yaml
+      # The Fiche first: the card opened it, the list's box gone by the bottom (#1334).
+      - runFlow: ../subflows/card-fiche.yaml
+      - takeScreenshot: vers-le-coach/${DEVICE}-${THEME}-0-carte-fiche
       # The coach box at the Fiche's foot, under its grab handle: the conversation's own.
       - assertVisible:
           id: "column-foot"
@@ -69,3 +73,40 @@ tags:
       - assertVisible:
           id: "conversation-box"
       - takeScreenshot: vers-le-coach/${DEVICE}-${THEME}-4-vers-le-coach
+      # From the Boîte de réception (#1334): an entry à traiter in every run (5-recherches.yaml follows the other) opens
+      # its Job Offer first, over the page, its title at the head; « Vers le coach » leads to the conversation.
+      - runFlow:
+          file: ../subflows/menu.yaml
+          env:
+            MENU: "Boîte de réception(, .+)?"
+      - runFlow:
+          file: ../subflows/conversation-scroll.yaml
+          env:
+            TEXT: "Auditrice qualité fournisseurs · Industries Démo"
+            DIRECTION: DOWN
+      # The tier's row stays pinned at the thread's top while its entries scroll under it (#899): the row brought below it.
+      - repeat:
+          while:
+            notVisible:
+              text: "Auditrice qualité fournisseurs · Industries Démo"
+              below:
+                id: "offer-box-tier-row"
+          times: 3
+          commands:
+            - swipe:
+                start: "40%, 30%"
+                end: "40%, 45%"
+                duration: 3000
+      - tapOn: "Auditrice qualité fournisseurs · Industries Démo"
+      - extendedWaitUntil:
+          visible: "Vers le coach"
+          timeout: 5000
+      - assertVisible: "Auditrice qualité fournisseurs"
+      - takeScreenshot: vers-le-coach/${DEVICE}-${THEME}-5-boite-offre
+      - tapOn: "Vers le coach"
+      - extendedWaitUntil:
+          notVisible: "Vers le coach"
+          timeout: 5000
+      - assertVisible:
+          id: "conversation-box"
+      - takeScreenshot: vers-le-coach/${DEVICE}-${THEME}-6-boite-vers-le-coach

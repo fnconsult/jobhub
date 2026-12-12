@@ -18,7 +18,7 @@ tags:
       TEXT: "Responsable qualité · Aéroline Démo"
       DIRECTION: UP
 - tapOn: "Responsable qualité · Aéroline Démo"
-- runFlow: ../subflows/fiche.yaml
+- runFlow: ../subflows/card-fiche.yaml
 - assertVisible: "Aéroline Démo · Lyon"
 - tapOn: "Statut : Postulée"
 - tapOn: "Entretien"

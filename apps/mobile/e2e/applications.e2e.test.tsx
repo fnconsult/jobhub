@@ -179,7 +179,7 @@ describe("Mes candidatures, the list", () => {
     expect(screen.getByText("Match Score non calculable")).toBeOnTheScreen();
     expect(screen.getByText(/^Entretien · enregistrée le 20 oct\. · Supply chain à Lyon$/)).toBeOnTheScreen();
     await userEvent.setup().press(link("Responsable logistique · Rhône Distribution"));
-    expect(screen).toHavePathname("/candidatures/app_rhone");
+    await waitFor(() => expect(screen).toHavePathname("/candidatures/app_rhone"));
   });
 
   it("titles an Application's page with its Job Offer, and the title, an arrow before it, leads back to the list", async () => {
@@ -187,6 +187,47 @@ describe("Mes candidatures, the list", () => {
     const title = await screen.findByRole("link", { name: "Responsable logistique" });
     await userEvent.setup().press(title);
     expect(screen).toHavePathname("/candidatures");
+  });
+});
+
+// A card of Mes candidatures opens its Application on what it is, where the panes open full page (#1334, ADR-0138): its
+// Fiche, then « Vers le coach » leads to its conversation. Every other way to it opens on its conversation; with columns,
+// nothing changes.
+describe("Mes candidatures, a card opens its Application on its Fiche (#1334)", () => {
+  it("on an iPhone SE, opens it full page on its Fiche; « Vers le coach » leads to its conversation", async () => {
+    setWindow({ width: 375, height: 667 });
+    await launch("/candidatures");
+    const user = userEvent.setup();
+    await user.press(await screen.findByRole("link", { name: "Responsable logistique · Rhône Distribution" }));
+    // Once the list's box has left by the bottom.
+    await waitFor(() => expect(screen).toHavePathname("/candidatures/app_rhone"));
+    expect(await screen.findByText("Statut")).toBeOnTheScreen();
+    expect(within(screen.getByTestId("pane-title")).getByText("Fiche")).toBeOnTheScreen();
+    // Over the conversation and its Top Bar, the coach's box at its foot (#1333).
+    expect(screen.queryByRole("button", { name: "Fiche" })).toBeNull();
+    expect(within(screen.getByTestId("column-foot")).getByLabelText("Votre message")).toBeOnTheScreen();
+
+    await user.press(button("Vers le coach"));
+    await waitFor(() => expect(screen.queryByText("Statut")).toBeNull());
+    expect(screen.queryByTestId("column-foot")).toBeNull();
+    expect(screen.getByLabelText("Votre message")).toBeOnTheScreen();
+    expect(button("Fiche")).toBeOnTheScreen();
+  });
+
+  it("on a phone, opens it on its conversation from its address, a link or a notification", async () => {
+    await launch("/candidatures/app_rhone");
+    expect(await screen.findByLabelText("Votre message")).toBeOnTheScreen();
+    expect(screen.queryByText("Statut")).toBeNull();
+  });
+
+  it("with columns, opens it as before: its Fiche beside its conversation", async () => {
+    setWindow(IPAD_LANDSCAPE);
+    await launch("/candidatures");
+    await userEvent.setup().press(await screen.findByRole("link", { name: "Responsable logistique · Rhône Distribution" }));
+    expect(screen).toHavePathname("/candidatures/app_rhone");
+    expect(await screen.findByText("Statut")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Votre message")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: "Vers le coach" })).toBeNull();
   });
 });
 
@@ -240,14 +281,16 @@ describe("Mes candidatures' filter (#1314, as the web's)", () => {
   });
 
   // Mes candidatures stays mounted under the Application's page (a Stack's): its filter icon is taken back there, so the
-  // compact Top Bar shows the page's « Fiche » (Maestro, iPhone SE).
+  // compact Top Bar shows the page's « Fiche » (Maestro, iPhone SE), under the Fiche the card opened (#1334).
   it("on a phone, leaves the Top Bar to an Application opened from the list: its « Fiche » is there", async () => {
     setWindow(PHONE);
     await launch("/candidatures");
     const user = userEvent.setup();
     expect(await screen.findByRole("button", { name: /^Filtrer les candidatures/ })).toBeOnTheScreen();
     await user.press(link("Responsable logistique · Rhône Distribution"));
-    expect(screen).toHavePathname("/candidatures/app_rhone");
+    // Once the list's box has left by the bottom (#1334).
+    await waitFor(() => expect(screen).toHavePathname("/candidatures/app_rhone"));
+    await user.press(await screen.findByRole("button", { name: "Vers le coach" }));
     expect(await screen.findByRole("button", { name: "Fiche" })).toBeOnTheScreen();
     expect(screen.queryByRole("button", { name: /^Filtrer les candidatures/ })).toBeNull();
   });

@@ -28,6 +28,12 @@ describe("a Target Company's careers site, from a web search's result (#406)", (
     expect(careersSiteOf("https://acme.com/en/careers", "Acme")).toBe("https://acme.com/en/careers");
   });
 
+  it("is never a Workday board, even one bearing its name under a careers path: Workday is never read (ADR-0143, #1322)", () => {
+    expect(careersSiteOf("https://exemple-industrie.wd3.myworkdayjobs.com/careers/job/Lyon/Directeur-financier_R-01234", "Société Exemple Industrie")).toBeNull();
+    expect(careersSiteOf("https://exemple-industrie.wd3.myworkdayjobs.com/fr-FR/careers", "Société Exemple Industrie")).toBeNull();
+    expect(careersSiteOf("https://exemple-industrie.workday.com/careers", "Société Exemple Industrie")).toBeNull();
+  });
+
   it("is none for a job board's posting or another site's page", () => {
     expect(careersSiteOf("https://www.apec.fr/candidat/recherche-emploi.html/emploi/detail-offre/1", "ACME")).toBeNull();
     expect(careersSiteOf("https://www.acme.fr/actualites/2026", "ACME")).toBeNull();

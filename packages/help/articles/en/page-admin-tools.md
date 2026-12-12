@@ -24,6 +24,8 @@ APNs (Apple, for iPhone and iPad) and FCM (Google, for Android), under « App no
 
 GitHub, under « Delivery », serves the Delivery page: its read-only token is entered on Settings, « Environment » tab.
 
+« Sites d'emploi », under « Job discovery », reads the pages of other job and company sites. Workday is not among them and has no tool: Email intake and the Employer lookup never read its pages or its API (myworkdayjobs.com, workday.com), because its terms (https://www.workday.com/en-us/legal/site-terms.html, last updated 08/13/2026) forbid automated data extraction; the offer is looked for on the employer's own careers site. No data is sent to Workday. SmartRecruiters has no tool either: its API is never read, as its robots.txt (https://api.smartrecruiters.com/robots.txt) keeps every robot out.
+
 Tools is read-only: a key, a setting or a provider is changed on Settings. « All tools » leads back to the list.
 
 When a tool's provider refuses it for its quota, the « Quota reached » banner shows at the head of every Back Office page; its « … billing » link opens, in a new tab, the provider's page where the quota is paid for or renewed. That page is set in the tool's settings, on its sheet in Settings, « Billing » section. A Perplexity HTTP 401 `insufficient_quota` refusal counts there as « quota used up », connection tests included.

@@ -7,6 +7,7 @@
  *   careersSiteOf("https://www.acme-industrie.fr/carrieres/daf", "ACME INDUSTRIE");  // "https://www.acme-industrie.fr/carrieres"
  *   isForTheJob("Directrice administrative et financière", ["Directeur financier"]);  // true (same ROME job)
  */
+import { isWorkdayAddress } from "@jobhub/shared";
 import { atsBoardNameOf, atsBoardOf } from "../ats";
 import { romeCodesFor } from "../france-travail/rome";
 
@@ -40,10 +41,11 @@ const CAREERS_PATH = /^\/(?:[a-z]{2}\/)?(carrieres?|careers?|jobs|emplois?|recru
 
 /**
  * The careers site `url` shows for `company`: its board on Greenhouse, Lever, Ashby or Teamtailor (a board bearing its name),
- * its page on Welcome to the Jungle, or the careers section of a site bearing its name. Null when `url` is none of these.
+ * its page on Welcome to the Jungle, or the careers section of a site bearing its name. Null when `url` is none of these,
+ * and always on Workday's sites, which are never read (ADR-0143).
  */
 export function careersSiteOf(url: string, company: string): string | null {
-  if (!URL.canParse(url)) return null;
+  if (!URL.canParse(url) || isWorkdayAddress(url)) return null;
   const address = new URL(url);
   const board = atsBoardOf(url);
   if (board) return namesCompany(atsBoardNameOf(board)!, company) ? board : null;

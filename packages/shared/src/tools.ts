@@ -788,8 +788,8 @@ export const TOOLS = [
     // Many sites, each named by its own domain with its own logo (#1269): no one vendor's.
     officialDomain: null,
     purpose: {
-      fr: "Pages des autres sites d'emploi et d'entreprise : lues par la recherche d'offres et par la vérification des offres suivies. Seul le domaine du site est enregistré, jamais l'adresse de la page.",
-      en: "Pages of other job and company sites: read by Job discovery and by the source re-check. Only the site's domain is recorded, never the page's address.",
+      fr: "Pages des autres sites d'emploi et d'entreprise : lues par la recherche d'offres et par la vérification des offres suivies. Seul le domaine du site est enregistré, jamais l'adresse de la page. La réception par email et la Recherche chez l'employeur ne lisent jamais Workday (myworkdayjobs.com, workday.com), dont les conditions interdisent l'extraction automatisée (https://www.workday.com/en-us/legal/site-terms.html, mises à jour le 13/08/2026), ni l'API de SmartRecruiters, dont le robots.txt exclut tous les robots (https://api.smartrecruiters.com/robots.txt). Un site qui bloque la lecture n'est jamais contourné : l'offre est cherchée sur le site carrières propre de l'employeur.",
+      en: "Pages of other job and company sites: read by Job discovery and by the source re-check. Only the site's domain is recorded, never the page's address. Email intake and the Employer lookup never read Workday (myworkdayjobs.com, workday.com), whose terms forbid automated extraction (https://www.workday.com/en-us/legal/site-terms.html, last updated 08/13/2026), nor the SmartRecruiters API, whose robots.txt keeps every robot out (https://api.smartrecruiters.com/robots.txt). A site that blocks the reading is never got round: the offer is looked for on the employer's own careers site.",
     },
     category: "job_discovery",
     module: "apps/worker/src/job-discovery/polite-fetch.ts",

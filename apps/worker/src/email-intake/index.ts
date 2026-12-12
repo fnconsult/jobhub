@@ -38,6 +38,7 @@ import {
   isPostingTooOld,
   joinProvenance,
   scoreMatch,
+  WORKDAY_SITES,
   type ContractType,
   type CvContent,
   type EmployerLookupFinder,
@@ -85,7 +86,10 @@ export interface EmailReadingOptions {
   guardrails: Pick<Guardrails, "guardEmail">;
   /** The task Playbooks at the version this environment serves. Without it, no version is served: no email is read. */
   taskPlaybooks?: TaskPlaybookReader;
-  /** Default: FORBIDDEN_SITES. */
+  /**
+   * Default: FORBIDDEN_SITES. Workday's sites (WORKDAY_SITES) are always added: an offer's link there is never read
+   * (ADR-0143), but looked for at its employer as a Forbidden site's is, else left « À capturer ».
+   */
   forbiddenSites?: readonly string[];
   now?: () => Date;
   /** Public postings only; never receives email text or recruiter correspondence. */
@@ -145,7 +149,7 @@ const hostOf = (link: string): string | null => (URL.canParse(link) ? new URL(li
 
 export function createEmailReading(options: EmailReadingOptions): EmailReading {
   const now = options.now ?? (() => new Date());
-  const forbiddenSites = options.forbiddenSites ?? FORBIDDEN_SITES;
+  const forbiddenSites = [...(options.forbiddenSites ?? FORBIDDEN_SITES), ...WORKDAY_SITES];
   const { readings, jobOffers } = options;
   const readSource = options.readSource ?? createEmailSourceReader({ forbiddenSites });
 

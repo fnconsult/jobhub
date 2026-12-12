@@ -18,6 +18,28 @@ export function isForbiddenSite(hostname: string, forbiddenSites: readonly strin
   return forbiddenSites.some((site) => host === site || host.endsWith(`.${site}`));
 }
 
+/**
+ * Workday's sites (ADR-0143, #1322): the careers sites it hosts for employers (`….myworkdayjobs.com`) and its own
+ * (`workday.com`, its API and its « cxs » JSON among them). Jobbbox's Email intake never reads them, neither page nor
+ * API, nor its Employer lookup (ADR-0136), which looks for the posting on the employer's own careers site instead.
+ * Workday's site terms (WORKDAY_SITE_TERMS) forbid « any data mining, robots or similar data gathering or extraction
+ * methods designed to scrape or extract data from our Sites » and to « Develop or use any applications that interact
+ * with our Sites without our prior written consent ». They name workday.com and its APIs, not the employers' sites on
+ * myworkdayjobs.com: keeping those unread is the product owner's caution, not an obligation the terms establish.
+ */
+export const WORKDAY_SITES = ["myworkdayjobs.com", "workday.com"] as const;
+
+/** The terms that keep Workday's sites unread (ADR-0143), as read on 2026-12-11. */
+export const WORKDAY_SITE_TERMS = { url: "https://www.workday.com/en-us/legal/site-terms.html", lastUpdated: "2026-08-13" } as const;
+
+/** Whether `address` (an address, or a bare host) is on one of Workday's sites (WORKDAY_SITES); no request is made. */
+export function isWorkdayAddress(address: string): boolean {
+  const text = address.trim();
+  if (!text) return false;
+  const url = URL.canParse(text) ? new URL(text) : URL.canParse(`https://${text}`) ? new URL(`https://${text}`) : null;
+  return url !== null && /^https?:$/.test(url.protocol) && isForbiddenSite(url.hostname, WORKDAY_SITES);
+}
+
 /** Whether `hostname` is `domain` or one of its subdomains (`www.` ignored). */
 export function isOnDomain(hostname: string, domain: string): boolean {
   const host = hostname.toLowerCase().replace(/^www\./, "");

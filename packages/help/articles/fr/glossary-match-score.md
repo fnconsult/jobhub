@@ -13,6 +13,6 @@ Pour les compétences, Jobbbox cherche chacune dans une même rubrique de votre 
 
 Une compétence que l'offre présente comme un plus, un atout ou une compétence appréciée mais pas indispensable compte si votre CV la montre ; absente, elle est signalée à part et ne baisse pas le score.
 
-L'expérience n'est comparée que si l'offre demande un nombre d'années. Sinon, elle est « Non précisé dans l'offre » et ne compte pas : les années d'existence de l'employeur ne sont jamais prises pour celles qu'il demande.
+L'expérience n'est comparée que si l'offre demande un nombre d'années. Sinon, elle est « Non précisé dans l'offre » et ne compte pas : les années d'existence de l'employeur ne sont jamais prises pour celles qu'il demande. Pour une fourchette, comme 5 à 8 ans, c'est le bas de la fourchette qui compte, et des mois demandés sont comptés en années entières, jamais à l'année supérieure (18 mois : 1 an) : l'offre ne vous demande jamais plus qu'elle ne le dit.
 
 Il est calculé avec le CV de référence du profil, et avec votre CV adapté si vous en avez un.

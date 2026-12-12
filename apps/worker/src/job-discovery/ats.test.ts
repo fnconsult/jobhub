@@ -224,10 +224,18 @@ describe("Reading a Greenhouse, Lever or Ashby posting through its JSON API", ()
       expect(feeds.asked).toEqual([FEED, FEED]);
     });
 
-    it("drops a closed posting: no longer in the feed, or the careers site is gone", async () => {
+    it("drops a closed posting: no longer in its employer's feed", async () => {
       const closed = "https://exemple-industrie.teamtailor.com/jobs/4999999-acheteur-h-f";
       expect(await readAtsPosting(closed, { ...fakeFeeds({ [FEED]: feed() }), now })).toEqual({ ok: false, reason: "gone" });
-      expect(await readAtsPosting(POSTING, { ...fakeFeeds({}), now })).toEqual({ ok: false, reason: "gone" });
+    });
+
+    it("says nothing of a posting when its feed is gone, or lists only another site's postings (a careers site moved to the employer's own domain): its page is read instead", async () => {
+      const moved = text("teamtailor-jobs.rss").replaceAll("https://exemple-industrie.teamtailor.com/", "https://carrieres.exemple-industrie.test/");
+
+      expect(await readAtsPosting(POSTING, { ...fakeFeeds({}), now })).toBeNull();
+      expect(await readAtsPosting(POSTING, { ...fakeFeeds({ [FEED]: { ok: true, xml: moved } }), now })).toBeNull();
+      // An empty feed lists no posting at all: the posting is closed.
+      expect(await readAtsPosting(POSTING, { ...fakeFeeds({ [FEED]: { ok: true, xml: '<rss version="2.0"><channel></channel></rss>' } }), now })).toEqual({ ok: false, reason: "gone" });
     });
 
     it("drops a posting published more than 30 days ago", async () => {
@@ -390,6 +398,9 @@ describe("Reading a company's whole board on Greenhouse, Lever or Ashby, for a T
 
     expect(await board({ ok: false, reason: "bot_protection" })).toEqual({ ok: false, reason: "bot_protection" });
     expect(await board({ ok: false, reason: "robots" })).toBeNull();
+    // A feed gone, or listing only another site's postings (a careers site moved to the employer's own domain), is not the board's.
+    expect(await board({ ok: false, reason: "gone" })).toBeNull();
+    expect(await board({ ok: true, xml: text("teamtailor-jobs.rss").replaceAll("https://exemple-industrie.teamtailor.com/", "https://carrieres.exemple-industrie.test/") })).toBeNull();
     expect(await readAtsBoard("https://exemple-industrie.teamtailor.com/jobs", { ...fakeApis({}), now: new Date() })).toBeNull();
   });
 

@@ -75,6 +75,11 @@ interface Ats {
   readBoard(data: unknown, board: URL): { url: string; posting: AtsPosting }[];
   /** Whether the answer may lack a posting still open (one page of a longer feed): one it lacks is then not said to be closed. */
   mayLack?(data: unknown): boolean;
+  /**
+   * Whether the answer cannot be read for `url` (a posting or a board): a feed whose items all link to another site
+   * (a careers site moved to the employer's own domain). Its page is then read as any other, never said to be closed.
+   */
+  unreadable?(data: unknown, url: URL): boolean;
 }
 
 /** The first path segment of `url`: an ATS board's name ("acme" in jobs.lever.co/acme/…), or null. */
@@ -294,6 +299,14 @@ const teamtailor: Ats = {
   mayLack(data) {
     return feedItems(data).length >= TEAMTAILOR_FEED_PAGE;
   },
+  unreadable(data, url) {
+    const site = teamtailorSite(url);
+    const items = feedItems(data);
+    return items.length > 0 && !items.some((item) => {
+      const link = teamtailorLink(item);
+      return link !== null && teamtailorSite(link) === site;
+    });
+  },
 };
 
 /** The most postings one page of a Teamtailor feed is said to hold. */
@@ -371,6 +384,15 @@ async function answerOf(ats: Ats, apiUrl: string, options: AtsReadOptions): Prom
   return isFeed(answer.xml) ? { ok: true, data: answer.xml } : { ok: false, reason: "unreachable" };
 }
 
+/**
+ * What an API's refusal means: the posting or board gone, or an anti-bot check; null (its page read as any other) for
+ * any other. A feed that is gone is not its postings: a careers site may answer without one, so its page is read.
+ */
+function refusalOf(ats: Ats, reason: string): { ok: false; reason: "gone" | "bot_protection" } | null {
+  if (reason === "bot_protection") return { ok: false, reason };
+  return reason === "gone" && ats.format !== "feed" ? { ok: false, reason } : null;
+}
+
 /** The ATS whose API `readAtsPosting` reads for `address` (a Tool), or null when it is not a Greenhouse, Lever, Ashby or Teamtailor posting. */
 export function atsToolOf(address: string): Ats["tool"] | null {
   if (!URL.canParse(address)) return null;
@@ -398,7 +420,8 @@ export async function readAtsPosting(address: string, options: AtsReadOptions): 
     if (!apiUrl) continue;
     const answer = await answerOf(ats, apiUrl, options);
     if (!answer) return null;
-    if (!answer.ok) return answer.reason === "gone" || answer.reason === "bot_protection" ? { ok: false, reason: answer.reason } : null;
+    if (!answer.ok) return refusalOf(ats, answer.reason);
+    if (ats.unreadable?.(answer.data, url)) return null;
     const posting = ats.read(answer.data, url);
     if (!posting && ats.mayLack?.(answer.data)) return null;
     if (!posting || (posting.closesAt && posting.closesAt < options.now)) return { ok: false, reason: "gone" };
@@ -456,7 +479,8 @@ export async function readAtsBoard(board: string, options: AtsReadOptions): Prom
   const ats = ATS.find((each) => each.board(url) !== null)!;
   const answer = await answerOf(ats, ats.boardApiUrl(url), options);
   if (!answer) return null;
-  if (!answer.ok) return answer.reason === "gone" || answer.reason === "bot_protection" ? { ok: false, reason: answer.reason } : null;
+  if (!answer.ok) return refusalOf(ats, answer.reason);
+  if (ats.unreadable?.(answer.data, url)) return null;
   const postings = ats
     .readBoard(answer.data, url)
     .filter(({ posting }) => !(posting.closesAt && posting.closesAt < options.now) && !isPostingTooOld(posting.details.postedAt, options.now))

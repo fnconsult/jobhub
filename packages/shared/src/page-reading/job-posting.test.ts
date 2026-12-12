@@ -95,6 +95,20 @@ describe("reading a JobPosting's location (#1354)", () => {
     expect(abroad("Milano", "20121", "Italy")).toBe("Milano, Italy");
   });
 
+  const written = (address: string) => readJobPosting(page({ jobLocation: { "@type": "Place", address } }))?.location;
+
+  it("reads the commune and its département from an address written as text, its street left out", () => {
+    expect(written("12 rue Exemple, 69100 Villeurbanne, France")).toBe("Villeurbanne (69)");
+    expect(written("3 avenue Imaginaire, 92160 Antony")).toBe("Antony (92)");
+    expect(written("Zone Fictive, 69421 Lyon Cedex 03, France")).toBe("Lyon (69)");
+    expect(isWithinPlace(written("12 rue Exemple, 69100 Villeurbanne, France")!, "Rhône")).toBe(true);
+  });
+
+  it("writes a foreign address given as text with its country, and keeps an address without a postcode as it is", () => {
+    expect(written("Calle Inventada 5, 28001 Madrid, España")).toBe("Madrid, España");
+    expect(written("Lyon, France")).toBe("Lyon, France");
+  });
+
   it("leaves a foreign place out of every French area, so the Match Score compares it as text", () => {
     for (const [where, wanted] of [
       [abroad("Berlin", "10115", "DE"), "Grand Est"],

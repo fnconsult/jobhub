@@ -410,6 +410,11 @@ describe("Match Score", () => {
       expect(scoreMatch({ cv, searchCriteria: criteria, jobOffer }).breakdown.location.status).toBe("match");
     });
 
+    it("matches a fully remote Job Offer that states no location (#1354)", () => {
+      const jobOffer = { ...offer, location: undefined, remoteWork: "full_remote" as const };
+      expect(scoreMatch({ cv, searchCriteria: criteria, jobOffer }).breakdown.location).toEqual({ status: "match", wanted: ["Lyon"] });
+    });
+
     it("uses the CV's location for a Guest without Search Criteria, and is unknown when the Job Offer gives none", () => {
       expect(scoreMatch({ cv, jobOffer: { ...offer, location: "Villeurbanne, Lyon" } }).breakdown.location).toEqual({
         status: "match",

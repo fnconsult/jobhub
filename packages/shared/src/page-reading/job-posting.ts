@@ -52,11 +52,23 @@ const jobPostingNodes = (html: string) => structuredNodes(html, "JobPosting");
 const FRENCH_COUNTRIES = new Set(["fr", "fra", "france", "gp", "glp", "mq", "mtq", "gf", "guf", "re", "reu", "yt", "myt"]);
 const isFrench = (country: string) => FRENCH_COUNTRIES.has(country.trim().toLowerCase());
 
+/** « 12 rue Exemple, 69100 Villeurbanne, France » → « Villeurbanne (69) »: the street left out (#1354). */
+function writtenAddress(address: string): string | undefined {
+  const parts = address.split(",").map((part) => part.trim()).filter(Boolean);
+  const at = parts.findIndex((part) => /^\d{5}\s+\S/.test(part));
+  const read = at < 0 ? null : /^(\d{5})\s+(.+?)(?:\s+cedex\b.*)?$/i.exec(parts[at]!);
+  if (!read) return text(address);
+  const [, postalCode = "", locality = ""] = read;
+  const country = parts.length > at + 1 ? parts[parts.length - 1] : undefined;
+  if (country && !isFrench(country)) return `${locality}, ${country}`;
+  return `${locality} (${departementOfCode(postalCode) ?? postalCode})`;
+}
+
 function location(posting: Json): string | undefined {
   for (const place of asArray(posting.jobLocation)) {
     if (!isObject(place)) continue;
     const address = place.address;
-    if (typeof address === "string") return text(address);
+    if (typeof address === "string") return writtenAddress(address);
     if (!isObject(address)) {
       const name = text(place.name);
       if (name) return name;

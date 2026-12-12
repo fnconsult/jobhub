@@ -8,6 +8,14 @@ describe("a Target Company's careers site, from a web search's result (#406)", (
     expect(careersSiteOf("https://jobs.ashbyhq.com/acme", "ACME")).toBe("https://jobs.ashbyhq.com/acme");
   });
 
+  it("is its Teamtailor careers site when the site bears its name (#1321)", () => {
+    expect(careersSiteOf("https://exemple-industrie.teamtailor.com/jobs/4821731-directeur-administratif-et-financier-h-f", "SOCIÉTÉ EXEMPLE INDUSTRIE")).toBe(
+      "https://exemple-industrie.teamtailor.com/jobs",
+    );
+    expect(careersSiteOf("https://exempleindustrie.teamtailor.com/", "Société Exemple Industrie")).toBe("https://exempleindustrie.teamtailor.com/jobs");
+    expect(careersSiteOf("https://autre-employeur.teamtailor.com/jobs/1-daf", "Société Exemple Industrie")).toBeNull();
+  });
+
   it("is not another company's board, found by the same search", () => {
     expect(careersSiteOf("https://job-boards.greenhouse.io/gitlab/jobs/1", "ACME INDUSTRIE")).toBeNull();
     // A common word of its name is not enough.

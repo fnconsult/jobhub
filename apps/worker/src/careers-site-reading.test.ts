@@ -1,6 +1,7 @@
 import { createAiLayer } from "@jobhub/ai";
 import { createFakeProvider, createMemoryUsageLog } from "@jobhub/ai/testing";
 import { createPoliteFetcher } from "@jobhub/shared/page-reading";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { careersPagePostings, CareersPageUnread, careersSiteBoard } from "./careers-site-reading";
 import { employerSites, fakeWeb } from "./email-intake/fixtures/employer-sites";
@@ -32,6 +33,27 @@ describe("a company's Careers site, read as the Target Companies' visit and the 
       ["https://job-boards.greenhouse.io/exemple-industrie/jobs/7004", "Responsable consolidation", "Paris 8e"],
     ]);
     expect(steps).toEqual(["greenhouse"]);
+  });
+
+  it("a Teamtailor careers site: its employer's open postings through its RSS feed, as a step under its Tool (#1321)", async () => {
+    const feed = readFileSync(new URL("./job-discovery/fixtures/ats/teamtailor-jobs.rss", import.meta.url), "utf8");
+    const { fetcher, step, steps, web } = reader({ "https://exemple-industrie.teamtailor.com/jobs.rss": { body: feed, headers: { "content-type": "application/rss+xml" } } });
+
+    const board = await careersSiteBoard("https://exemple-industrie.teamtailor.com/jobs", {
+      atsApis: true,
+      fetchJson: (url) => fetcher.json(url),
+      fetchFeed: (url) => fetcher.feed(url),
+      now: NOW,
+      step,
+    });
+
+    expect(board.read === "board" && board.postings.map((posting) => [posting.url, posting.details.title])).toEqual([
+      ["https://exemple-industrie.teamtailor.com/jobs/4821731-directeur-administratif-et-financier-h-f", "Directeur administratif et financier H/F"],
+      ["https://exemple-industrie.teamtailor.com/jobs/4830450-comptable-fournisseurs-h-f", "Comptable fournisseurs H/F"],
+    ]);
+    expect(board).toMatchObject({ tool: "teamtailor" });
+    expect(steps).toEqual(["teamtailor"]);
+    expect(web.fetched).toEqual(["https://exemple-industrie.teamtailor.com/jobs.rss"]);
   });
 
   it("the ATS APIs source off, or no board: the page is to be read", async () => {

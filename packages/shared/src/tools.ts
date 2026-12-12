@@ -732,6 +732,39 @@ export const TOOLS = [
     residency: "outside_eu",
     receivesPersonalData: false,
   },
+  /*
+   * Teamtailor (#1321), checked on 2026-12-11 before it was read:
+   * - Terms (https://www.teamtailor.com/en/terms-and-conditions/): they bind Teamtailor's Clients and their Users, not a
+   *   careers site's visitors, and say nothing of crawling, robots or scraping; nothing forbids reading a public careers
+   *   site. Each employer's own terms were not checked: the residual risk, for the « Légal : » issue to confirm.
+   * - robots.txt (https://www.teamtailor.com/robots.txt, the marketing site's): `User-agent: *` with an empty `Disallow:`.
+   *   A careers site's own robots.txt ({employer}.teamtailor.com/robots.txt) may differ: the polite fetcher reads it
+   *   before every request, and gives up at an anti-bot check (ADR-0002).
+   * - Public access: no documented open API (Teamtailor's API needs a Client's key). Its careers sites serve a public RSS
+   *   feed, /jobs.rss, described by third parties only, never versioned by Teamtailor: read tolerantly, a feed that cannot
+   *   be read sends its page to be read as any other. Only the employer's own feed is read, never a list of employers.
+   */
+  {
+    id: "teamtailor",
+    name: "Teamtailor",
+    officialDomain: "teamtailor.com",
+    purpose: {
+      fr: "Flux RSS public du site carrières d'un employeur sur Teamtailor : lit une offre trouvée par la recherche d'offres, et les offres du site carrières d'une entreprise.",
+      en: "Public RSS feed of an employer's careers site on Teamtailor: reads an offer Job discovery found, and the offers of a company's careers site.",
+    },
+    category: "job_discovery",
+    module: ATS_MODULE,
+    runsIn: "worker",
+    keys: [],
+    usage: { table: "external_api_usage", provider: "teamtailor" },
+    // Teamtailor AB is Swedish, but where its careers sites are hosted was not established (#1321): not claimed in the EU.
+    residency: "unknown",
+    receivesPersonalData: false,
+    residencyNote: {
+      fr: "Société suédoise ; lieu d'hébergement des sites carrières non établi. Aucune donnée personnelle envoyée : seul le site carrières de l'employeur est lu.",
+      en: "Swedish company; where its careers sites are hosted was not established. No personal data sent: only the employer's careers site is read.",
+    },
+  },
   {
     id: "apec",
     name: "APEC",

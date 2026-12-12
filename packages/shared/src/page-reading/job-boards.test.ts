@@ -5,7 +5,7 @@ import { pageReadTool, recordingSiteFetch, registrableDomain } from "./polite-fe
 const answering = (async () => new Response("{}")) as unknown as typeof globalThis.fetch;
 
 describe("the calls Job discovery and the source re-check make to sites, as recorded", () => {
-  it("records the calls to the job boards' APIs and pages (Greenhouse, Lever, Ashby, APEC) as free external API calls (#218)", async () => {
+  it("records the calls to the job boards' APIs and pages (Greenhouse, Lever, Ashby, Teamtailor, APEC) as free external API calls (#218)", async () => {
     const calls: ExternalApiCall[] = [];
     const fetch = recordingSiteFetch(answering, { record: (call) => void calls.push(call) });
 
@@ -13,6 +13,7 @@ describe("the calls Job discovery and the source re-check make to sites, as reco
       "https://boards-api.greenhouse.io/v1/boards/acme/jobs/123",
       "https://api.lever.co/v0/postings/acme/abc",
       "https://api.ashbyhq.com/posting-api/job-board/acme",
+      "https://exemple-industrie.teamtailor.com/jobs.rss",
       "https://www.apec.fr/candidat/recherche-emploi.html/emploi/detail-offre/178",
     ]) {
       await fetch(url, {});
@@ -22,6 +23,7 @@ describe("the calls Job discovery and the source re-check make to sites, as reco
       ["greenhouse", "GET /v1/boards/acme/jobs/123", 0],
       ["lever", "GET /v0/postings/acme/abc", 0],
       ["ashby", "GET /posting-api/job-board/acme", 0],
+      ["teamtailor", "GET /jobs.rss", 0],
       ["apec", "GET /candidat/recherche-emploi.html/emploi/detail-offre/178", 0],
     ]);
   });

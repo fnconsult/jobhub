@@ -2,13 +2,13 @@
  * Reading a company's Careers site (CONTEXT.md, ADR-0046): what the Target Companies' visit in Job discovery (#406)
  * and the Employer lookup of Email intake (ADR-0136) share.
  *
- *   const board = await careersSiteBoard(site, { atsApis, fetchJson, now, maxAgeDays, step });
+ *   const board = await careersSiteBoard(site, { atsApis, fetchJson, fetchFeed, now, maxAgeDays, step });
  *   // { read: "board", tool, postings } | { read: "refused", tool, reason } | { read: "page", tool }
  *   const postings = await careersPagePostings(site, { fetcher, ai, step }); // Employer lookup: the page as a listing page
  *   await careersPagePostings(`https://${domain}/`, { ..., home: true });     // its home page's careers page
  *   await careersPostingAt(postingUrl, { fetcher, ai, step });              // one posting page: the posting, or null
  *
- * A board on Greenhouse, Lever or Ashby is read through that ATS's public JSON API (ats.ts), while the ATS APIs source
+ * A board on Greenhouse, Lever, Ashby or Teamtailor is read through that ATS's public API (ats.ts), while the ATS APIs source
  * is on: every open posting of the employer's own board, never a list of an ATS's employers. When the site is no such
  * board, or its API could not be read (down, too large, kept out by robots.txt), its page is read instead, as a listing
  * page: Job discovery reads it with its own reader, within its budget; the Employer lookup with `careersPagePostings`.
@@ -18,7 +18,7 @@
  */
 import { readJobPage, type AiLayer, type StepTool } from "@jobhub/ai";
 import type { JobOfferDetails } from "@jobhub/shared";
-import { countJobPostings, htmlToText, metaRobots, pageReadTool, readJobPosting, statedJobTitle, type createPoliteFetcher, type JsonResult, type RefusalReason } from "@jobhub/shared/page-reading";
+import { countJobPostings, htmlToText, metaRobots, pageReadTool, readJobPosting, statedJobTitle, type createPoliteFetcher, type FeedResult, type JsonResult, type RefusalReason } from "@jobhub/shared/page-reading";
 import { atsBoardToolOf, readAtsBoard } from "./job-discovery/ats";
 import { listingPageLinks } from "./job-discovery/listing-page";
 
@@ -47,6 +47,8 @@ export interface CareersSiteBoardOptions {
   atsApis: boolean;
   /** Reads an API URL, politely. */
   fetchJson: (url: string) => Promise<JsonResult>;
+  /** Reads a feed URL, politely: a Teamtailor careers site's. Without it, such a site is read as a page. */
+  fetchFeed?: (url: string) => Promise<FeedResult>;
   now: Date;
   /** The oldest a posting may be, in days. */
   maxAgeDays?: number;
@@ -57,7 +59,7 @@ export interface CareersSiteBoardOptions {
 export async function careersSiteBoard(site: string, options: CareersSiteBoardOptions): Promise<CareersSiteBoard> {
   const tool = options.atsApis ? atsBoardToolOf(site) : null;
   if (!tool) return { read: "page", tool: null };
-  const answer = await options.step(tool, () => readAtsBoard(site, { fetchJson: options.fetchJson, now: options.now, ...(options.maxAgeDays ? { maxAgeDays: options.maxAgeDays } : {}) }));
+  const answer = await options.step(tool, () => readAtsBoard(site, { fetchJson: options.fetchJson, ...(options.fetchFeed ? { fetchFeed: options.fetchFeed } : {}), now: options.now, ...(options.maxAgeDays ? { maxAgeDays: options.maxAgeDays } : {}) }));
   if (!answer) return { read: "page", tool };
   if (!answer.ok) return { read: "refused", tool, reason: answer.reason };
   return { read: "board", tool, postings: answer.postings };

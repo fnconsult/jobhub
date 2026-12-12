@@ -15,7 +15,7 @@
  * are the provider's sources, then the URLs its answer text names, each once per
  * run: the answer itself never makes a Job Offer. A listing page has up to 5 of its postings on
  * the same site followed and read the same way (see listing-page.ts). A
- * Greenhouse, Lever or Ashby posting is read through its ATS's public JSON API
+ * Greenhouse, Lever, Ashby or Teamtailor posting is read through its ATS's public API (JSON, or Teamtailor's RSS feed)
  * instead of its page, politely too (see ats.ts): it then carries the posting
  * date the ATS states, and is dropped when closed or first published more
  * than 30 days ago; when its API cannot be read (too large, as a large
@@ -89,7 +89,7 @@
  * A run for a Profile (`profileId`) also visits its Target Companies (#406, see target-companies/): after the
  * plan's queries (their first pages) and before the Job discovery sites, once per run, up to 5 of them, La Bonne
  * Boite's list refreshed first when due. A Target Company whose careers site is known has it read: its board on
- * Greenhouse, Lever or Ashby through that ATS's JSON API (its postings for the Profile's job, at most 5; see careers-site-reading.ts, shared with Email intake's Employer lookup), any other
+ * Greenhouse, Lever, Ashby or Teamtailor through that ATS's public API (its postings for the Profile's job, at most 5; see careers-site-reading.ts, shared with Email intake's Employer lookup), any other
  * careers page like a listing page. Else one web search « title + company » finds its postings, and the careers
  * site its results show is kept for that company, for every Profile. All within the budget; La Bonne Boite refused
  * or down is skipped like an unavailable source (`targetCompanies` in the report).
@@ -157,6 +157,7 @@ import {
   realClock,
   recordingSiteFetch,
   type Clock,
+  type FeedResult,
   type JsonResult,
   type RefusalReason,
 } from "@jobhub/shared/page-reading";
@@ -187,7 +188,7 @@ export interface JobDiscoveryOptions {
   jobOffers: JobOfferStore;
   /** Default: the global fetch. */
   fetch?: typeof globalThis.fetch;
-  /** Where each call to a job board (Greenhouse, Lever, Ashby, APEC) and each page read on another site (by its domain) is recorded (AI Usage's external APIs). Default: nowhere. */
+  /** Where each call to a job board (Greenhouse, Lever, Ashby, Teamtailor, APEC) and each page read on another site (by its domain) is recorded (AI Usage's external APIs). Default: nowhere. */
   externalApis?: ExternalApiLog;
   /** How the crawler introduces itself to sites (and the name robots.txt rules address). */
   userAgent?: string;
@@ -534,11 +535,20 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
       const budgetSpent = () => signal?.aborted === true || limitReached(share) !== null;
       /** Why the run ended (#404, #408): stopped by the Candidate, the whole budget's first limit reached (whichever location it ended on), else its searches ran out. */
       const ended = (): DiscoveryStopReason => (signal?.aborted ? "stopped" : (limitReached(1) ?? "exhausted"));
-      /** Each ATS API URL's answer in this run: an Ashby board holds all its employer's postings, downloaded once. */
+      /**
+       * Each ATS API URL's answer in this run: an Ashby board, or a Teamtailor careers site's feed, holds all its
+       * employer's postings, downloaded once.
+       */
       const atsAnswers = new Map<string, Promise<JsonResult>>();
       const fetchAtsJson = (api: string) => {
         let answer = atsAnswers.get(api);
         if (!answer) atsAnswers.set(api, (answer = fetcher.json(api)));
+        return answer;
+      };
+      const atsFeeds = new Map<string, Promise<FeedResult>>();
+      const fetchAtsFeed = (feed: string) => {
+        let answer = atsFeeds.get(feed);
+        if (!answer) atsFeeds.set(feed, (answer = fetcher.feed(feed)));
         return answer;
       };
       /** URLs looked at in this run, so a posting a listing page links to is not read twice. */
@@ -613,11 +623,11 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
           alreadyStored(url, known);
           return;
         }
-        // A Greenhouse, Lever or Ashby posting is read through its ATS's JSON API, which states its date and status;
+        // A Greenhouse, Lever, Ashby or Teamtailor posting is read through its ATS's public API, which states its date and status;
         // when that API cannot be read, its page is read below like any other.
         const reading = recording();
         const atsTool = settings.sources.ats_apis ? atsToolOf(url) : null;
-        const ats = atsTool ? await reading.step({ tool: atsTool }, () => readAtsPosting(url, { fetchJson: fetchAtsJson, now: new Date(clock.now()), maxAgeDays: web.maxPostingAgeDays })) : null;
+        const ats = atsTool ? await reading.step({ tool: atsTool }, () => readAtsPosting(url, { fetchJson: fetchAtsJson, fetchFeed: fetchAtsFeed, now: new Date(clock.now()), maxAgeDays: web.maxPostingAgeDays })) : null;
         // Its API answered (a posting, or why none) or could not be read: consulted either way (#1001).
         if (atsTool) sourceIs("ats_apis", ats ? "searched" : "failed");
         if (ats) {
@@ -810,6 +820,7 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
         const board = await careersSiteBoard(site, {
           atsApis: settings.sources.ats_apis,
           fetchJson: fetchAtsJson,
+          fetchFeed: fetchAtsFeed,
           now: new Date(clock.now()),
           maxAgeDays: web.maxPostingAgeDays,
           step: (tool, work) => reading.step({ tool }, work),

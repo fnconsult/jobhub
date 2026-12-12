@@ -230,6 +230,32 @@ describe("Job discovery visits the Profile's Target Companies (#406)", () => {
     expect(report.targetCompanies).toMatchObject({ visited: 2, offers: 1 });
   });
 
+  it("finds a company's Teamtailor careers site through that search, reads its feed, and keeps the site (#1321)", async () => {
+    const store = memoryTargetCompanies();
+    const posting = "https://acme-industrie.teamtailor.com/jobs/4821731-directeur-administratif-et-financier-h-f";
+    const feed = "https://acme-industrie.teamtailor.com/jobs.rss";
+    const item = (id: number, title: string, daysAgo: number) =>
+      `<item><title>${title}</title><description><![CDATA[<p>${title} chez Acme Industrie, à Lyon.</p>]]></description>` +
+      `<link>https://acme-industrie.teamtailor.com/jobs/${id}-poste</link><pubDate>${new Date(NOW.getTime() - daysAgo * DAY).toUTCString()}</pubDate></item>`;
+    const { discovery, jobOffers, web } = setup({
+      store,
+      sources: (query) => (query.includes("ACME") ? [posting] : []),
+      pages: {
+        [feed]: {
+          body: `<?xml version="1.0"?><rss version="2.0"><channel><title>Acme Industrie</title>${item(4821731, "Directeur administratif et financier (H/F)", 3)}${item(4821732, "Commercial terrain", 2)}</channel></rss>`,
+          headers: { "content-type": "application/rss+xml; charset=utf-8" },
+        },
+      },
+    });
+
+    const report = await discovery.discover({ candidateId: "candidate-1", profileId: "profile-1", criteria });
+
+    expect(jobOffers.all.map((offer) => ({ url: offer.source.url, title: offer.title }))).toEqual([{ url: posting, title: "Directeur administratif et financier (H/F)" }]);
+    expect(report.targetCompanies.offers).toBe(1);
+    expect(store.sites).toEqual(new Map([["siren:552100554", "https://acme-industrie.teamtailor.com/jobs"]]));
+    expect(web.fetched).not.toContain(posting);
+  });
+
   it("records the visits, so the next run within the delay visits the others", async () => {
     const store = memoryTargetCompanies();
     const { discovery, search } = setup({ store, max: 1 });

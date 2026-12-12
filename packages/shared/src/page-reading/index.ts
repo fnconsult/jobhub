@@ -14,6 +14,7 @@ export {
   recordingSiteFetch,
   type Clock,
   type FileResult,
+  type FeedResult,
   type JsonResult,
   type PageResult,
   type PoliteFetchOptions,

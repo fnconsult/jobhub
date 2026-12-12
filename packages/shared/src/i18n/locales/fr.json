@@ -2725,7 +2725,7 @@
           "france_travail": "API France Travail",
           "fantastic_jobs": "API Fantastic.jobs (offres des ATS)",
           "web_search": "Recherche web (fournisseur de recherche)",
-          "ats_apis": "API publiques des ATS (Greenhouse, Lever, Ashby)",
+          "ats_apis": "API publiques des ATS (Greenhouse, Lever, Ashby, Teamtailor)",
           "email_intake": "Réception par email (MTA de Jobbbox)",
           "employer_lookup": "Recherche chez l'employeur (offres d'alerte illisibles)"
         },

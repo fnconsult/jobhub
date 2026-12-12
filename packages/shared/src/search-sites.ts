@@ -49,7 +49,7 @@ export function isOnDomain(hostname: string, domain: string): boolean {
 /**
  * Where Job discovery finds Job Offers, each of which an Administrator can turn off:
  * France Travail's API, Fantastic.jobs' API of ATS postings (#243), the web-search
- * provider, the public APIs of the ATS (Greenhouse, Lever, Ashby) postings are read through,
+ * provider, the public APIs of the ATS (Greenhouse, Lever, Ashby, Teamtailor) postings are read through,
  * and Email intake (#448), fed by the Candidates' offer emails rather than by a run: switched
  * off, the emails reaching a Forwarding address are discarded unread. Last, the Employer
  * lookup (« Recherche chez l'employeur », ADR-0136, #1316): an alert's offer Email intake cannot

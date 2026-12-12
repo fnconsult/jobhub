@@ -10,8 +10,13 @@
  * board: never a list of boards, never another employer's postings.
  * Greenhouse, Lever and Ashby answer JSON; Teamtailor, the RSS feed of the
  * employer's careers site (`fetchFeed`: without it, a Teamtailor posting is read as a page).
+ *
+ * The contract type and salary are read where the ATS's public documentation names them: Lever's `categories.commitment`
+ * and `salaryRange` (https://github.com/lever/postings-api). No such field is read from Greenhouse, Ashby or Teamtailor
+ * until their documentation is checked (#1357): what a posting does not state is read by the AI from its text once it is
+ * kept (`completedPosting`, careers-site-reading.ts).
  */
-import { isPostingTooOld, MAX_POSTING_AGE_DAYS, type JobOfferDetails, type RemoteWork, type SalaryRange } from "@jobhub/shared";
+import { isPostingTooOld, MAX_POSTING_AGE_DAYS, type ContractType, type JobOfferDetails, type RemoteWork, type SalaryRange } from "@jobhub/shared";
 import { decodeEntities, htmlToText, type FeedResult, type JsonResult, type RefusalReason } from "@jobhub/shared/page-reading";
 
 export type { FeedResult, JsonResult } from "@jobhub/shared/page-reading";
@@ -151,6 +156,20 @@ function leverSalary(range: unknown): SalaryRange | undefined {
   return salary.min === undefined && salary.max === undefined ? undefined : salary;
 }
 
+/**
+ * The contract type a Lever commitment names (`categories.commitment`, free text the employer sets: « CDI », « Permanent »,
+ * « Fixed-term », « Freelance »…, https://github.com/lever/postings-api), read as a JobPosting's `employmentType` is;
+ * none from a working time alone (« Full Time »), left to the AI reading of the kept posting's text (#1357).
+ */
+function leverContract(commitment: unknown): ContractType | undefined {
+  const type = typeof commitment === "string" ? commitment.toLowerCase() : "";
+  if (/\bcdi\b|permanent/.test(type)) return "cdi";
+  if (/\bcdd\b|fixed[-_ ]?term/.test(type)) return "cdd";
+  if (/freelance|contractor|ind[ée]pendant/.test(type)) return "freelance";
+  if (/int[ée]rim/.test(type)) return "interim";
+  return undefined;
+}
+
 const lever: Ats = {
   tool: "lever",
   apiUrl(url) {
@@ -172,6 +191,8 @@ const lever: Ats = {
     const details: JobOfferDetails = { title, content };
     const location = isObject(data.categories) ? str(data.categories.location) : undefined;
     if (location) details.location = location;
+    const contract = isObject(data.categories) ? leverContract(data.categories.commitment) : undefined;
+    if (contract) details.contractType = contract;
     const remote = remoteWork(data.workplaceType);
     if (remote) details.remoteWork = remote;
     const salary = leverSalary(data.salaryRange);

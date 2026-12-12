@@ -40,3 +40,78 @@ describe("reading a JobPosting's skills", () => {
     expect(readJobPosting(page({ skills: `<p>${"Une longue phrase de présentation. ".repeat(10)}</p>` }))?.skills).toBeUndefined();
   });
 });
+
+describe("reading a JobPosting's salary (#1358)", () => {
+  const salaryOf = (posting: Record<string, unknown>) => readJobPosting(page(posting))?.salary;
+  const yearly = (value: Record<string, unknown>, currency = "EUR") => ({
+    baseSalary: { "@type": "MonetaryAmount", currency, value: { "@type": "QuantitativeValue", unitText: "YEAR", ...value } },
+  });
+
+  it.each(["45.000", "45,000", "45 000", "45 000"])("reads « %s » as 45 000 € a year: the thousands separator is not a decimal point", (written) => {
+    expect(salaryOf(yearly({ minValue: written, maxValue: "55000" }))).toEqual({ min: 45_000, max: 55_000 });
+  });
+
+  it("still reads a decimal comma as one", () => {
+    expect(salaryOf(yearly({ value: "45,5" }))).toEqual({ min: 45_500, max: 45_500 });
+  });
+
+  it("reads a yearly amount under 1 000 as thousands of euros", () => {
+    expect(salaryOf(yearly({ minValue: 45, maxValue: 55 }))).toEqual({ min: 45_000, max: 55_000 });
+  });
+
+  it("refuses a yearly amount that is no salary even in thousands of euros", () => {
+    expect(salaryOf(yearly({ value: 3 }))).toBeUndefined();
+  });
+
+  it("reads « ANNUAL » as a year", () => {
+    expect(salaryOf({ baseSalary: { currency: "EUR", value: { unitText: "ANNUAL", minValue: 40000, maxValue: 50000 } } })).toEqual({ min: 40_000, max: 50_000 });
+  });
+
+  it("reads « € » as the currency euro", () => {
+    expect(salaryOf(yearly({ minValue: 40000, maxValue: 50000 }, "€"))).toEqual({ min: 40_000, max: 50_000 });
+  });
+
+  it("refuses a salary in another currency", () => {
+    expect(salaryOf(yearly({ minValue: 40000, maxValue: 50000 }, "USD"))).toBeUndefined();
+  });
+
+  it("reads a baseSalary given as a list, its first salary in euros", () => {
+    const baseSalary = [
+      { currency: "USD", value: { unitText: "YEAR", value: 70000 } },
+      { currency: "EUR", value: { unitText: "YEAR", minValue: 50000, maxValue: 60000 } },
+    ];
+    expect(salaryOf({ baseSalary })).toEqual({ min: 50_000, max: 60_000 });
+  });
+
+  it("reads a baseSalary given as a number, in the posting's salaryCurrency", () => {
+    expect(salaryOf({ baseSalary: 48000, salaryCurrency: "EUR" })).toEqual({ min: 48_000, max: 48_000 });
+    expect(salaryOf({ baseSalary: 48000, salaryCurrency: "GBP" })).toBeUndefined();
+  });
+
+  it("reads the estimatedSalary when the posting states no baseSalary", () => {
+    const estimatedSalary = { "@type": "MonetaryAmountDistribution", currency: "EUR", duration: "P1Y", unitText: "YEAR", minValue: 42000, maxValue: 52000 };
+    expect(salaryOf({ estimatedSalary })).toEqual({ min: 42_000, max: 52_000 });
+    expect(salaryOf({ estimatedSalary: [{ currency: "EUR", value: { unitText: "YEAR", value: 47000 } }] })).toEqual({ min: 47_000, max: 47_000 });
+  });
+
+  it("prefers the baseSalary to the estimatedSalary", () => {
+    expect(salaryOf({ ...yearly({ value: 50000 }), estimatedSalary: { currency: "EUR", value: { unitText: "YEAR", value: 30000 } } })).toEqual({ min: 50_000, max: 50_000 });
+  });
+
+  it("reads « 45000€ » and « 55 k€ »", () => {
+    expect(salaryOf(yearly({ minValue: "45000€", maxValue: "55 k€" }))).toEqual({ min: 45_000, max: 55_000 });
+    expect(salaryOf(yearly({ value: "52K €" }))).toEqual({ min: 52_000, max: 52_000 });
+  });
+
+  it("still reads a monthly salary as twelve months", () => {
+    expect(salaryOf({ baseSalary: { currency: "EUR", value: { unitText: "MONTH", value: "3 500" } } })).toEqual({ min: 42_000, max: 42_000 });
+  });
+
+  it.each(["HOUR", "DAY", "WEEK"])("leaves out a salary per %s: a Job Offer's salary is a yearly one, and this is not it", (unitText) => {
+    expect(salaryOf({ baseSalary: { currency: "EUR", value: { unitText, value: 450 } } })).toBeUndefined();
+  });
+
+  it("puts the lower end first when the posting gives them the wrong way round", () => {
+    expect(salaryOf(yearly({ minValue: 60000, maxValue: 45000 }))).toEqual({ min: 45_000, max: 60_000 });
+  });
+});

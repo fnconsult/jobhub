@@ -5,6 +5,7 @@
  */
 import type { ContractType, JobOfferDetails, RemoteWork, SalaryRange } from "../domain";
 import { parseStatedDate } from "../posting-date";
+import { normalise } from "../text";
 import { decodeEntities, htmlToText, jsonLdBlocks, mainHeading } from "./html";
 
 type Json = Record<string, unknown>;
@@ -66,13 +67,22 @@ function location(posting: Json): string | undefined {
   return undefined;
 }
 
+/** An internship or a work-study contract: none of the Candidate's contract types (CONTRACT_TYPES) is one. */
+const NO_CONTRACT_TYPE = /\bintern(?:ship)?\b|\bstage\b|alternance|apprenti(?:ssage)?|apprentice|work[-_ ]?study/;
+
+/**
+ * The contract type the posting's `employmentType` (one, or a list) names: schema.org's values (TEMPORARY is a CDD) or
+ * the posting's own words (« Contrat à durée indéterminée »). None for an internship or a work-study contract, even when
+ * it is also called TEMPORARY: the domain has no such contract type.
+ */
 function contractType(posting: Json): ContractType | undefined {
-  for (const value of asArray(posting.employmentType)) {
-    const type = typeof value === "string" ? value.toLowerCase() : "";
-    if (/\bcdi\b|permanent/.test(type)) return "cdi";
-    if (/\bcdd\b|fixed[-_ ]?term/.test(type)) return "cdd";
-    if (/freelance|contractor|ind[ée]pendant/.test(type)) return "freelance";
-    if (/int[ée]rim/.test(type)) return "interim";
+  const types = asArray(posting.employmentType).map((value) => (typeof value === "string" ? normalise(value) : ""));
+  if (types.some((type) => NO_CONTRACT_TYPE.test(type))) return undefined;
+  for (const type of types) {
+    if (/\bcdi\b|permanent|duree indeterminee/.test(type)) return "cdi";
+    if (/\bcdd\b|fixed term|temporary|duree determinee/.test(type)) return "cdd";
+    if (/freelance|contractor|independant/.test(type)) return "freelance";
+    if (/interim/.test(type)) return "interim";
   }
   return undefined;
 }

@@ -115,3 +115,37 @@ describe("reading a JobPosting's salary (#1358)", () => {
     expect(salaryOf(yearly({ minValue: 60000, maxValue: 45000 }))).toEqual({ min: 45_000, max: 60_000 });
   });
 });
+
+describe("reading a JobPosting's contract type (#1358)", () => {
+  const contractOf = (employmentType: unknown) => readJobPosting(page({ employmentType }))?.contractType;
+
+  it("reads « Contrat à durée indéterminée » as a CDI", () => {
+    expect(contractOf("Contrat à durée indéterminée")).toBe("cdi");
+    expect(contractOf("CONTRAT A DUREE INDETERMINEE")).toBe("cdi");
+  });
+
+  it("reads « Contrat à durée déterminée » and TEMPORARY as a CDD", () => {
+    expect(contractOf("Contrat à durée déterminée")).toBe("cdd");
+    expect(contractOf("TEMPORARY")).toBe("cdd");
+  });
+
+  it.each(["INTERN", "Stage", "Alternance", "Contrat d'apprentissage"])("states no contract type for « %s »: none of the Candidate's contract types is one", (employmentType) => {
+    expect(contractOf(employmentType)).toBeUndefined();
+    // Not even when the posting also calls it temporary.
+    expect(contractOf([employmentType, "TEMPORARY"])).toBeUndefined();
+  });
+
+  it("reads an employmentType given as a list", () => {
+    expect(contractOf(["FULL_TIME", "Contrat à durée indéterminée"])).toBe("cdi");
+    expect(contractOf(["FULL_TIME", "TEMPORARY"])).toBe("cdd");
+  });
+
+  it("still reads the contract types it read before", () => {
+    expect(contractOf("CDI")).toBe("cdi");
+    expect(contractOf("PERMANENT")).toBe("cdi");
+    expect(contractOf("CDD")).toBe("cdd");
+    expect(contractOf("CONTRACTOR")).toBe("freelance");
+    expect(contractOf("Intérim")).toBe("interim");
+    expect(contractOf("FULL_TIME")).toBeUndefined();
+  });
+});

@@ -159,10 +159,10 @@ const lookupsOf = async (id: string) =>
 const fr = JSON.parse(readFileSync("packages/shared/src/i18n/locales/fr.json", "utf8"));
 const en = JSON.parse(readFileSync("packages/shared/src/i18n/locales/en.json", "utf8"));
 
-/** A signed-in Support Administrator (who reads Activité › Emails reçus) whose browser speaks `locale`. */
-async function supportPage(browser: Browser, locale: "fr-FR" | "en-US"): Promise<Page> {
-  const email = newAddress(`employer-lookup-support-${locale}`);
-  const office = await (await browser.newContext({ baseURL: origin, locale })).newPage();
+/** A signed-in Support Administrator, who reads Activité › Emails reçus. */
+async function supportPage(browser: Browser): Promise<Page> {
+  const email = newAddress("employer-lookup-support");
+  const office = await (await browser.newContext({ baseURL: origin })).newPage();
   await signInWithMagicLink(office, email);
   await query("INSERT INTO administrator_role (candidate_id, role) SELECT id, 'support' FROM candidate WHERE lower(email) = lower($1)", [email]);
   await office.goto("/admin");
@@ -495,17 +495,19 @@ test.describe("Email intake: the Employer lookup's web search « title + company
     expect(await lookupsOf(id)).toEqual([{ found: { site: "exemple-robotique.test", foundBy: "employer", via: "web_search" }, remembered: true }]);
     // Its row of Activité › Emails reçus, as Support reads it in each language.
     const row = (await query<{ activity_id: string }>(`SELECT activity_id FROM received_offer_email WHERE id = $1`, [id]))[0]!.activity_id;
-    for (const [locale, messages] of [
-      ["fr-FR", fr],
-      ["en-US", en],
+    const office = await supportPage(browser);
+    for (const [language, messages] of [
+      ["fr", fr],
+      ["en", en],
     ] as const) {
+      const switched = await office.request.post("/api/auth/update-user", { data: { interfaceLanguage: language }, headers: { origin } });
+      expect(switched.status(), await switched.text()).toBe(200);
       const { employerLookups } = messages.admin.receivedEmails;
       const shown = employerLookups.remembered.replace("{{outcome}}", employerLookups.found_employer_web_search.replace("{{site}}", "exemple-robotique.test"));
-      const office = await supportPage(browser, locale);
       await office.goto("/admin/activite/emails-recus?periode=all");
       await expect(office.locator(`[data-testid="received-emails"] tr[data-received-email="${row}"]`)).toContainText(shown);
-      await office.context().close();
     }
+    await office.context().close();
     await other.context().close();
   });
 

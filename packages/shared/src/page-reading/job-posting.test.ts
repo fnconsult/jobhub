@@ -149,3 +149,25 @@ describe("reading a JobPosting's contract type (#1358)", () => {
     expect(contractOf("FULL_TIME")).toBeUndefined();
   });
 });
+
+describe("reading a JobPosting's years of experience (#1358)", () => {
+  const yearsOf = (experienceRequirements: unknown) => readJobPosting(page({ experienceRequirements }))?.requiredExperienceYears;
+
+  it("reads its monthsOfExperience in whole years", () => {
+    expect(yearsOf({ "@type": "OccupationalExperienceRequirements", monthsOfExperience: 60 })).toBe(5);
+  });
+
+  it("asks 1 year, not 2, for 18 months: never more than the posting asks of the Candidate", () => {
+    expect(yearsOf({ "@type": "OccupationalExperienceRequirements", monthsOfExperience: 18 })).toBe(1);
+  });
+
+  it("reads an experienceRequirements written as text", () => {
+    expect(yearsOf("Expérience de 5 ans minimum en gestion de paie")).toBe(5);
+    expect(yearsOf("<p>3+ years of experience in payroll.</p>")).toBe(3);
+    expect(yearsOf({ "@type": "OccupationalExperienceRequirements", description: "4 années d'expérience" })).toBe(4);
+  });
+
+  it("states no years when its text names none", () => {
+    expect(yearsOf("Première expérience appréciée")).toBeUndefined();
+  });
+});

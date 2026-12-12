@@ -4,6 +4,7 @@
  * read is defensive: a field we cannot make sense of is left out.
  */
 import type { ContractType, JobOfferDetails, RemoteWork, SalaryRange } from "../domain";
+import { requiredYearsIn } from "../match-score";
 import { parseStatedDate } from "../posting-date";
 import { normalise } from "../text";
 import { decodeEntities, htmlToText, jsonLdBlocks, mainHeading } from "./html";
@@ -177,11 +178,22 @@ function skills(posting: Json): string[] | undefined {
   return kept.length ? kept : undefined;
 }
 
+/**
+ * The years of experience the posting's `experienceRequirements` asks for: its `monthsOfExperience`, or its text (a
+ * string, or the requirement's description) read as a posting's text is (requiredYearsIn).
+ *
+ * Months are rounded down to whole years (18 months: 1 year, not 2): a Candidate meets the requirement with at least as
+ * many years as asked, so rounding up would ask more than the posting does and count a Candidate with 18 months short.
+ * Rounding down never asks more of the Candidate than the posting states.
+ */
 function experienceYears(posting: Json): number | undefined {
   for (const requirement of asArray(posting.experienceRequirements)) {
-    if (!isObject(requirement)) continue;
-    const months = amount(requirement.monthsOfExperience);
-    if (months !== undefined) return Math.round(months / 12);
+    const months = isObject(requirement) ? amount(requirement.monthsOfExperience) : undefined;
+    if (months !== undefined) return Math.floor(months / 12);
+    const said = isObject(requirement) ? (requirement.description ?? requirement.name) : requirement;
+    const written = typeof said === "string" && /<[a-z][^>]*>/i.test(said) ? htmlToText(said) : text(said);
+    const years = written === undefined ? undefined : requiredYearsIn(written);
+    if (years !== undefined) return years;
   }
   return undefined;
 }

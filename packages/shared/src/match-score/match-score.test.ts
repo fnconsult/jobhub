@@ -560,3 +560,36 @@ describe("each criterion's points, as the Match Score's detail draws them in bar
     expect(criterionPoints(breakdown, "salary")).toBeUndefined();
   });
 });
+
+describe("reading the years of experience a posting's text asks for (#1358)", () => {
+  const today = new Date("2026-10-06");
+  const asked = (content: string) => scoreMatch({ cv, jobOffer: { ...offer, content }, today }).breakdown.seniority.requiredYears;
+
+  it.each([
+    ["Vous justifiez de 5 années d'expérience en contrôle de gestion.", 5],
+    ["Expérience de 5 ans minimum sur un poste similaire.", 5],
+    ["Vous avez une expérience significative (5 ans) en audit.", 5],
+    ["You bring 5+ years of hands-on experience with treasury.", 5],
+  ])("reads « %s » as %i years", (content, years) => {
+    expect(asked(content)).toBe(years);
+  });
+
+  it.each(["Vous avez de 5 à 8 ans d'expérience en finance.", "Expérience de 5 à 8 ans en trésorerie.", "5-8 years of experience in finance.", "Entre 5 et 8 ans d'expérience."])(
+    "reads a range « %s » as its lower end",
+    (content) => {
+      expect(asked(content)).toBe(5);
+    },
+  );
+
+  it("reads the years after a diploma, not the diploma's own number", () => {
+    expect(asked("Bac+5, 3 ans d'expérience en contrôle de gestion.")).toBe(3);
+  });
+
+  it("reads no years from a number in another sentence than the experience", () => {
+    expect(asked("Une expérience en audit est appréciée. Mission de 2 ans renouvelable.")).toBeUndefined();
+  });
+
+  it("still reads no years from an employer's own age", () => {
+    expect(asked("Une société forte de plus de 30 ans d'expérience recrute.")).toBeUndefined();
+  });
+});

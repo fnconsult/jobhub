@@ -16,6 +16,30 @@ describe("reading a JobPosting's Posting date", () => {
   });
 });
 
+describe("reading a JobPosting's description", () => {
+  const html =
+    "<p>Exemple Industrie recrute un contrôleur de gestion.</p><br /><p><b>Finalité du poste : </b></p>" +
+    "<ul><li>Piloter le budget</li><li>Animer les clôtures</li></ul>";
+  const paragraphs = "Exemple Industrie recrute un contrôleur de gestion.\n\nFinalité du poste :\n\nPiloter le budget\n\nAnimer les clôtures";
+
+  it("gives the paragraphs of a description written in HTML", () => {
+    expect(readJobPosting(page({ description: html }))?.content).toBe(paragraphs);
+  });
+
+  it("gives the same paragraphs, with no tag at all, when the description's HTML is escaped (#1353)", () => {
+    const escaped = html.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+    const content = readJobPosting(page({ description: escaped }))?.content;
+
+    expect(content).toBe(paragraphs);
+    expect(content).not.toMatch(/[<>]/);
+  });
+
+  it("keeps a description that speaks of « < » as it is", () => {
+    expect(readJobPosting(page({ description: "Salaire < 50 k€ ; C++ apprécié" }))?.content).toBe("Salaire < 50 k€ ; C++ apprécié");
+  });
+});
+
 describe("reading a JobPosting's skills", () => {
   it("splits a plain list on commas and semicolons", () => {
     expect(readJobPosting(page({ skills: "SQL, Python; Power BI" }))?.skills).toEqual(["SQL", "Python", "Power BI"]);

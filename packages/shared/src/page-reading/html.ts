@@ -14,16 +14,41 @@ export function decodeEntities(text: string): string {
 
 const BLOCK = /<\/?(p|div|section|article|header|footer|ul|ol|li|h[1-6]|table|tr|blockquote|pre)\b[^>]*>/gi;
 
-/** The readable text of an HTML fragment: paragraphs separated by a blank line, lines trimmed. */
-export function htmlToText(html: string): string {
+/**
+ * A tag: `<` then a letter (or `/`, `!`, `?` and a letter), up to the next `>` with no `<` in between. A `<` followed by
+ * a space, a digit or `=` (« salaire < 50 k€ », « <3 », « x <= y ») is text, never a tag.
+ */
+const TAG = /<[/!?]?[a-z][^<>]*>/gi;
+
+/**
+ * Whether a text holds HTML in clear: a closing tag (`</p>`, `</b>`) or a line break (`<br>`, `<br />`). A text that only
+ * speaks of angle brackets (« salaire < 50 k€ », « C++ », « si a<b et c>d ») holds none.
+ */
+export function holdsMarkup(text: string): boolean {
+  return /<\/[a-z][a-z0-9]*\s*>|<br\s*\/?>/i.test(text);
+}
+
+/** The text of an HTML fragment, its tags turned into line breaks or spaces and its entities decoded, not yet tidied. */
+function markupToText(html: string): string {
   const text = html
     .replace(/<(script|style|noscript|template|svg)\b[\s\S]*?<\/\1\s*>/gi, " ")
     .replace(/<!--[\s\S]*?-->/g, " ")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<li\b[^>]*>/gi, "\n\n")
     .replace(BLOCK, "\n\n")
-    .replace(/<[^>]+>/g, " ");
-  return decodeEntities(text)
+    .replace(TAG, " ");
+  return decodeEntities(text);
+}
+
+/**
+ * The readable text of an HTML fragment: paragraphs separated by a blank line, lines trimmed. HTML escaped once more
+ * (`&lt;p&gt;…&lt;/p&gt;`, as some sites' JSON-LD gives a JobPosting's `description`, #1353) holds markup once its
+ * entities are decoded: it is read once more, giving the same paragraphs as the HTML itself. Once only, never in a loop.
+ */
+export function htmlToText(html: string): string {
+  const once = markupToText(html);
+  const text = holdsMarkup(once) ? markupToText(once) : once;
+  return text
     .split("\n")
     .map((line) => line.replace(/[ \t\f\v\u00a0]+/g, " ").trim())
     .join("\n")

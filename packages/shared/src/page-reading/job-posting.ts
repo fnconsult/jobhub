@@ -5,6 +5,7 @@
  */
 import type { ContractType, JobOfferDetails, RemoteWork, SalaryRange } from "../domain";
 import { requiredYearsIn } from "../match-score";
+import { zonedClock } from "../coaching-time";
 import { parseStatedDate } from "../posting-date";
 import { normalise } from "../text";
 import { decodeEntities, htmlToText, jsonLdBlocks, mainHeading } from "./html";
@@ -290,18 +291,31 @@ export function countJobPostings(html: string): number {
   return jobPostingNodes(html).length;
 }
 
+/** The time zone of a posting's date and time stated without one: Jobbbox reads French postings. */
+const POSTING_TIME_ZONE = "Europe/Paris";
+
+/** The instant a wall clock in POSTING_TIME_ZONE names (« 2026-12-31T18:00:00 »), DST included; NaN when it is none. */
+function postingZoneInstant(wallClock: string): number {
+  const asUtc = Date.parse(`${wallClock}Z`);
+  if (Number.isNaN(asUtc)) return NaN;
+  const offset = (instant: number) => Date.parse(`${zonedClock(new Date(instant), POSTING_TIME_ZONE)}Z`) - instant;
+  // Twice: the offset at the first guess may not be the one at the instant, around a change of time.
+  return asUtc - offset(asUtc - offset(asUtc));
+}
+
 /**
  * When the page's single `JobPosting` stops being valid (its `validThrough`),
- * or null when it states none we can read. A date without a time means the end
- * of that day.
+ * or null when it states none we can read. Without a time zone, it is Paris
+ * time, never the server's (#1358); a date without a time means the end of
+ * that day.
  */
 export function jobPostingValidThrough(html: string): Date | null {
   const nodes = jobPostingNodes(html);
   if (nodes.length !== 1) return null;
-  const value = text(nodes[0]!.validThrough);
+  const value = text(nodes[0]!.validThrough)?.replace(/^(\d{4}-\d{2}-\d{2})[ T](?=\d{2}:\d{2})/, "$1T");
   if (!value) return null;
-  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
-  const instant = Date.parse(dateOnly ? `${value}T23:59:59` : value);
+  const local = /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T23:59:59` : /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value) ? value : undefined;
+  const instant = local ? postingZoneInstant(local) : Date.parse(value);
   return Number.isNaN(instant) ? null : new Date(instant);
 }
 

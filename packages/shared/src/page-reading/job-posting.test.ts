@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readJobPosting } from "./job-posting";
+import { jobPostingValidThrough, readJobPosting } from "./job-posting";
 
 const page = (posting: Record<string, unknown>) =>
   `<html><head><script type="application/ld+json">${JSON.stringify({
@@ -13,6 +13,13 @@ const page = (posting: Record<string, unknown>) =>
 describe("reading a JobPosting's Posting date", () => {
   it("reads a French day/month/year datePosted, as groupecreditagricole.jobs states it", () => {
     expect(readJobPosting(page({ datePosted: "19/10/2026" }))?.postedAt).toEqual(new Date("2026-10-19T00:00:00Z"));
+  });
+
+  it("reads a datePosted written with a space before its time (#1358), as it reads one written with a T", () => {
+    const withT = readJobPosting(page({ datePosted: "2026-12-01T09:30:00" }))?.postedAt;
+    expect(withT).toBeDefined();
+    expect(readJobPosting(page({ datePosted: "2026-12-01 09:30:00" }))?.postedAt).toEqual(withT);
+    expect(readJobPosting(page({ datePosted: "2026-12-01 09:30:00+01:00" }))?.postedAt).toEqual(new Date("2026-12-01T08:30:00Z"));
   });
 });
 
@@ -169,5 +176,29 @@ describe("reading a JobPosting's years of experience (#1358)", () => {
 
   it("states no years when its text names none", () => {
     expect(yearsOf("Première expérience appréciée")).toBeUndefined();
+  });
+});
+
+describe("reading a JobPosting's validThrough (#1358)", () => {
+  const validThrough = (value: string) => jobPostingValidThrough(page({ validThrough: value }));
+
+  it("reads a date and time without a time zone in Paris, not at the server's time", () => {
+    expect(validThrough("2026-12-31T18:00:00")).toEqual(new Date("2026-12-31T17:00:00Z"));
+    expect(validThrough("2026-07-15T18:00")).toEqual(new Date("2026-07-15T16:00:00Z"));
+    expect(validThrough("2026-12-31 18:00:00")).toEqual(new Date("2026-12-31T17:00:00Z"));
+  });
+
+  it("reads a date alone as the end of that day in Paris", () => {
+    expect(validThrough("2026-12-31")).toEqual(new Date("2026-12-31T22:59:59Z"));
+    expect(validThrough("2026-07-15")).toEqual(new Date("2026-07-15T21:59:59Z"));
+  });
+
+  it("reads a date and time with its time zone as stated", () => {
+    expect(validThrough("2026-12-31T18:00:00Z")).toEqual(new Date("2026-12-31T18:00:00Z"));
+    expect(validThrough("2026-12-31T18:00:00-05:00")).toEqual(new Date("2026-12-31T23:00:00Z"));
+  });
+
+  it("states none it cannot read", () => {
+    expect(validThrough("bientôt")).toBeNull();
   });
 });

@@ -895,8 +895,29 @@ describe("Job discovery", () => {
       expect(web.fetched()).not.toContain(GREENHOUSE);
       expect(web.fetched()).not.toContain(LEVER);
       expect(web.fetched()).not.toContain(ASHBY);
-      expect(llm.calls).toEqual([]);
+      // No page read by the LLM: only what each posting's API does not state, from its own title and text (#1357).
+      expect(llm.calls.map((call) => String(call.messages[0]!.content).split("\n\n")[0])).toEqual([
+        "Account Executive - France",
+        "Customer Success Manager",
+        "Mid Market Account Executive - EMEA (French Speaking)",
+      ]);
       expect(report.funnel).toMatchObject({ providerUrls: 3, fetched: 3, extracted: 3 });
+    });
+
+    it("an ATS posting stating no contract nor salary: what it does not state read by the AI from its text before it is captured (#1357)", async () => {
+      const read = JSON.stringify({ contractType: "cdi", salaryMin: 60000, salaryMax: 70000, requiredExperienceYears: 4, skills: ["Prospection"], location: "Ailleurs" });
+      const { discovery, llm, usage } = setup({ sources: [GREENHOUSE], pages: apis, now: new Date("2026-10-05T08:00:00Z"), reply: read });
+
+      const report = await discovery.discover({ candidateId: "c", criteria });
+
+      expect(report.jobOffers).toMatchObject([
+        { source: { url: GREENHOUSE }, title: "Account Executive - France", contractType: "cdi", salary: { min: 60000, max: 70000 }, requiredExperienceYears: 4, skills: ["Prospection"] },
+      ]);
+      // Greenhouse's own place wins over the AI's reading.
+      expect(report.jobOffers[0]!.location).not.toBe("Ailleurs");
+      expect(llm.calls).toHaveLength(1);
+      expect(llm.calls[0]!.messages[0]!.content).toMatch(/^Account Executive - France\n\n/);
+      expect(usage.entries.filter((entry) => entry.task === "offer_analysis")).toMatchObject([{ candidateId: "c" }]);
     });
 
     it("drops a closed posting and one first published more than 30 days ago", async () => {
@@ -1053,7 +1074,8 @@ describe("Job discovery", () => {
         { url: CLOSED, reason: "gone" },
       ]);
       expect(web.fetched().filter((url) => !url.endsWith("/robots.txt"))).toEqual([FEED]);
-      expect(llm.calls).toEqual([]);
+      // No page read by the LLM: only what each posting's feed does not state, from its own title and text (#1357).
+      expect(llm.calls.map((call) => String(call.messages[0]!.content).split("\n\n")[0])).toEqual(["Directeur administratif et financier H/F", "Comptable fournisseurs H/F"]);
     });
 
     it("never reads the page of a posting whose careers site answers its feed with a challenge (ADR-0002)", async () => {
@@ -2075,7 +2097,7 @@ describe("Job discovery", () => {
       expect(provenance?.sites).toEqual([{ kind: "web", domain: "emplois.example.fr", links: [POSTING] }]);
     });
 
-    it("is its ATS's API read for a Greenhouse posting", async () => {
+    it("is its ATS's API read for a Greenhouse posting, then the AI reading what it does not state", async () => {
       const GREENHOUSE = "https://job-boards.greenhouse.io/gitlab/jobs/8860302002";
       const { discovery, jobOffers } = setup({
         sources: [GREENHOUSE],
@@ -2094,6 +2116,8 @@ describe("Job discovery", () => {
       expect(what(provenance)).toEqual([
         { kind: "ai", activity: "web_search", task: "web_search", provider: "perplexity", model: "fake-perplexity" },
         { kind: "tool", activity: "search", tool: "greenhouse" },
+        // What its API does not state, read from its text (#1357).
+        { kind: "ai", activity: "read", task: "offer_analysis", provider: "anthropic", model: "fake-anthropic" },
       ]);
       expect(provenance?.sites).toEqual([{ kind: "web", domain: "job-boards.greenhouse.io", links: [GREENHOUSE] }]);
     });

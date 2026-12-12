@@ -72,3 +72,14 @@ describe("completing a stated posting's fields by the AI (#1357)", () => {
     expect(given).toEqual(stated);
   });
 });
+
+describe("completing a posting a Job Search reads (#1357)", () => {
+  it("is in AI Usage under the Candidate whose action it is, their data never sent", async () => {
+    const { ai, provider, usage } = setUp(READ);
+
+    await completeOfferFields(ai, { title: "Acheteur (H/F)", content: "Achats industriels en CDI." }, { candidateId: "cand-1" });
+
+    expect(usage.entries).toMatchObject([{ task: "offer_analysis", candidateId: "cand-1" }]);
+    expect(provider.calls[0]!.messages).toEqual([{ role: "user", content: "Acheteur (H/F)\n\nAchats industriels en CDI." }]);
+  });
+});

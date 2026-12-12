@@ -15,4 +15,6 @@ A skill the job offer calls a plus, an asset or nice to have but not essential c
 
 Experience is compared only when the job offer asks for a number of years. Otherwise it is « Not stated in the offer » and does not count: the years the employer has been in business are never taken for the years it asks for.
 
+For the location, a commune counts in its département and in its région: a job offer in Antony (92) matches a wanted location of Île-de-France or of département 92, but not Paris (75) alone. A wanted location of France covers the whole of France, and a fully remote job offer matches wherever it is. A place abroad, or a commune whose département the job offer does not give, is compared by its name.
+
 It is worked out with the profile's Master CV, and with your Tailored CV if you have one.

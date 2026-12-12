@@ -67,6 +67,7 @@ export const TOOL_STEPS = {
   greenhouse: "search",
   lever: "search",
   ashby: "search",
+  teamtailor: "search",
   apec: "read",
   "job-site": "read",
   "recherche-entreprises": "search",

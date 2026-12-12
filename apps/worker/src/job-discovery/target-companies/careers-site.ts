@@ -3,10 +3,11 @@
  * a company's postings are for the Profile's job (#406).
  *
  *   careersSiteOf("https://job-boards.greenhouse.io/acme/jobs/1", "ACME INDUSTRIE"); // "https://job-boards.greenhouse.io/acme"
+ *   careersSiteOf("https://acme.teamtailor.com/jobs/42-daf", "ACME INDUSTRIE");       // "https://acme.teamtailor.com/jobs"
  *   careersSiteOf("https://www.acme-industrie.fr/carrieres/daf", "ACME INDUSTRIE");  // "https://www.acme-industrie.fr/carrieres"
  *   isForTheJob("Directrice administrative et financière", ["Directeur financier"]);  // true (same ROME job)
  */
-import { atsBoardOf } from "../ats";
+import { atsBoardNameOf, atsBoardOf } from "../ats";
 import { romeCodesFor } from "../france-travail/rome";
 
 /** Words of a name or title: lower case, no accents, split on anything not a letter or digit. */
@@ -38,14 +39,14 @@ function namesCompany(label: string, company: string): boolean {
 const CAREERS_PATH = /^\/(?:[a-z]{2}\/)?(carrieres?|careers?|jobs|emplois?|recrutement|nous-rejoindre|join-us|offres?-d-emploi)(?=\/|$)/i;
 
 /**
- * The careers site `url` shows for `company`: its board on Greenhouse, Lever or Ashby (a board bearing its name),
+ * The careers site `url` shows for `company`: its board on Greenhouse, Lever, Ashby or Teamtailor (a board bearing its name),
  * its page on Welcome to the Jungle, or the careers section of a site bearing its name. Null when `url` is none of these.
  */
 export function careersSiteOf(url: string, company: string): string | null {
   if (!URL.canParse(url)) return null;
   const address = new URL(url);
   const board = atsBoardOf(url);
-  if (board) return namesCompany(new URL(board).pathname, company) ? board : null;
+  if (board) return namesCompany(atsBoardNameOf(board)!, company) ? board : null;
   const jungle = /^\/([a-z]{2})\/companies\/([^/]+)/.exec(address.pathname);
   if (/(^|\.)welcometothejungle\.com$/i.test(address.hostname) && jungle) {
     return namesCompany(jungle[2]!, company) ? `https://www.welcometothejungle.com/${jungle[1]}/companies/${jungle[2]}/jobs` : null;

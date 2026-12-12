@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- An invented Teamtailor careers site feed (jobs.rss), in the shape its public RSS feed is described: no real company or posting. -->
+<rss version="2.0" xmlns:tt="https://teamtailor.com/locations" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Société Exemple Industrie</title>
+    <description>Offres d'emploi chez Société Exemple Industrie</description>
+    <link>https://exemple-industrie.teamtailor.com/jobs</link>
+    <atom:link href="https://exemple-industrie.teamtailor.com/jobs.rss" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Directeur administratif et financier H/F</title>
+      <description><![CDATA[<p>Rattaché au directeur général, vous <strong>pilotez la finance</strong> de nos trois usines.</p><ul><li>Clôtures mensuelles</li><li>Trésorerie &amp; financement</li></ul>]]></description>
+      <pubDate>Tue, 10 Nov 2026 09:30:00 +0100</pubDate>
+      <guid>https://exemple-industrie.teamtailor.com/jobs/4821731-directeur-administratif-et-financier-h-f</guid>
+      <link>https://exemple-industrie.teamtailor.com/jobs/4821731-directeur-administratif-et-financier-h-f</link>
+      <remoteStatus>hybrid</remoteStatus>
+      <tt:department>Finance</tt:department>
+      <tt:locations>
+        <tt:location>
+          <tt:name>Siège de Lyon</tt:name>
+          <tt:city>Lyon</tt:city>
+          <tt:country>France</tt:country>
+        </tt:location>
+      </tt:locations>
+    </item>
+    <item>
+      <title>Contrôleur de gestion industriel H/F</title>
+      <description><![CDATA[<p>Vous suivez les coûts de production de l&#39;usine de Saint-Étienne.</p>]]></description>
+      <pubDate>Mon, 21 Sep 2026 08:00:00 +0200</pubDate>
+      <guid>https://exemple-industrie.teamtailor.com/jobs/4710002-controleur-de-gestion-industriel-h-f</guid>
+      <link>https://exemple-industrie.teamtailor.com/jobs/4710002-controleur-de-gestion-industriel-h-f</link>
+      <remoteStatus>none</remoteStatus>
+      <tt:locations>
+        <tt:location>
+          <tt:city>Saint-Étienne</tt:city>
+        </tt:location>
+      </tt:locations>
+    </item>
+    <item>
+      <title>Comptable fournisseurs H/F</title>
+      <description>&lt;p&gt;Vous tenez la comptabilité fournisseurs, à distance.&lt;/p&gt;</description>
+      <pubDate>Wed, 18 Nov 2026 14:00:00 +0100</pubDate>
+      <guid>https://exemple-industrie.teamtailor.com/jobs/4830450-comptable-fournisseurs-h-f</guid>
+      <link>https://exemple-industrie.teamtailor.com/jobs/4830450-comptable-fournisseurs-h-f</link>
+      <remoteStatus>fully</remoteStatus>
+    </item>
+  </channel>
+</rss>

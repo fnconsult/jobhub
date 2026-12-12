@@ -20,10 +20,10 @@ const SOURCE = "source";
 const SOURCE_TOOLS: Record<Exclude<JobDiscoverySource, "web_search">, readonly string[]> = {
   france_travail: ["france-travail"],
   fantastic_jobs: ["fantastic-jobs"],
-  ats_apis: ["greenhouse", "lever", "ashby"],
+  ats_apis: ["greenhouse", "lever", "ashby", "teamtailor"],
   email_intake: [EMAIL_INTAKE_TOOL],
   // The Employer lookup (ADR-0136): the company register, then the employer's board through its ATS's API.
-  employer_lookup: ["recherche-entreprises", "greenhouse", "lever", "ashby"],
+  employer_lookup: ["recherche-entreprises", "greenhouse", "lever", "ashby", "teamtailor"],
 };
 
 /** Why a source counts as off whatever its switch (CONTEXT.md: Held back): Email intake while its Task Playbook is not served. */

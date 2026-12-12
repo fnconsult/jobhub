@@ -8,7 +8,7 @@ describe("the Tools", () => {
       ["ai_model", ["anthropic", "anthropic-bedrock", "anthropic-vertex", "mistral", "openai"]],
       ["web_search", ["perplexity", "brave", "tavily"]],
       ["local_routes", ["applications", "agenda", "profile", "job-searches", "job-digests", "documents"]],
-      ["job_discovery", ["france-travail", "fantastic-jobs", "greenhouse", "lever", "ashby", "apec", "job-site", "email-intake"]],
+      ["job_discovery", ["france-travail", "fantastic-jobs", "greenhouse", "lever", "ashby", "teamtailor", "apec", "job-site", "email-intake"]],
       ["company_data", ["recherche-entreprises"]],
       ["contact_enrichment", ["lusha", "kaspr", "apollo"]],
       ["billing", ["stripe"]],
@@ -46,6 +46,8 @@ describe("the Tools", () => {
     // Email intake's reading of an email runs in the EU (ADR-0052): Brevo receives it on its EU servers.
     expect(toolById("email-intake")?.residency).toBe("eu");
     expect(toolById("oidc")?.residency).toBe("unknown");
+    // A Swedish company whose careers sites' hosting was not established (#1321): not claimed in the EU.
+    expect(toolById("teamtailor")).toMatchObject({ residency: "unknown", receivesPersonalData: false, residencyNote: { fr: expect.stringContaining("suédoise") } });
   });
 
   it("say whether they receive personal data, or queries drawn from it: a recipient (ADR-0064)", () => {

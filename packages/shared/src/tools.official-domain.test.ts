@@ -21,6 +21,7 @@ describe("a Tool's Official domain (ADR-0126 point 4, #1271)", () => {
       greenhouse: "greenhouse.com",
       lever: "lever.co",
       ashby: "ashbyhq.com",
+      teamtailor: "teamtailor.com",
       apec: "apec.fr",
       lusha: "lusha.com",
       kaspr: "kaspr.io",
@@ -73,7 +74,7 @@ describe("a Tool's Official domain (ADR-0126 point 4, #1271)", () => {
     expect(new Set(domains).size).toBe(domains.length);
     expect(domains).toEqual(expect.arrayContaining(["anthropic.com", "francetravail.fr", "brevo.com", "hostinger.com", "scaleway.com"]));
     expect(domains).not.toContain(null);
-    expect(domains).toHaveLength(27 + HOSTS.length);
+    expect(domains).toHaveLength(28 + HOSTS.length);
   });
 });
 

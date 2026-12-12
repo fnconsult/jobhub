@@ -1027,6 +1027,46 @@ describe("Job discovery", () => {
     });
   });
 
+  describe("reading Teamtailor postings through their careers site's RSS feed (#1321)", () => {
+    const DAF = "https://exemple-industrie.teamtailor.com/jobs/4821731-directeur-administratif-et-financier-h-f";
+    const COMPTABLE = "https://exemple-industrie.teamtailor.com/jobs/4830450-comptable-fournisseurs-h-f";
+    const OLD = "https://exemple-industrie.teamtailor.com/jobs/4710002-controleur-de-gestion-industriel-h-f";
+    const CLOSED = "https://exemple-industrie.teamtailor.com/jobs/4999999-acheteur-h-f";
+    const FEED = "https://exemple-industrie.teamtailor.com/jobs.rss";
+    const site: Record<string, Page> = {
+      "https://exemple-industrie.teamtailor.com/robots.txt": { body: "User-agent: *\nAllow: /\n", headers: { "content-type": "text/plain" } },
+      [FEED]: { body: readFileSync(new URL("./fixtures/ats/teamtailor-jobs.rss", import.meta.url), "utf8"), headers: { "content-type": "application/rss+xml; charset=utf-8" } },
+    };
+    const now = new Date("2026-11-20T08:00:00Z");
+
+    it("captures each posting from its employer's feed, read once, never reading its page; drops a closed and a too old one", async () => {
+      const { discovery, web, llm } = setup({ sources: [DAF, COMPTABLE, OLD, CLOSED], pages: site, now });
+
+      const report = await discovery.discover({ candidateId: "c", criteria });
+
+      expect(report.jobOffers.map(({ source, title, postedAt }) => ({ source, title, postedAt }))).toEqual([
+        { source: { url: DAF }, title: "Directeur administratif et financier H/F", postedAt: new Date("2026-11-10T08:30:00Z") },
+        { source: { url: COMPTABLE }, title: "Comptable fournisseurs H/F", postedAt: new Date("2026-11-18T13:00:00Z") },
+      ]);
+      expect(report.skipped).toEqual([
+        { url: OLD, reason: "too_old" },
+        { url: CLOSED, reason: "gone" },
+      ]);
+      expect(web.fetched().filter((url) => !url.endsWith("/robots.txt"))).toEqual([FEED]);
+      expect(llm.calls).toEqual([]);
+    });
+
+    it("never reads the page of a posting whose careers site answers its feed with a challenge (ADR-0002)", async () => {
+      const challenge: Page = { status: 403, body: readFileSync(new URL("./fixtures/ats/teamtailor-challenge.html", import.meta.url), "utf8") };
+      const { discovery, web } = setup({ sources: [DAF], pages: { ...site, [FEED]: challenge }, now });
+
+      const report = await discovery.discover({ candidateId: "c", criteria });
+
+      expect(report.skipped).toEqual([{ url: DAF, reason: "bot_protection" }]);
+      expect(web.fetched()).not.toContain(DAF);
+    });
+  });
+
   describe("keeping postings of the last 30 days: the freshness rule (#116)", () => {
     const NOW = new Date("2026-10-14T08:00:00Z");
     const RECENT = "https://emplois.example.fr/offres/recente";

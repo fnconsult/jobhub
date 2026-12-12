@@ -56,3 +56,29 @@ describe("the polite fetcher's read of a file (ADR-0002)", () => {
     expect(await fetcherOf(fetch).file("https://acme.fr/favicon.ico", "image/*")).toEqual({ ok: false, reason: "gone" });
   });
 });
+
+describe("the polite fetcher's read of an RSS feed (ADR-0002)", () => {
+  const RSS = '<?xml version="1.0"?><rss version="2.0"><channel><title>Offres</title></channel></rss>';
+
+  it("gives the feed's XML, after robots.txt, as ourselves, asking for a feed", async () => {
+    const { fetch, asked } = web({
+      "https://exemple-industrie.teamtailor.com/robots.txt": { body: "User-agent: *\nAllow: /\n" },
+      "https://exemple-industrie.teamtailor.com/jobs.rss": { body: RSS, headers: { "content-type": "application/rss+xml; charset=utf-8" } },
+    });
+    expect(await fetcherOf(fetch).feed("https://exemple-industrie.teamtailor.com/jobs.rss")).toEqual({ ok: true, xml: RSS });
+    expect(asked[1]!.headers).toMatchObject({ "user-agent": "JobbboxBot/1.0", accept: expect.stringContaining("application/rss+xml") });
+  });
+
+  it("refuses an answer that is no feed, one robots.txt disallows, a missing one, or an anti-bot check", async () => {
+    const { fetch } = web({
+      "https://exemple.test/robots.txt": { body: "User-agent: *\nDisallow: /private/\n" },
+      "https://exemple.test/page.rss": { body: "<html><body>Bonjour</body></html>", headers: { "content-type": "text/html" } },
+      "https://exemple.test/check.rss": { status: 403, body: "<html><title>Just a moment...</title>cf-chl</html>", headers: { "content-type": "text/html", "cf-mitigated": "challenge" } },
+    });
+    const fetcher = fetcherOf(fetch);
+    expect(await fetcher.feed("https://exemple.test/page.rss")).toEqual({ ok: false, reason: "unreachable" });
+    expect(await fetcher.feed("https://exemple.test/private/jobs.rss")).toEqual({ ok: false, reason: "robots" });
+    expect(await fetcher.feed("https://exemple.test/jobs.rss")).toEqual({ ok: false, reason: "gone" });
+    expect(await fetcher.feed("https://exemple.test/check.rss")).toEqual({ ok: false, reason: "bot_protection" });
+  });
+});

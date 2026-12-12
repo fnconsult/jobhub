@@ -195,7 +195,7 @@ describe("Job discovery", () => {
         title: "Directeur administratif et financier H/F",
         content: "Rattaché au DG, vous pilotez la finance.\n\n15 ans d'expérience",
         employer: "Groupe Seb",
-        location: "Écully (69130)",
+        location: "Écully (69)",
         contractType: "cdi",
         salary: { min: 110_000, max: 130_000 },
         skills: ["IFRS", "Consolidation"],

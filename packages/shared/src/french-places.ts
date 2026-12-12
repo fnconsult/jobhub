@@ -1,7 +1,8 @@
 /**
  * France's places as written in a location (« Lyon (69) », « 69003 Lyon », « Rhône », « IDF »): its régions,
- * départements and large cities, compared without case, accents or punctuation. Read by Fantastic.jobs' location
- * filter (job-discovery/fantastic-jobs/location.ts) and by the Employer lookup's matching of places (ADR-0136).
+ * départements and large cities, compared without case, accents or punctuation. Read by the worker's Fantastic.jobs
+ * location filter (job-discovery/fantastic-jobs/location.ts), by the Employer lookup's matching of places (ADR-0136)
+ * and by the Match Score's location criterion (#1354).
  *
  *   frenchPlaceOf("69003 Lyon")   // { kind: "commune", commune: "lyon", departement: "69" }
  *   frenchPlaceOf("Rhône (69)")   // { kind: "departement", departement: "69" }
@@ -110,6 +111,24 @@ export function withDepartement(text: string): { name: string; departement: stri
   return name ? { name, departement: code } : undefined;
 }
 
+/**
+ * The département of a commune's five-character code, its postcode or its INSEE code (some sites state the one for
+ * the other): its first two digits, three overseas (97x), and for Corsica 2A or 2B (INSEE codes say it; postcodes
+ * 200xx–201xx are Corse-du-Sud, the others Haute-Corse). Undefined for a code that names no département.
+ *
+ *   departementOfCode("92002") // "92"
+ *   departementOfCode("20200") // "2B"
+ *   departementOfCode("97400") // "974"
+ */
+export function departementOfCode(code: string): string | undefined {
+  const written = code.trim().toUpperCase();
+  const corsican = /^(2[AB])\d{3}$/.exec(written)?.[1];
+  if (corsican) return corsican;
+  if (!/^\d{5}$/.test(written)) return undefined;
+  const departement = written.startsWith("97") ? written.slice(0, 3) : written.startsWith("20") ? (written < "20200" ? "2A" : "2B") : written.slice(0, 2);
+  return DEPARTEMENTS[departement] ? departement : undefined;
+}
+
 /** What a location names: a commune (its key, and its département when the location or the city tells it), a département, a région, or France. */
 export type FrenchPlace =
   | { kind: "commune"; commune: string; departement: string | null }
@@ -180,4 +199,32 @@ export function regionOfPlace(place: FrenchPlace): string | null {
   if (place.kind === "region") return place.region;
   const departement = departementOfPlace(place);
   return departement ? (DEPARTEMENTS[departement]?.[1] ?? null) : null;
+}
+
+/** A place's département or région is known, or it is France: it is in France, as far as places can tell. */
+const knownInFrance = (place: FrenchPlace) => place.kind === "france" || regionOfPlace(place) !== null;
+
+/**
+ * Whether the location `offer` lies within the location `wanted` by France's geography: the same commune, or in the
+ * département, the région or France `wanted` names. False when either is not read as a French place whose
+ * département or région is known (a foreign city, a commune named alone that is not a large city): compare those
+ * another way. Pure, no request.
+ *
+ *   isWithinPlace("Antony (92002)", "Île-de-France") // true
+ *   isWithinPlace("Lyon 3e", "Rhône")                // true
+ *   isWithinPlace("Antony (92)", "Paris (75)")       // false
+ */
+export function isWithinPlace(offer: string, wanted: string): boolean {
+  const [where, area] = [frenchPlaceOf(offer), frenchPlaceOf(wanted)];
+  if (!where || !area || !knownInFrance(where)) return false;
+  switch (area.kind) {
+    case "france":
+      return true;
+    case "region":
+      return regionOfPlace(where) === area.region;
+    case "departement":
+      return departementOfPlace(where) === area.departement;
+    case "commune":
+      return where.kind === "commune" && where.commune === area.commune && (area.departement === null || where.departement === area.departement);
+  }
 }

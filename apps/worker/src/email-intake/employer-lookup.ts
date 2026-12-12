@@ -5,7 +5,7 @@
  *
  *   const lookup = await createEmployerLookup({ sources, memory, caps, companies, webSearch, fetch }).forEmail(); // null: the source is off
  *   const outcome = await lookup.lookUp({ link, offer, candidateId, receivedAt, now }, part);
- *   // { found, foundBy, site, via? } | { remembered: { jobOfferId, foundBy } } | { notFound: reason, remembered? }
+ *   // { found, foundBy, site, via? } | { remembered: { jobOfferId, foundBy, via? } } | { notFound: reason, remembered? }
  *   // or throws EmployerLookupUnavailable (retryable): a transient failure, the email is tried again
  *
  * The chain, in the email's reading try, stopping at the first definite answer:
@@ -194,10 +194,10 @@ export interface EmployerLookupRequest {
 }
 
 export type EmployerLookupResult =
-  /** A posting found just now, at its employer's or at the recruiting firm's (`foundBy`), on `site`; `via` a web search. */
+  /** A posting found just now, at its employer's or at the recruiting firm's (`foundBy`), on `site`; `via` a web search or Fantastic.jobs. */
   | { found: FoundPosting; foundBy: EmployerLookupFinder; site: string; via?: EmployerLookupVia }
-  /** Found by an earlier lookup of this link: its Job Offer, while it lives. */
-  | { remembered: { jobOfferId: string; foundBy: EmployerLookupFinder } }
+  /** Found by an earlier lookup of this link: its Job Offer, while it lives, and how it was found then (`via`, #1348). */
+  | { remembered: { jobOfferId: string; foundBy: EmployerLookupFinder; via?: EmployerLookupVia } }
   /** Not found, and why; `remembered` when an earlier lookup said so. */
   | { notFound: EmployerLookupMiss; remembered?: true };
 

@@ -42,6 +42,7 @@ import {
   type ContractType,
   type CvContent,
   type EmployerLookupFinder,
+  type EmployerLookupVia,
   type JobOfferDetails,
   type SearchCriteria,
 } from "@jobhub/shared";
@@ -220,8 +221,8 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
               postedAt: Date | undefined;
               details: JobOfferDetails;
               part: ProvenanceRecorder;
-              /** Found by an Employer lookup: the job board's link to keep as its Job board alias, and the lookup's outcome. */
-              alias?: { link: string; foundBy: EmployerLookupFinder };
+              /** Found by an Employer lookup: the job board's link to keep as its Job board alias (at whom, how), and the lookup's outcome. */
+              alias?: { link: string; foundBy: EmployerLookupFinder; via?: EmployerLookupVia };
               employerLookup?: EmployerLookupOutcome;
               /** The organisation's URL the job feed it was found in states (Fantastic.jobs', #1318): its Official domain `feed`. */
               employerUrl?: string;
@@ -260,10 +261,11 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
           }
           if ("notFound" in result) return toCapture({ notFound: result.notFound, ...(result.remembered ? { remembered: true as const } : {}) });
           if ("remembered" in result) {
-            // Found by an earlier lookup (another try, another Candidate): its Job Offer, nothing read again.
-            const stored = await jobOffers.get(result.remembered.jobOfferId);
+            // Found by an earlier lookup (another try, another Candidate): its Job Offer, nothing read again; how, as then (#1348).
+            const { jobOfferId, foundBy, via } = result.remembered;
+            const stored = await jobOffers.get(jobOfferId);
             if (!stored?.source.url) return toCapture();
-            const employerLookup: EmployerLookupOutcome = { found: { site: hostOf(stored.source.url)?.replace(/^www\./, "") ?? "", foundBy: result.remembered.foundBy }, remembered: true };
+            const employerLookup: EmployerLookupOutcome = { found: { site: hostOf(stored.source.url)?.replace(/^www\./, "") ?? "", foundBy, ...(via ? { via } : {}) }, remembered: true };
             if (seenHere.has(stored.id) || (await readings.alreadyThere(email.candidateId, stored.id))) {
               seenHere.add(stored.id);
               return { disposition: "seen", jobOfferId: stored.id, employerLookup };
@@ -275,7 +277,7 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
           // Its Provenance names the job board's domain beside the employer's (whose address the capture adds).
           part.site(link);
           return toScore(offer, result.found.url, result.found.details, part, {
-            alias: { link, foundBy: result.foundBy },
+            alias: { link, foundBy: result.foundBy, ...(result.via ? { via: result.via } : {}) },
             employerLookup: { found: { site: result.site, foundBy: result.foundBy, ...(result.via ? { via: result.via } : {}) } },
             ...(result.found.employerUrl ? { employerUrl: result.found.employerUrl } : {}),
           });
@@ -354,7 +356,7 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
           const lookedUp = plan.employerLookup ? { employerLookup: plan.employerLookup } : {};
           if (known) {
             inThisEmail.add(known);
-            if (plan.alias) await jobOffers.keepJobBoardAlias(known, plan.alias.link, plan.alias.foundBy);
+            if (plan.alias) await jobOffers.keepJobBoardAlias(known, plan.alias.link, plan.alias.foundBy, plan.alias.via);
             recorded.push({ disposition: "seen", jobOfferId: known, ...lookedUp });
             continue;
           }
@@ -382,7 +384,7 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
           }
           const jobOfferId = captured.jobOffer.id;
           // Found at its employer: the job board's link is its Job board alias, which the lookup memory reads (ADR-0136).
-          if (plan.alias) await jobOffers.keepJobBoardAlias(jobOfferId, plan.alias.link, plan.alias.foundBy);
+          if (plan.alias) await jobOffers.keepJobBoardAlias(jobOfferId, plan.alias.link, plan.alias.foundBy, plan.alias.via);
           if (!captured.created && (inThisEmail.has(jobOfferId) || (await readings.alreadyThere(email.candidateId, jobOfferId)))) {
             inThisEmail.add(jobOfferId);
             recorded.push({ disposition: "seen", jobOfferId, ...lookedUp });

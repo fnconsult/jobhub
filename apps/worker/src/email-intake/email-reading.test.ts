@@ -724,6 +724,11 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
         ["to_capture", null],
       ]);
       expect(web.fetched).toHaveLength(fetchedBefore);
+      // Found on a Careers site already known: « Trouvée sur », from memory, never « par recherche web » (#1348).
+      expect((await shownLookups())[0]).toEqual([
+        { found: { site: "exemple-mecanique.test", foundBy: "employer" }, remembered: true },
+        { notFound: "several_postings", remembered: true },
+      ]);
     });
 
     it("its Job board alias: the same link in a later email is « déjà vue », found by findBySourceUrl, even once the source is switched off (#1319)", async () => {
@@ -854,6 +859,24 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
         expect((await emailOf(id!)).offers.map((offer) => offer.disposition)).toEqual(["new"]);
         expect(web.fetched).not.toContain(shownAt);
         expect(await shownLookups()).toEqual([[{ found: { site: "exemple-robotique.test", foundBy: "employer", via: "web_search" } }]]);
+      });
+
+      it("the same link received by another Candidate: its Job Offer from memory, still « par recherche web » (#1348)", async () => {
+        alertOf([robotique]);
+        const [first] = await deliver(linkedInDigest.email(address, { messageId: "<first@linkedin.test>" }));
+        await reading.read(first!);
+        const found = (await emailOf(first!)).offers[0]!.jobOfferId!;
+
+        now = new Date(now.getTime() + 3_600_000);
+        const cookie = await signInWithMagicLink(testAuth, "paul.martin@example.fr");
+        const paul = ((await (await testAuth.request("/api/auth/get-session", { cookie })).json()) as { user: { id: string } }).user.id;
+        const paulAddress = (await createEmailIntake(database, { domain: () => "alertes.jobbbox.test", now: () => now }).switchOn(paul)).address;
+        const [paulsEmail] = await deliver(linkedInDigest.email(paulAddress, { messageId: "<paul@linkedin.test>" }));
+        await reading.read(paulsEmail!);
+
+        expect(search!.queries).toHaveLength(1);
+        expect((await emailIntakeOf(database, paul)).receivedOfferEmails[0]!.offers.map(({ disposition, jobOfferId }) => [disposition, jobOfferId])).toEqual([["new", found]]);
+        expect((await shownLookups())[0]).toEqual([{ found: { site: "exemple-robotique.test", foundBy: "employer", via: "web_search" }, remembered: true }]);
       });
 
       it("the careers site found is used by the company's next email without a new search, and the same link is « déjà vue » by its Job board alias", async () => {

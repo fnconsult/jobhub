@@ -7,6 +7,7 @@
  *   const postings = await careersPagePostings(site, { fetcher, ai, step }); // Employer lookup: the page as a listing page
  *   await careersPagePostings(`https://${domain}/`, { ..., home: true });     // its home page's careers page
  *   await careersPostingAt(postingUrl, { fetcher, ai, step });              // one posting page: the posting, or null
+ *   await completedPosting(posting, ai); // the one kept: what its JSON-LD or ATS does not state, read by the AI (#1357)
  *
  * A board on Greenhouse, Lever, Ashby or Teamtailor is read through that ATS's public API (ats.ts), while the ATS APIs source
  * is on: every open posting of the employer's own board, never a list of an ATS's employers. When the site is no such
@@ -21,11 +22,14 @@ import type { JobOfferDetails } from "@jobhub/shared";
 import { countJobPostings, htmlToText, metaRobots, pageReadTool, readJobPosting, statedJobTitle, type createPoliteFetcher, type FeedResult, type JsonResult, type RefusalReason } from "@jobhub/shared/page-reading";
 import { atsBoardToolOf, readAtsBoard } from "./job-discovery/ats";
 import { listingPageLinks } from "./job-discovery/listing-page";
+import { completeOfferFields } from "./offer-fields";
 
 /** One posting read on a Careers site: its own address, and what it states. */
 export interface CareersSitePosting {
   url: string;
   details: JobOfferDetails;
+  /** Its page had no JobPosting: its details are the AI's reading of its text, which `completedPosting` does not read again. */
+  readByAi?: true;
 }
 
 /** An ATS whose board's API is read (a Tool). */
@@ -180,5 +184,17 @@ async function posting(page: { url: string; html: string }, options: CareersPage
   if (structured) return { url: page.url, details: structured };
   if (countJobPostings(page.html) > 1) return null;
   const details = await readJobPage(options.ai, null, htmlToText(page.html), null, statedJobTitle(page.html));
-  return details ? { url: page.url, details } : null;
+  return details ? { url: page.url, details, readByAi: true } : null;
+}
+
+/**
+ * The posting kept (the one the Employer lookup matched, one Job discovery captures), with the fields its JobPosting or
+ * its ATS's API does not state (skills, years of experience, place, salary, contract type, remote work) read by the AI
+ * from its text, by `ai` (#1357): what it states wins. One the AI read already, or stating them all, is given as is, with
+ * no call. Only the kept one is read, never every posting of a board or a listing page. Never throws.
+ */
+export async function completedPosting<P extends CareersSitePosting>(posting: P, ai: AiLayer): Promise<P> {
+  if (posting.readByAi) return posting;
+  const details = await completeOfferFields(ai, posting.details);
+  return details === posting.details ? posting : { ...posting, details };
 }

@@ -122,6 +122,30 @@ describe("Reading a Greenhouse, Lever or Ashby posting through its JSON API", ()
       expect(await salaryOf({ min: 85000, max: 175000, currency: "USD", interval: "per-year-salary" })).toBeUndefined();
     });
 
+    it("reads the contract type its commitment names (`categories.commitment`, #1357), and none from a working time alone", async () => {
+      const posting = fixture("lever-posting.json") as { categories: object };
+      const contractOf = async (commitment: unknown) => {
+        const apis = fakeApis({ [API]: { ok: true, data: { ...posting, categories: { ...posting.categories, commitment } } } });
+        const reading = await readAtsPosting(`https://jobs.lever.co/leverdemo/${ID}`, { ...apis, now: createdAt });
+        return reading?.ok ? reading.details.contractType : "dropped";
+      };
+
+      expect(await contractOf("CDI")).toBe("cdi");
+      expect(await contractOf("Permanent - Full time")).toBe("cdi");
+      expect(await contractOf("CDD - 6 mois")).toBe("cdd");
+      expect(await contractOf("Fixed-term")).toBe("cdd");
+      expect(await contractOf("Freelance")).toBe("freelance");
+      expect(await contractOf("Contractor")).toBe("freelance");
+      expect(await contractOf("Intérim")).toBe("interim");
+      // A working time says nothing of the contract: left to the AI reading of the kept posting's text.
+      expect(await contractOf("Regular Full Time (Salary)")).toBeUndefined();
+      expect(await contractOf("Intern")).toBeUndefined();
+      expect(await contractOf(undefined)).toBeUndefined();
+      // « Non-permanent » is not a permanent contract.
+      expect(await contractOf("Non-permanent")).toBeUndefined();
+      expect(await contractOf("Non permanent")).toBeUndefined();
+    });
+
     it("drops a posting no longer published (Lever hides it from the API) or created more than 30 days ago", async () => {
       const closed = fakeApis({});
       expect(await readAtsPosting(`https://jobs.lever.co/leverdemo/${ID}`, { ...closed, now: createdAt })).toEqual({ ok: false, reason: "gone" });

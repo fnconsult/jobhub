@@ -182,3 +182,31 @@ export function regionOfPlace(place: FrenchPlace): string | null {
   const departement = departementOfPlace(place);
   return departement ? (DEPARTEMENTS[departement]?.[1] ?? null) : null;
 }
+
+/** A place's département or région is known, or it is France: it is in France, as far as places can tell. */
+const knownInFrance = (place: FrenchPlace) => place.kind === "france" || regionOfPlace(place) !== null;
+
+/**
+ * Whether the location `offer` lies within the location `wanted` by France's geography: the same commune, or in the
+ * département, the région or France `wanted` names. False when either is not read as a French place whose
+ * département or région is known (a foreign city, a commune named alone that is not a large city): compare those
+ * another way. Pure, no request.
+ *
+ *   isWithinPlace("Antony (92002)", "Île-de-France") // true
+ *   isWithinPlace("Lyon 3e", "Rhône")                // true
+ *   isWithinPlace("Antony (92)", "Paris (75)")       // false
+ */
+export function isWithinPlace(offer: string, wanted: string): boolean {
+  const [where, area] = [frenchPlaceOf(offer), frenchPlaceOf(wanted)];
+  if (!where || !area || !knownInFrance(where)) return false;
+  switch (area.kind) {
+    case "france":
+      return true;
+    case "region":
+      return regionOfPlace(where) === area.region;
+    case "departement":
+      return departementOfPlace(where) === area.departement;
+    case "commune":
+      return where.kind === "commune" && where.commune === area.commune && (area.departement === null || where.departement === area.departement);
+  }
+}

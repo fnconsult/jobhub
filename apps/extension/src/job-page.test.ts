@@ -45,6 +45,25 @@ describe("reading a job page", () => {
     });
   });
 
+  it("reads a description whose HTML is escaped, alone or inside a real element, into the same lines, with no tag (#1353)", () => {
+    const html = "<p>Exemple Industrie recrute.</p><br /><p><b>Finalité du poste : </b></p><ul><li>IFRS</li><li>Budget &lt; 2 M€</li></ul>";
+    const escaped = html.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const content = (description: string) => readJobPage(page({ structuredData: [JSON.stringify({ ...jobPosting, description })] })).jobOffer?.content;
+    const lines = "Exemple Industrie recrute.\nFinalité du poste :\n- IFRS\n- Budget < 2 M€";
+
+    expect(content(html)).toBe(lines);
+    expect(content(escaped)).toBe(lines);
+    expect(content(`<div>${escaped}</div>`)).toBe(lines);
+  });
+
+  it("keeps a description that only speaks of angle brackets as it is", () => {
+    for (const text of ["Salaire < 50 k€, C++ apprécié", "Si a&lt;b et c&gt;d, x <= y"]) {
+      expect(readJobPage(page({ structuredData: [JSON.stringify({ ...jobPosting, description: `<p>${text}</p>` })] })).jobOffer?.content).toBe(
+        text.replace("&lt;", "<").replace("&gt;", ">"),
+      );
+    }
+  });
+
   it("finds the JobPosting inside a list or an @graph, and reads remote work, a monthly salary and the contract type", () => {
     const posting = {
       ...jobPosting,

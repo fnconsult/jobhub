@@ -174,16 +174,26 @@ function decodeEntities(text: string): string {
   });
 }
 
-/** HTML (as a JobPosting description is) to plain text, one line per paragraph or list item. */
-function htmlToText(html: string): string {
-  // Some sites escape the HTML once more.
-  const markup = /<[a-z!/]/i.test(html) ? html : decodeEntities(html);
-  const text = markup
+/** Whether a text holds HTML in clear: a closing tag or a line break. « Salaire < 50 k€ », « C++ », « a<b et c>d » hold none. */
+const holdsMarkup = (text: string) => /<\/[a-z][a-z0-9]*\s*>|<br\s*\/?>/i.test(text);
+
+/** HTML to text, its entities decoded, not yet tidied. A `<` not followed by a letter (« < 50 k€ », « <= ») is text. */
+function markupToText(html: string): string {
+  const text = html
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
     .replace(/<li[^>]*>/gi, "\n- ")
     .replace(/<br\s*\/?>|<\/(p|div|li|ul|ol|h[1-6]|tr|section)>/gi, "\n")
-    .replace(/<[^>]*>/g, "");
-  return tidy(decodeEntities(text));
+    .replace(/<[/!?]?[a-z][^<>]*>/gi, "");
+  return decodeEntities(text);
+}
+
+/**
+ * HTML (as a JobPosting description is) to plain text, one line per paragraph or list item. Some sites escape the HTML
+ * once more (#1353): what still holds markup once decoded is read once more, never in a loop.
+ */
+function htmlToText(html: string): string {
+  const once = markupToText(html);
+  return tidy(holdsMarkup(once) ? markupToText(once) : once);
 }
 
 /** Single spaces within lines, no blank lines, no surrounding space. */

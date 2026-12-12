@@ -15,7 +15,7 @@
  * geocode.earth's Who's On First gives; a city keeps its French name and its accents. See docs/research/issue-1305.md.
  */
 
-import { citiesByKey, DEPARTEMENTS, FRANCE, keyOf, regionOf, regionsByKey, departementsByKey, REGIONS, withDepartement } from "../../french-places";
+import { citiesByKey, DEPARTEMENTS, FRANCE, keyOf, regionOf, regionsByKey, departementsByKey, REGIONS, withDepartement } from "@jobhub/shared/french-places";
 
 /** A place named in full: itself, its région when it has one, and France. */
 const inFull = (place: string | undefined, region: string) => [place, REGIONS[region]?.name, FRANCE].filter(Boolean).join(", ");

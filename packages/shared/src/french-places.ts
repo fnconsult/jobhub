@@ -1,7 +1,8 @@
 /**
  * France's places as written in a location (« Lyon (69) », « 69003 Lyon », « Rhône », « IDF »): its régions,
- * départements and large cities, compared without case, accents or punctuation. Read by Fantastic.jobs' location
- * filter (job-discovery/fantastic-jobs/location.ts) and by the Employer lookup's matching of places (ADR-0136).
+ * départements and large cities, compared without case, accents or punctuation. Read by the worker's Fantastic.jobs
+ * location filter (job-discovery/fantastic-jobs/location.ts), by the Employer lookup's matching of places (ADR-0136)
+ * and by the Match Score's location criterion (#1354).
  *
  *   frenchPlaceOf("69003 Lyon")   // { kind: "commune", commune: "lyon", departement: "69" }
  *   frenchPlaceOf("Rhône (69)")   // { kind: "departement", departement: "69" }

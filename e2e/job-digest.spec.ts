@@ -444,7 +444,7 @@ test.describe("Job Digest", () => {
     expect(email!.subject).toMatch(/^Job Digest « Directrice administrative et financière » : \d+ nouvelles offres$/);
     expect(email!.text).toContain("Bonjour,\n\nVotre coach a trouvé");
     expect(email!.text).toContain("pour votre profil « Directrice administrative et financière »");
-    expect(email!.text).toContain(`- ${DAF} (Acme Industrie, Lyon (69002))`);
+    expect(email!.text).toContain(`- ${DAF} (Acme Industrie, Lyon (69))`);
     expect(email!.text).toContain(`- ${RESPONSABLE} (Cabinet Lumière, Lyon)`);
     expect(email!.text).toMatch(/score de correspondance : \d+ \/ 100/);
     // The freshness rule (#116): the careers page's JobPosting dates the DAF; the page only the LLM read states no date.

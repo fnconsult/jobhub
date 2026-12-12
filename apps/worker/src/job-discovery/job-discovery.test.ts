@@ -2155,7 +2155,11 @@ describe("Job discovery", () => {
 
       expect(what(provenanceOf(jobOffers, FT))).toEqual([{ kind: "tool", activity: "search", tool: "france-travail" }]);
       expect(provenanceOf(jobOffers, FT)?.sites).toEqual([{ kind: "web", domain: "candidat.francetravail.fr", links: [FT] }]);
-      expect(what(provenanceOf(jobOffers, ATS))).toEqual([{ kind: "tool", activity: "search", tool: "fantastic-jobs" }]);
+      expect(what(provenanceOf(jobOffers, ATS))).toEqual([
+        { kind: "tool", activity: "search", tool: "fantastic-jobs" },
+        // What its feed does not state, read from its text (#1363): one AI call more, a France Travail offer none.
+        { kind: "ai", activity: "read", task: "offer_analysis", provider: "anthropic", model: "fake-anthropic" },
+      ]);
     });
   });
   describe("the Provenance of the run, and its steps as they run (#330)", () => {

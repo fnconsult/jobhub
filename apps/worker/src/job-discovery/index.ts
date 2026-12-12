@@ -577,7 +577,7 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
        * keeps its own Posting date, so the rule is applied to it too. `howFound`: the steps that led to it, for its Provenance.
        * `employerUrl`: the company URL a job board's feed states for it, for its Official domain (#1263).
        * `complete`: `details` are what a stated posting states (an ATS's API, #1357; a JobPosting on a Target Company's
-       * careers page, #1363): what they do not state (skills, experience, place, salary, contract, remote work) is read
+       * careers page, a Fantastic.jobs posting, #1363): what they do not state (skills, experience, place, salary, contract, remote work) is read
        * by the AI from the posting's text first, a step of its Provenance.
        */
       const capture = async (url: string, read: JobOfferDetails, searchDate: Date | undefined, howFound: Provenance | null, employerUrl?: string, complete = false) => {
@@ -697,7 +697,8 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
       /**
        * A job API's offers (France Travail's, Fantastic.jobs') for the Search Criteria, no more than the budget's Job
        * Offers left, each captured like a posting read (at its page, dated by the API) or found stored, and counted in
-       * its part of the report. Never throws. `tool`: the API, as its offers' Provenance names it.
+       * its part of the report; a Fantastic.jobs posting captured completed by the AI (#1363), never one too old nor one
+       * stored. Never throws. `tool`: the API, as its offers' Provenance names it.
        */
       const searchJobApi = async (api: JobApi, tool: StepTool, metrics: FranceTravailMetrics | FantasticJobsMetrics, location: string) => {
         const before = found.size;
@@ -718,7 +719,8 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
           seen.add(offer.url);
           const known = await storedAt(offer.url);
           if (known) alreadyStored(offer.url, known);
-          else await capture(offer.url, offer.details, undefined, searched, offer.employerUrl);
+          // A Fantastic.jobs posting is a stated posting: what its feed does not state is read by the AI (#1363).
+          else await capture(offer.url, offer.details, undefined, searched, offer.employerUrl, tool === "fantastic-jobs");
         }
         metrics.offers += found.size - before;
       };

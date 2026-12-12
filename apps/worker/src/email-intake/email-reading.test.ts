@@ -451,10 +451,10 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
         fetch: web.fetch,
         clock: { now: () => now.getTime(), sleep: async () => {} },
       });
-      // The reading's AI layer: the email's on Mistral, the web search on its Search provider.
+      // The reading's AI layer: the email's on Mistral, as the reading of a posting found (#1357); the web search on its Search provider.
       const searching = createAiLayer({
         providers: [mistral, ...(search ? [search] : [])],
-        routes: { offer_email_reading: "mistral", email_guardrail: "mistral", web_search: "perplexity" },
+        routes: { offer_email_reading: "mistral", email_guardrail: "mistral", offer_analysis: "mistral", web_search: "perplexity" },
         usage,
         warn: () => {},
       });
@@ -505,7 +505,10 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
     });
 
     it("found on its employer's Greenhouse board: a shared Job Offer at the employer's address, its Match Score, its Profile, the job board's link its alias", async () => {
-      alertOf([{ title: "Directeur financier H/F", employer: "Société Exemple Industrie", location: "Lyon" }]);
+      // The AI reads the email, then what the posting found does not state, from its text alone (#1357).
+      const alert = JSON.stringify({ kind: "alerte", offers: [{ title: "Directeur financier H/F", employer: "Société Exemple Industrie", location: "Lyon", link: links[0] }] });
+      const postingFields = JSON.stringify({ contractType: "cdi", salaryMin: 90000, salaryMax: 110000, requiredExperienceYears: 10, skills: ["IFRS", "Consolidation"], location: "Ailleurs" });
+      useAi((input) => (String(input.messages[0]?.content).startsWith("Directeur Financier (H/F)\n\n") ? postingFields : alert));
       const pages = employerSites(now);
       // Its board also lists the job of the alert (invented).
       const served = pages["https://boards-api.greenhouse.io/v1/boards/exemple-industrie/jobs?content=true"];
@@ -523,13 +526,20 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
       const jobOffer = await jobOffers.get(offer!.jobOfferId!);
       expect(jobOffer).toMatchObject({
         title: "Directeur Financier (H/F)",
+        // What Greenhouse states wins over what the AI reads; what it does not state, the AI reads (#1357).
         location: "Lyon",
+        contractType: "cdi",
+        salary: { min: 90000, max: 110000 },
+        requiredExperienceYears: 10,
+        skills: ["IFRS", "Consolidation"],
         source: { url: "https://job-boards.greenhouse.io/exemple-industrie/jobs/7005" },
         jobBoardAlias: { url: boardLink(0), foundBy: "employer" },
       });
+      expect(usage.entries.filter((entry) => entry.task === "offer_analysis")).toMatchObject([{ candidateId: null }]);
       // Shared, as any alert's offer: another Candidate may see it.
       expect(await jobOffers.get(offer!.jobOfferId!, null)).not.toBeNull();
-      // Its Provenance keeps every step: the email's reading, the register, the ATS read, the match rule; its sites, the job board's and the employer's.
+      // Its Provenance keeps every step: the email's reading, the register, the ATS read, the match rule, the AI reading what
+      // the posting does not state; its sites, the job board's and the employer's.
       const provenance = await jobOffers.provenance(offer!.jobOfferId!);
       expect(provenance?.steps.map((step) => ("tool" in step ? step.tool : "rule" in step ? step.rule : step.task))).toEqual([
         "email-intake",
@@ -538,6 +548,7 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
         "recherche-entreprises",
         "greenhouse",
         "employer_match",
+        "offer_analysis",
         "match_score",
         "offer_dedup",
       ]);
@@ -591,8 +602,8 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
       const [first, second] = await Promise.all(offers.map((offer) => jobOffers.get(offer.jobOfferId!)));
       expect(first).toMatchObject({ source: { url: "https://www.exemple-mecanique.test/carrieres/offres/101-controleur-de-gestion-industriel" }, jobBoardAlias: { url: boardLink(0), foundBy: "employer" } });
       expect(second).toMatchObject({ source: { url: "https://www.exemple-mecanique.test/carrieres/offres/102-technicien-de-maintenance" }, jobBoardAlias: { url: boardLink(1), foundBy: "intermediary" } });
-      // JSON-LD read: no AI reading of the pages.
-      expect(usage.entries.map((entry) => entry.task)).toEqual(["email_guardrail", "offer_email_reading"]);
+      // JSON-LD read: no AI reading of the pages; for each posting found alone, what its JSON-LD does not state (#1357).
+      expect(usage.entries.map((entry) => entry.task)).toEqual(["email_guardrail", "offer_email_reading", "offer_analysis", "offer_analysis"]);
       expect(await shownLookups()).toEqual([
         [
           { found: { site: "exemple-mecanique.test", foundBy: "employer" } },

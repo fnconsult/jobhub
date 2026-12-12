@@ -1,7 +1,8 @@
 /** Public alert links only: reuse discovery's polite reader and posting extractors. Never search for email text. */
-import { readJobPage, readOfferFields, type AiLayer } from "@jobhub/ai";
+import { readJobPage, type AiLayer } from "@jobhub/ai";
 import { FORBIDDEN_SITES, type ExternalApiLog, type JobOfferDetails } from "@jobhub/shared";
 import { countJobPostings, createPoliteFetcher, DEFAULT_USER_AGENT, htmlToText, metaRobots, readJobPosting, recordingSiteFetch, statedJobTitle, type Clock } from "@jobhub/shared/page-reading";
+import { completeOfferFields } from "../offer-fields";
 
 /**
  * A public source that was not read. `retryable` when a later try may read it (the site did not answer, or timed out);
@@ -36,15 +37,7 @@ export function createEmailSourceReader(options: { fetch?: typeof globalThis.fet
     const structured = readJobPosting(page.html);
     const details = structured ?? (countJobPostings(page.html) <= 1 ? await readJobPage(ai, null, htmlToText(page.html), null, statedJobTitle(page.html)) : null);
     if (!details) throw new EmailSourceUnread("not_a_job_offer", false);
-    if (structured && (!details.skills || details.requiredExperienceYears === undefined || !details.location || !details.contractType || !details.salary)) {
-      // Read only the public posting text. Existing structured fields remain authoritative.
-      try {
-        const fields = await readOfferFields(ai, { candidateId: null, jobOffer: details });
-        for (const [key, value] of Object.entries(fields)) if (details[key as keyof JobOfferDetails] === undefined) Object.assign(details, { [key]: value });
-      } catch {
-        // The source was read: absent fields stay unknown, with the failed AI step in Provenance.
-      }
-    }
-    return { url: page.url, details };
+    // Read only the public posting text. Existing structured fields remain authoritative; a failed AI step leaves them unknown.
+    return { url: page.url, details: structured ? await completeOfferFields(ai, structured) : details };
   };
 }

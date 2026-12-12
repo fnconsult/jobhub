@@ -628,6 +628,10 @@ _Avoid_: Job board (for the setting), watched site
 When a Job Offer was first published, as its source states it. Sources, strongest first: the public JSON API of Greenhouse, Lever or Ashby, or a France Travail offer's creation date, the page's JobPosting `datePosted`, then the search provider's date for that page (weakest, as it may be a last-updated date). A date in the future or before 2000 counts as unknown. Never taken from a Candidate or the extension. Job discovery skips a posting first published more than 30 days ago (Skip reason "too old"), including a stored Job Offer found again, and the Job Digest leaves it out. A Job Offer with no known date is kept, labelled "date unknown", and listed after dated offers with an equal Match Score.
 _Avoid_: Publication date (when unknown), created date
 
+**Stated posting**:
+A posting's details as its source states them: a JobPosting JSON-LD on a careers page, or an ATS's public API (Greenhouse, Lever, Ashby, Teamtailor's RSS feed; for Lever, `categories.commitment` is the contract type). What a stated posting leaves out (skills, years of experience, place, salary, contract type, remote work) is read by the AI from its public text, only once the posting is kept (matched by the Employer lookup, or captured by Job discovery), never for every posting a listing or an ATS board holds (ADR-0144, #1357). What the source states always wins over the AI, and a failed AI read leaves the posting as stated. The call is the `offer_analysis` task, in AI Usage under the Candidate running the Job Search, none for the Employer lookup.
+_Avoid_: Structured posting, parsed posting
+
 **Forbidden site**:
 A site whose terms forbid crawling (LinkedIn, Indeed, Glassdoor). Job discovery never fetches it, it can never be a Job discovery site, and a Job Offer link to it is never read; only Capture covers it. Workday's sites (`myworkdayjobs.com`, `workday.com`) are treated as Forbidden sites by Email intake and its Employer lookup only (ADR-0143); Job discovery, the source re-check and Job Offer links still read them.
 

@@ -67,6 +67,22 @@ describe("reading a JobPosting's skills", () => {
     ]);
   });
 
+  it("gives one skill per line of a string written on several lines, without its bullets", () => {
+    expect(readJobPosting(page({ skills: "SQL\nPython, Power BI\n- Anglais courant\n• Excel avancé" }))?.skills).toEqual([
+      "SQL",
+      "Python",
+      "Power BI",
+      "Anglais courant",
+      "Excel avancé",
+    ]);
+  });
+
+  it("reads skills written as escaped HTML one per item, with no tag left", () => {
+    const skills = "&lt;ul&gt;&lt;li&gt;Excel avanc&amp;eacute;&lt;/li&gt;&lt;li&gt;Anglais courant&lt;/li&gt;&lt;/ul&gt;";
+
+    expect(readJobPosting(page({ skills }))?.skills).toEqual(["Excel avancé", "Anglais courant"]);
+  });
+
   it("states no skills when none is short enough to be one", () => {
     expect(readJobPosting(page({ skills: `<p>${"Une longue phrase de présentation. ".repeat(10)}</p>` }))?.skills).toBeUndefined();
   });

@@ -5,7 +5,7 @@
  */
 import type { ContractType, JobOfferDetails, RemoteWork, SalaryRange } from "../domain";
 import { parseStatedDate } from "../posting-date";
-import { decodeEntities, htmlToText, jsonLdBlocks, mainHeading } from "./html";
+import { decodeEntities, holdsMarkup, htmlToText, jsonLdBlocks, mainHeading } from "./html";
 
 type Json = Record<string, unknown>;
 
@@ -111,14 +111,20 @@ function salary(posting: Json): SalaryRange | undefined {
 /** Longer than this, it is a sentence about the job, not a skill. */
 const MAX_SKILL_CHARS = 120;
 
+/** A bullet at the start of a line: the one `htmlToText` writes before a list item, or one a site typed. */
+const BULLET = /^[-•*–·▪◦]\s+/;
+
+/** Whether a skills string is HTML, in clear or escaped once more (`&lt;li&gt;`): one skill per item, prose around them. */
+const writtenAsHtml = (skill: string) => /<[a-z][^>]*>/i.test(skill) || holdsMarkup(decodeEntities(skill));
+
 function skills(posting: Json): string[] | undefined {
   const items = asArray(posting.skills).flatMap((skill) => {
-    // Some sites write their skills as HTML: one per list item, prose around them.
-    if (typeof skill === "string" && /<[a-z][^>]*>/i.test(skill)) return htmlToText(skill).split("\n");
-    const value = text(skill);
-    if (!value) return [];
-    // A single string often lists skills separated by commas.
-    return typeof skill === "string" && !Array.isArray(posting.skills) ? value.split(/\s*[,;]\s*/) : [value];
+    if (typeof skill !== "string") return text(skill) ?? [];
+    const lines = htmlToText(skill)
+      .split("\n")
+      .map((line) => line.replace(BULLET, ""));
+    // A plain string, unless one of a list, often lists skills separated by commas, or one per line.
+    return writtenAsHtml(skill) || Array.isArray(posting.skills) ? lines : lines.flatMap((line) => line.split(/\s*[,;]\s*/));
   });
   const kept = items.map((item) => item.replace(/[\s.,;:]+$/, "").trim()).filter((item) => item && item.length <= MAX_SKILL_CHARS);
   return kept.length ? kept : undefined;

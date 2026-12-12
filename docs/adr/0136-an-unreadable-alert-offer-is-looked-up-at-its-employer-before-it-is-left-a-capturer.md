@@ -54,3 +54,7 @@ An offer of a job-board alert often links to a site Jobbbox never reads (LinkedI
 - Reading an email can take longer: the lookups of all its offers run in one try.
 - Careers sites and Official domains are found as a side effect, for every Candidate, Target Companies included.
 - `JobOffers` learns aliases; the extension's Capture checks them.
+
+## Amendment (#1318): Fantastic.jobs without an organisation filter
+
+No organisation filter of the `active-ats` API could be verified (nothing documents one), so the last step sends none: one search by the email's title and place, posted in the last 30 days, then keeps only the jobs whose `organization` is the company (same normalised name as the email's or the register's). The company's name therefore never reaches Fantastic.jobs, only the title and the place. One matching posting is the offer (its `organization_url` feeds the company's Official domain, ADR-0128); several make « several_postings ». A miss, a quota hold or a refusal keeps the reason of the step before; no new miss reason. The jobs asked for never exceed `EMAIL_INTAKE_EMPLOYER_LOOKUP_FANTASTIC_MAX` (1 to 50, default 5). Revisit once a filter is verified.

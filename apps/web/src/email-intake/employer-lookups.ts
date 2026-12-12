@@ -35,8 +35,11 @@ export const REMEMBERED_MISSES: readonly EmployerLookupMiss[] = ["no_company", "
 /** How long a « not found » is remembered. */
 export const EMPLOYER_LOOKUP_MEMORY_DAYS = 7;
 
-/** How a posting was found besides the Careers site already known: through a web search « title + company » (#1317). */
-export type EmployerLookupVia = "web_search";
+/**
+ * How a posting was found besides the Careers site already known: through a web search « title + company » (#1317), or
+ * Fantastic.jobs, the last resort (#1318).
+ */
+export type EmployerLookupVia = "web_search" | "fantastic_jobs";
 
 /**
  * What an Employer lookup made of an alert's offer, as Activité › Emails reçus shows it: found, on which site (its host),

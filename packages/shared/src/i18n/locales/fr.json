@@ -3164,6 +3164,7 @@
         "EMAIL_INTAKE_BROAD_FILTER_THRESHOLD": "Emails par jour à partir desquels le filtre est « trop large »",
         "EMAIL_INTAKE_EMPLOYER_LOOKUPS_PER_DAY": "Recherches chez l'employeur par jour et par boîte reliée, au plus (Réception par email)",
         "EMAIL_INTAKE_EMPLOYER_LOOKUPS_PLATFORM_PER_DAY": "Recherches chez l'employeur par jour pour toute la plateforme, au plus (Réception par email)",
+        "EMAIL_INTAKE_EMPLOYER_LOOKUP_FANTASTIC_MAX": "Jobs demandés à Fantastic.jobs par une Recherche chez l'employeur, au plus (Réception par email)",
         "EMAIL_INTAKE_MTA_IP_RANGES": "Réseaux d'où le MTA de réception poste les emails (CIDR)",
         "APPLICATION_EXCHANGES_ENABLED": "Échanges des candidatures allumés (e-mails du recruteur gardés sur la candidature ; seulement après la Legal Review)",
         "MAIL_TRANSPORT": "Envoi des e-mails",
@@ -4595,6 +4596,8 @@
         "found_intermediary": "Trouvée chez le recruteur, sur {{site}}",
         "found_employer_web_search": "Trouvée par recherche web, sur {{site}}",
         "found_intermediary_web_search": "Trouvée chez le recruteur par recherche web, sur {{site}}",
+        "found_employer_fantastic_jobs": "Trouvée par Fantastic.jobs, sur {{site}}",
+        "found_intermediary_fantastic_jobs": "Trouvée chez le recruteur par Fantastic.jobs, sur {{site}}",
         "notFound": "Non trouvée : {{reason}}",
         "remembered": "{{outcome}} (déjà cherchée)",
         "reasons": {

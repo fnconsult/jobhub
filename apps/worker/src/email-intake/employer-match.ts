@@ -11,12 +11,14 @@
  *   matchEmployerPosting({ title, location, excerpt }, postings, { receivedAt, now }); // { found } | { notFound: "no_posting" | "several_postings" }
  */
 import { isPostingTooOld, type JobOfferDetails } from "@jobhub/shared";
-import { departementOfPlace, frenchPlaceOf, regionOfPlace, type FrenchPlace } from "../french-places";
+import { citiesByKey, DEPARTEMENTS, departementOfPlace, FRANCE, frenchPlaceOf, REGIONS, regionOf, regionOfPlace, withDepartement, type FrenchPlace } from "../french-places";
 
 /** A posting read at an employer: its own address, and what it states. */
 export interface FoundPosting {
   url: string;
   details: JobOfferDetails;
+  /** Its organisation's URL, when a job feed states one (Fantastic.jobs' `organization_url`, #1318): its Official domain `feed`. */
+  employerUrl?: string;
 }
 
 /** What the email says of the offer: its words, as the AI read them. */
@@ -61,8 +63,42 @@ const REMOTE = /t[ée]l[ée][- ]?travail|full[- ]?remote|\bremote\b|100\s*%\s*(?
 /** Whether the email says the offer is in télétravail. */
 const saysRemote = (offer: AlertOffer) => [offer.location, offer.contract, offer.excerpt].some((words) => words !== undefined && REMOTE.test(words));
 
-/** The email's place, its télétravail words left out (« Lyon - télétravail partiel » is Lyon). */
-const emailPlace = (offer: AlertOffer): FrenchPlace | null => frenchPlaceOf(offer.location?.replace(new RegExp(`[\\s(–-]*(?:${REMOTE.source})[^,)]*\\)?`, "gi"), " "));
+/** Words saying how the job is done, which name no place: télétravail, or « hybride ». */
+const WORK_MODE = new RegExp(`[\\s(–-]*(?:${REMOTE.source}|\\bhybri(?:de|d)\\b)[^,)]*\\)?`, "gi");
+
+/** The email's place as written, its work mode words left out (« Lyon - télétravail partiel », « Lyon (69) - Hybride » are Lyon). */
+const placeWritten = (offer: AlertOffer): string | undefined => offer.location?.replace(WORK_MODE, " ").replace(/\s+/g, " ").trim();
+
+/** The email's place, as places are compared. */
+const emailPlace = (offer: AlertOffer): FrenchPlace | null => frenchPlaceOf(placeWritten(offer));
+
+/**
+ * The place a search for the email's offer is made at (Fantastic.jobs', #1318): the one matchEmployerPosting reads,
+ * named so that `searchLocation` writes it in full (« Lyon (69) », « Rhône », « Île-de-France »), France when the email
+ * names none (its offer in télétravail). Never the email's other words, which no place filter knows.
+ */
+export function searchedPlace(offer: AlertOffer): string {
+  const place = emailPlace(offer);
+  switch (place?.kind) {
+    case undefined:
+    case "france":
+      return FRANCE;
+    case "region":
+      return REGIONS[place.region]!.name;
+    case "departement":
+      return DEPARTEMENTS[place.departement]![0];
+    case "commune": {
+      // Its name as the email spells it (a large city's as Jobbbox spells it: « Lyon 3e » is Lyon), with its département,
+      // else with the région written after it (LinkedIn's « Courbevoie, Île-de-France, France »): a bare commune
+      // Jobbbox does not know is not a name the filter knows.
+      const [first = "", ...rest] = (placeWritten(offer) ?? "").split(/[,·|]/);
+      const name = citiesByKey.get(place.commune)?.name ?? withDepartement(first)?.name ?? first.trim();
+      if (place.departement) return `${name} (${place.departement})`;
+      const region = rest.map(regionOf).find((code) => code !== undefined);
+      return region ? `${name}, ${REGIONS[region]!.name}` : name;
+    }
+  }
+}
 
 /** Whether a posting's place is the email's: its commune, or within the département or région the email names alone. */
 function samePlace(email: FrenchPlace | null, posting: FrenchPlace | null): boolean {
@@ -77,6 +113,15 @@ function samePlace(email: FrenchPlace | null, posting: FrenchPlace | null): bool
     case "france":
       return false;
   }
+}
+
+/**
+ * Whether a posting could ever be placed as the email's offer by matchEmployerPosting: the email names a commune, a
+ * département or a région, or says télétravail. Without either (no place, or only France), none can.
+ */
+export function hasMatchablePlace(offer: AlertOffer): boolean {
+  const place = emailPlace(offer);
+  return (place !== null && place.kind !== "france") || saysRemote(offer);
 }
 
 /** The one posting that is the alert's offer, or why none is (see above). */

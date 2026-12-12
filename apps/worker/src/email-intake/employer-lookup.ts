@@ -27,29 +27,42 @@
  *  5. that site read: an ATS board through its public API (`careersSiteBoard`: Greenhouse, Lever, Ashby, Teamtailor), else its
  *     page as a listing page (`careersPagePostings`: JSON-LD, else the AI reading), politely (ADR-0002); after a web
  *     search, a page with the posting pages it showed on that site (`careersPostingAt`, at most MAX_SHOWN_POSTINGS);
- *  6. the matching, by rules only (`matchEmployerPosting`): the one posting that is the offer, or none.
- * Steps 3 to 6 are steps of the offer's Provenance (the register, the web search, each API or page read, `employer_match`).
+ *  6. the matching, by rules only (`matchEmployerPosting`): the one posting that is the offer, or none;
+ *  7. the last resort (#1318), when nothing of the offer was found at the company's site (no careers site known, no site
+ *     found, no posting matching), under a name the register lists as a company (ADR-0007), while the « Fantastic.jobs »
+ *     source is on and its key set: one Fantastic.jobs `active-ats` search for the email's title and place (the place the
+ *     matching reads, in full, without its télétravail words; France for télétravail alone: `searchedPlace`), posted in
+ *     the last 30 days, asking for no more jobs than EMAIL_INTAKE_EMPLOYER_LOOKUP_FANTASTIC_MAX (its client's own bound
+ *     and the credits left may ask for fewer). Its quota guard (ADR-0031) is Job discovery's, the client being shared:
+ *     a search it holds back makes no call, and the step is skipped. `active-ats` offers no organisation filter the
+ *     repository could verify (docs/research/issue-1318.md): the jobs returned are kept by their organisation's name,
+ *     the email's or the register's (`companyKeyOf`), then matched by the same rules. The one found is at its ATS
+ *     address, with its organisation's URL (`employerUrl`), which the capture offers as Official domain `feed` (#1263).
+ *     Its calls and credits are in External API usage under `fantastic_jobs`, by the client's recording fetch.
+ * Steps 3 to 7 are steps of the offer's Provenance (the register, the web search, each API or page read, `employer_match`).
  *
- * A transient failure (the register, the web search, a site or an API that did not answer) throws
+ * A transient failure (the register, the web search, a site or an API that did not answer, Fantastic.jobs failing) throws
  * EmployerLookupUnavailable and is not remembered. A definite answer is remembered (but the cap reached): no company
- * named, not a company, no careers site known, no site found, no posting matching, several matching. The found one is
+ * named, not a company, no careers site known, no site found, no posting matching, several matching. Fantastic.jobs
+ * refusing (its quota guard, its key rejected) or showing no posting of the company leaves the answer before it. The found one is
  * remembered by the caller, once its Job Offer exists: the job board's link becomes its Job board alias.
  *
  * What leaves Jobbbox is public and names no Candidate: the company's name (to the register), the offer's title and the
  * company's name (to the Search provider, outside the EU), then the requests of a polite reader to the employer's site or
- * ATS. Never the email's text.
+ * ATS; to Fantastic.jobs (outside the EU), the offer's title and the email's place. Never the email's text.
  */
 import { createWebSearchRun, WebSearchUnavailable, type AiLayer, type AiWarning, type EmailOffer, type ProvenanceRecorder, type Route, type SearchResult } from "@jobhub/ai";
 import { FORBIDDEN_SITES, type EmployerLookupFinder, type ExternalApiLog, type JobDiscoverySource } from "@jobhub/shared";
 import { createPoliteFetcher, DEFAULT_USER_AGENT, recordingSiteFetch, type Clock } from "@jobhub/shared/page-reading";
 import type { EmployerLookupCaps, EmployerLookupMiss, EmployerLookups, EmployerLookupVia } from "@jobhub/web/email-intake/employer-lookups";
 import { urlKey } from "@jobhub/web/job-offers";
-import { resolvedWebSearchName, type ResolvedTargetCompany } from "@jobhub/web/target-companies";
+import { companyKeyOf, resolvedWebSearchName, type ResolvedTargetCompany } from "@jobhub/web/target-companies";
 import { careersPagePostings, CareersPageUnread, careersPostingAt, careersSiteBoard, type CareersSitePosting, type ReadingStep } from "../careers-site-reading";
 import { searchResultUrls } from "../job-discovery/search-results";
 import type { WebSearchSettings } from "../job-discovery/search-settings";
 import { careersSiteOf } from "../job-discovery/target-companies/careers-site";
-import { matchEmployerPosting, type FoundPosting } from "./employer-match";
+import type { FantasticJobs } from "../job-discovery/fantastic-jobs";
+import { hasMatchablePlace, matchEmployerPosting, searchedPlace, type EmployerMatch, type FoundPosting } from "./employer-match";
 
 /** A transient failure of the lookup: the email is tried again, as for an unread source. */
 export class EmployerLookupUnavailable extends Error {
@@ -111,6 +124,19 @@ export interface EmployerWebSearch {
 /** The most posting pages a web search showed on the company's site that are read besides its Careers site. */
 export const MAX_SHOWN_POSTINGS = 3;
 
+/**
+ * Fantastic.jobs, the lookup's last resort (#1318): its client while its key is set (null: the step is skipped), shared
+ * with Job discovery for its quota guard (ADR-0031), and the most jobs one search asks for
+ * (EMAIL_INTAKE_EMPLOYER_LOOKUP_FANTASTIC_MAX), each read at the lookup.
+ */
+export interface EmployerFantasticJobs {
+  client: () => FantasticJobs | null;
+  max: () => number;
+}
+
+/** The misses after which Fantastic.jobs is asked: nothing of the offer found at the company's own site. */
+const LAST_RESORT_AFTER: readonly EmployerLookupMiss[] = ["no_careers_site", "no_site_found", "no_posting"];
+
 export interface EmployerLookupOptions {
   /** The Job discovery sources as the Back Office sets them: `employer_lookup` (off by default) and `ats_apis`. */
   sources: () => Promise<Record<JobDiscoverySource, boolean>>;
@@ -123,6 +149,8 @@ export interface EmployerLookupOptions {
    * « Recherche web » source on, and its Search provider's key, else it is skipped.
    */
   webSearch?: () => Promise<EmployerWebSearch>;
+  /** Fantastic.jobs, the last resort (#1318); none: never asked. It also needs the « Fantastic.jobs » source on. */
+  fantasticJobs?: EmployerFantasticJobs;
   /** Reads a posting page without JSON-LD, naming no Candidate. */
   ai?: AiLayer;
   fetch?: typeof globalThis.fetch;
@@ -242,7 +270,13 @@ export function createEmployerLookup(options: EmployerLookupOptions): EmployerLo
     return { site, postings: results.filter((url) => url !== site && careersSiteOf(url, company) === site).slice(0, MAX_SHOWN_POSTINGS) };
   }
 
-  async function lookUp(request: EmployerLookupRequest, part: ProvenanceRecorder, atsApis: boolean, search: EmailWebSearch | null): Promise<EmployerLookupResult> {
+  async function lookUp(
+    request: EmployerLookupRequest,
+    part: ProvenanceRecorder,
+    atsApis: boolean,
+    search: EmailWebSearch | null,
+    fantastic: EmployerFantasticJobs | null,
+  ): Promise<EmployerLookupResult> {
     const { link, offer } = request;
     const recalled = await options.memory.recall(link);
     if (recalled) return "found" in recalled ? { remembered: recalled.found } : { notFound: recalled.notFound, remembered: true };
@@ -264,17 +298,41 @@ export function createEmployerLookup(options: EmployerLookupOptions): EmployerLo
     }
     if (!resolved.ok) return notFound(resolved.error === "not_a_company" ? "not_a_company" : "no_company");
 
-    let known = await options.companies.careersSite(resolved.companyKey);
+    const company = resolvedWebSearchName(resolved);
+    const atSite = await atCompanySite(request, resolved.companyKey, "name" in company ? company.name : null, part, atsApis, search);
+    if ("found" in atSite) return { ...atSite, foundBy };
+    // Without a precise place (nor télétravail) no posting could match: a France-wide search would only spend credits.
+    if (!fantastic || !("name" in company) || !LAST_RESORT_AFTER.includes(atSite.notFound) || !hasMatchablePlace(offer)) return notFound(atSite.notFound);
+    // The last resort: Fantastic.jobs, for a posting of the company under the email's name or the register's.
+    const match = await atFantasticJobs(request, [company.name, name], fantastic, part);
+    if (!match || ("notFound" in match && match.notFound === "no_posting")) return notFound(atSite.notFound);
+    if ("notFound" in match) return notFound(match.notFound);
+    return { found: match.found, foundBy, site: hostOf(match.found.url), via: "fantastic_jobs" };
+  }
+
+  /**
+   * Steps 4 to 6: the posting at the company's own site, known or found by a web search (only under `searchName`, a name
+   * the register lists as a company), or why not. Throws EmployerLookupUnavailable on a transient failure.
+   */
+  async function atCompanySite(
+    request: EmployerLookupRequest,
+    companyKey: string,
+    searchName: string | null,
+    part: ProvenanceRecorder,
+    atsApis: boolean,
+    search: EmailWebSearch | null,
+  ): Promise<{ found: FoundPosting; site: string; via?: EmployerLookupVia } | { notFound: EmployerLookupMiss }> {
+    const { offer } = request;
+    let known = await options.companies.careersSite(companyKey);
     /** The posting pages a web search showed on the site it found, read besides it. */
     let shown: string[] = [];
     let via: EmployerLookupVia | undefined;
     if (!known) {
       // No careers site known: one web search, only under a name the register lists as a company (ADR-0007).
-      const company = resolvedWebSearchName(resolved);
-      const found = search && "name" in company ? await searched(offer, company.name, search, part) : null;
-      if (!found) return notFound("no_careers_site");
-      if (!found.site) return notFound("no_site_found");
-      await options.companies.keepCareersSite(resolved.companyKey, found.site, request.now);
+      const found = search && searchName !== null ? await searched(offer, searchName, search, part) : null;
+      if (!found) return { notFound: "no_careers_site" };
+      if (!found.site) return { notFound: "no_site_found" };
+      await options.companies.keepCareersSite(companyKey, found.site, request.now);
       known = { careersSite: found.site };
       shown = found.postings;
       via = "web_search";
@@ -285,12 +343,35 @@ export function createEmployerLookup(options: EmployerLookupOptions): EmployerLo
     try {
       postings = await postingsAt(known, shown, atsApis, request.now, part);
     } catch (error) {
-      if (error instanceof CareersPageUnread && !error.retryable) return notFound("no_posting");
+      if (error instanceof CareersPageUnread && !error.retryable) return { notFound: "no_posting" };
       throw new EmployerLookupUnavailable(`its careers site did not answer (${hostOf(site)})`, { cause: error });
     }
     const match = await part.step({ rule: "employer_match" }, async () => matchEmployerPosting(offer, postings, { receivedAt: request.receivedAt, now: request.now }));
-    if ("notFound" in match) return notFound(match.notFound);
-    return { found: match.found, foundBy, site: hostOf(match.found.url), ...(via ? { via } : {}) };
+    if ("notFound" in match) return match;
+    return { found: match.found, site: hostOf(match.found.url), ...(via ? { via } : {}) };
+  }
+
+  /**
+   * Step 7, the last resort: one Fantastic.jobs search for the offer's title and the email's place, its jobs of the
+   * company (under one of `names`) matched by rules; null when it is skipped (no key, its quota guard or a refusal).
+   * Throws EmployerLookupUnavailable when it failed otherwise.
+   */
+  async function atFantasticJobs(request: EmployerLookupRequest, names: readonly string[], fantastic: EmployerFantasticJobs, part: ProvenanceRecorder): Promise<EmployerMatch | null> {
+    const client = fantastic.client();
+    if (!client) return null;
+    const { offer } = request;
+    // Of no Candidate: the offer's title and the email's place are all that leave. Its place is the one the matching
+    // reads, written in full by the client, France for télétravail: never the email's words around it (« Télétravail »,
+    // « (Hybride) »), which Fantastic.jobs' place filter knows not and would answer with nothing.
+    const criteria = { targetRole: offer.title, locations: [searchedPlace(offer)], contractTypes: [], remoteWorkOptions: [], sectors: [], subsectors: [], domains: [] };
+    const searched = await part.step({ tool: "fantastic-jobs" }, () => client.search(criteria, { max: fantastic.max(), now: request.now }));
+    if (!searched.ok) {
+      if (searched.reason === "refused") return null;
+      throw new EmployerLookupUnavailable("Fantastic.jobs did not answer", { cause: new Error(searched.detail) });
+    }
+    const company = new Set(names.map((name) => companyKeyOf({ name })));
+    const ofCompany = searched.offers.filter((job) => job.details.employer !== undefined && company.has(companyKeyOf({ name: job.details.employer })));
+    return part.step({ rule: "employer_match" }, async () => matchEmployerPosting(offer, ofCompany, { receivedAt: request.receivedAt, now: request.now }));
   }
 
   return {
@@ -300,7 +381,8 @@ export function createEmployerLookup(options: EmployerLookupOptions): EmployerLo
       const webSearch = options.webSearch;
       let how: Promise<EmployerWebSearch> | undefined;
       const search = sources.web_search && webSearch ? { how: () => (how ??= webSearch()), run: createWebSearchRun() } : null;
-      return { lookUp: (request, part) => lookUp(request, part, sources.ats_apis, search) };
+      const fantastic = sources.fantastic_jobs ? (options.fantasticJobs ?? null) : null;
+      return { lookUp: (request, part) => lookUp(request, part, sources.ats_apis, search, fantastic) };
     },
   };
 }

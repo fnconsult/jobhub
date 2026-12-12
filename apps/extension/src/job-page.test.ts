@@ -64,6 +64,15 @@ describe("reading a job page", () => {
     }
   });
 
+  it("keeps a link or an address between angle brackets in a description that also holds escaped HTML", () => {
+    const description =
+      "<p>Candidature : Service RH &lt;rh@exemple.example&gt; ou &lt;https://carrieres.exemple.example/offres/42&gt;</p>" +
+      "<p>Extrait : &lt;b&gt;Vous pilotez le budget.&lt;/b&gt;</p>";
+    const content = readJobPage(page({ structuredData: [JSON.stringify({ ...jobPosting, description })] })).jobOffer?.content;
+
+    expect(content).toBe("Candidature : Service RH <rh@exemple.example> ou <https://carrieres.exemple.example/offres/42>\nExtrait : Vous pilotez le budget.");
+  });
+
   it("finds the JobPosting inside a list or an @graph, and reads remote work, a monthly salary and the contract type", () => {
     const posting = {
       ...jobPosting,

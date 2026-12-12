@@ -177,13 +177,17 @@ function decodeEntities(text: string): string {
 /** Whether a text holds HTML in clear: a closing tag or a line break. « Salaire < 50 k€ », « C++ », « a<b et c>d » hold none. */
 const holdsMarkup = (text: string) => /<\/[a-z][a-z0-9]*\s*>|<br\s*\/?>/i.test(text);
 
-/** HTML to text, its entities decoded, not yet tidied. A `<` not followed by a letter (« < 50 k€ », « <= ») is text. */
+/**
+ * HTML to text, its entities decoded, not yet tidied. A `<` not followed by a letter (« < 50 k€ », « <= ») is text, and
+ * so is a link or an address between angle brackets (`<https://…>`, `<rh@exemple.example>`): a tag's name is ended by a
+ * space, `/` or `>` (`o:p` as Outlook writes it), as in the shared reading.
+ */
 function markupToText(html: string): string {
   const text = html
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
     .replace(/<li[^>]*>/gi, "\n- ")
     .replace(/<br\s*\/?>|<\/(p|div|li|ul|ol|h[1-6]|tr|section)>/gi, "\n")
-    .replace(/<[/!?]?[a-z][^<>]*>/gi, "");
+    .replace(/<[/!?]?[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)?(?=[\s/>])[^<>]*>/gi, "");
   return decodeEntities(text);
 }
 

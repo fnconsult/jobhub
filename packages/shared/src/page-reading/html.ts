@@ -60,10 +60,12 @@ export const LIST_BULLET = "• ";
 const BLOCK = /<\/?(p|div|section|article|header|footer|ul|ol|li|h[1-6]|table|tr|blockquote|pre)\b[^>]*>/gi;
 
 /**
- * A tag: `<` then a letter (or `/`, `!`, `?` and a letter), up to the next `>` with no `<` in between. A `<` followed by
- * a space, a digit or `=` (« salaire < 50 k€ », « <3 », « x <= y ») is text, never a tag.
+ * A tag: `<` then an element's name (or `/`, `!`, `?` and a name; `o:p` as Outlook writes it) ended by a space, `/` or
+ * `>`, up to the next `>` with no `<` in between. A `<` followed by a space, a digit or `=` (« salaire < 50 k€ », « <3 »,
+ * « x <= y ») is text, never a tag; so is a link or an address between angle brackets (`<https://…>`, `<rh@exemple.example>`),
+ * as Email intake writes an anchor's link, which the extra pass of an escaped page would otherwise remove.
  */
-const TAG = /<[/!?]?[a-z][^<>]*>/gi;
+const TAG = /<[/!?]?[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)?(?=[\s/>])[^<>]*>/gi;
 
 /**
  * Whether a text holds HTML in clear: a closing tag (`</p>`, `</b>`) or a line break (`<br>`, `<br />`). A text that only
@@ -73,11 +75,25 @@ export function holdsMarkup(text: string): boolean {
   return /<\/[a-z][a-z0-9]*\s*>|<br\s*\/?>/i.test(text);
 }
 
-/** The closing tags between two list items (`</li>`, and those of a list inside the first item): the items stay together. */
-const BETWEEN_ITEMS = /(?:\s*<\/(?:li|ul|ol)\s*>)+(?=\s*<li\b)/gi;
+/*
+ * The list patterns run on page sources Job discovery does not control: none may cost more than linear time. None starts
+ * with white space (a run of it would be scanned again from each of its characters) and none ends on a lookahead after a
+ * repetition (a run of closing tags would be scanned again from each of its tags).
+ */
+
+/** The white space before a list's tag (`<li>`, `</li>`, `<ul>`, `</ol>`): only a run's first character starts a match. */
+const SPACE_BEFORE_LIST_TAG = /(?<!\s)\s+(?=<\/?(?:li|ul|ol)\b)/gi;
+
+/** A run of closing list tags (`</li>`, and those of a list inside an item), white space before them already removed. */
+const CLOSING_LIST_TAGS = /(?:<\/(?:li|ul|ol)\s*>)+/gi;
+
+/** The closing tags between two list items are removed, for the items to stay together; others stay. */
+function joinItems(closings: string, at: number, source: string): string {
+  return /^<li\b/i.test(source.slice(at + closings.length, at + closings.length + 4)) ? "" : closings;
+}
 
 /** A list item, up to its closing tag, the next item (of its list or of a list inside it) or the end of its list. */
-const LIST_ITEM = /\s*<li\b[^>]*>([\s\S]*?)(?:<\/li\s*>|(?=\s*<li\b|\s*<\/(?:ul|ol)\s*>|$))/gi;
+const LIST_ITEM = /<li\b[^>]*>([\s\S]*?)(?:<\/li\s*>|(?=<li\b|<\/(?:ul|ol)\s*>|$))/gi;
 
 /**
  * The text of an HTML fragment, its tags turned into line breaks or spaces and its entities decoded, not yet tidied.
@@ -87,7 +103,8 @@ function markupToText(html: string): string {
   const text = html
     .replace(/<(script|style|noscript|template|svg)\b[\s\S]*?<\/\1\s*>/gi, " ")
     .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(BETWEEN_ITEMS, "")
+    .replace(SPACE_BEFORE_LIST_TAG, "")
+    .replace(CLOSING_LIST_TAGS, joinItems)
     .replace(LIST_ITEM, (_, item: string) => `\n${LIST_BULLET}${item.replace(/<br\s*\/?>|\n/gi, " ").replace(BLOCK, " ")}`)
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(BLOCK, "\n\n")

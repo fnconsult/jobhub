@@ -44,6 +44,23 @@ describe("htmlToText", () => {
     }
   });
 
+  it("keeps a link or an address between angle brackets on the extra pass, as Email intake writes an anchor", () => {
+    const html =
+      "<p>Nouvelle offre : Contrôleur de gestion &lt;https://carrieres.exemple.example/offres/42&gt;</p>" +
+      "<p>Contact : Service RH &lt;rh@exemple.example&gt;</p><p>Extrait : &lt;p&gt;Vous pilotez le budget.&lt;/p&gt;</p>";
+
+    expect(htmlToText(html)).toBe(
+      "Nouvelle offre : Contrôleur de gestion <https://carrieres.exemple.example/offres/42>\n\nContact : Service RH <rh@exemple.example>\n\n" +
+        "Extrait :\n\nVous pilotez le budget.",
+    );
+  });
+
+  it("keeps a link between angle brackets in HTML in clear, and still removes a namespaced tag (`<o:p>`)", () => {
+    expect(htmlToText("<p>Voir l'offre <https://carrieres.exemple.example/offres/42><o:p></o:p></p>")).toBe(
+      "Voir l'offre <https://carrieres.exemple.example/offres/42>",
+    );
+  });
+
   it("keeps a literal « < » inside a paragraph of real HTML", () => {
     expect(htmlToText("<p><b>Salaire < 50 k€</b> brut annuel</p>")).toBe("Salaire < 50 k€ brut annuel");
   });
@@ -116,4 +133,24 @@ describe("holdsMarkup", () => {
   it("is false of a text that only speaks of angle brackets", () => {
     for (const text of ["Salaire < 50 k€", "C++", "Si a<b et c>d", "<3", "x <= y >= z"]) expect(holdsMarkup(text)).toBe(false);
   });
+});
+
+describe("htmlToText on page sources it does not control", () => {
+  /** Long runs of white space or of list tags, with or without a list: each is read in linear time, never quadratic. */
+  const SOURCES = {
+    "a paragraph, then white space": "<p>a</p>" + "\n".repeat(200_000),
+    "white space alone": "\n".repeat(200_000),
+    "a list item, then white space": "<li>" + " ".repeat(200_000),
+    "closing list tags, one after the other": "</li>".repeat(40_000),
+    "closing list tags between white space": "</li> \n".repeat(30_000) + "<li>a",
+    "list items between white space": "<ul>" + "<li>a \n ".repeat(30_000) + "</ul>",
+  };
+
+  for (const [name, source] of Object.entries(SOURCES)) {
+    it(`reads ${name} in well under a second`, () => {
+      const start = performance.now();
+      htmlToText(source);
+      expect(performance.now() - start).toBeLessThan(1_000);
+    });
+  }
 });

@@ -402,7 +402,9 @@ const jobs = createJobs({
     // looked for at its employer: the company register, then its known Careers site or Official domain, else one web
     // search « title + company » as a Target Company's visit makes it (#1317: the « Recherche web » source on, the
     // « job-search-queries » task Playbook's route, Paramètres › Recherche web's settings), read politely, each site and
-    // API call recorded. Its memory is shared; its caps are Platform Settings, read at each lookup.
+    // API call recorded. Its memory is shared; its caps are Platform Settings, read at each lookup. Its last resort (#1318):
+    // one Fantastic.jobs search on Job discovery's client (its quota guard, ADR-0031; each call and its credits in External
+    // API usage under fantastic_jobs), asking for no more jobs than EMAIL_INTAKE_EMPLOYER_LOOKUP_FANTASTIC_MAX.
     employerLookup: createEmployerLookup({
       sources: () => searchSites.jobDiscoverySources(),
       memory: createEmployerLookups(database),
@@ -412,6 +414,7 @@ const jobs = createJobs({
         const wording = await taskRun(taskPlaybooks, "job-search-queries", worker.ai);
         return { ...(wording.searchRoute ? { route: wording.searchRoute } : {}), warnings: wording.warnings, settings: webSearchSettingsFromEnv(settingsEnv()) };
       },
+      fantasticJobs: { client: worker.fantasticJobs, max: () => emailIntakeLimits(platformSettings.resolver.current()).employerLookups.fantasticJobsMax },
       externalApis,
     }),
   }),

@@ -2,7 +2,8 @@
  * Employers' Careers sites for the Employer lookup's tests (ADR-0136), all invented: « Société Exemple Industrie »
  * (its board on Greenhouse), « Exemple Mécanique » (its careers page on its own domain, its postings in JSON-LD),
  * « Cabinet Fictif Conseil » (a recruiting firm with its own board) and « Exemple Robotique » (its careers page on its
- * own domain, which only a web search shows, #1317), beside a job board of no company (`annonces-fictives.test`).
+ * own domain, which only a web search shows, #1317), beside a job board of no company (`annonces-fictives.test`);
+ * and Fantastic.jobs' `active-ats` answers (#1318), with an ATS of no company (`ats-fictif.test`).
  * No real company, posting or email.
  */
 
@@ -150,4 +151,35 @@ export function fakeWeb(pages: FakePages) {
     return page ? new Response(page.body || null, { status: page.status ?? 200, headers: page.headers ?? { "content-type": "text/html" } }) : new Response("introuvable", { status: 404 });
   };
   return { fetch: fetch as typeof globalThis.fetch, fetched, requested };
+}
+
+/** A job as Fantastic.jobs' `active-ats` answers it (#1318): at its ATS page, its organisation's name and URL, its place in full. */
+export const fantasticJob = (job: { id: number; title: string; organization: string; place: string; postedAt: Date; organizationUrl?: string }) => ({
+  id: String(job.id),
+  title: job.title,
+  organization: job.organization,
+  ...(job.organizationUrl ? { organization_url: job.organizationUrl } : {}),
+  url: `https://jobs.ats-fictif.test/${job.organization.toLowerCase().replace(/[^a-z]+/g, "-")}/${job.id}`,
+  date_posted: job.postedAt.toISOString().replace(/\.\d{3}Z$/, ""),
+  locations_normalized: [job.place],
+  description_text: `${job.title} chez ${job.organization}, à ${job.place}. Vous rejoignez une équipe de 12 personnes.`,
+});
+
+/**
+ * A pretend Fantastic.jobs answering every `active-ats` search with `jobs()` (or a `status`), its quota headers stating
+ * `jobsRemaining` when given; and the searches asked, as URLs.
+ */
+export function fakeFantasticJobs(answer: { jobs: () => unknown[]; status?: () => number; jobsRemaining?: () => number | undefined }) {
+  const asked: URL[] = [];
+  const fetch = async (input: string | URL | Request) => {
+    const url = new URL(String(input));
+    asked.push(url);
+    const status = answer.status?.() ?? 200;
+    const jobs = status === 200 ? answer.jobs() : [];
+    const remaining = answer.jobsRemaining?.();
+    const headers: Record<string, string> = { "content-type": "application/json", "x-api-jobs-this-request": String(jobs.length) };
+    if (remaining !== undefined) headers["x-api-jobs-remaining"] = String(remaining);
+    return new Response(status === 200 ? JSON.stringify(jobs) : JSON.stringify({ message: "refused" }), { status, headers });
+  };
+  return { fetch: fetch as typeof globalThis.fetch, asked };
 }

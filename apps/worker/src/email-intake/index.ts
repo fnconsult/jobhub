@@ -219,6 +219,8 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
               /** Found by an Employer lookup: the job board's link to keep as its Job board alias, and the lookup's outcome. */
               alias?: { link: string; foundBy: EmployerLookupFinder };
               employerLookup?: EmployerLookupOutcome;
+              /** The organisation's URL the job feed it was found in states (Fantastic.jobs', #1318): its Official domain `feed`. */
+              employerUrl?: string;
             }
           | { disposition: "to_capture"; title: string; link: string; employer: string | null; employerLookup?: EmployerLookupOutcome }
           | { disposition: "too_old" }
@@ -227,7 +229,7 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
         const seenHere = new Set<string>();
         let linkless = 0;
         /** An offer to score, unless published more than 30 days ago (its source's date, else the email's). */
-        const toScore = (offer: EmailOffer, link: string | null, details: JobOfferDetails, part: ProvenanceRecorder, found: Pick<Extract<Planned, { disposition: "candidate" }>, "alias" | "employerLookup"> = {}): Planned => {
+        const toScore = (offer: EmailOffer, link: string | null, details: JobOfferDetails, part: ProvenanceRecorder, found: Pick<Extract<Planned, { disposition: "candidate" }>, "alias" | "employerLookup" | "employerUrl"> = {}): Planned => {
           const postedAt = believablePostingDate(details.postedAt, at) ?? believablePostingDate(offer.postedAt, at);
           if (isPostingTooOld(postedAt, at)) return { disposition: "too_old" };
           return { disposition: "candidate", offer, link, postedAt, details, part, ...found };
@@ -271,6 +273,7 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
           return toScore(offer, result.found.url, result.found.details, part, {
             alias: { link, foundBy: result.foundBy },
             employerLookup: { found: { site: result.site, foundBy: result.foundBy, ...(result.via ? { via: result.via } : {}) } },
+            ...(result.found.employerUrl ? { employerUrl: result.found.employerUrl } : {}),
           });
         };
         /**
@@ -356,7 +359,15 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
           const captured = await jobOffers.capture(
             { source: plan.link ? { url: plan.link } : {}, ...details },
             "candidate",
-            { postedAt: plan.postedAt, summary, sector, subsector, provenance: joinProvenance(howRead, part.provenance()) ?? undefined, ...(privateTo ? { privateTo } : {}) },
+            {
+              postedAt: plan.postedAt,
+              summary,
+              sector,
+              subsector,
+              provenance: joinProvenance(howRead, part.provenance()) ?? undefined,
+              ...(privateTo ? { privateTo } : {}),
+              ...(plan.employerUrl ? { employerUrl: plan.employerUrl } : {}),
+            },
           );
           if (!captured.ok) {
             // A source the Job Offers refuse (too long, malformed): the Candidate can still capture it themselves, from

@@ -278,6 +278,13 @@ export interface JobOffer extends JobOfferDetails {
 export const EMPLOYER_LOOKUP_FINDERS = ["employer", "intermediary"] as const;
 export type EmployerLookupFinder = (typeof EMPLOYER_LOOKUP_FINDERS)[number];
 
+/**
+ * How an Employer lookup found a posting besides the Careers site already known (ADR-0136): through a web search
+ * « title + company » (#1317), or Fantastic.jobs, the last resort (#1318).
+ */
+export const EMPLOYER_LOOKUP_VIAS = ["web_search", "fantastic_jobs"] as const;
+export type EmployerLookupVia = (typeof EMPLOYER_LOOKUP_VIAS)[number];
+
 /** A job board's link kept as another address of the Job Offer an Employer lookup found (CONTEXT.md: Job board alias). */
 export interface JobBoardAlias {
   url: string;

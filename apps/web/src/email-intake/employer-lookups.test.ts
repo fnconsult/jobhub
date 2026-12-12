@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createJobOffers, migrateJobOffers } from "../job-offers";
+import { createJobOffers, migrateJobOffers, urlKey } from "../job-offers";
 import { createThrowawayDatabase, type ThrowawayDatabase } from "../test-support/throwaway-database";
 import { createEmployerLookups, EMPLOYER_LOOKUP_MEMORY_DAYS, migrateEmployerLookups, type EmployerLookups } from "./employer-lookups";
 
@@ -41,6 +41,38 @@ describe.skipIf(!connectionString)("the Employer lookup's memory and caps (ADR-0
       expect(await lookups.recall(LINK)).toEqual({ found: { jobOfferId: captured.jobOffer.id, foundBy: "employer" } });
       await throwaway.pool.query("DELETE FROM job_offer");
       expect(await lookups.recall(LINK)).toBeNull();
+    });
+
+    it("found by a web search « title + company » (#1317) or Fantastic.jobs: how, too (#1348)", async () => {
+      const jobOffers = createJobOffers(throwaway.pool);
+      const captured = await jobOffers.capture({ source: { url: "https://carrieres.exemple-logistique.fr/offres/42" }, title: "Responsable d'entrepôt", content: "Poste à Lille." });
+      if (!captured.ok) throw new Error("fixture refused");
+      const other = "https://fr.indeed.com/viewjob?jk=0f0e0d0c0b0a0001";
+
+      await jobOffers.keepJobBoardAlias(captured.jobOffer.id, LINK, "employer", "web_search");
+      await jobOffers.keepJobBoardAlias(captured.jobOffer.id, other, "intermediary", "fantastic_jobs");
+
+      expect(await lookups.recall(LINK)).toEqual({ found: { jobOfferId: captured.jobOffer.id, foundBy: "employer", via: "web_search" } });
+      expect(await lookups.recall(other)).toEqual({ found: { jobOfferId: captured.jobOffer.id, foundBy: "intermediary", via: "fantastic_jobs" } });
+    });
+
+    it("a Job board alias kept before `via` (#1348) reads as before: found on a Careers site already known", async () => {
+      // The table as #1319 made it: no `via`.
+      await throwaway.pool.query("DROP TABLE job_board_alias");
+      await throwaway.pool.query(
+        `CREATE TABLE job_board_alias (url_key text PRIMARY KEY, url text NOT NULL, job_offer_id uuid NOT NULL REFERENCES job_offer (id) ON DELETE CASCADE,
+          found_by text NOT NULL CHECK (found_by IN ('employer', 'intermediary')), created_at timestamptz NOT NULL DEFAULT now())`,
+      );
+      const jobOffers = createJobOffers(throwaway.pool);
+      const captured = await jobOffers.capture({ source: { url: "https://job-boards.greenhouse.io/exemple-industrie/jobs/7002" }, title: "Acheteur industriel", content: "Poste à Lyon." });
+      if (!captured.ok) throw new Error("fixture refused");
+      // An alias as its code then kept it.
+      await throwaway.pool.query(`INSERT INTO job_board_alias (url_key, url, job_offer_id, found_by) VALUES ($1, $2, $3, 'employer')`, [urlKey(LINK), LINK, captured.jobOffer.id]);
+
+      await migrateJobOffers(throwaway.pool);
+      await migrateJobOffers(throwaway.pool); // safe to run twice
+
+      expect(await lookups.recall(LINK)).toEqual({ found: { jobOfferId: captured.jobOffer.id, foundBy: "employer" } });
     });
 
     it(`not found, with why, for ${EMPLOYER_LOOKUP_MEMORY_DAYS} days`, async () => {

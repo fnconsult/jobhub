@@ -40,3 +40,34 @@ describe("reading a JobPosting's skills", () => {
     expect(readJobPosting(page({ skills: `<p>${"Une longue phrase de présentation. ".repeat(10)}</p>` }))?.skills).toBeUndefined();
   });
 });
+
+describe("reading a JobPosting's location (#1354)", () => {
+  const at = (addressLocality: string, postalCode?: string) =>
+    readJobPosting(page({ jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality, postalCode, addressCountry: "FR" } } }))?.location;
+
+  it("writes the commune with its département, from its postcode or its INSEE code", () => {
+    expect(at("Antony", "92160")).toBe("Antony (92)");
+    // Some sites state the commune's INSEE code as its postcode.
+    expect(at("Antony", "92002")).toBe("Antony (92)");
+    expect(at("Écully", "69130")).toBe("Écully (69)");
+  });
+
+  it("tells Corse-du-Sud from Haute-Corse", () => {
+    expect(at("Ajaccio", "20000")).toBe("Ajaccio (2A)");
+    expect(at("Bastia", "20200")).toBe("Bastia (2B)");
+    expect(at("Ajaccio", "2A004")).toBe("Ajaccio (2A)");
+    expect(at("Bastia", "2B033")).toBe("Bastia (2B)");
+  });
+
+  it("writes an overseas département's three digits", () => {
+    expect(at("Saint-Denis", "97400")).toBe("Saint-Denis (974)");
+    expect(at("Pointe-à-Pitre", "97110")).toBe("Pointe-à-Pitre (971)");
+    expect(at("Cayenne", "97300")).toBe("Cayenne (973)");
+  });
+
+  it("keeps a code that names no French département as it is, and the commune alone without one", () => {
+    expect(at("Genève", "1204")).toBe("Genève (1204)");
+    expect(at("Monaco", "98000")).toBe("Monaco (98000)");
+    expect(at("Antony")).toBe("Antony");
+  });
+});

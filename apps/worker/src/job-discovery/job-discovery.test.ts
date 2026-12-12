@@ -1793,6 +1793,24 @@ describe("Job discovery", () => {
       expect(search.queries.length).toBeGreaterThan(0);
     });
 
+    it("a posting captured has what its feed does not state read by the AI from its text; one too old, or stating every field, calls no AI (#1363)", async () => {
+      const complete = fjOffer("3", daysAgo(2));
+      Object.assign(complete.details, { contractType: "cdi", salary: { min: 80000, max: 90000 }, requiredExperienceYears: 10, skills: ["IFRS"] });
+      const fj = fakeFantasticJobs({ ok: true, calls: 1, costEur: 0.024, offers: [fjOffer("1", daysAgo(3)), fjOffer("2", daysAgo(40)), complete] });
+      const read = JSON.stringify({ contractType: "cdi", salaryMin: 85000, salaryMax: 95000, requiredExperienceYears: 12, skills: ["Consolidation"], location: "Ailleurs" });
+      const { discovery, llm, usage } = setup({ sources: [], pages: {}, now: NOW, fantasticJobs: fj.fantasticJobs, reply: read });
+
+      const report = await discovery.discover({ candidateId: "c", criteria });
+
+      expect(report.jobOffers).toEqual([
+        // What the feed states wins (its place); what it does not, the AI read.
+        expect.objectContaining({ title: "Directeur financier 1", location: "Lyon, Auvergne-Rhone-Alpes, France", contractType: "cdi", salary: { min: 85000, max: 95000 }, requiredExperienceYears: 12, skills: ["Consolidation"] }),
+        expect.objectContaining({ title: "Directeur financier 3", salary: { min: 80000, max: 90000 }, skills: ["IFRS"] }),
+      ]);
+      expect(llm.calls.map((call) => String(call.messages[0]!.content).split("\n\n")[0])).toEqual(["Directeur financier 1"]);
+      expect(usage.entries.filter((entry) => entry.task === "offer_analysis")).toMatchObject([{ candidateId: "c" }]);
+    });
+
     it("deduplicates its postings against the Job Offers already stored", async () => {
       const offer = fjOffer("1", daysAgo(3));
       const stored: JobOffer = { id: "stored-1", source: { url: offer.url }, ...offer.details };

@@ -27,7 +27,9 @@
  *  5. that site read: an ATS board through its public API (`careersSiteBoard`: Greenhouse, Lever, Ashby, Teamtailor), else its
  *     page as a listing page (`careersPagePostings`: JSON-LD, else the AI reading), politely (ADR-0002); after a web
  *     search, a page with the posting pages it showed on that site (`careersPostingAt`, at most MAX_SHOWN_POSTINGS);
- *  6. the matching, by rules only (`matchEmployerPosting`): the one posting that is the offer, or none;
+ *  6. the matching, by rules only (`matchEmployerPosting`): the one posting that is the offer, or none; the one found has
+ *     what its JSON-LD or ATS does not state (skills, experience, place, salary, contract, remote work) read by the AI
+ *     from its text (`completedPosting`, the offer_analysis task as the `read_job_page` feature step, of no Candidate, #1357);
  *  7. the last resort (#1318), when nothing of the offer was found at the company's site (no careers site known, no site
  *     found, no posting matching), under a name the register lists as a company (ADR-0007), while the « Fantastic.jobs »
  *     source is on and its key set: one Fantastic.jobs `active-ats` search for the email's title and place (the place the
@@ -66,7 +68,7 @@ import { createPoliteFetcher, DEFAULT_USER_AGENT, recordingSiteFetch, type Clock
 import type { EmployerLookupCaps, EmployerLookupMiss, EmployerLookups, EmployerLookupVia } from "@jobhub/web/email-intake/employer-lookups";
 import { urlKey } from "@jobhub/web/job-offers";
 import { companyKeyOf, resolvedWebSearchName, type ResolvedTargetCompany } from "@jobhub/web/target-companies";
-import { careersPagePostings, CareersPageUnread, careersPostingAt, careersSiteBoard, type CareersSitePosting, type ReadingStep } from "../careers-site-reading";
+import { careersPagePostings, CareersPageUnread, careersPostingAt, careersSiteBoard, completedPosting, type CareersSitePosting, type ReadingStep } from "../careers-site-reading";
 import { searchResultUrls } from "../job-discovery/search-results";
 import type { WebSearchSettings } from "../job-discovery/search-settings";
 import { careersSiteOf } from "../job-discovery/target-companies/careers-site";
@@ -407,11 +409,16 @@ export function createEmployerLookup(options: EmployerLookupOptions): EmployerLo
     reader: EmailReader,
   ): Promise<{ found: FoundPosting; site: string; via?: EmployerLookupVia } | { notFound: EmployerLookupMiss }> {
     const { offer } = request;
-    /** The postings of the site read, matched by rules only: the offer, or why not (the lookup ends there). */
+    /**
+     * The postings of the site read, matched by rules only: the offer, or why not (the lookup ends there). The one found
+     * has what its JSON-LD or ATS does not state read by the AI from its text, as a page is read (#1357).
+     */
     const matched = async (postings: CareersSitePosting[], via?: EmployerLookupVia): Promise<{ found: FoundPosting; site: string; via?: EmployerLookupVia } | { notFound: EmployerLookupMiss }> => {
       const match = await part.step({ rule: "employer_match" }, async () => matchEmployerPosting(offer, postings, { receivedAt: request.receivedAt, now: request.now }));
       if ("notFound" in match) return match;
-      return { found: match.found, site: hostOf(match.found.url), ...(via ? { via } : {}) };
+      const kept = postings.find((posting) => posting === match.found) ?? match.found;
+      const found = await completedPosting(kept, readingFor(reader, part).ai);
+      return { found, site: hostOf(found.url), ...(via ? { via } : {}) };
     };
 
     const known = (await options.companies.knownSites(companyKey)).filter((site) => !isNeverRead(siteOf(site)));

@@ -9,7 +9,7 @@ const connectionString = process.env.DATABASE_URL;
 const WITH_TAGS =
   "<p>Société Imaginaire recrute un contrôleur de gestion.</p><br /><p><b>Finalité du poste : </b></p>" +
   "<ul><li>Piloter le budget &amp; les clôtures</li><li>Budget &lt; 2 M€</li></ul>";
-const REPAIRED = "Société Imaginaire recrute un contrôleur de gestion.\n\nFinalité du poste :\n\nPiloter le budget & les clôtures\n\nBudget < 2 M€";
+const REPAIRED = "Société Imaginaire recrute un contrôleur de gestion.\n\nFinalité du poste :\n\n• Piloter le budget & les clôtures\n• Budget < 2 M€";
 const CLEAN = "Vous pilotez la paie de trois sites.\n\nProfil : cinq ans d'expérience.";
 const BRACKETS = "Salaire < 50 k€ selon profil.\n\nC++ et C# appréciés ; si a<b et c>d, vous savez pourquoi.";
 

@@ -20,7 +20,7 @@ describe("reading a JobPosting's description", () => {
   const html =
     "<p>Exemple Industrie recrute un contrôleur de gestion.</p><br /><p><b>Finalité du poste : </b></p>" +
     "<ul><li>Piloter le budget</li><li>Animer les clôtures</li></ul>";
-  const paragraphs = "Exemple Industrie recrute un contrôleur de gestion.\n\nFinalité du poste :\n\nPiloter le budget\n\nAnimer les clôtures";
+  const paragraphs = "Exemple Industrie recrute un contrôleur de gestion.\n\nFinalité du poste :\n\n• Piloter le budget\n• Animer les clôtures";
 
   it("gives the paragraphs of a description written in HTML", () => {
     expect(readJobPosting(page({ description: html }))?.content).toBe(paragraphs);
@@ -37,6 +37,13 @@ describe("reading a JobPosting's description", () => {
 
   it("keeps a description that speaks of « < » as it is", () => {
     expect(readJobPosting(page({ description: "Salaire < 50 k€ ; C++ apprécié" }))?.content).toBe("Salaire < 50 k€ ; C++ apprécié");
+  });
+
+  it("decodes named entities, even escaped once more, in the title and the description", () => {
+    const posting = readJobPosting(page({ title: "Ing&eacute;nieur m&eacute;thodes", description: "<p>Ing&amp;eacute;nieur, 5 ans d&amp;rsquo;expérience.</p>" }));
+
+    expect(posting?.title).toBe("Ingénieur méthodes");
+    expect(posting?.content).toBe("Ingénieur, 5 ans d’expérience.");
   });
 });
 

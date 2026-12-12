@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { holdsMarkup, htmlToText } from "./html";
+import { decodeEntities, holdsMarkup, htmlToText } from "./html";
 
 /** An invented posting, as a site writes it in HTML. */
 const POSTING =
@@ -11,7 +11,7 @@ const escape = (html: string) => html.replace(/&/g, "&amp;").replace(/</g, "&lt;
 
 const EXPECTED =
   "Rejoindre l'équipe Finance d'Exemple Industrie.\n\nFinalité du poste :\n\nVous tenez la comptabilité & le reporting.\n\n" +
-  "Clôtures mensuelles\n\nBudget < 2 M€";
+  "• Clôtures mensuelles\n• Budget < 2 M€";
 
 describe("htmlToText", () => {
   it("reads HTML into paragraphs, as before #1353", () => {
@@ -46,6 +46,64 @@ describe("htmlToText", () => {
 
   it("keeps a literal « < » inside a paragraph of real HTML", () => {
     expect(htmlToText("<p><b>Salaire < 50 k€</b> brut annuel</p>")).toBe("Salaire < 50 k€ brut annuel");
+  });
+});
+
+describe("decodeEntities", () => {
+  it("decodes HTML5 named entities, Latin-1 and typographic ones", () => {
+    expect(decodeEntities("Ing&eacute;nieur &agrave; Exempleville &ndash; 45&nbsp;k&euro; &laquo;&nbsp;senior&nbsp;&raquo;")).toBe(
+      "Ingénieur à Exempleville – 45 k€ « senior »",
+    );
+    expect(decodeEntities("l&rsquo;&eacute;quipe &mdash; &ldquo;R&amp;D&rdquo; &hellip; &bull; &ccedil;a &oelig;uvre &times;2 &deg;C &copy;")).toBe(
+      "l’équipe — “R&D” … • ça œuvre ×2 °C ©",
+    );
+  });
+
+  it("tells capitals from small letters, as HTML does", () => {
+    expect(decodeEntities("&Eacute;quipe &Agrave; &OElig; &eacute;")).toBe("Équipe À Œ é");
+  });
+
+  it("leaves an entity it does not know as it is", () => {
+    expect(decodeEntities("R&D &inconnue; &amp")).toBe("R&D &inconnue; &amp");
+  });
+});
+
+describe("htmlToText and named entities", () => {
+  it("decodes a named entity escaped once more, in a text or in HTML", () => {
+    expect(htmlToText("Ing&amp;eacute;nieur")).toBe("Ingénieur");
+    expect(htmlToText("<p>Ing&amp;eacute;nieur</p>")).toBe("Ingénieur");
+    expect(htmlToText("&lt;p&gt;Ing&amp;eacute;nieur&lt;/p&gt;")).toBe("Ingénieur");
+    expect(htmlToText("5 ans d&amp;rsquo;expérience")).toBe("5 ans d’expérience");
+  });
+
+  it("goes one extra pass only, never in a loop, and that pass never decodes an &amp; (the outcome is the one written here)", () => {
+    // Escaped three times: decoded once; the extra pass finds only « &amp; », which it leaves, so it reads decoded once.
+    expect(htmlToText("&amp;amp;amp;eacute;")).toBe("&amp;amp;eacute;");
+    // Escaped twice: decoded once, and the « &amp; » left is not decoded again.
+    expect(htmlToText("Ing&amp;amp;eacute;nieur")).toBe("Ing&amp;eacute;nieur");
+    // HTML escaped once whose entity is escaped once more: the extra pass reads the HTML, and nothing goes further.
+    expect(htmlToText("&lt;p&gt;Ing&amp;amp;eacute;nieur&lt;/p&gt;")).toBe("Ing&eacute;nieur");
+  });
+
+  it("never turns an escaped « < » into a tag on the extra pass", () => {
+    expect(htmlToText("Ing&amp;eacute;nieur &amp;lt;senior&amp;gt;")).toBe("Ingénieur &lt;senior&gt;");
+  });
+});
+
+describe("htmlToText and lists", () => {
+  it("writes each list item on its own line after a bullet, the items of a list together", () => {
+    expect(htmlToText("<p>Vos missions :</p><ul><li>Piloter le budget</li><li>Animer les clôtures</li></ul><p>Poste basé à Exempleville.</p>")).toBe(
+      "Vos missions :\n\n• Piloter le budget\n• Animer les clôtures\n\nPoste basé à Exempleville.",
+    );
+  });
+
+  it("keeps the items of an indented list together, and a paragraph inside an item on the bullet's line", () => {
+    const html = "<ol>\n  <li><p>Clôturer les comptes</p></li>\n  <li>Préparer<br>le budget</li>\n  <li>Suivre la trésorerie\n</ol>";
+    expect(htmlToText(html)).toBe("• Clôturer les comptes\n• Préparer le budget\n• Suivre la trésorerie");
+  });
+
+  it("flattens a list inside an item into the same list", () => {
+    expect(htmlToText("<ul><li>Finance<ul><li>Budget</li></ul></li><li>Achats</li></ul>")).toBe("• Finance\n• Budget\n• Achats");
   });
 });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CvContent, JobOfferDetails, SearchCriteria } from "../domain";
+import { htmlToText } from "../page-reading/html";
 import { criterionPoints, matchScoreReliability, scoreMatch, wantedValues, type MatchScore } from "./index";
 import {
   HEAD_OF_BU_CV,
@@ -360,6 +361,11 @@ describe("Match Score", () => {
       expect(scoreMatch({ cv: career, jobOffer, today }).breakdown.seniority).toEqual({ status: "match", cvYears: 28, requiredYears: 10 });
       const english = { ...offer, content: "You have 12+ years of experience in finance." };
       expect(scoreMatch({ cv: career, jobOffer: english, today }).breakdown.seniority.requiredYears).toBe(12);
+    });
+
+    it("reads the years asked for from a posting whose apostrophe came as an entity escaped once more", () => {
+      const jobOffer = { ...offer, content: htmlToText("<p>Profil : 5 ans d&amp;rsquo;expérience minimum.</p>") };
+      expect(scoreMatch({ cv: career, jobOffer, today }).breakdown.seniority.requiredYears).toBe(5);
     });
 
     it("counts a current job written 'Depuis 2015' or 'Since 2015' up to today", () => {

@@ -224,7 +224,7 @@ describe("Reading a Greenhouse, Lever or Ashby posting through its JSON API", ()
 
       const reading = await readAtsPosting(POSTING, { ...fakeFeeds({ [FEED]: { ok: true, xml } }), now });
 
-      expect(reading?.ok && reading.details.content).toBe("Vous pilotez la finance.\n\nBudget & clôtures");
+      expect(reading?.ok && reading.details.content).toBe("Vous pilotez la finance.\n\n• Budget & clôtures");
     });
 
     it("reads the posting from its application page, or a page in another language, on the same feed", async () => {

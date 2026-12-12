@@ -163,14 +163,17 @@ test.describe("a description in escaped HTML is read without its tags (#1353)", 
     expect(content).toContain(LINES("un contrôleur de gestion"));
   });
 
-  test("unescaped HTML gives the same text as the escaped one; a literal « < » stays intact", async () => {
+  test("unescaped HTML gives the same text as the escaped one", async () => {
     const plain = await captured(plainUrl, TITLES.plain);
     expect(plain).toContain(LINES("un comptable"));
     const escaped = (await offerAt(escapedUrl))!.content;
     expect(plain.replace("un comptable", "un contrôleur de gestion")).toBe(
       escaped,
     );
+  });
 
+  // One capture per test: each has its own time budget, on a loaded CI runner too.
+  test("a literal « < » stays intact", async () => {
     const brackets = await captured(bracketsUrl, TITLES.brackets);
     expect(brackets).toContain(bracketsText);
   });

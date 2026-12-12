@@ -714,6 +714,7 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
       expect((await shownLookups())[0]).toEqual([{ notFound: "several_postings", remembered: true }]);
 
       // Another Candidate receiving the same link gets the same Job Offer, nothing read either.
+      now = new Date(now.getTime() + 3_600_000);
       const cookie = await signInWithMagicLink(testAuth, "paul.martin@example.fr");
       const paul = ((await (await testAuth.request("/api/auth/get-session", { cookie })).json()) as { user: { id: string } }).user.id;
       const paulAddress = (await createEmailIntake(database, { domain: () => "alertes.jobbbox.test", now: () => now }).switchOn(paul)).address;

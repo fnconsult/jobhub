@@ -4,6 +4,7 @@
  * read is defensive: a field we cannot make sense of is left out.
  */
 import type { ContractType, JobOfferDetails, RemoteWork, SalaryRange } from "../domain";
+import { departementOfCode } from "../french-places";
 import { parseStatedDate } from "../posting-date";
 import { decodeEntities, htmlToText, jsonLdBlocks, mainHeading } from "./html";
 
@@ -60,7 +61,8 @@ function location(posting: Json): string | undefined {
     const locality = text(address.addressLocality);
     const postalCode = text(address.postalCode);
     const region = text(address.addressRegion);
-    if (locality) return postalCode ? `${locality} (${postalCode})` : locality;
+    // « Antony (92) »: the département, not the code, which may be the commune's INSEE code (#1354).
+    if (locality) return postalCode ? `${locality} (${departementOfCode(postalCode) ?? postalCode})` : locality;
     if (region) return region;
   }
   return undefined;

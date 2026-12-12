@@ -111,6 +111,24 @@ export function withDepartement(text: string): { name: string; departement: stri
   return name ? { name, departement: code } : undefined;
 }
 
+/**
+ * The département of a commune's five-character code, its postcode or its INSEE code (some sites state the one for
+ * the other): its first two digits, three overseas (97x), and for Corsica 2A or 2B (INSEE codes say it; postcodes
+ * 200xx–201xx are Corse-du-Sud, the others Haute-Corse). Undefined for a code that names no département.
+ *
+ *   departementOfCode("92002") // "92"
+ *   departementOfCode("20200") // "2B"
+ *   departementOfCode("97400") // "974"
+ */
+export function departementOfCode(code: string): string | undefined {
+  const written = code.trim().toUpperCase();
+  const corsican = /^(2[AB])\d{3}$/.exec(written)?.[1];
+  if (corsican) return corsican;
+  if (!/^\d{5}$/.test(written)) return undefined;
+  const departement = written.startsWith("97") ? written.slice(0, 3) : written.startsWith("20") ? (written < "20200" ? "2A" : "2B") : written.slice(0, 2);
+  return DEPARTEMENTS[departement] ? departement : undefined;
+}
+
 /** What a location names: a commune (its key, and its département when the location or the city tells it), a département, a région, or France. */
 export type FrenchPlace =
   | { kind: "commune"; commune: string; departement: string | null }

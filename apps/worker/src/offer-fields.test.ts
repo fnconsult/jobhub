@@ -49,6 +49,22 @@ describe("completing a stated posting's fields by the AI (#1357)", () => {
     expect(provider.calls).toEqual([]);
   });
 
+  it("remote work alone unstated makes no AI call: a JSON-LD can only state full remote", async () => {
+    const { ai, provider } = setUp(READ);
+    const onSite: JobOfferDetails = { ...stated, contractType: "cdi", salary: { min: 45000, max: 55000 }, requiredExperienceYears: 5, skills: ["SAP"] };
+
+    expect(await completeOfferFields(ai, onSite)).toEqual(onSite);
+    expect(provider.calls).toEqual([]);
+  });
+
+  it("keeps the remote work the AI reads when another field calls it", async () => {
+    const { ai, provider } = setUp(READ);
+    const details = await completeOfferFields(ai, { ...stated, contractType: "cdi", requiredExperienceYears: 5, skills: ["SAP"] });
+
+    expect(provider.calls).toHaveLength(1);
+    expect(details).toMatchObject({ remoteWork: "hybrid", salary: { min: 45000, max: 55000 } });
+  });
+
   it("an empty skills list or salary range is not stated", async () => {
     const { ai, provider } = setUp(READ);
     const details = await completeOfferFields(ai, { ...stated, contractType: "cdi", salary: {}, requiredExperienceYears: 5, skills: [], remoteWork: "on_site" });

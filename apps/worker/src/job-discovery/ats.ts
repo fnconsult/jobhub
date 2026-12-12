@@ -163,7 +163,7 @@ function leverSalary(range: unknown): SalaryRange | undefined {
  */
 function leverContract(commitment: unknown): ContractType | undefined {
   const type = typeof commitment === "string" ? commitment.toLowerCase() : "";
-  if (/\bcdi\b|permanent/.test(type)) return "cdi";
+  if (/\bcdi\b|(?<!non[- ]?)\bpermanent\b/.test(type)) return "cdi";
   if (/\bcdd\b|fixed[-_ ]?term/.test(type)) return "cdd";
   if (/freelance|contractor|ind[ée]pendant/.test(type)) return "freelance";
   if (/int[ée]rim/.test(type)) return "interim";

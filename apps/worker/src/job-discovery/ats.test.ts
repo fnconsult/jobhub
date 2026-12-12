@@ -141,6 +141,9 @@ describe("Reading a Greenhouse, Lever or Ashby posting through its JSON API", ()
       expect(await contractOf("Regular Full Time (Salary)")).toBeUndefined();
       expect(await contractOf("Intern")).toBeUndefined();
       expect(await contractOf(undefined)).toBeUndefined();
+      // « Non-permanent » is not a permanent contract.
+      expect(await contractOf("Non-permanent")).toBeUndefined();
+      expect(await contractOf("Non permanent")).toBeUndefined();
     });
 
     it("drops a posting no longer published (Lever hides it from the API) or created more than 30 days ago", async () => {

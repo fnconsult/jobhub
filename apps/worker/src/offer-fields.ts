@@ -5,8 +5,11 @@
  *
  *   const details = await completeOfferFields(ai, readJobPosting(html)!); // the same details, with what the AI read added
  *
- * No call when the posting states every field the Match Score compares: its skills, years of experience, place,
- * salary, contract type and remote work. Only the posting's title and text are sent: no Candidate data.
+ * No call when the posting states its skills, years of experience, place, salary and contract type, as Email intake
+ * always did: remote work alone does not call it, since a JSON-LD can only state full remote (`TELECOMMUTE`), so an
+ * on-site posting would always look incomplete. When the AI is called, the remote work it reads is kept too, like any
+ * other field the posting does not state (the employer included). Only the posting's title and text are sent: no
+ * Candidate data.
  *
  *   await completeOfferFields(ai, details, { candidateId }); // in AI Usage under the Candidate whose Job Search reads it
  */
@@ -28,9 +31,12 @@ const unstated = (details: JobOfferDetails, key: keyof JobOfferDetails): boolean
   return check ? check(details[key]) : details[key] === undefined;
 };
 
-/** Whether the posting leaves one of the compared fields unstated, so the AI is to read them. */
+/** The fields whose absence calls the AI: all the read fields but remote work (see the module doc). */
+const REQUIRED: (keyof JobOfferDetails)[] = ["skills", "requiredExperienceYears", "location", "salary", "contractType"];
+
+/** Whether the posting leaves one of the required fields unstated, so the AI is to read them. */
 export function lacksOfferFields(details: JobOfferDetails): boolean {
-  return (Object.keys(UNSTATED) as (keyof JobOfferDetails)[]).some((key) => unstated(details, key));
+  return REQUIRED.some((key) => unstated(details, key));
 }
 
 /**

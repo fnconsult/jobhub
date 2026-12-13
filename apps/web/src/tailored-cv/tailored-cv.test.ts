@@ -341,7 +341,7 @@ Réponds uniquement avec un objet JSON : {"headline": "", "summary": "", "experi
     if (!result.ok || !result.tailoredCv.proposal) throw new Error("no proposal");
     const { master, tailored } = result.tailoredCv.proposal.matchScore;
     expect(master).toBe(application!.matchScore.score);
-    expect(tailored).toBeGreaterThan(master);
+    expect(tailored).toBeGreaterThan(master!);
   });
 
   it("is written in the Job Offer's language by default", async () => {

@@ -49,7 +49,9 @@ import {
   normalise,
   periodIn,
   readProvenance,
+  comparedWhenIncomplete,
   scoreMatch,
+  shownScore,
   textLanguage,
   withoutIdentity,
   type CvContent,
@@ -102,11 +104,22 @@ export interface TailoredCvProposal {
   changes: CvChange[];
   /** Whether the Job Offer's words were checked against the Master CV through a translation (another Document Language, #68). */
   offerWordingTranslated: boolean;
-  /** Match Scores against the Job Offer, with the Profile's Search Criteria: that Master CV's, and this content's. */
-  matchScore: { master: number; tailored: number };
+  /**
+   * Match Scores against the Job Offer, with the Profile's Search Criteria: that Master CV's, and this content's; null
+   * when incomplete (#1376: no figure under RELIABLE_KNOWN_WEIGHT), `compared` then saying how many criteria were compared.
+   */
+  matchScore: TailoredCvScores;
   proposedAt: Date;
   /** What served it (ADR-0034, #334): the models, their tokens and time, the pages it drew on; null for one proposed before it was kept. */
   provenance: Provenance | null;
+}
+
+/** A Tailored CV's Match Scores: the Master CV's and the Tailored CV's, null when incomplete (#1376). */
+export interface TailoredCvScores {
+  master: number | null;
+  tailored: number | null;
+  /** How many criteria were compared, when either score is incomplete. */
+  compared?: number;
 }
 
 /** The Tailored CV the Candidate saved on the Application, once reviewed. */
@@ -116,7 +129,7 @@ export interface SavedTailoredCv {
   masterCvVersion: number;
   content: CvContent;
   /** As for the proposal it was. */
-  matchScore: { master: number; tailored: number };
+  matchScore: TailoredCvScores;
   savedAt: Date;
   /** The proposal's, copied when it was saved (#334); null for one saved before it was kept. */
   provenance: Provenance | null;
@@ -549,7 +562,12 @@ export function createTailoredCvs(database: Pool, deps: TailoredCvsDeps): Tailor
       ),
       deps.profiles.get(candidateId, application.profile.id),
     ]);
-    const score = (cv: CvContent) => scoreMatch({ cv, searchCriteria: profile?.searchCriteria, jobOffer: application.jobOffer }).score;
+    const scoreOf = (cv: CvContent) => scoreMatch({ cv, searchCriteria: profile?.searchCriteria, jobOffer: application.jobOffer });
+    const scores = (master: CvContent, tailored: CvContent): TailoredCvScores => {
+      const [before, after] = [scoreOf(master), scoreOf(tailored)];
+      const compared = comparedWhenIncomplete(after) ?? comparedWhenIncomplete(before);
+      return { master: shownScore(before), tailored: shownScore(after), ...(compared ? { compared } : {}) };
+    };
     const row = rows[0]?.proposal ?? null;
     let proposal: TailoredCvProposal | null = null;
     if (row) {
@@ -562,7 +580,7 @@ export function createTailoredCvs(database: Pool, deps: TailoredCvsDeps): Tailor
         questions: row.questions,
         changes: markDeclared(flagOfferWording(cvChanges(row.master, content, row.origins), row.offerWording ?? []), row.declared ?? []),
         offerWordingTranslated: row.offerWordingTranslated ?? false,
-        matchScore: { master: score(row.master), tailored: score(content) },
+        matchScore: scores(row.master, content),
         proposedAt: new Date(row.proposedAt),
         provenance: readProvenance(row.provenance),
       };
@@ -573,7 +591,7 @@ export function createTailoredCvs(database: Pool, deps: TailoredCvsDeps): Tailor
           language: kept.language,
           masterCvVersion: kept.masterCvVersion,
           content: kept.content,
-          matchScore: { master: score(kept.master), tailored: score(kept.content) },
+          matchScore: scores(kept.master, kept.content),
           savedAt: new Date(kept.savedAt),
           provenance: readProvenance(kept.provenance),
           origin: readOrigin(kept.origin),

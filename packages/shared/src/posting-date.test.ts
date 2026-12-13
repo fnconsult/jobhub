@@ -32,8 +32,8 @@ describe("Job Search results, best Match Score first (#1376)", () => {
     contractType: { status: "unknown" },
   } as const satisfies MatchScore["breakdown"];
   const result = (title: string, score: number, breakdown: MatchScore["breakdown"], postedAt?: Date) => ({ jobOffer: { title, ...(postedAt ? { postedAt } : {}) }, matchScore: { score, breakdown } });
-  const reliable = { ...unknown, skills: { status: "partial", covered: ["IFRS"], missing: ["SAP"] }, seniority: { status: "match", cvYears: 12, requiredYears: 8 } } as const;
-  const locationOnly = { ...unknown, location: { status: "match", offer: "Paris", wanted: ["Paris"] } } as const;
+  const reliable: MatchScore["breakdown"] = { ...unknown, skills: { status: "partial", covered: ["IFRS"], missing: ["SAP"] }, seniority: { status: "match", cvYears: 12, requiredYears: 8 } };
+  const locationOnly: MatchScore["breakdown"] = { ...unknown, location: { status: "match", offer: "Paris", wanted: ["Paris"] } };
 
   it("lists an incomplete score after the reliable ones, whatever its figure", () => {
     const ranked = rankByMatchScore([result("Incomplet", 100, locationOnly), result("Fiable bas", 40, reliable), result("Non calculable", 0, unknown), result("Fiable haut", 75, reliable)]);

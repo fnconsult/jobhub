@@ -551,7 +551,7 @@ export function BestOffers({ offers, label }: { offers: readonly EntryOffer[]; l
         {offers.map((offer) => (
           <li key={offer.href}>
             <Link href={offer.href}>{offer.title}</Link>
-            {[offer.employer, t("aiActivity.history.matchScore", { score: offer.score })].filter((part) => part !== null).map((part) => ` · ${part}`)}
+            {[offer.employer, offer.score === null ? t(offer.compared ? "offerBox.incompleteScore" : "offerBox.noScore", { count: offer.compared ?? 0 }) : t("aiActivity.history.matchScore", { score: offer.score })].filter((part) => part !== null).map((part) => ` · ${part}`)}
           </li>
         ))}
       </ul>

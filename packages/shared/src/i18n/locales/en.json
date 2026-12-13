@@ -5708,7 +5708,9 @@
       "letterFile": "Cover letter – {{title}}.pdf",
       "downloadPdf": "Download as PDF",
       "downloadWord": "Download as Word",
-      "savedOn": "Saved on {{date}}"
+      "savedOn": "Saved on {{date}}",
+      "matchScoreIncomplete_one": "Match Score incomplete ({{count}} criterion out of 5 compared)",
+      "matchScoreIncomplete_other": "Match Score incomplete ({{count}} criteria out of 5 compared)"
     }
   },
   "documentVersions": {
@@ -5794,7 +5796,9 @@
     "masterCvChanged": "Your reference CV changed since this proposal: ask for a new proposal before saving.",
     "proposalChanged": "This proposal changed since you reviewed it (in another tab?): review it again before saving.",
     "error": "That did not work. Check your connection and try again.",
-    "declared": "Fact you declared"
+    "declared": "Fact you declared",
+    "scoreIncomplete_one": "Match Score: incomplete, {{count}} criterion out of 5 compared",
+    "scoreIncomplete_other": "Match Score: incomplete, {{count}} criteria out of 5 compared"
   },
   "followUps": {
     "cardLabel": "Follow-up suggested",
@@ -7893,7 +7897,9 @@
     "noProfile": "To score this job offer, first create a profile on jobbbox.ai.",
     "scoreFailed": "The score could not be computed. Try again.",
     "inOfferBox": "This job offer is already in your Inbox: open it to follow it.",
-    "openInOfferBox": "Open in your Inbox"
+    "openInOfferBox": "Open in your Inbox",
+    "scoredIncomplete_one": "Match Score incomplete against « {{profile}} »: {{count}} criterion out of 5 compared",
+    "scoredIncomplete_other": "Match Score incomplete against « {{profile}} »: {{count}} criteria out of 5 compared"
   },
   "coachSpaceV2": {
     "pages": {

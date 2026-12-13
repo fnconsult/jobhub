@@ -29,7 +29,7 @@ export function FollowedSearchNow({ action, followed }: { action: LiveAction; fo
   const statuses = searchSteps(action);
   const running = isRunning(action);
   // While it runs, only those that match so far: they are added as they are found (#1006).
-  const matchingSoFar = running ? followed.best.filter((offer) => offer.score >= FUNNEL_MATCH_SCORE) : [];
+  const matchingSoFar = running ? followed.best.filter((offer) => offer.score !== null && offer.score >= FUNNEL_MATCH_SCORE) : [];
   const steps = SEARCH_STEPS.map((id) => ({ id, title: t(`onboardingSearch.steps.${id}`), status: statuses[id] }));
   return (
     <div className="en-ce-moment-followed">

@@ -272,8 +272,8 @@ describe("creating a Profile is a conversation with the AI Coach (ADR-0070)", ()
       turns = [];
       searches = 0;
       found = [
-        { id: "o1", title: "DAF", employer: "Groupe Ferlac", employerDomain: "ferlac.test", content: "Directrice financière à Lyon.", location: "Lyon", contractType: "cdi" },
-        { id: "o2", title: "DAF", content: "Directrice financière à Lyon.", location: "Lyon", contractType: "cdd" },
+        { id: "o1", title: "DAF", employer: "Groupe Ferlac", employerDomain: "ferlac.test", content: "Directrice financière à Lyon.", skills: ["Directrice financière"], location: "Lyon", contractType: "cdi" },
+        { id: "o2", title: "DAF", content: "Directrice financière à Lyon.", skills: ["Directrice financière"], location: "Lyon", contractType: "cdd" },
       ];
       vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
         // The Sectors' and Domains' labels: none here.
@@ -555,7 +555,7 @@ describe("creating a Profile is a conversation with the AI Coach (ADR-0070)", ()
       });
 
       it("lists 3 offers at most, the best first", async () => {
-        found = [1, 2, 3, 4].map((n) => ({ id: `o${n}`, title: `DAF ${n}`, content: "Directrice financière à Lyon.", location: "Lyon", contractType: "cdi" }));
+        found = [1, 2, 3, 4].map((n) => ({ id: `o${n}`, title: `DAF ${n}`, content: "Directrice financière à Lyon.", skills: ["Directrice financière"], location: "Lyon", contractType: "cdi" }));
         const user = userEvent.setup();
         renderInFrench(<NewProfilePage firstWelcome />);
         await answerRoleAndPlace(user);

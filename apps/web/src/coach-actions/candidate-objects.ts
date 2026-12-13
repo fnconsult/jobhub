@@ -70,7 +70,11 @@ const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 /** A Tailored CV in one line, by rule: whether it is saved or proposed, when, its language and Match Scores; never its content. */
 function tailoredCvLine(tailoredCv: ApplicationTailoredCv | null): string {
-  const scores = ({ master, tailored }: { master: number; tailored: number }) => `score de correspondance ${master} avec le CV de référence, ${tailored} avec le CV adapté`;
+  // An incomplete score has no figure (#1376), as the Candidate sees it.
+  const scores = ({ master, tailored, compared }: { master: number | null; tailored: number | null; compared?: number }) =>
+    master === null || tailored === null
+      ? `score de correspondance incomplet, sans chiffre (${compared ?? 0} critère(s) sur 5 comparé(s))`
+      : `score de correspondance ${master} avec le CV de référence, ${tailored} avec le CV adapté`;
   const proposal = tailoredCv?.proposal;
   const pending = proposal
     ? ` Une proposition du ${day(proposal.proposedAt)} attend la relecture du candidat (${proposal.questions.filter((question) => question.answer === null).length} questions sans réponse, ${scores(proposal.matchScore)}).`

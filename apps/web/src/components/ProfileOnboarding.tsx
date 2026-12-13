@@ -1059,7 +1059,7 @@ function FirstOffersLine() {
  * Job Search), its employer, its place and its Match Score in words, then « Voir toutes les offres », the Job Search's
  * page. Updated in place as better ones come, never read out again (`aria-live="off"`): the page says them once.
  */
-function FirstOffersCard({ offers, jobSearchId }: { offers: readonly EntryOffer[]; jobSearchId: string }) {
+function FirstOffersCard({ offers, jobSearchId }: { offers: readonly (EntryOffer & { score: number })[]; jobSearchId: string }) {
   const { t } = useTranslation();
   const titleId = useId();
   return (

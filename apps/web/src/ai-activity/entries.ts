@@ -183,7 +183,9 @@ export interface EntryOffer {
   employerDomain?: string | null;
   /** Where it is, as the Job Offer says (#1051: the first welcome's card on a phone); absent when not known. */
   location?: string | null;
-  score: number;
+  /** Its Match Score; null when it is incomplete (#1376), `compared` then saying how many criteria were compared. */
+  score: number | null;
+  compared?: number;
   href: string;
 }
 

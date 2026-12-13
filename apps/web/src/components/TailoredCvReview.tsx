@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { APPLICATION_EXPORTS } from "@/application-exports/kinds";
 import type { CvChange } from "@/tailored-cv/changes";
+import type { TailoredCvScores } from "@/tailored-cv";
 import { ApplicationExportForm } from "./ApplicationExportForm";
 import { HelpText } from "./HelpTerm";
 import { OriginDisclosure } from "./OriginDisclosure";
@@ -26,7 +27,7 @@ export interface TailoredCv {
     changes: CvChange[];
     /** The Job Offer's words were checked against the Master CV through a translation. */
     offerWordingTranslated?: boolean;
-    matchScore: { master: number; tailored: number };
+    matchScore: TailoredCvScores;
     /** What served it, and when (#334), for the line under it. */
     provenance?: Provenance | null;
     proposedAt?: string | Date;
@@ -34,7 +35,7 @@ export interface TailoredCv {
   saved: {
     language: DocumentLanguage;
     content: CvContent;
-    matchScore: { master: number; tailored: number };
+    matchScore: TailoredCvScores;
     savedAt: string | Date;
     provenance?: Provenance | null;
     /** The Coach proposal's card it was saved from (ADR-0113), behind « Origine »; none when the Candidate saved it. */
@@ -238,11 +239,15 @@ export function TailoredCvReview({
   );
 }
 
-function ScoreComparison({ score }: { score: { master: number; tailored: number } }) {
+function ScoreComparison({ score }: { score: TailoredCvScores }) {
   const { t } = useTranslation();
+  // No figure for an incomplete score (#1376): only how many criteria were compared.
+  if (score.master === null || score.tailored === null) {
+    return <p className="match-score-value">{t("tailoredCv.scoreIncomplete", { count: score.compared ?? 0 })}</p>;
+  }
   return (
-    <p className="match-score-value" aria-label={t("tailoredCv.scoreLabel", score)}>
-      {t("tailoredCv.score", score)}
+    <p className="match-score-value" aria-label={t("tailoredCv.scoreLabel", { master: score.master, tailored: score.tailored })}>
+      {t("tailoredCv.score", { master: score.master, tailored: score.tailored })}
     </p>
   );
 }

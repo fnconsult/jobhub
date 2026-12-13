@@ -5708,7 +5708,9 @@
       "letterFile": "Lettre de motivation – {{title}}.pdf",
       "downloadPdf": "Télécharger en PDF",
       "downloadWord": "Télécharger en Word",
-      "savedOn": "Enregistré le {{date}}"
+      "savedOn": "Enregistré le {{date}}",
+      "matchScoreIncomplete_one": "Score de correspondance incomplet ({{count}} critère sur 5 comparé)",
+      "matchScoreIncomplete_other": "Score de correspondance incomplet ({{count}} critères sur 5 comparés)"
     }
   },
   "documentVersions": {
@@ -5794,7 +5796,9 @@
     "masterCvChanged": "Votre CV de référence a changé depuis cette proposition : demandez une nouvelle proposition avant d'enregistrer.",
     "proposalChanged": "Cette proposition a changé depuis que vous l'avez vérifiée (dans un autre onglet ?) : vérifiez-la à nouveau avant d'enregistrer.",
     "error": "L'opération a échoué. Vérifiez votre connexion et réessayez.",
-    "declared": "Fait déclaré par vous"
+    "declared": "Fait déclaré par vous",
+    "scoreIncomplete_one": "Score de correspondance : incomplet, {{count}} critère sur 5 comparé",
+    "scoreIncomplete_other": "Score de correspondance : incomplet, {{count}} critères sur 5 comparés"
   },
   "followUps": {
     "cardLabel": "Relance suggérée",
@@ -7893,7 +7897,9 @@
     "noProfile": "Pour scorer cette offre, créez d'abord un profil sur jobbbox.ai.",
     "scoreFailed": "Le score n'a pas pu être calculé. Réessayez.",
     "inOfferBox": "Cette offre est déjà dans votre Boîte de réception : ouvrez-la pour la suivre.",
-    "openInOfferBox": "Ouvrir dans la Boîte de réception"
+    "openInOfferBox": "Ouvrir dans la Boîte de réception",
+    "scoredIncomplete_one": "Score de correspondance incomplet contre « {{profile}} » : {{count}} critère sur 5 comparé",
+    "scoredIncomplete_other": "Score de correspondance incomplet contre « {{profile}} » : {{count}} critères sur 5 comparés"
   },
   "coachSpaceV2": {
     "pages": {

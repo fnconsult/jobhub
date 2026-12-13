@@ -148,7 +148,7 @@ test.describe("monorepo tooling", () => {
     expect(specs.map((file) => path.basename(file))).toContain("offer-box-source-link.spec.ts");
 
     // Known, and to be registered: once one is, it leaves this list (the last expectation fails until it does).
-    const notYetRegistered = ["onboarding-summary-changes.spec.ts"];
+    const notYetRegistered: string[] = [];
     const unrun = specs.filter((file) => !(config.projects ?? []).some((project) => runs(project, file))).map((file) => path.relative("e2e", file));
     expect(unrun.filter((file) => !notYetRegistered.includes(file))).toEqual([]);
     expect(unrun).toEqual(notYetRegistered);

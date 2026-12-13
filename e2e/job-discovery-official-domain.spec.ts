@@ -217,17 +217,17 @@ test.describe("The Official domain from a Job Search (#1263)", () => {
         expect(stored, output()).toHaveLength(3);
         const byEmployer = Object.fromEntries(stored.map((offer) => [offer.employer.replace(` ${tag}`, ""), offer]));
         // Its own site: kept as the Job Offer's domain and its company's, from the feed.
-        expect(byEmployer["Ividata Life Sciences"]!.employer_domain).toBe("recrutement.ividata.com");
-        expect(await companyOf(keyOf(byEmployer["Ividata Life Sciences"]!.employer))).toEqual({ domain: "recrutement.ividata.com", domain_source: "feed" });
+        expect(byEmployer["Fictiva Life Sciences"]!.employer_domain).toBe("recrutement.fictiva.example");
+        expect(await companyOf(keyOf(byEmployer["Fictiva Life Sciences"]!.employer))).toEqual({ domain: "recrutement.fictiva.example", domain_source: "feed" });
         // A job board's URL (Workable) and none: no domain at all, never one guessed from the name.
-        for (const name of ["Sézane", "BIOGARAN"]) {
+        for (const name of ["Maison Exemple", "LABOFICTIF"]) {
           expect(byEmployer[name]!.employer_domain, name).toBeNull();
           expect(await companyOf(keyOf(byEmployer[name]!.employer)), name).toBeUndefined();
         }
-        expect(await employerDomainRead(page, byEmployer["Ividata Life Sciences"]!.source_url)).toBe("recrutement.ividata.com");
-        expect(await employerDomainRead(page, byEmployer["Sézane"]!.source_url)).toBeNull();
-        expect(await employerDomainRead(page, byEmployer["BIOGARAN"]!.source_url)).toBeNull();
-        await expect.poll(async () => (await logoRow("recrutement.ividata.com"))?.status, { timeout: 60_000, message: output() }).toMatch(/^(pending|none|ok)$/);
+        expect(await employerDomainRead(page, byEmployer["Fictiva Life Sciences"]!.source_url)).toBe("recrutement.fictiva.example");
+        expect(await employerDomainRead(page, byEmployer["Maison Exemple"]!.source_url)).toBeNull();
+        expect(await employerDomainRead(page, byEmployer["LABOFICTIF"]!.source_url)).toBeNull();
+        await expect.poll(async () => (await logoRow("recrutement.fictiva.example"))?.status, { timeout: 60_000, message: output() }).toMatch(/^(pending|none|ok)$/);
         // The job board's company page gives no logo: never its domain. (Workable's apply.workable.com, a built-in Job Site
         // of Paramètres, has its own queued when the worker starts, #1269: not this feed's.)
         expect(await query("SELECT 1 FROM entity_logo WHERE domain IN ('jobs.workable.com', 'workable.com')")).toEqual([]);

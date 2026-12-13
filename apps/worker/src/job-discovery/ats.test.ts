@@ -22,13 +22,13 @@ const days = (n: number) => n * 24 * 60 * 60 * 1000;
 
 describe("Reading a Greenhouse, Lever or Ashby posting through its JSON API", () => {
   describe("Greenhouse", () => {
-    const API = "https://boards-api.greenhouse.io/v1/boards/gitlab/jobs/8860302002";
+    const API = "https://boards-api.greenhouse.io/v1/boards/exemple-logiciel/jobs/8860302002";
     const firstPublished = new Date("2026-10-02T11:31:50-04:00");
 
     it("reads the posting from the Job Board API, with its first publication as the posting date", async () => {
       const apis = fakeApis({ [API]: { ok: true, data: fixture("greenhouse-job.json") } });
 
-      const reading = await readAtsPosting("https://job-boards.greenhouse.io/gitlab/jobs/8860302002", {
+      const reading = await readAtsPosting("https://job-boards.greenhouse.io/exemple-logiciel/jobs/8860302002", {
         ...apis,
         now: new Date(firstPublished.getTime() + days(3)),
       });
@@ -38,8 +38,8 @@ describe("Reading a Greenhouse, Lever or Ashby posting through its JSON API", ()
         ok: true,
         details: {
           title: "Account Executive - France",
-          content: expect.stringContaining("As an Account Executive for France, you will own a territory"),
-          employer: "GitLab",
+          content: expect.stringContaining("As an Account Executive for France, you will grow a portfolio"),
+          employer: "Exemple Logiciel",
           location: "Remote, France",
           postedAt: firstPublished,
         },
@@ -50,14 +50,14 @@ describe("Reading a Greenhouse, Lever or Ashby posting through its JSON API", ()
     it("drops a closed posting: the API no longer has it", async () => {
       const apis = fakeApis({ [API]: { ok: false, reason: "gone" } });
 
-      const reading = await readAtsPosting("https://boards.greenhouse.io/gitlab/jobs/8860302002", { ...apis, now: firstPublished });
+      const reading = await readAtsPosting("https://boards.greenhouse.io/exemple-logiciel/jobs/8860302002", { ...apis, now: firstPublished });
 
       expect(reading).toEqual({ ok: false, reason: "gone" });
     });
 
     it("drops a posting whose application deadline has passed", async () => {
       const apis = fakeApis({ [API]: { ok: true, data: { ...(fixture("greenhouse-job.json") as object), application_deadline: "2026-10-10" } } });
-      const read = (now: string) => readAtsPosting("https://job-boards.greenhouse.io/gitlab/jobs/8860302002", { ...apis, now: new Date(now) });
+      const read = (now: string) => readAtsPosting("https://job-boards.greenhouse.io/exemple-logiciel/jobs/8860302002", { ...apis, now: new Date(now) });
 
       expect(await read("2026-10-10T20:00:00Z")).toMatchObject({ ok: true });
       expect(await read("2026-10-11T12:00:00Z")).toEqual({ ok: false, reason: "gone" });
@@ -66,7 +66,7 @@ describe("Reading a Greenhouse, Lever or Ashby posting through its JSON API", ()
     it("drops a posting first published more than 30 days ago", async () => {
       const apis = fakeApis({ [API]: { ok: true, data: fixture("greenhouse-job.json") } });
       const read = (age: number) =>
-        readAtsPosting("https://job-boards.greenhouse.io/gitlab/jobs/8860302002", { ...apis, now: new Date(firstPublished.getTime() + age) });
+        readAtsPosting("https://job-boards.greenhouse.io/exemple-logiciel/jobs/8860302002", { ...apis, now: new Date(firstPublished.getTime() + age) });
 
       expect(await read(days(30))).toMatchObject({ ok: true });
       expect(await read(days(30) + 1000)).toEqual({ ok: false, reason: "too_old" });
@@ -159,7 +159,7 @@ describe("Reading a Greenhouse, Lever or Ashby posting through its JSON API", ()
   });
 
   describe("Ashby", () => {
-    const API = "https://api.ashbyhq.com/posting-api/job-board/ashby";
+    const API = "https://api.ashbyhq.com/posting-api/job-board/plateforme-fictive";
     const FRESH = "86a60834-ba64-484d-9658-afa1bc97a957";
     const OLD = "7458d4e9-da2e-47bd-98cb-adfda43d42b2";
     const now = new Date("2026-09-20T08:00:00Z");
@@ -167,7 +167,7 @@ describe("Reading a Greenhouse, Lever or Ashby posting through its JSON API", ()
     it("finds the posting on its employer's job board, with its publication as the posting date", async () => {
       const apis = fakeApis({ [API]: { ok: true, data: fixture("ashby-job-board.json") } });
 
-      const reading = await readAtsPosting(`https://jobs.ashbyhq.com/ashby/${FRESH}`, { ...apis, now });
+      const reading = await readAtsPosting(`https://jobs.ashbyhq.com/plateforme-fictive/${FRESH}`, { ...apis, now });
 
       expect(apis.asked).toEqual([API]);
       expect(reading).toEqual({
@@ -185,17 +185,17 @@ describe("Reading a Greenhouse, Lever or Ashby posting through its JSON API", ()
     it("reads the application page's posting too", async () => {
       const apis = fakeApis({ [API]: { ok: true, data: fixture("ashby-job-board.json") } });
 
-      expect(await readAtsPosting(`https://jobs.ashbyhq.com/ashby/${FRESH}/application`, { ...apis, now })).toMatchObject({ ok: true });
+      expect(await readAtsPosting(`https://jobs.ashbyhq.com/plateforme-fictive/${FRESH}/application`, { ...apis, now })).toMatchObject({ ok: true });
     });
 
     it("drops a posting no longer on the board, or published more than 30 days ago", async () => {
       const apis = fakeApis({ [API]: { ok: true, data: fixture("ashby-job-board.json") } });
 
-      expect(await readAtsPosting("https://jobs.ashbyhq.com/ashby/00000000-0000-0000-0000-000000000000", { ...apis, now })).toEqual({
+      expect(await readAtsPosting("https://jobs.ashbyhq.com/plateforme-fictive/00000000-0000-0000-0000-000000000000", { ...apis, now })).toEqual({
         ok: false,
         reason: "gone",
       });
-      expect(await readAtsPosting(`https://jobs.ashbyhq.com/ashby/${OLD}`, { ...apis, now })).toEqual({ ok: false, reason: "too_old" });
+      expect(await readAtsPosting(`https://jobs.ashbyhq.com/plateforme-fictive/${OLD}`, { ...apis, now })).toEqual({ ok: false, reason: "too_old" });
     });
   });
 
@@ -317,9 +317,9 @@ describe("Reading a Greenhouse, Lever or Ashby posting through its JSON API", ()
       const apis = fakeApis({});
       const read = (url: string) => readAtsPosting(url, { ...apis, now: new Date() });
 
-      expect(await read("https://job-boards.greenhouse.io/gitlab")).toBeNull();
+      expect(await read("https://job-boards.greenhouse.io/exemple-logiciel")).toBeNull();
       expect(await read("https://jobs.lever.co/leverdemo")).toBeNull();
-      expect(await read("https://jobs.ashbyhq.com/ashby")).toBeNull();
+      expect(await read("https://jobs.ashbyhq.com/plateforme-fictive")).toBeNull();
       expect(await read("https://emplois.example.fr/offres/daf-lyon")).toBeNull();
       expect(await read("https://evil.example/jobs.lever.co/leverdemo/ad208490-4052-4f91-a57e-433f2d1e484b")).toBeNull();
       expect(await read("pas une adresse")).toBeNull();
@@ -330,16 +330,16 @@ describe("Reading a Greenhouse, Lever or Ashby posting through its JSON API", ()
 
 describe("Reading a company's whole board on Greenhouse, Lever or Ashby, for a Target Company (#406)", () => {
   it("knows a company's board from any of its postings' or board's addresses", () => {
-    expect(atsBoardOf("https://job-boards.greenhouse.io/gitlab/jobs/8860302002")).toBe("https://job-boards.greenhouse.io/gitlab");
-    expect(atsBoardOf("https://boards.greenhouse.io/gitlab")).toBe("https://job-boards.greenhouse.io/gitlab");
+    expect(atsBoardOf("https://job-boards.greenhouse.io/exemple-logiciel/jobs/8860302002")).toBe("https://job-boards.greenhouse.io/exemple-logiciel");
+    expect(atsBoardOf("https://boards.greenhouse.io/exemple-logiciel")).toBe("https://job-boards.greenhouse.io/exemple-logiciel");
     expect(atsBoardOf("https://jobs.lever.co/leverdemo/ad208490-4052-4f91-a57e-433f2d1e484b/apply")).toBe("https://jobs.lever.co/leverdemo");
     expect(atsBoardOf("https://jobs.eu.lever.co/acme")).toBe("https://jobs.eu.lever.co/acme");
-    expect(atsBoardOf("https://jobs.ashbyhq.com/ashby/7458d4e9-da2e-47bd-98cb-adfda43d42b2/application")).toBe("https://jobs.ashbyhq.com/ashby");
+    expect(atsBoardOf("https://jobs.ashbyhq.com/plateforme-fictive/7458d4e9-da2e-47bd-98cb-adfda43d42b2/application")).toBe("https://jobs.ashbyhq.com/plateforme-fictive");
     expect(atsBoardOf("https://exemple-industrie.teamtailor.com/jobs/4821731-directeur-administratif-et-financier-h-f")).toBe("https://exemple-industrie.teamtailor.com/jobs");
     expect(atsBoardOf("https://exemple-industrie.teamtailor.com/")).toBe("https://exemple-industrie.teamtailor.com/jobs");
     expect(atsBoardOf("https://exemple-industrie.na.teamtailor.com/en/jobs")).toBe("https://exemple-industrie.na.teamtailor.com/jobs");
     expect(atsBoardOf("https://www.teamtailor.com/en/")).toBeNull();
-    expect(atsBoardOf("https://boards.greenhouse.io/embed/job_board?for=gitlab")).toBeNull();
+    expect(atsBoardOf("https://boards.greenhouse.io/embed/job_board?for=exemple-logiciel")).toBeNull();
     expect(atsBoardOf("https://www.acme.fr/carrieres")).toBeNull();
     expect(atsBoardOf("not a url")).toBeNull();
   });
@@ -355,17 +355,17 @@ describe("Reading a company's whole board on Greenhouse, Lever or Ashby, for a T
   const ashbyBoard = fixture("ashby-job-board.json") as { jobs: Record<string, unknown>[] };
 
   it("reads a Greenhouse board's open postings, each at its own address", async () => {
-    const API = "https://boards-api.greenhouse.io/v1/boards/gitlab/jobs?content=true";
-    const old = { ...greenhouseJob, id: 1, absolute_url: "https://job-boards.greenhouse.io/gitlab/jobs/1", first_published: "2026-01-02T00:00:00Z" };
+    const API = "https://boards-api.greenhouse.io/v1/boards/exemple-logiciel/jobs?content=true";
+    const old = { ...greenhouseJob, id: 1, absolute_url: "https://job-boards.greenhouse.io/exemple-logiciel/jobs/1", first_published: "2026-01-02T00:00:00Z" };
     const apis = fakeApis({ [API]: { ok: true, data: { jobs: [greenhouseJob, old] } } });
 
-    const board = await readAtsBoard("https://job-boards.greenhouse.io/gitlab", { ...apis, now: new Date("2026-10-05T00:00:00Z") });
+    const board = await readAtsBoard("https://job-boards.greenhouse.io/exemple-logiciel", { ...apis, now: new Date("2026-10-05T00:00:00Z") });
 
     expect(apis.asked).toEqual([API]);
     expect(board).toEqual({
       ok: true,
       tool: "greenhouse",
-      postings: [{ url: "https://job-boards.greenhouse.io/gitlab/jobs/8860302002", details: expect.objectContaining({ title: "Account Executive - France", employer: "GitLab" }) }],
+      postings: [{ url: "https://job-boards.greenhouse.io/exemple-logiciel/jobs/8860302002", details: expect.objectContaining({ title: "Account Executive - France", employer: "Exemple Logiciel" }) }],
     });
   });
 
@@ -383,12 +383,12 @@ describe("Reading a company's whole board on Greenhouse, Lever or Ashby, for a T
   });
 
   it("reads an Ashby board's listed postings only", async () => {
-    const API = "https://api.ashbyhq.com/posting-api/job-board/ashby";
+    const API = "https://api.ashbyhq.com/posting-api/job-board/plateforme-fictive";
     const listed = ashbyBoard.jobs[1]!;
-    const unlisted = { ...listed, id: "00000000-0000-4000-8000-000000000001", jobUrl: "https://jobs.ashbyhq.com/ashby/00000000-0000-4000-8000-000000000001", isListed: false };
+    const unlisted = { ...listed, id: "00000000-0000-4000-8000-000000000001", jobUrl: "https://jobs.ashbyhq.com/plateforme-fictive/00000000-0000-4000-8000-000000000001", isListed: false };
     const apis = fakeApis({ [API]: { ok: true, data: { jobs: [listed, unlisted] } } });
 
-    const board = await readAtsBoard("https://jobs.ashbyhq.com/ashby", { ...apis, now: new Date(Date.parse(String(listed.publishedAt)) + days(1)) });
+    const board = await readAtsBoard("https://jobs.ashbyhq.com/plateforme-fictive", { ...apis, now: new Date(Date.parse(String(listed.publishedAt)) + days(1)) });
 
     expect(board).toMatchObject({ ok: true, tool: "ashby", postings: [{ url: listed.jobUrl, details: { title: listed.title } }] });
   });

@@ -88,3 +88,34 @@ describe("Listing pages", () => {
     });
   });
 });
+
+describe("a page stating its own posting (#1359)", () => {
+  const POSTING = {
+    "@context": "https://schema.org",
+    "@type": "JobPosting",
+    title: "Responsable logistique",
+    description: "<p>Exemple Logistique recrute un responsable d'entrepôt.</p>",
+    url: "https://www.exemple-logistique.test/carrieres/responsable-logistique",
+  };
+  const similar = [1, 2, 3].map((n) => `<a href="/offres/${n}0${n}-poste-similaire-${n}">Offre similaire ${n}</a>`).join("");
+  const tag = (data: unknown) => `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
+
+  it("is no listing page, even linking to 3 similar offers", () => {
+    const page = { url: "https://www.exemple-logistique.test/carrieres/responsable-logistique", html: `<html><head>${tag(POSTING)}</head><body>${similar}</body></html>` };
+
+    expect(listingPageLinks(page)).toEqual([]);
+  });
+
+  it("is no listing page when its JobPosting is stated twice", () => {
+    const page = { url: "https://www.exemple-logistique.test/carrieres", html: `<html><head>${tag(POSTING)}${tag(POSTING)}</head><body></body></html>` };
+
+    expect(listingPageLinks(page)).toEqual([]);
+  });
+
+  it("counts an address listed twice once", () => {
+    const listed = { "@context": "https://schema.org", "@type": "ItemList", itemListElement: [POSTING.url, POSTING.url] };
+    const page = { url: "https://www.exemple-logistique.test/carrieres", html: `<html><head>${tag(listed)}</head><body></body></html>` };
+
+    expect(listingPageLinks(page)).toEqual([]);
+  });
+});

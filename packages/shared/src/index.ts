@@ -1,5 +1,6 @@
 export * from "./domain";
 export * from "./match-score";
+export { requiredYearsIn } from "./experience";
 export * from "./ats-score";
 export * from "./document-language";
 export { normalise } from "./text";

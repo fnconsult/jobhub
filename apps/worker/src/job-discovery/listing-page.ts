@@ -4,7 +4,7 @@
  * a few of its links to the individual postings on the same site; each followed
  * link is then read like any result page (ADR-0002).
  */
-import { decodeEntities, listedPostingUrls, metaRobots } from "@jobhub/shared/page-reading";
+import { decodeEntities, listedPostingUrls, metaRobots, readJobPosting } from "@jobhub/shared/page-reading";
 
 /** How many postings of one listing page are followed. */
 export const MAX_FOLLOWED_LINKS = 5;
@@ -84,8 +84,8 @@ function linkTexts(page: { url: string; html: string }): Map<string, string> {
 export function listingPagePostings(page: { url: string; html: string }): { url: string; text: string }[] {
   if (metaRobots(page.html).some((value) => /\b(nofollow|none)\b/.test(value))) return [];
   const from = new URL(page.url);
-  // A posting's own page often links to similar offers: it is still one posting.
-  if (isPostingUrl(from)) return [];
+  // A posting's own page often links to similar offers: it is still one posting, by its address or its JobPosting (#1359).
+  if (isPostingUrl(from) || readJobPosting(page.html)) return [];
   const sameSite = (links: URL[]) => [...new Set(links.filter((link) => site(link) === site(from)).map(String))];
   const withTexts = (urls: string[]) => {
     const texts = linkTexts(page);
@@ -93,8 +93,9 @@ export function listingPagePostings(page: { url: string; html: string }): { url:
   };
 
   // Structured data saying the page lists postings is trusted over the look of its links.
-  const listed = listedPostingUrls(page.html).flatMap((address) => resolve(address, from) ?? []);
-  if (listed.length > 1) return withTexts(sameSite(listed));
+  // Counted once each (#1359): the same posting stated twice is not a list.
+  const listed = [...new Set(listedPostingUrls(page.html).flatMap((address) => resolve(address, from) ?? []).map(String))];
+  if (listed.length > 1) return withTexts(sameSite(listed.map((url) => new URL(url))));
 
   const linked = sameSite(followableLinks(page).filter(isPostingUrl));
   return linked.length < MIN_LISTED ? [] : withTexts(linked);

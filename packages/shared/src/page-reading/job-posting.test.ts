@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jobPostingValidThrough, readJobPosting } from "./job-posting";
+import { countJobPostings, jobPostingValidThrough, listedPostingUrls, readJobPosting, repairedJsonLd, statedJobTitle } from "./job-posting";
 import { isWithinPlace } from "../french-places";
 
 const page = (posting: Record<string, unknown>) =>
@@ -340,5 +340,172 @@ describe("reading a JobPosting's location (#1354)", () => {
       [abroad("Austin", "73301", "US"), "Savoie"],
       [abroad("Milano", "20121", "IT"), "Corse"],
     ]) expect(isWithinPlace(where!, wanted!), `${where} in ${wanted}`).toBe(false);
+  });
+});
+
+describe("reading a monthly salary written in thousands (#1359)", () => {
+  const monthly = (value: unknown) => readJobPosting(page({ baseSalary: { currency: "EUR", value: { unitText: "MONTH", value } } }))?.salary;
+
+  it("reads « 3,5 » a month as 3 500 € a month, never 42 € a year", () => {
+    expect(monthly("3,5")).toEqual({ min: 42_000, max: 42_000 });
+    expect(monthly(3.5)).toEqual({ min: 42_000, max: 42_000 });
+  });
+
+  it("refuses a monthly amount that is no salary even in thousands of euros", () => {
+    expect(monthly("0,5")).toBeUndefined();
+  });
+
+  it("refuses a monthly amount from 20 to 999: neither euros nor thousands of euros", () => {
+    expect(monthly("60")).toBeUndefined();
+    expect(monthly(20)).toBeUndefined();
+    expect(monthly(999)).toBeUndefined();
+    expect(monthly(19)).toEqual({ min: 228_000, max: 228_000 });
+    expect(monthly(1000)).toEqual({ min: 12_000, max: 12_000 });
+  });
+});
+
+describe("a JobPosting whatever the structure of its JSON-LD (#1359)", () => {
+  const POSTING = {
+    "@context": "https://schema.org",
+    "@type": "JobPosting",
+    title: "Responsable logistique",
+    description: "<p>Exemple Logistique recrute un responsable d'entrepôt.</p>",
+    url: "https://www.exemple-logistique.test/offres/42-responsable-logistique",
+  };
+  const tag = (json: string) => `<script type="application/ld+json">${json}</script>`;
+  const html = (...blocks: string[]) => `<html><head>${blocks.join("")}</head><body><h1>Responsable logistique</h1></body></html>`;
+
+  it("reads a JobPosting stated twice, in two identical tags", () => {
+    const twice = html(tag(JSON.stringify(POSTING)), tag(JSON.stringify(POSTING)));
+
+    expect(readJobPosting(twice)?.title).toBe("Responsable logistique");
+    expect(countJobPostings(twice)).toBe(1);
+    expect(listedPostingUrls(twice)).toEqual([]);
+  });
+
+  it("tells the same posting stated twice by its @id, else by its title and description", () => {
+    const withoutUrl: Record<string, unknown> = { ...POSTING };
+    delete withoutUrl.url;
+    const byId = { ...withoutUrl, "@id": "#offre" };
+    expect(countJobPostings(html(tag(JSON.stringify(byId)), tag(JSON.stringify({ "@graph": [byId] }))))).toBe(1);
+    expect(countJobPostings(html(tag(JSON.stringify(withoutUrl)), tag(JSON.stringify(withoutUrl))))).toBe(1);
+    // Two postings are still two.
+    expect(countJobPostings(html(tag(JSON.stringify([withoutUrl, { ...withoutUrl, title: "Cariste" }]))))).toBe(2);
+  });
+
+  it.each([
+    ["wrapped in CDATA behind comments", `//<![CDATA[\n${JSON.stringify(POSTING)}\n//]]>`],
+    ["wrapped in CDATA as the issue writes it", `//<[CDATA[\n${JSON.stringify(POSTING)}\n//]]>`],
+    ["with an HTML comment in the block", `<!-- données structurées -->\n${JSON.stringify(POSTING)}`],
+    ["wrapped in an HTML comment", `<!--\n${JSON.stringify(POSTING)}\n-->`],
+    ["with a line break typed raw in a string", JSON.stringify(POSTING).replace("<p>Exemple Logistique", "<p>Exemple\nLogistique")],
+    ["with trailing commas", JSON.stringify(POSTING).replace(/}$/, ",}").replace('"title"', '"skills": ["WMS", "SAP",], "title"')],
+  ])("reads a JSON-LD a little invalid: %s", (_case, block) => {
+    const posting = readJobPosting(html(tag(block)));
+
+    expect(posting?.title).toBe("Responsable logistique");
+    expect(posting?.content).toMatch(/^Exemple\s+Logistique recrute/);
+  });
+
+  it("still leaves out a JSON-LD broken beyond a minimal repair", () => {
+    expect(readJobPosting(html(tag(`{"@type": "JobPosting", "title": "Responsable logistique"`)))).toBeNull();
+    expect(repairedJsonLd(`{"a": "x\ny", "b": [1, 2,],}`)).toBe(`{"a": "x\\ny", "b": [1, 2]}`);
+  });
+
+  it.each([
+    ["a WebPage's mainEntity", { "@context": "https://schema.org", "@type": "WebPage", name: "Offre", mainEntity: POSTING }],
+    ["an ItemList's element", { "@context": "https://schema.org", "@type": "ItemList", itemListElement: [{ "@type": "ListItem", position: 1, item: POSTING }] }],
+    ["a node of the @graph", { "@context": "https://schema.org", "@graph": [{ "@type": "WebSite", name: "Exemple" }, { "@type": "WebPage", mainEntity: { ...POSTING } }] }],
+  ])("reads a JobPosting nested in %s", (_case, data) => {
+    expect(readJobPosting(html(tag(JSON.stringify(data))))?.title).toBe("Responsable logistique");
+  });
+
+  it("reads the same posting once, in the @graph and again as the page's mainEntity", () => {
+    const data = { "@context": "https://schema.org", "@graph": [POSTING, { "@type": "WebPage", mainEntity: POSTING }] };
+    expect(readJobPosting(html(tag(JSON.stringify(data))))?.title).toBe("Responsable logistique");
+  });
+
+  it("reads the page's own posting, not the similar offers its ItemList holds as JobPostings", () => {
+    const similar = ["Cariste", "Préparateur de commandes", "Chef d'équipe"].map((title, n) => ({ ...POSTING, title, url: `https://www.exemple-logistique.test/offres/${n}` }));
+    const list = { "@context": "https://schema.org", "@type": "ItemList", itemListElement: similar.map((item, n) => ({ "@type": "ListItem", position: n + 1, item })) };
+    const twoBlocks = html(tag(JSON.stringify(POSTING)), tag(JSON.stringify(list)));
+
+    expect(readJobPosting(twoBlocks)?.title).toBe("Responsable logistique");
+    expect(countJobPostings(twoBlocks)).toBe(1);
+    const related = { "@context": "https://schema.org", "@type": "WebPage", mainEntity: POSTING, hasPart: similar };
+    expect(readJobPosting(html(tag(JSON.stringify(related)))))?.toMatchObject({ title: "Responsable logistique" });
+    // Without a posting of its own, the page lists those of its ItemList.
+    expect(countJobPostings(html(tag(JSON.stringify(list))))).toBe(3);
+  });
+
+  it("still counts several postings that all state the page's own url, or a template's @id", () => {
+    const listing = (shared: Record<string, unknown>) =>
+      html(tag(JSON.stringify(["Cariste", "Comptable", "Vendeur"].map((title) => ({ ...POSTING, ...shared, title, description: `<p>Poste de ${title}.</p>` })))));
+
+    expect(countJobPostings(listing({ url: "https://www.exemple-logistique.test/carrieres" }))).toBe(3);
+    expect(countJobPostings(listing({ "@id": "https://www.exemple-logistique.test/carrieres#job" }))).toBe(3);
+  });
+
+  it("looks for a nested JobPosting at a bounded depth", () => {
+    let deep: Record<string, unknown> = POSTING;
+    for (let level = 0; level < 12; level++) deep = { "@type": "WebPage", mainEntity: deep };
+    expect(readJobPosting(html(tag(JSON.stringify(deep))))).toBeNull();
+  });
+
+  describe("its hiringOrganization", () => {
+    const employerOf = (data: unknown) => readJobPosting(html(tag(JSON.stringify(data))))?.employer;
+
+    it("reads the first organization with a name in a list", () => {
+      expect(employerOf({ ...POSTING, hiringOrganization: [{ "@type": "Organization" }, { "@type": "Organization", name: "Exemple Logistique" }] })).toBe("Exemple Logistique");
+    });
+
+    it("reads the named organization, not a reference stating its @type beside its @id", () => {
+      const data = {
+        "@context": "https://schema.org",
+        "@graph": [
+          { ...POSTING, hiringOrganization: { "@type": "Organization", "@id": "#org" } },
+          { "@type": "Organization", "@id": "#org", name: "Exemple Logistique" },
+        ],
+      };
+      expect(employerOf(data)).toBe("Exemple Logistique");
+    });
+
+    it("reads an organization referred to by its @id in the @graph", () => {
+      const data = {
+        "@context": "https://schema.org",
+        "@graph": [
+          { "@type": "Organization", "@id": "#org", name: "Exemple Logistique" },
+          { ...POSTING, hiringOrganization: { "@id": "#org" } },
+        ],
+      };
+      expect(employerOf(data)).toBe("Exemple Logistique");
+    });
+  });
+
+  describe("its other fields", () => {
+    const read = (fields: Record<string, unknown>) => readJobPosting(html(tag(JSON.stringify({ ...POSTING, ...fields }))));
+
+    it("reads a description given as a TextObject", () => {
+      expect(read({ description: { "@type": "TextObject", text: "<p>Un poste en entrepôt.</p>" } })?.content).toBe("Un poste en entrepôt.");
+    });
+
+    it("reads a place listing several addresses, its first", () => {
+      const address = [
+        { "@type": "PostalAddress", addressLocality: "Lyon", postalCode: "69007", addressCountry: "FR" },
+        { "@type": "PostalAddress", addressLocality: "Grenoble", postalCode: "38000", addressCountry: "FR" },
+      ];
+      expect(read({ jobLocation: { "@type": "Place", address } })?.location).toBe("Lyon (69)");
+    });
+
+    it("reads an address stating its country only as that country", () => {
+      expect(read({ jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressCountry: "FR" } } })?.location).toBe("France");
+      expect(read({ jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressCountry: { "@type": "Country", name: "Belgique" } } } })?.location).toBe("Belgique");
+    });
+
+    it("leaves out the HTML of a title", () => {
+      expect(read({ title: "<strong>Responsable</strong> logistique" })?.title).toBe("Responsable logistique");
+      expect(read({ title: "Responsable &lt;b&gt;logistique&lt;/b&gt;" })?.title).toBe("Responsable logistique");
+      expect(statedJobTitle(html(tag(JSON.stringify({ ...POSTING, title: "<em>Responsable logistique</em>" }))))).toEqual({ title: "Responsable logistique", from: "job_posting" });
+    });
   });
 });

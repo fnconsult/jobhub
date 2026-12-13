@@ -6,6 +6,8 @@
  *   careersSiteOf("https://acme.teamtailor.com/jobs/42-daf", "ACME INDUSTRIE");       // "https://acme.teamtailor.com/jobs"
  *   careersSiteOf("https://www.acme-industrie.fr/carrieres/daf", "ACME INDUSTRIE");  // "https://www.acme-industrie.fr/carrieres"
  *   isForTheJob("Directrice administrative et financière", ["Directeur financier"]);  // true (same ROME job)
+ *   isLinkForTheJob("Responsable comptable", ["Directeur financier"]);               // false (another job)
+ *   isLinkForTheJob("Voir l'offre", ["Directeur financier"]);                        // undefined (names no job)
  */
 import { isWorkdayAddress } from "@jobhub/shared";
 import { atsBoardNameOf, atsBoardOf } from "../ats";
@@ -73,4 +75,14 @@ export function isForTheJob(title: string, titles: readonly string[]): boolean {
     const needed = words(wanted).filter((word) => !TITLE_FILLERS.has(word));
     return needed.length > 0 && needed.every((word) => own.has(word));
   });
+}
+
+/**
+ * Whether a careers page's link to a posting, by its `text`, is for one of the Profile's job `titles` (#1366): true when
+ * its text is, false when its text names another job of Jobbbox's ROME table, undefined when it names no job (« Voir
+ * l'offre », an address): then only the posting's own title tells.
+ */
+export function isLinkForTheJob(text: string, titles: readonly string[]): boolean | undefined {
+  if (isForTheJob(text, titles)) return true;
+  return romeCodesFor(text).length > 0 ? false : undefined;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { careersSiteOf, isForTheJob } from "./careers-site";
+import { careersSiteOf, isForTheJob, isLinkForTheJob } from "./careers-site";
 
 describe("a Target Company's careers site, from a web search's result (#406)", () => {
   it("is its board on Greenhouse, Lever or Ashby when the board bears its name", () => {
@@ -51,5 +51,22 @@ describe("a posting for the Profile's job (#406)", () => {
   it("is one naming every word of a title searched", () => {
     expect(isForTheJob("Head of Treasury Operations", ["Head of Treasury"])).toBe(true);
     expect(isForTheJob("Commercial terrain", ["Directeur financier", "Head of Treasury"])).toBe(false);
+  });
+});
+
+describe("a link to a posting, by its text, for the Profile's job (#1366)", () => {
+  it("is for the job when its text is", () => {
+    expect(isLinkForTheJob("Directrice financière Groupe (H/F)", ["Directeur financier"])).toBe(true);
+  });
+
+  it("is not when its text names another job", () => {
+    expect(isLinkForTheJob("Responsable comptable", ["Directeur financier"])).toBe(false);
+    expect(isLinkForTheJob("Juriste droit social", ["Directeur financier"])).toBe(false);
+  });
+
+  it("does not tell when its text names no job (« Voir l'offre », an address, nothing)", () => {
+    expect(isLinkForTheJob("Voir l'offre", ["Directeur financier"])).toBeUndefined();
+    expect(isLinkForTheJob("https://www.acme-industrie.test/carrieres/offres/301-poste", ["Directeur financier"])).toBeUndefined();
+    expect(isLinkForTheJob("", ["Directeur financier"])).toBeUndefined();
   });
 });

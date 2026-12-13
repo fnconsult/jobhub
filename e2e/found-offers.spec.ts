@@ -112,7 +112,7 @@ const SAVE = fr.jobSearch.save as string;
 const LAST_LINE = "Dernier paragraphe de cette offre inventée : rien après lui.";
 
 /** A Candidate with a Profile, and its Job Search done with one long Job Offer; the page of that Job Offer. */
-async function jobSearchWithLongOffer(page: Page): Promise<{ address: string; jobOfferId: string; profileId: string }> {
+async function jobSearchWithLongOffer(page: Page, { detailed = false } = {}): Promise<{ address: string; jobOfferId: string; profileId: string }> {
   await signInWithMagicLink(page, newAddress("docked-action"));
   const candidateId = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string;
   const profile = await page.request.post("/api/profiles", {
@@ -132,6 +132,16 @@ async function jobSearchWithLongOffer(page: Page): Promise<{ address: string; jo
       content: [...paragraphs, LAST_LINE].join("\n\n"),
       employer: "Exemple Industrie",
       location: "Rennes",
+      // Every fact a Job Offer may have, as many do (#1381): their tiles push the action's place below a phone's screen.
+      ...(detailed
+        ? {
+            contractType: "cdi",
+            remoteWork: "hybrid",
+            salary: { min: 42000, max: 50000 },
+            requiredExperienceYears: 5,
+            skills: ["Contrôle de gestion", "Clôture mensuelle", "Budget", "Reporting", "Excel", "SAP", "Power BI", "Analyse des écarts", "Prévisions", "Comptabilité analytique", "Trésorerie", "Consolidation", "Normes IFRS", "Tableaux de bord", "Contrôle interne", "Gestion de projet", "Anglais professionnel", "Pilotage de la performance"],
+          }
+        : {}),
     },
     headers: { origin },
   });
@@ -229,5 +239,67 @@ test.describe("a Job Offer's action within reach while its text is read (#1377)"
     const bodyBox = (await pane.locator(".work-pane-body").boundingBox())!;
     const dockBox = (await pane.locator(".job-offer-action--docked").boundingBox())!;
     expect(Math.abs(dockBox.y + dockBox.height - (bodyBox.y + bodyBox.height))).toBeLessThanOrEqual(1);
+  });
+});
+
+// Issue #1381: on a phone, the action is docked only once its place has been scrolled past, upwards. On opening, its place
+// below the screen, no action shows, neither docked nor in its place; scrolling, it shows in its place, not docked; once
+// its place has gone above, it is docked across the whole width, its text centred; back up past its place, below the
+// screen again, nothing is docked.
+test.describe("a Job Offer's action docked only once its place has been scrolled past (#1381)", () => {
+  test("on a phone, nothing docked while its place is below the screen, then in its place, then docked across the width", async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    const { address } = await jobSearchWithLongOffer(page, { detailed: true });
+    await page.goto(address);
+    const pane = page.locator("aside.work-pane");
+    const body = pane.locator(".work-pane-body");
+    const place = pane.locator(".job-offer-action:not(.job-offer-action--docked)");
+    const dock = pane.locator(".job-offer-action--docked");
+    const save = pane.getByRole("button", { name: SAVE });
+    await expect(pane.getByRole("heading", { level: 2, name: "Contrôleuse de gestion (H/F)" })).toBeVisible();
+
+    // On opening: its place below what the pane's body shows, and no action in sight.
+    const bodyBox = (await body.boundingBox())!;
+    expect((await place.boundingBox())!.y, "its place below the screen").toBeGreaterThanOrEqual(bodyBox.y + bodyBox.height);
+    await expect(save).toHaveCount(1);
+    await expect(dock).toHaveCount(0);
+    await expect(save).not.toBeInViewport();
+
+    // Scrolled until its place shows: there, not docked.
+    await place.evaluate((element) => {
+      const scroller = element.closest(".work-pane-body")!;
+      scroller.scrollTop += element.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom + 8;
+    });
+    await expect(save).toBeInViewport({ ratio: 1 });
+    await expect(dock).toHaveCount(0);
+
+    // Once its place is above, docked: across the whole width of the pane's body, its text centred.
+    await scrollPaneTo(page, fr.jobOffer.contentTitle);
+    await expect(dock).toBeVisible();
+    await expect(save).toHaveCount(1);
+    await expect(save).toBeInViewport({ ratio: 1 });
+    const dockBox = (await dock.boundingBox())!;
+    expect(Math.abs(dockBox.x - bodyBox.x), "from the pane's left edge").toBeLessThanOrEqual(1);
+    expect(Math.abs(dockBox.width - bodyBox.width), "the pane's width").toBeLessThanOrEqual(1);
+    const saveBox = (await save.boundingBox())!;
+    const padding = await dock.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    });
+    expect(Math.abs(saveBox.width - (dockBox.width - padding)), "the button as wide as the dock").toBeLessThanOrEqual(1);
+    expect(await save.evaluate((button) => getComputedStyle(button).justifyContent)).toBe("center");
+    const label = await save.evaluate((button) => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      const text = range.getBoundingClientRect();
+      const box = button.getBoundingClientRect();
+      return { left: text.left - box.left, right: box.right - text.right };
+    });
+    expect(Math.abs(label.left - label.right), "its text centred").toBeLessThanOrEqual(2);
+
+    // Back up past its place, which is below the screen again: nothing docked.
+    await body.evaluate((element) => (element.scrollTop = 0));
+    await expect(dock).toHaveCount(0);
+    await expect(save).not.toBeInViewport();
   });
 });

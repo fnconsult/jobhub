@@ -1631,6 +1631,13 @@ button.coach-panel-badge:hover {
   border-top: 1px solid var(--color-border);
 }
 
+/* Docked, the action takes the whole width, its text centred (#1381): the button too, the error below it. */
+.job-offer-action--docked > .ds-button {
+  flex: 1 1 100%;
+  white-space: normal;
+  text-align: center;
+}
+
 /* Sticky stops at the body's padding: the docked action reaches the body's bottom edge across it, nothing peeking under. */
 .work-pane-body .job-offer-action--docked {
   bottom: calc(-1 * var(--space-4));

@@ -14,7 +14,7 @@ The activity shows the search while it runs, then the page's history, in the ord
 
 A job offer opens beside the conversation, without hiding it, with its score, what explains it, and « Save as an application » to follow it in your applications. « Close » or the Escape key closes it.
 
-When you scroll through the job offer's text, « Save as an application » stays within reach: once it has left the screen, it stays at the bottom of the offer, on a computer as on a phone; once the offer is saved, « See my application » takes its place.
+When you scroll through the job offer's text, « Save as an application » stays within reach: once you have scrolled past it, it stays at the bottom of the offer, across its whole width, on a computer as on a phone; once the offer is saved, « See my application » takes its place.
 
 The offers you receive by email for this profile are not among a search's results: they are in the Inbox, with the « Email » chip.
 

@@ -1252,6 +1252,39 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
         expect(await shownLookups()).toEqual([[{ found: { site: "jobs.ats-fictif.test", foundBy: "employer", via: "fantastic_jobs" } }]]);
       });
 
+      it("the posting kept has what its feed does not state read by the AI from its text; the other postings of the answer are not (#1363)", async () => {
+        // Another posting of the organisation, not the alert's offer, beside the other organisation's (invented).
+        jobs = [theOne(), fantasticJob({ id: 304, title: "Comptable fournisseurs", organization: "Exemple Introuvable", place: "Lyon, Auvergne-Rhône-Alpes, France", postedAt: daysAgo(1) }), jobs[1]!];
+        const alert = JSON.stringify({ kind: "alerte", offers: [{ ...introuvable, link: links[0] }] });
+        const read = JSON.stringify({ contractType: "cdi", salaryMin: 50000, salaryMax: 60000, requiredExperienceYears: 5, skills: ["Automates programmables"], location: "Ailleurs" });
+        useAi((input) => (String(input.messages[0]?.content).startsWith("Ingénieur Automaticien (H/F)\n\n") ? read : alert));
+        withEmployerLookup();
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await expect(reading.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        const [offer] = (await emailOf(id!)).offers;
+        const jobOffer = await jobOffers.get(offer!.jobOfferId!);
+        expect(jobOffer).toMatchObject({
+          title: "Ingénieur Automaticien (H/F)",
+          source: { url: "https://jobs.ats-fictif.test/exemple-introuvable/301" },
+          contractType: "cdi",
+          salary: { min: 50000, max: 60000 },
+          requiredExperienceYears: 5,
+          skills: ["Automates programmables"],
+        });
+        // The place Fantastic.jobs states wins over the AI's reading.
+        expect(jobOffer!.location).not.toBe("Ailleurs");
+        // One reading, of no Candidate, for the posting kept alone: never one for each posting Fantastic.jobs answered.
+        expect(usage.entries.filter((entry) => entry.task === "offer_analysis")).toMatchObject([{ candidateId: null }]);
+        const prompts = mistral.calls.map((call) => String(call.messages[0]?.content));
+        expect(prompts.filter((prompt) => /^(Comptable fournisseurs|Ingénieur automaticien)\n\n/.test(prompt))).toEqual([]);
+        // Its Provenance: the search, the match rule, then the AI reading what the posting does not state.
+        const steps = (await jobOffers.provenance(offer!.jobOfferId!))?.steps.map((step) => ("tool" in step ? step.tool : "rule" in step ? step.rule : step.task));
+        expect(steps?.slice(steps.indexOf("fantastic-jobs"), steps.indexOf("fantastic-jobs") + 3)).toEqual(["fantastic-jobs", "employer_match", "offer_analysis"]);
+        expect(await shownLookups()).toEqual([[{ found: { site: "jobs.ats-fictif.test", foundBy: "employer", via: "fantastic_jobs" } }]]);
+      });
+
       it("also when no careers site is known and there is no web search", async () => {
         search = null;
         alertOf([introuvable]);

@@ -576,8 +576,9 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
        * The store may answer with a Job Offer stored earlier with the same text (a mirror, an aggregator): that one
        * keeps its own Posting date, so the rule is applied to it too. `howFound`: the steps that led to it, for its Provenance.
        * `employerUrl`: the company URL a job board's feed states for it, for its Official domain (#1263).
-       * `complete`: `details` are what an ATS's API states: what they do not state (skills, experience, place, salary,
-       * contract, remote work) is read by the AI from the posting's text first, a step of its Provenance (#1357).
+       * `complete`: `details` are what a stated posting states (an ATS's API, #1357; a JobPosting on a Target Company's
+       * careers page, a Fantastic.jobs posting, #1363): what they do not state (skills, experience, place, salary, contract, remote work) is read
+       * by the AI from the posting's text first, a step of its Provenance.
        */
       const capture = async (url: string, read: JobOfferDetails, searchDate: Date | undefined, howFound: Provenance | null, employerUrl?: string, complete = false) => {
         const now = new Date(clock.now());
@@ -621,8 +622,10 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
       /**
        * Reads one page, and when `follow` and it is a listing page, the postings it links to.
        * `searchDate`: the date the search provider states for it; `howFound`: the steps that led to it.
+       * `complete`: a Target Company's careers page (#1363): what a posting's JobPosting does not state is read by the AI
+       * from its text before it is captured, as an ATS posting's is; one the AI read already is not read again.
        */
-      const read = async (url: string, follow: boolean, searchDate: Date | undefined, howFound: Provenance | null): Promise<void> => {
+      const read = async (url: string, follow: boolean, searchDate: Date | undefined, howFound: Provenance | null, complete = false): Promise<void> => {
         if (seen.has(url)) return;
         seen.add(url);
         if (onDisabledSite(url)) {
@@ -666,7 +669,7 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
         const followListing = async () => {
           for (const link of links) {
             if (budgetSpent()) break;
-            await read(link, false, undefined, joinProvenance(howFound, reading.provenance()));
+            await read(link, false, undefined, joinProvenance(howFound, reading.provenance()), complete);
           }
         };
         // A page asking not to be indexed is never a Job Offer; its links may still be followed, unless it says nofollow.
@@ -676,6 +679,8 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
           return;
         }
         let details = readJobPosting(page.html);
+        // Its JobPosting's details, else the AI's reading of its text, never read by the AI a second time.
+        const stated = details !== null;
         if (!details && links.length > 0) {
           skipped.push({ url, reason: "not_a_job_offer" });
           await followListing();
@@ -686,13 +691,14 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
           skipped.push({ url, reason: "not_a_job_offer" });
           return;
         }
-        await capture(page.url, details, searchDate, joinProvenance(howFound, reading.provenance()));
+        await capture(page.url, details, searchDate, joinProvenance(howFound, reading.provenance()), undefined, complete && stated);
       };
 
       /**
        * A job API's offers (France Travail's, Fantastic.jobs') for the Search Criteria, no more than the budget's Job
        * Offers left, each captured like a posting read (at its page, dated by the API) or found stored, and counted in
-       * its part of the report. Never throws. `tool`: the API, as its offers' Provenance names it.
+       * its part of the report; a Fantastic.jobs posting captured completed by the AI (#1363), never one too old nor one
+       * stored. Never throws. `tool`: the API, as its offers' Provenance names it.
        */
       const searchJobApi = async (api: JobApi, tool: StepTool, metrics: FranceTravailMetrics | FantasticJobsMetrics, location: string) => {
         const before = found.size;
@@ -713,7 +719,8 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
           seen.add(offer.url);
           const known = await storedAt(offer.url);
           if (known) alreadyStored(offer.url, known);
-          else await capture(offer.url, offer.details, undefined, searched, offer.employerUrl);
+          // A Fantastic.jobs posting is a stated posting: what its feed does not state is read by the AI (#1363).
+          else await capture(offer.url, offer.details, undefined, searched, offer.employerUrl, tool === "fantastic-jobs");
         }
         metrics.offers += found.size - before;
       };
@@ -838,8 +845,8 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
         });
         if (board.tool) sourceIs("ats_apis", board.read === "page" ? "failed" : "searched");
         if (board.read === "page") {
-          // No board, or its API could not be read: the page itself, as a listing page.
-          await read(site, true, undefined, null);
+          // No board, or its API could not be read: the page itself, as a listing page, its postings completed (#1363).
+          await read(site, true, undefined, null, true);
           return;
         }
         if (board.read === "refused") {

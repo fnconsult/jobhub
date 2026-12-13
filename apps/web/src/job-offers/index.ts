@@ -544,7 +544,7 @@ export function createJobOffers(database: Pool, { queueLogo }: JobOffersOptions 
                        AND COALESCE(other.private_to_candidate_id, '') = COALESCE(job_offer.private_to_candidate_id, ''))
                   THEN $5 ELSE $3 END,
                 skills = NULL, required_experience_years = NULL,
-                text_read_at = NULL, summary = NULL, summary_read_at = NULL, recapture_needed_at = NULL
+                text_read_at = NULL, text_read_queued_at = NULL, summary = NULL, summary_read_at = NULL, recapture_needed_at = NULL
           WHERE id = $1 AND url_key = $4
           RETURNING ${COLUMNS}`,
         [row.id, offer.content, keys[1], keys[0], ownFingerprint(row.id)],
@@ -729,6 +729,8 @@ export async function migrateJobOffers(database: Pool): Promise<void> {
     ALTER TABLE job_offer ADD COLUMN IF NOT EXISTS posted_at timestamptz;
     -- When an AI read the posting's text for the fields its structured data lacks (fillFromText): done once.
     ALTER TABLE job_offer ADD COLUMN IF NOT EXISTS text_read_at timestamptz;
+    -- When a page showing it queued the worker's reading of its text (#1382, ./text-reading): queued once.
+    ALTER TABLE job_offer ADD COLUMN IF NOT EXISTS text_read_queued_at timestamptz;
     -- The Job Offer Summary an AI wrote from the posting's text, and when that text was read for it: done once.
     ALTER TABLE job_offer ADD COLUMN IF NOT EXISTS summary text;
     ALTER TABLE job_offer ADD COLUMN IF NOT EXISTS summary_read_at timestamptz;

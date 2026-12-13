@@ -49,6 +49,7 @@ import { createEuAiConsents } from "@jobhub/web/eu-ai-consent";
 import { followUpsFromEnv } from "@jobhub/web/follow-ups/env";
 import { createJobDigests, jobDigestsConfigFromEnv } from "@jobhub/web/job-digests";
 import { createJobOffers } from "@jobhub/web/job-offers";
+import { readQueuedText } from "@jobhub/web/job-offers/text-reading";
 import { createJobSearchReports } from "@jobhub/web/job-searches";
 import { createLegalTextNotices, sendsLegalTextNotices } from "@jobhub/web/legal-text-notices";
 import { mailerFromEnv } from "@jobhub/web/mailers";
@@ -66,7 +67,7 @@ import { createReferenceData } from "@jobhub/web/reference-data";
 import { createSearchSites } from "@jobhub/web/search-sites";
 import { appleFailureEmail, signInProvidersWorker } from "@jobhub/web/sign-in-providers";
 import { createTargetCompanies, createTargetCompanySearches } from "@jobhub/web/target-companies";
-import { taskPlaybooksReader, taskRun } from "@jobhub/web/task-playbooks";
+import { servedTaskRun, taskPlaybooksReader, taskRun } from "@jobhub/web/task-playbooks";
 import { createWebSearchAlert, postgresWebSearchAlertStore, webSearchAlertThresholdFromEnv } from "@jobhub/web/web-search-alert";
 import { createToolQuotaAlert, postgresToolQuotaAlertStore } from "@jobhub/web/tool-quota-alert";
 import { toolQuotaStates } from "@jobhub/web/tool-quotas";
@@ -270,6 +271,12 @@ const entityLogoFetch = createEntityLogoFetch({
 const jobs = createJobs({
   targetCompanySearch,
   entityLogoFetch,
+  // A Job Offer shown never read (#1382): its title and text read once, in the name of the Candidate it was shown to,
+  // its summary and sector too while the "job-offer-reading" task Playbook is served.
+  jobOfferTextRead: async (jobOfferId, candidateId) => {
+    const reading = await servedTaskRun(taskPlaybooks, "job-offer-reading", worker.ai);
+    return readQueuedText(jobOffers, worker.ai, { jobOfferId, candidateId, reading: reading?.instructions() ?? null });
+  },
   coachSpaceV2,
   coachingTaxes:coachingTaxes(database,{cipher:secretCipherFromEnv(secrets.current().env),permitted:async()=>taxLegalReady(),sendCopy:async notice=>{await mailer.send({to:notice.to,...fiscalCopyEmail(notice,baseURL)})}}),
   coachingContentReports:coachingContentReports(database,{platformEmail:()=>{const from=settingsEnv().MAIL_FROM??'';return /<([^<>]+)>$/.exec(from)?.[1]??(from.includes('@')?from:undefined)},send:async notice=>{await mailer.send({to:notice.to,...contentReportEmail(notice,baseURL)})}}),

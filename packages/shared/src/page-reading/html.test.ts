@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeEntities, holdsMarkup, htmlToText } from "./html";
+import { decodeEntities, holdsMarkup, htmlToText, jsonLdBlocks, mainHeading, metaRobots } from "./html";
 
 /** An invented posting, as a site writes it in HTML. */
 const POSTING =
@@ -152,6 +152,9 @@ describe("htmlToText on page sources it does not control", () => {
     "paragraph tags never closed by >": "<p".repeat(20_000),
     "escaped list item tags never closed by >, after markup": "&lt;/p&gt;" + "&lt;li".repeat(20_000),
     "escaped paragraph tags never closed by >, after markup": "&lt;/p&gt;" + "&lt;p".repeat(20_000),
+    "script tags never closed": "<script".repeat(20_000),
+    "style tags never closed": "<style>".repeat(20_000),
+    "comments never closed": "<!--".repeat(20_000),
   };
 
   for (const [name, source] of Object.entries(SOURCES)) {
@@ -161,4 +164,77 @@ describe("htmlToText on page sources it does not control", () => {
       expect(performance.now() - start).toBeLessThan(1_000);
     });
   }
+});
+
+describe("htmlToText and a tag whose attribute holds « < » (#1370)", () => {
+  it("leaves a block's tag whose attribute holds « < » in the text, as a known limit", () => {
+    expect(htmlToText('<p title="a<b">texte</p><p>suite</p>')).toBe('<p title="a<b">texte\n\nsuite');
+  });
+});
+
+describe("mainHeading, jsonLdBlocks and metaRobots on page sources they do not control (#1370)", () => {
+  /** As many element names as asked: `a` to `z`, then `aa`, `ab`… */
+  const names = (count: number) =>
+    Array.from({ length: count }, (_, index) => {
+      let name = "";
+      for (let rest = index + 1; rest > 0; rest = Math.floor((rest - 1) / 26)) name = String.fromCharCode(97 + ((rest - 1) % 26)) + name;
+      return name;
+    });
+
+  /** Long runs of tags never closed: each is read in linear time, never quadratic. */
+  const SOURCES: Record<string, [(html: string) => unknown, string]> = {
+    "mainHeading: script tags never closed": [mainHeading, "<script".repeat(20_000)],
+    "mainHeading: comments never closed": [mainHeading, "<!--".repeat(20_000)],
+    "mainHeading: h1 tags never closed by >": [mainHeading, "<h1".repeat(20_000)],
+    "mainHeading: h1 elements never closed": [mainHeading, "<h1>".repeat(20_000)],
+    "mainHeading: tags with a role never closed by >": [mainHeading, "<div role".repeat(20_000)],
+    "mainHeading: main tags never closed by >": [mainHeading, "<main".repeat(20_000)],
+    "mainHeading: banners never closed": [mainHeading, '<div role="banner">'.repeat(20_000)],
+    "mainHeading: headers never closed": [mainHeading, "<header>".repeat(20_000)],
+    "mainHeading: banners of as many names, never closed": [mainHeading, names(20_000).map((name) => `<${name} role=banner>`).join("")],
+    "mainHeading: a tag with many roles, never closed by >": [mainHeading, "<div" + ' role="main"'.repeat(20_000)],
+    "jsonLdBlocks: script tags never closed by >": [jsonLdBlocks, "<script".repeat(20_000)],
+    "jsonLdBlocks: JSON-LD blocks never closed": [jsonLdBlocks, '<script type="application/ld+json">'.repeat(20_000)],
+    "jsonLdBlocks: a script tag with many types, never closed by >": [jsonLdBlocks, "<script" + ' type="application/ld+json"'.repeat(20_000)],
+    "metaRobots: meta tags never closed by >": [metaRobots, "<meta".repeat(20_000)],
+  };
+
+  for (const [name, [read, source]] of Object.entries(SOURCES)) {
+    it(`reads ${name} in well under a second`, () => {
+      const start = performance.now();
+      read(source);
+      expect(performance.now() - start).toBeLessThan(1_000);
+    });
+  }
+});
+
+describe("mainHeading, jsonLdBlocks and metaRobots on a well-formed page (#1370)", () => {
+  const PAGE =
+    '<html><head><meta name="robots" content="NoIndex, follow"><meta name="description" content="Offre">' +
+    '<meta content="noarchive" name="jobbboxbot"><script type="application/ld+json">{"@type":"JobPosting"}</script>' +
+    '<script>var t = "<h1>Pas un titre</h1>";</script><style>h1 { color: red }</style></head><body>' +
+    '<header><h1>Un slogan</h1></header><nav><h1>Menu</h1></nav><div role="banner"><h1>Bannière</h1></div>' +
+    "<!-- <h1>Commentaire</h1> --><h1 class=\"titre\">  Chef de projet <b>Data</b> &amp; IA </h1>" +
+    '<SCRIPT TYPE=application/ld+json>{"@type":"Organization"}</SCRIPT ></body></html>';
+
+  it("reads the heading outside the banner, scripts and comments", () => {
+    expect(mainHeading(PAGE)).toBe("Chef de projet Data & IA");
+  });
+
+  it("reads the heading inside <main> or role=\"main\" first", () => {
+    expect(mainHeading('<h1>Ailleurs</h1><main id="m"><h1>Dans main</h1></main>')).toBe("Dans main");
+    expect(mainHeading('<h1>Ailleurs</h1><div class="c" role=\'main\'><h1>Dans le rôle</h1></div>')).toBe("Dans le rôle");
+  });
+
+  it("keeps a « < » written bare in the heading's text", () => {
+    expect(mainHeading("<h1>Salaire < 40 k€ <b>Paris</b></h1>")).toBe("Salaire < 40 k€ Paris");
+  });
+
+  it("reads every JSON-LD block", () => {
+    expect(jsonLdBlocks(PAGE)).toEqual(['{"@type":"JobPosting"}', '{"@type":"Organization"}']);
+  });
+
+  it("reads every robots meta, lower-cased", () => {
+    expect(metaRobots(PAGE)).toEqual(["noindex, follow", "noarchive"]);
+  });
 });

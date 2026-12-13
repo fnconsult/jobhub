@@ -404,6 +404,27 @@ describe("a JobPosting whatever the structure of its JSON-LD (#1359)", () => {
     expect(readJobPosting(html(tag(JSON.stringify(data))))?.title).toBe("Responsable logistique");
   });
 
+  it("reads the page's own posting, not the similar offers its ItemList holds as JobPostings", () => {
+    const similar = ["Cariste", "Préparateur de commandes", "Chef d'équipe"].map((title, n) => ({ ...POSTING, title, url: `https://www.exemple-logistique.test/offres/${n}` }));
+    const list = { "@context": "https://schema.org", "@type": "ItemList", itemListElement: similar.map((item, n) => ({ "@type": "ListItem", position: n + 1, item })) };
+    const twoBlocks = html(tag(JSON.stringify(POSTING)), tag(JSON.stringify(list)));
+
+    expect(readJobPosting(twoBlocks)?.title).toBe("Responsable logistique");
+    expect(countJobPostings(twoBlocks)).toBe(1);
+    const related = { "@context": "https://schema.org", "@type": "WebPage", mainEntity: POSTING, hasPart: similar };
+    expect(readJobPosting(html(tag(JSON.stringify(related)))))?.toMatchObject({ title: "Responsable logistique" });
+    // Without a posting of its own, the page lists those of its ItemList.
+    expect(countJobPostings(html(tag(JSON.stringify(list))))).toBe(3);
+  });
+
+  it("still counts several postings that all state the page's own url, or a template's @id", () => {
+    const listing = (shared: Record<string, unknown>) =>
+      html(tag(JSON.stringify(["Cariste", "Comptable", "Vendeur"].map((title) => ({ ...POSTING, ...shared, title, description: `<p>Poste de ${title}.</p>` })))));
+
+    expect(countJobPostings(listing({ url: "https://www.exemple-logistique.test/carrieres" }))).toBe(3);
+    expect(countJobPostings(listing({ "@id": "https://www.exemple-logistique.test/carrieres#job" }))).toBe(3);
+  });
+
   it("looks for a nested JobPosting at a bounded depth", () => {
     let deep: Record<string, unknown> = POSTING;
     for (let level = 0; level < 12; level++) deep = { "@type": "WebPage", mainEntity: deep };
@@ -415,6 +436,17 @@ describe("a JobPosting whatever the structure of its JSON-LD (#1359)", () => {
 
     it("reads the first organization with a name in a list", () => {
       expect(employerOf({ ...POSTING, hiringOrganization: [{ "@type": "Organization" }, { "@type": "Organization", name: "Exemple Logistique" }] })).toBe("Exemple Logistique");
+    });
+
+    it("reads the named organization, not a reference stating its @type beside its @id", () => {
+      const data = {
+        "@context": "https://schema.org",
+        "@graph": [
+          { ...POSTING, hiringOrganization: { "@type": "Organization", "@id": "#org" } },
+          { "@type": "Organization", "@id": "#org", name: "Exemple Logistique" },
+        ],
+      };
+      expect(employerOf(data)).toBe("Exemple Logistique");
     });
 
     it("reads an organization referred to by its @id in the @graph", () => {

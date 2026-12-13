@@ -81,58 +81,75 @@ function parsedJsonLd(block: string): unknown {
 
 /** The page's structured data: every node of a type, and the nodes `{"@id": …}` refers to. */
 interface StructuredData {
-  /** Every node of this type, wherever it is (nested at most MAX_DEPTH deep), not inside another node of this type. */
-  nodes: (type: string) => Json[];
-  /** The node a reference `{"@id": "#org"}` names, with more than its `@id`. */
+  /**
+   * Every node of this type, wherever it is (nested at most MAX_DEPTH deep), not inside another node of this type; `main`
+   * when the page states it as its own: at the top of a document, in its `@graph` or as a `mainEntity`, not inside an
+   * `ItemList` or another node's other field (a posting page's « offres similaires »).
+   */
+  nodes: (type: string) => { node: Json; main: boolean }[];
+  /** The node a reference `{"@id": "#org"}` names: one stating more than its `@id` and `@type`, a named one first. */
   byId: (id: string) => Json | undefined;
 }
+
+/** The fields through which a page states its own node, not one it merely mentions. */
+const MAIN_FIELDS = new Set(["@graph", "mainEntity"]);
+
+/** A node stating more than its `@id` and `@type`: not a mere reference to another. */
+const statesMore = (node: Json) => Object.keys(node).some((key) => key !== "@id" && key !== "@type");
 
 function structuredData(html: string): StructuredData {
   const documents = jsonLdBlocks(html).map(parsedJsonLd);
   const ids = new Map<string, Json>();
-  const walk = (node: unknown, depth: number, found?: { type: string; into: Json[] }) => {
+  type Found = { type: string; into: { node: Json; main: boolean }[] };
+  const walk = (node: unknown, depth: number, main: boolean, found?: Found) => {
     if (depth > MAX_DEPTH) return;
     if (Array.isArray(node)) {
-      for (const item of node) walk(item, depth + 1, found);
+      for (const item of node) walk(item, depth + 1, main, found);
       return;
     }
     if (!isObject(node)) return;
     if (found && hasType(node, found.type)) {
-      found.into.push(node);
+      found.into.push({ node, main });
       return;
     }
-    if (!found && typeof node["@id"] === "string" && Object.keys(node).length > 1 && !ids.has(node["@id"])) ids.set(node["@id"], node);
-    for (const [key, value] of Object.entries(node)) if (key !== "@context") walk(value, depth + 1, found);
+    const id = node["@id"];
+    if (!found && typeof id === "string" && statesMore(node) && (!ids.has(id) || (text(ids.get(id)!.name) === undefined && text(node.name) !== undefined))) ids.set(id, node);
+    for (const [key, value] of Object.entries(node)) if (key !== "@context") walk(value, depth + 1, main && MAIN_FIELDS.has(key), found);
   };
-  for (const document of documents) walk(document, 0);
+  for (const document of documents) walk(document, 0, true);
   return {
     nodes: (type) => {
-      const into: Json[] = [];
-      for (const document of documents) walk(document, 0, { type, into });
+      const into: Found["into"] = [];
+      for (const document of documents) walk(document, 0, true, { type, into });
       return into;
     },
     byId: (id) => ids.get(id),
   };
 }
 
+const sameStated = (a: unknown, b: unknown) => a !== undefined && b !== undefined && JSON.stringify(a) === JSON.stringify(b);
+
 /**
- * The keys telling one posting from another: its `url` and its `@id`, else its title and description. The same posting
- * stated twice (two identical ld+json tags, a node in `@graph` and again as the page's `mainEntity`) shares one.
+ * Whether two JobPosting nodes state the same posting (#1359): the same title at no different `url`, and the same `url`,
+ * `@id` or description. Two identical ld+json tags, a node in `@graph` and again as the page's `mainEntity`
+ * are one posting; a listing whose postings all state the page's own `url` (or a template's `@id`) is still several.
  */
-function postingKeys(node: Json): string[] {
-  const keys = [typeof node.url === "string" ? `url ${node.url}` : "", typeof node["@id"] === "string" ? `id ${node["@id"]}` : ""].filter(Boolean);
-  return keys.length ? keys : [`text ${JSON.stringify([node.title ?? node.name, node.description])}`];
+function samePosting(a: Json, b: Json): boolean {
+  if (!sameStated(a.title ?? a.name, b.title ?? b.name)) return false;
+  if (typeof a.url === "string" && typeof b.url === "string" && a.url !== b.url) return false;
+  return sameStated(a.url, b.url) || sameStated(a["@id"], b["@id"]) || sameStated(a.description, b.description);
 }
 
-/** Every JobPosting node in the page's JSON-LD, each posting once (#1359). */
+/**
+ * Every JobPosting node the page states, each posting once (#1359): those it states as its own (`main`), else, when it
+ * states none so, those nested elsewhere (an ItemList's).
+ */
 function jobPostingNodes(html: string, data = structuredData(html)): Json[] {
-  const seen = new Set<string>();
-  return data.nodes("JobPosting").filter((node) => {
-    const keys = postingKeys(node);
-    if (keys.some((key) => seen.has(key))) return false;
-    for (const key of keys) seen.add(key);
-    return true;
-  });
+  const found = data.nodes("JobPosting");
+  const own = found.filter(({ main }) => main);
+  const kept: Json[] = [];
+  for (const { node } of own.length ? own : found) if (!kept.some((other) => samePosting(other, node))) kept.push(node);
+  return kept;
 }
 
 /** France and its overseas départements, as an `addressCountry` names them (ISO 3166 codes or names). */
@@ -487,7 +504,7 @@ export function listedPostingUrls(html: string): string[] {
   const data = structuredData(html);
   const postings = jobPostingNodes(html, data);
   if (postings.length > 1) for (const posting of postings) if (typeof posting.url === "string") urls.push(posting.url);
-  for (const list of data.nodes("ItemList")) {
+  for (const { node: list } of data.nodes("ItemList")) {
     for (const element of asArray(list.itemListElement)) {
       if (typeof element === "string") urls.push(element);
       if (!isObject(element)) continue;

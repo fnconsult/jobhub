@@ -34,15 +34,16 @@ const MAX_YEARS_FROM_TEXT = 25;
 
 /**
  * Words just before the years (normalised) saying they are not the Candidate's experience (#1359):
- *  - a contract's length: « CDD de 2 ans, expérience… », « mission de 18 mois », « a 2 year contract »;
- *  - the employer's age: « notre expérience reconnue depuis 15 ans », « since 15 years »;
+ *  - a contract's length: « CDD de 2 ans, expérience… », « contrat d'une durée de 2 ans »;
+ *  - the employer's age: « notre expérience reconnue depuis 15 ans », « nous existons depuis 15 ans »;
  *  - the employer's own experience: « notre expérience de 15 ans », « our 20 years of expertise ».
+ * Each said right before the years: « Pour renforcer notre expertise, vous avez 5 ans d'expérience » asks for 5.
  */
 const NOT_THE_CANDIDATES = [
-  /\b(?:cdd|contrat|contract|mission|stage|internship|alternance|interim|duree|periode|engagement)(?: \p{L}+){0,2}? (?:de|d|of|for|sur) $/u,
-  /\b(?:depuis|since)(?: \p{L}+){0,3} $/u,
+  /\b(?:cdd|contrat|contract|mission|interim)(?: d une (?:duree|periode)(?: \p{L}+)?)? (?:de|d|of|for|sur) $/u,
+  /\b(?:notre|nos|leur|leurs|our|their|existe|existons|fondee|creee|accompagne|accompagnons)(?: \p{L}+){0,4} (?:depuis|since)(?: \p{L}+){0,2} $/u,
   /\b(?:notre|nos|leur|leurs|our|their) $/u,
-  /\b(?:notre|nos|leur|leurs|our|their) (?:\p{L}+ )?(?:experiences?|expertises?) (?:\p{L}+ ){0,4}$/u,
+  /\b(?:notre|nos|leur|leurs|our|their) (?:\p{L}+ )?(?:experiences?|expertises?) (?:de |d |of )?(?:plus de |more than |over )?$/u,
 ];
 
 /**

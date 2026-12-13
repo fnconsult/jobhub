@@ -7,7 +7,7 @@ synonyms: [match score, correspondance, compatibilité, note, pourcentage, adéq
 ---
 Une note sur 100 qui dit à quel point un CV correspond à une offre : compétences, expérience, lieu, type de contrat et salaire.
 
-Le détail montre, critère par critère, ce qui correspond et ce qui manque. Un critère dont l'offre ou vos critères ne disent rien ne compte pas ; si trop peu de critères ont pu être comparés, le score est dit partiel.
+Le détail montre, critère par critère, ce qui correspond et ce qui manque. Un critère dont l'offre ou vos critères ne disent rien ne compte pas. Si les critères comparés pèsent moins de la moitié de la note (par exemple le lieu seul), le score est incomplet : aucun chiffre n'est donné, seulement « Incomplet » et le nombre de critères comparés, comme « Incomplet (1 critère sur 5 comparé) ». « Pourquoi ? » montre alors ce qui a été comparé. Dans les listes rangées par score, ces offres viennent après celles qui ont un score.
 
 Pour les compétences, Jobbbox cherche chacune dans une même rubrique de votre CV (titre, résumé, une expérience, une compétence ou une langue), en français ou en anglais, sans tenir compte des mots qui disent un niveau (courant, solide expérience…), ni de l'ordre des mots. Une compétence décrite en une phrase compte dès que la rubrique en reprend les deux tiers des mots. Une même tâche dite autrement compte aussi : gérer, piloter, coordonner ou suivre des budgets, des risques ou des fournisseurs se valent, et des prestataires, des intégrateurs ou des partenaires aussi, du moment que la rubrique nomme ce qui est géré.
 

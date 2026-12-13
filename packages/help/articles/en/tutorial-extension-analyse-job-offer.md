@@ -12,5 +12,5 @@ Without an account, the Jobbbox extension compares your CV with a job offer and 
 2. The extension's panel opens on the right and shows the captured job offer.
 3. Drop your CV in « Drop your CV here », or click « Choose a file » to pick it.
 4. Click « Compute my Match Score », at the foot of the panel.
-5. The score shows out of 100, with the « Match Score breakdown »: for each criterion, what matches and what does not.
+5. The score shows out of 100, with the « Match Score breakdown »: for each criterion, what matches and what does not. When too few criteria could be compared, no figure is given: the score is « incomplete ».
 6. To compare another CV, click « Use another CV ». To delete everything, click « Delete my data now ».

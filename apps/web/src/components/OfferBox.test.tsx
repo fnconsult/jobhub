@@ -22,6 +22,7 @@ function entry(id: string, overrides: Partial<OfferBoxEntryRead> = {}): OfferBox
     profile: { id: "p1", name: "DAF" },
     scoredWith: { id: "p1", name: "DAF" },
     matchScore: 70,
+    matchScoreCompared: null,
     firstArrivalAt: "2026-11-05T08:00:00.000Z",
     arrivalDay: TODAY,
     sources: [{ source: "job_search", at: "2026-11-05T08:00:00.000Z" }],

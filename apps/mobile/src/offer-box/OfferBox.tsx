@@ -1,4 +1,4 @@
-import { importanceTier, isToCapture, offerBoxView, postingAge, type OfferBoxDay, type OfferBoxItem } from "@jobhub/shared";
+import { importanceTier, isToCapture, matchScoreCardInWords, offerBoxView, postingAge, type OfferBoxDay, type OfferBoxItem } from "@jobhub/shared";
 import type { OfferBoxEntryRead, OfferBoxResponse, OfferBoxToCaptureRead } from "@jobhub/shared/reads";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -396,7 +396,7 @@ function JobOfferLine({ entry, today, showDay, decisions }: { entry: OfferBoxEnt
   const label = [jobOffer.title, jobOffer.employer].filter(Boolean).join(" · ");
   const age = postingAge({ postedAt: jobOffer.postedAt, firstArrivalAt: entry.firstArrivalAt }, today);
   const arrivedOn = parisDate(`${entry.arrivalDay}T12:00:00Z`, i18n.language);
-  const score = entry.matchScore === null ? t("offerBox.noScore") : t("offerBox.score", { score: entry.matchScore });
+  const score = matchScoreCardInWords(entry.matchScore, entry.matchScoreCompared, t);
   const facts = [jobOffer.location, jobOffer.contractType ? t(`cvReview.contractTypes.${jobOffer.contractType}`) : null].filter(Boolean).join(" · ");
   const tags = [
     showDay ? t("offerBox.arrivedOn", { date: arrivedOn }) : null,
@@ -431,7 +431,7 @@ function JobOfferLine({ entry, today, showDay, decisions }: { entry: OfferBoxEnt
       />
       {/* The row's lines grow as the row does, up to twice their size (ROW_MAX_SCALE, #705). */}
       <CappedTextScale scale={ROW_MAX_SCALE}>
-        <MatchScoreText score={entry.matchScore} />
+        <MatchScoreText score={entry.matchScore} compared={entry.matchScoreCompared} />
         {facts ? <AppText tone="secondary">{facts}</AppText> : null}
         <AppText variant="meta" tone="secondary">
           {tags.join(" · ")}

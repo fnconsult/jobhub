@@ -55,9 +55,9 @@ function MatchScore({ application }: { application: ApplicationResponse }) {
       <AppText variant="h3" heading>
         {t("matchScore.title")}
       </AppText>
-      <AppText weight="semiBold">{matchScoreInWords(application.matchScore, t)}</AppText>
+      <AppText weight="semiBold">{matchScoreInWords(application.matchScore, t, application.matchScoreCompared)}</AppText>
       <AppText>{t("matchScore.intro", { profile: application.profile.name })}</AppText>
-      {application.matchScore === null ? <AppText tone="secondary">{t("matchScore.notComputableHint")}</AppText> : null}
+      {application.matchScore === null ? <AppText tone="secondary">{t(application.matchScoreCompared ? "matchScore.incompleteHint" : "matchScore.notComputableHint")}</AppText> : null}
     </View>
   );
 }

@@ -52,6 +52,7 @@ function ApplicationEntry({ row }: { row: ApplicationsMenuRow }) {
     <OfferEntry
       linked
       score={row.matchScore}
+      compared={row.matchScoreCompared}
       label={name}
       titleId={titleId}
       title={

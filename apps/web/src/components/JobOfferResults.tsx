@@ -132,15 +132,16 @@ function JobOfferCard({
           {t("jobSearch.scoreLabel")}
           {matchScoreInWords(figure, t)}
         </p>
-        {figure.reliability === "not_computable" ? (
-          <span className="job-offer-result__none" aria-hidden>
-            {matchScoreInWords(figure, t)}
-          </span>
-        ) : (
+        {/* No ring for an incomplete score (#1376): its figure would say nothing. */}
+        {figure.reliability === "reliable" ? (
           <Ring decorative value={figure.score} />
+        ) : (
+          <span className="job-offer-result__none" aria-hidden>
+            {figure.reliability === "partial" ? t("jobSearch.incompleteValue") : matchScoreInWords(figure, t)}
+          </span>
         )}
         <span className="job-offer-result__caption" aria-hidden>
-          {t(figure.reliability === "partial" ? "jobSearch.partialCaption" : "jobSearch.matchScoreCaption")}
+          {figure.reliability === "partial" ? t("jobSearch.incompleteCaption", { count: figure.known }) : t("jobSearch.matchScoreCaption")}
         </span>
       </div>
       {pills.length > 0 || applicationId || dismissed ? (

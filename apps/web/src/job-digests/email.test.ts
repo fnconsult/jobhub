@@ -4,7 +4,7 @@ import { jobDigestEmail } from "./email";
 const digest = (toHandle: number) => ({
   profileName: "DAF",
   count: 1,
-  offers: [{ title: "DAF H/F", employer: "Acme Industrie", location: "Lyon", postedAt: null, score: 92, partial: false, url: "https://app.jobbbox.fr/offres/1?profil=p" }],
+  offers: [{ title: "DAF H/F", employer: "Acme Industrie", location: "Lyon", postedAt: null, score: 92, url: "https://app.jobbbox.fr/offres/1?profil=p" }],
   digestUrl: "https://app.jobbbox.fr/job-digests/9",
   toHandle,
   offerBoxUrl: "https://app.jobbbox.fr/recherches",
@@ -32,7 +32,7 @@ describe("the Job Digest email's line of offers à traiter (#818, ADR-0090)", ()
 });
 
 describe("the Job Digest email's employer logos (ADR-0126, #1276)", () => {
-  const offer = { title: "DAF H/F", employer: "Acme Industrie", location: "Lyon", postedAt: null, score: 92, partial: false, url: "https://app.jobbbox.fr/offres/1?profil=p" };
+  const offer = { title: "DAF H/F", employer: "Acme Industrie", location: "Lyon", postedAt: null, score: 92, url: "https://app.jobbbox.fr/offres/1?profil=p" };
   const withOffers = (...offers: object[]) => ({ ...digest(0), count: offers.length, offers: offers as ReturnType<typeof digest>["offers"] });
   const logoImages = (html: string) => [...html.matchAll(/<img\b[^>]*\/logos\/d\/[^>]*>/g)].map(([image]) => image);
 

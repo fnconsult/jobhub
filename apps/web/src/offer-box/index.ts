@@ -58,7 +58,7 @@
  * An entry is the Candidate's (ADR-0010): deleted with their account, and with its Profile. Never read by the Back
  * Office nor given to the AI Coach.
  */
-import { MAX_POSTING_AGE_DAYS, isExpiredWithoutDecision, matchScoreReliability, nextMondayInParis, scoreMatch, type ArrivalSource, type JobOffer, type MatchScore } from "@jobhub/shared";
+import { MAX_POSTING_AGE_DAYS, isExpiredWithoutDecision, compareMatchScores, nextMondayInParis, scoreMatch, type ArrivalSource, type JobOffer, type MatchScore } from "@jobhub/shared";
 import { DISMISSAL_REASONS, type DismissalReason } from "@jobhub/shared/reads";
 import type { Pool } from "pg";
 import { utcBefore } from "../database/before";
@@ -519,9 +519,6 @@ const isDismissalReason = (reason: unknown): reason is DismissalReason => (DISMI
 
 const PARIS_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" });
 
-/** A Match Score's figure when it is computable, for picking the best Profile. */
-const figure = (score: MatchScore) => (matchScoreReliability(score) === "not_computable" ? -1 : score.score);
-
 /** An entry's id is a uuid: anything else names none (and would make Postgres refuse the query). */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -598,7 +595,8 @@ export function createOfferBox(database: Pool, deps: OfferBoxDeps): OfferBox {
         let best: { profile: { id: string; name: string }; score: MatchScore } | null = null;
         for (const profile of candidates) {
           const score = scoreMatch({ cv: profile.masterCv.content, searchCriteria: profile.searchCriteria, jobOffer });
-          if (!best || figure(score) > figure(best.score)) best = { profile: { id: profile.id, name: profile.name }, score };
+          // A reliable Match Score wins over an incomplete one, whatever its figure (#1376).
+          if (!best || compareMatchScores(score, best.score) < 0) best = { profile: { id: profile.id, name: profile.name }, score };
         }
         const dismissed = !row.application_id && row.state === "dismissed";
         const state = row.application_id ? "followed" : dismissed ? "dismissed" : undecidedState(row, jobOffer.postedAt ?? null, at, today);

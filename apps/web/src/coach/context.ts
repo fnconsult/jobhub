@@ -28,6 +28,8 @@
  */
 import {
   industryLabels,
+  comparedCriteria,
+  compareMatchScores,
   matchScoreReliability,
   NO_INDUSTRY_REFERENCE,
   withoutIdentity,
@@ -345,11 +347,18 @@ export function jobOfferText(jobOffer: JobOffer): string {
     .join("\n");
 }
 
-/** The score as the AI Coach must read it (#94): a partial one is not a confident one, and none is not 0. */
+/**
+ * The score as the AI Coach must read it (#94, #1376): none is not 0, and an incomplete one has no figure, as the
+ * Candidate sees it, so the AI Coach never quotes one.
+ */
 function scoreInWords(matchScore: MatchScore): string {
   const reliability = matchScoreReliability(matchScore);
   if (reliability === "not_computable") return "non calculable (aucun critère comparable)";
-  return `${matchScore.score}/100${reliability === "partial" ? " (partiel : peu de critères comparables)" : ""}`;
+  if (reliability === "partial") {
+    const count = comparedCriteria(matchScore);
+    return `incomplet, sans chiffre (${count} critère${count > 1 ? "s" : ""} sur 5 comparé${count > 1 ? "s" : ""} : trop peu pour un score)`;
+  }
+  return `${matchScore.score}/100`;
 }
 
 /** A criterion's verdict in words, as « Pourquoi N ? » shows it. */
@@ -478,7 +487,7 @@ export const JOB_SEARCH_STATUS = { searching: "en cours", done: "terminée", fai
 
 /** The IN_VIEW_MATCH_SCORES best results, best first, one line each, saying how many more were left out. */
 function bestResultLines(results: readonly Parameters<typeof resultLine>[0][]): string[] {
-  const best = [...results].sort((a, b) => b.matchScore.score - a.matchScore.score).slice(0, IN_VIEW_MATCH_SCORES);
+  const best = [...results].sort((a, b) => compareMatchScores(a.matchScore, b.matchScore)).slice(0, IN_VIEW_MATCH_SCORES);
   const left = results.length - best.length;
   return [...best.map((result) => `- ${scoredResultLine(result)}`), ...(left > 0 ? [`(${left} autres offres, moins bien notées, ne sont pas montrées.)`] : [])];
 }
@@ -545,10 +554,10 @@ async function topJobOffers(sources: CoachSources, candidateId: string, profiles
   for (const result of found.flatMap((item) => item?.results ?? [])) {
     if (result.jobOffer.expiredAt) continue;
     const seen = best.get(result.jobOffer.id);
-    if (!seen || seen.matchScore.score < result.matchScore.score) best.set(result.jobOffer.id, result);
+    if (!seen || compareMatchScores(result.matchScore, seen.matchScore) < 0) best.set(result.jobOffer.id, result);
   }
   return [...best.values()]
-    .sort((a, b) => b.matchScore.score - a.matchScore.score)
+    .sort((a, b) => compareMatchScores(a.matchScore, b.matchScore))
     .slice(0, SUMMARY_ITEMS)
     .map(resultLine);
 }

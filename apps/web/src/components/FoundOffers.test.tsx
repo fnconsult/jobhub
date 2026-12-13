@@ -16,6 +16,7 @@ function entry(id: string, matchScore: number, overrides: Partial<OfferBoxEntryR
     profile: { id: "p1", name: "HEAD OF BU" },
     scoredWith: { id: "p1", name: "HEAD OF BU" },
     matchScore,
+    matchScoreCompared: null,
     firstArrivalAt: "2026-11-05T08:00:00.000Z",
     arrivalDay: TODAY,
     sources: [{ source: "job_digest", at: "2026-11-05T08:00:00.000Z" }],

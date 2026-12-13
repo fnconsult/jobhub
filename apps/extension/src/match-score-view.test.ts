@@ -158,14 +158,22 @@ describe("a Match Score on few or no known criteria (#94)", () => {
     expect(view.notes).toEqual([expect.stringContaining("Aucun critère n'a pu être comparé")]);
   });
 
-  it("shows a score on one known criterion as partial, not a confident 100 / 100", () => {
-    const seniorityOnly: MatchScore = { score: 100, breakdown: { ...unknown, seniority: { status: "match", cvYears: 20, requiredYears: 10 } } };
+  it("shows no figure for a score on one known criterion that matches, never 100 / 100 (#1376)", () => {
+    const locationOnly: MatchScore = { score: 100, breakdown: { ...unknown, location: { status: "match", offer: "Paris", wanted: ["Île-de-France"] } } };
 
-    expect(describeMatchScore(seniorityOnly, createI18n("fr"))).toMatchObject({
-      score: "Match Score : 100 / 100, partiel",
-      notes: [expect.stringContaining("seul 1 critère sur 5 a pu être comparé")],
-    });
-    expect(describeMatchScore(seniorityOnly, createI18n("en")).score).toBe("Match Score: 100 / 100, partial");
+    const view = describeMatchScore(locationOnly, createI18n("fr"));
+    expect(view).toMatchObject({ score: "Match Score : incomplet, 1 critère sur 5 comparé", notes: [expect.stringContaining("Trop peu de critères")] });
+    expect(view.ring).toBeUndefined();
+    expect(JSON.stringify(view)).not.toContain("100 / 100");
+    expect(describeMatchScore(locationOnly, createI18n("en")).score).toBe("Match Score: incomplete, 1 criterion out of 5 compared");
+  });
+
+  it("recalls an incomplete score without its figure after a rescore (#1376)", () => {
+    const at = new Date(2026, 9, 10, 14, 32);
+    const seniorityOnly: MatchScore = { score: 100, breakdown: { ...unknown, seniority: { status: "match", cvYears: 20, requiredYears: 10 } } };
+    expect(describeRescore({ previous: seniorityOnly, current: matchScore, at }, createI18n("fr"))).toBe(
+      "Match Score recalculé à 14:32 (avant : incomplet, 1 critère sur 5 comparé).",
+    );
   });
 
   it("says when the offer's text could not be read, so the score uses only what the offer states", () => {

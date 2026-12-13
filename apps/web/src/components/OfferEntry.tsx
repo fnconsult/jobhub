@@ -1,6 +1,6 @@
 "use client";
 
-import { importanceTier } from "@jobhub/shared";
+import { importanceTier, matchScoreCardInWords } from "@jobhub/shared";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import "./OfferEntry.css";
@@ -8,7 +8,7 @@ import "./OfferEntry.css";
 /**
  * One entry card, as the Boîte de réception draws each of its entries (ADR-0090, ADR-0124) and Mes candidatures each
  * Application (#1325): at its left, its Match Score in a square tinted by its Importance tier (« — n.c. » when it is not
- * computable), on the same scale and in the same colours everywhere; then, in the text's column, its title line (the
+ * computable, « — incomplet » when it is incomplete, `compared` criteria out of 5, #1376), on the same scale and in the same colours everywhere; then, in the text's column, its title line (the
  * title and its pills, `titleId` naming it for the card's buttons), its facts (the employer's logo and name first), its
  * tags, the offer's own address (`origin`) and whatever follows (`children`: a hint, actions). A line given nothing is
  * left out. Lists of them go in a `<ul className="offer-box-entries">`. Readable at a phone's width (#1290), each long
@@ -23,6 +23,7 @@ import "./OfferEntry.css";
  */
 export function OfferEntry({
   score,
+  compared = null,
   label,
   state,
   className,
@@ -35,6 +36,8 @@ export function OfferEntry({
   children,
 }: {
   score: number | null;
+  /** How many criteria an incomplete Match Score compared (#1376): no figure then. */
+  compared?: number | null;
   label: string;
   /** Where the entry stands (`data-state`): « Suivie », « Écartée »…, which its tint follows. */
   state?: string;
@@ -50,9 +53,9 @@ export function OfferEntry({
   const { t } = useTranslation();
   return (
     <li className={className ? `offer-box-entry ${className}` : "offer-box-entry"} data-tier={importanceTier(score)} data-state={state} data-linked={linked || undefined} aria-label={label}>
-      <span className="offer-box-score" aria-label={score === null ? t("offerBox.noScore") : t("offerBox.score", { score })} role="img">
+      <span className="offer-box-score" aria-label={matchScoreCardInWords(score, compared, t)} role="img">
         {score ?? "—"}
-        <small aria-hidden>{score === null ? t("offerBox.notComputable") : "/100"}</small>
+        <small aria-hidden>{score !== null ? "/100" : compared ? t("offerBox.incomplete") : t("offerBox.notComputable")}</small>
       </span>
       <p className="offer-box-title" id={titleId}>
         {title}

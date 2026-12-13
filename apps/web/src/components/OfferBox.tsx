@@ -548,6 +548,7 @@ function JobOfferLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; tod
   return (
     <OfferEntry
       score={entry.matchScore}
+      compared={entry.matchScoreCompared}
       state={entry.state}
       label={jobOffer.title}
       titleId={titleId}

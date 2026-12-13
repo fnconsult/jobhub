@@ -14,6 +14,7 @@ const ENTRY: OfferBoxEntryRead = {
   profile: DAF,
   scoredWith: DAF,
   matchScore: 86,
+  matchScoreCompared: null,
   firstArrivalAt: "2026-11-05T08:00:00.000Z",
   arrivalDay: "2026-11-05",
   sources: [{ source: "job_search", at: "2026-11-05T08:00:00.000Z" }],

@@ -69,6 +69,7 @@ const MARIES_APPLICATION: ApplicationResponse = {
   jobOffer: { id: "offer_marie", title: "Responsable logistique", employer: "Rhône Distribution", employerDomain: null, location: "Lyon", url: null, postedAt: null, expiredAt: null },
   profile: { id: "prof_marie", name: "Supply chain à Lyon" },
   matchScore: null,
+  matchScoreCompared: null,
   reportedUnavailableAt: null,
   interviews: [],
 };

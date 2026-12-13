@@ -5,7 +5,7 @@
  * to the room it is given by rule: the fullest telling that fits, else a shorter one (a Master CV without its job
  * descriptions, fewer Job Offers), else cut.
  */
-import { NO_INDUSTRY_REFERENCE, type DocumentLanguage, type IndustryReference, type SeenName } from "@jobhub/shared";
+import { compareMatchScores, NO_INDUSTRY_REFERENCE, type DocumentLanguage, type IndustryReference, type SeenName } from "@jobhub/shared";
 import type { Applications } from "../applications";
 import type { CompanyDossiers } from "../company-dossiers";
 import type { EnrichedContacts } from "../enriched-contacts";
@@ -60,7 +60,7 @@ export const JOB_OFFER_LOOKUP = 10;
 /** A Job Search's or Job Digest's Job Offers, best Match Score first, each with its id, within `maxTokens`. */
 function resultsText(head: string, results: readonly ScoredResult[], maxTokens: number): string {
   if (results.length === 0) return `${head}\nAucune offre trouvée.`;
-  const lines = [...results].sort((a, b) => b.matchScore.score - a.matchScore.score).map((result) => `- [offre ${result.jobOffer.id}] ${scoredResultLine(result)}`);
+  const lines = [...results].sort((a, b) => compareMatchScores(a.matchScore, b.matchScore)).map((result) => `- [offre ${result.jobOffer.id}] ${scoredResultLine(result)}`);
   return fittedLines(`${head}\nOffres, meilleur score d'abord :`, lines, maxTokens, (count) => `(${count} autres offres, moins bien notées, ne sont pas montrées.)`);
 }
 

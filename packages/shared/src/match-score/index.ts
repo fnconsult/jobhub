@@ -4,6 +4,7 @@
  * extension's Guest flow compute it the same way, without an account.
  */
 import type { ContractType, CvContent, JobOfferDetails, SalaryRange, SearchCriteria } from "../domain";
+import { isWithinPlace } from "../french-places";
 import { normalise } from "../text";
 
 
@@ -412,8 +413,14 @@ function wantedLocations(cv: CvContent, searchCriteria: SearchCriteria | undefin
 }
 
 function scoreLocation(cv: CvContent, jobOffer: JobOfferDetails, searchCriteria: SearchCriteria | undefined) {
+  const wanted = wantedLocations(cv, searchCriteria);
+  // Fully remote, the Job Offer suits every place wanted, even when it states no location of its own (#1354).
+  if (jobOffer.remoteWork === "full_remote" && !blankToUndefined(jobOffer.location) && wanted.length > 0) return { status: "match" as const, wanted };
   return compare(blankToUndefined(jobOffer.location), wantedLocations(cv, searchCriteria), (offer, wanted) => {
     if (jobOffer.remoteWork === "full_remote") return "match";
+    // A French commune is in its département and its région (#1354); other places, or a commune whose département is
+    // unknown, are compared as text.
+    if (isWithinPlace(offer, wanted)) return "match";
     const [a, b] = [normalise(offer), normalise(wanted)];
     return a.includes(b) || b.includes(a) ? "match" : "mismatch";
   });

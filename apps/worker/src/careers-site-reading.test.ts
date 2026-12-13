@@ -78,8 +78,8 @@ describe("a company's Careers site, read as the Target Companies' visit and the 
     const postings = await careersPagePostings("https://www.exemple-mecanique.test/carrieres", { fetcher, ai, step });
 
     expect(postings.map((posting) => [posting.url, posting.details.title, posting.details.location])).toEqual([
-      ["https://www.exemple-mecanique.test/carrieres/offres/101-controleur-de-gestion-industriel", "Contrôleur de gestion industriel F/H", "Lyon (69007)"],
-      ["https://www.exemple-mecanique.test/carrieres/offres/102-technicien-de-maintenance", "Technicien de maintenance", "Vénissieux (69200)"],
+      ["https://www.exemple-mecanique.test/carrieres/offres/101-controleur-de-gestion-industriel", "Contrôleur de gestion industriel F/H", "Lyon (69)"],
+      ["https://www.exemple-mecanique.test/carrieres/offres/102-technicien-de-maintenance", "Technicien de maintenance", "Vénissieux (69)"],
       ["https://www.exemple-mecanique.test/carrieres/offres/103-acheteur-industriel", "Acheteur industriel", "Lyon"],
     ]);
     expect(steps).toEqual(["job-site", "job-site", "job-site", "job-site"]);

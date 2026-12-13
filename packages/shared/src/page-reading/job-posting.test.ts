@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isWithinPlace } from "../french-places";
 import { readJobPosting } from "./job-posting";
 
 const page = (posting: Record<string, unknown>) =>
@@ -38,5 +39,84 @@ describe("reading a JobPosting's skills", () => {
 
   it("states no skills when none is short enough to be one", () => {
     expect(readJobPosting(page({ skills: `<p>${"Une longue phrase de présentation. ".repeat(10)}</p>` }))?.skills).toBeUndefined();
+  });
+});
+
+describe("reading a JobPosting's location (#1354)", () => {
+  const at = (addressLocality: string, postalCode?: string) =>
+    readJobPosting(page({ jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality, postalCode, addressCountry: "FR" } } }))?.location;
+
+  it("writes the commune with its département, from its postcode or its INSEE code", () => {
+    expect(at("Antony", "92160")).toBe("Antony (92)");
+    // Some sites state the commune's INSEE code as its postcode.
+    expect(at("Antony", "92002")).toBe("Antony (92)");
+    expect(at("Écully", "69130")).toBe("Écully (69)");
+  });
+
+  it("tells Corse-du-Sud from Haute-Corse", () => {
+    expect(at("Ajaccio", "20000")).toBe("Ajaccio (2A)");
+    expect(at("Bastia", "20200")).toBe("Bastia (2B)");
+    expect(at("Ajaccio", "2A004")).toBe("Ajaccio (2A)");
+    expect(at("Bastia", "2B033")).toBe("Bastia (2B)");
+  });
+
+  it("writes an overseas département's three digits", () => {
+    expect(at("Saint-Denis", "97400")).toBe("Saint-Denis (974)");
+    expect(at("Pointe-à-Pitre", "97110")).toBe("Pointe-à-Pitre (971)");
+    expect(at("Cayenne", "97300")).toBe("Cayenne (973)");
+  });
+
+  it("keeps a code that names no French département as it is, and the commune alone without one", () => {
+    expect(at("Genève", "1204")).toBe("Genève (1204)");
+    expect(at("Monaco", "98000")).toBe("Monaco (98000)");
+    expect(at("Antony")).toBe("Antony");
+  });
+
+  it("drops a CEDEX after the postcode", () => {
+    expect(at("Antony", "92160 CEDEX")).toBe("Antony (92)");
+    expect(at("Lyon", "69421 Cedex 03")).toBe("Lyon (69)");
+  });
+
+  const abroad = (addressLocality: string, postalCode: string, addressCountry: unknown) =>
+    readJobPosting(page({ jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality, postalCode, addressCountry } } }))?.location;
+
+  it("reads the postcode as French when the country is France, a French overseas département, or not stated", () => {
+    expect(abroad("Antony", "92160", "France")).toBe("Antony (92)");
+    expect(abroad("Antony", "92160", "FRA")).toBe("Antony (92)");
+    expect(abroad("Antony", "92160", { "@type": "Country", name: "FR" })).toBe("Antony (92)");
+    expect(abroad("Pointe-à-Pitre", "97110", "GP")).toBe("Pointe-à-Pitre (971)");
+    expect(readJobPosting(page({ jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: "Lyon", postalCode: "69002" } } }))?.location).toBe("Lyon (69)");
+  });
+
+  it("never reads a foreign postcode as a French département: a foreign place is written with its country, not its code", () => {
+    expect(abroad("Berlin", "10115", "DE")).toBe("Berlin, DE");
+    expect(abroad("Madrid", "28001", "ES")).toBe("Madrid, ES");
+    expect(abroad("Austin", "73301", { "@type": "Country", name: "US" })).toBe("Austin, US");
+    expect(abroad("Milano", "20121", "Italy")).toBe("Milano, Italy");
+  });
+
+  const written = (address: string) => readJobPosting(page({ jobLocation: { "@type": "Place", address } }))?.location;
+
+  it("reads the commune and its département from an address written as text, its street left out", () => {
+    expect(written("12 rue Exemple, 69100 Villeurbanne, France")).toBe("Villeurbanne (69)");
+    expect(written("3 avenue Imaginaire, 92160 Antony")).toBe("Antony (92)");
+    expect(written("Zone Fictive, 69421 Lyon Cedex 03, France")).toBe("Lyon (69)");
+    expect(isWithinPlace(written("12 rue Exemple, 69100 Villeurbanne, France")!, "Rhône")).toBe(true);
+  });
+
+  it("writes a foreign address given as text with its country, and keeps an address without a postcode as it is", () => {
+    expect(written("Calle Inventada 5, 28001 Madrid, España")).toBe("Madrid, España");
+    expect(written("Lyon, France")).toBe("Lyon, France");
+  });
+
+  it("leaves a foreign place out of every French area, so the Match Score compares it as text", () => {
+    for (const [where, wanted] of [
+      [abroad("Berlin", "10115", "DE"), "Grand Est"],
+      [abroad("Berlin", "10115", "DE"), "France"],
+      [abroad("Madrid", "28001", "ES"), "Eure-et-Loir"],
+      [abroad("Madrid", "28001", "ES"), "Centre-Val de Loire"],
+      [abroad("Austin", "73301", "US"), "Savoie"],
+      [abroad("Milano", "20121", "IT"), "Corse"],
+    ]) expect(isWithinPlace(where!, wanted!), `${where} in ${wanted}`).toBe(false);
   });
 });

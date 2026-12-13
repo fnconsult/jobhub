@@ -19,7 +19,7 @@
  */
 import { readJobPage, type AiLayer, type StepTool } from "@jobhub/ai";
 import type { JobOfferDetails } from "@jobhub/shared";
-import { countJobPostings, htmlToText, metaRobots, pageReadTool, readJobPosting, statedJobTitle, type createPoliteFetcher, type FeedResult, type JsonResult, type RefusalReason } from "@jobhub/shared/page-reading";
+import { countJobPostings, htmlToText, jobPostingLocations, jobPostingValidThrough, metaRobots, pageReadTool, readJobPosting, statedJobTitle, type createPoliteFetcher, type FeedResult, type JsonResult, type RefusalReason } from "@jobhub/shared/page-reading";
 import { atsBoardToolOf, readAtsBoard } from "./job-discovery/ats";
 import { listingPageLinks } from "./job-discovery/listing-page";
 import { completeOfferFields } from "./offer-fields";
@@ -30,6 +30,11 @@ export interface CareersSitePosting {
   details: JobOfferDetails;
   /** Its page had no JobPosting: its details are the AI's reading of its text, which `completedPosting` does not read again. */
   readByAi?: true;
+  /**
+   * Every place its JobPosting states, when it states more than one (#1360): `details.location` keeps the first, as a
+   * Job Offer keeps one place; the Employer lookup's matching compares the email's place to each.
+   */
+  locations?: string[];
 }
 
 /** An ATS whose board's API is read (a Tool). */
@@ -96,6 +101,8 @@ export interface CareersPageOptions {
    * (« Carrières », « Nous rejoindre », « Recrutement », « Jobs »), when it is no listing page itself. Never guessed.
    */
   home?: boolean;
+  /** When the reading is made: a posting whose JobPosting's `validThrough` is already past is not kept (#1360). */
+  now?: Date;
 }
 
 /** A link to a careers page, by its words or its address. */
@@ -178,11 +185,21 @@ async function read(url: string, options: CareersPageOptions): Promise<{ url: st
   }
 }
 
-/** The one posting a page describes: its JobPosting, else the AI's reading of a page holding at most one; null for none. */
+/**
+ * The one posting a page describes: its JobPosting, else the AI's reading of a page holding at most one; null for none,
+ * and for one its JobPosting says is no longer valid (`validThrough` before `now`, #1360): an expired posting is none.
+ */
 async function posting(page: { url: string; html: string }, options: CareersPageOptions): Promise<CareersSitePosting | null> {
   if (metaRobots(page.html).some((value) => /\b(noindex|none)\b/.test(value))) return null;
+  if (options.now) {
+    const validThrough = jobPostingValidThrough(page.html);
+    if (validThrough && validThrough < options.now) return null;
+  }
   const structured = readJobPosting(page.html);
-  if (structured) return { url: page.url, details: structured };
+  if (structured) {
+    const locations = jobPostingLocations(page.html);
+    return { url: page.url, details: structured, ...(locations.length > 1 ? { locations } : {}) };
+  }
   if (countJobPostings(page.html) > 1) return null;
   const details = await readJobPage(options.ai, null, htmlToText(page.html), null, statedJobTitle(page.html));
   return details ? { url: page.url, details, readByAi: true } : null;

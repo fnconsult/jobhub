@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countJobPostings, jobPostingValidThrough, listedPostingUrls, readJobPosting, repairedJsonLd, statedJobTitle } from "./job-posting";
+import { countJobPostings, jobPostingLocations, jobPostingValidThrough, listedPostingUrls, readJobPosting, repairedJsonLd, statedJobTitle } from "./job-posting";
 import { isWithinPlace } from "../french-places";
 
 const page = (posting: Record<string, unknown>) =>
@@ -494,5 +494,30 @@ describe("a JobPosting whatever the structure of its JSON-LD (#1359)", () => {
       expect(read({ title: "Responsable &lt;b&gt;logistique&lt;/b&gt;" })?.title).toBe("Responsable logistique");
       expect(statedJobTitle(html(tag(JSON.stringify({ ...POSTING, title: "<em>Responsable logistique</em>" }))))).toEqual({ title: "Responsable logistique", from: "job_posting" });
     });
+  });
+});
+
+describe("reading every place of a JobPosting (#1360)", () => {
+  const at = (addressLocality: string, postalCode: string) => ({ "@type": "Place", address: { "@type": "PostalAddress", addressLocality, postalCode, addressCountry: "FR" } });
+
+  it("each place of a jobLocation list, written as readJobPosting writes its one place, which stays the first", () => {
+    const html = page({ jobLocation: [at("Lyon", "69003"), at("Grenoble", "38000"), at("Lyon", "69007")] });
+    expect(jobPostingLocations(html)).toEqual(["Lyon (69)", "Grenoble (38)"]);
+    expect(readJobPosting(html)?.location).toBe("Lyon (69)");
+  });
+
+  it("each address of one place stating several", () => {
+    const html = page({ jobLocation: { "@type": "Place", address: [at("Nantes", "44000").address, at("Rennes", "35000").address] } });
+    expect(jobPostingLocations(html)).toEqual(["Nantes (44)", "Rennes (35)"]);
+  });
+
+  it("one place, or none: the one, or nothing; several postings on the page: nothing", () => {
+    expect(jobPostingLocations(page({ jobLocation: at("Lille", "59000") }))).toEqual(["Lille (59)"]);
+    expect(jobPostingLocations(page({}))).toEqual([]);
+    const two = `<script type="application/ld+json">${JSON.stringify([
+      { "@type": "JobPosting", title: "Comptable", url: "https://exemple.test/1", jobLocation: at("Lyon", "69003") },
+      { "@type": "JobPosting", title: "Acheteur", url: "https://exemple.test/2", jobLocation: at("Lille", "59000") },
+    ])}</script>`;
+    expect(jobPostingLocations(two)).toEqual([]);
   });
 });

@@ -141,11 +141,11 @@ import { DEFAULT_BUDGET, type JobDiscoveryBudget } from "./budget";
 import { DEFAULT_WEB_SEARCH_SETTINGS, type WebSearchSettings } from "./search-settings";
 import type { FantasticJobs } from "./fantastic-jobs";
 import type { FranceTravail } from "./france-travail";
-import { listingPageLinks } from "./listing-page";
+import { listingPageLinks, listingPagePostings } from "./listing-page";
 import { searchResultUrls } from "./search-results";
 import { searchPages } from "./search-pages";
 import type { TargetCompanies, TargetCompanyVisit } from "./target-companies";
-import { careersSiteOf, isForTheJob } from "./target-companies/careers-site";
+import { careersSiteOf, isForTheJob, isLinkForTheJob } from "./target-companies/careers-site";
 import {
   countJobPostings,
   createPoliteFetcher,
@@ -311,8 +311,23 @@ export type DiscoveryFunnel = Omit<DiscoveryMetrics["funnel"], "afterDedup" | "m
 
 export type { TargetCompaniesMetrics } from "@jobhub/shared";
 
-/** The most postings read from one Target Company's ATS board in a run, as from a listing page. */
+/** The most postings for the job taken from one Target Company's careers site in a run (its ATS board or its careers page), as from a listing page. */
 const MAX_POSTINGS_PER_TARGET_COMPANY = 5;
+
+/**
+ * The most postings of a Target Company's careers page read in a run while looking for its postings for the job
+ * (#1366): those whose link's text names another job are never read, and do not count.
+ */
+const MAX_CAREERS_PAGE_READS = 3 * MAX_POSTINGS_PER_TARGET_COMPANY;
+
+/**
+ * A Target Company's careers page without ATS being read (#1363, #1366): as from its ATS board, only its postings for
+ * the Profile's job (`titles`) are taken, at most MAX_POSTINGS_PER_TARGET_COMPANY (`taken` so far), each completed by the AI.
+ */
+interface CareersPageVisit {
+  titles: readonly string[];
+  taken: number;
+}
 
 /** Job discovery failed part-way: `partial` is what the run found and measured until then. */
 export class JobDiscoveryError extends Error {
@@ -622,18 +637,27 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
       /**
        * Reads one page, and when `follow` and it is a listing page, the postings it links to.
        * `searchDate`: the date the search provider states for it; `howFound`: the steps that led to it.
-       * `complete`: a Target Company's careers page (#1363): what a posting's JobPosting does not state is read by the AI
-       * from its text before it is captured, as an ATS posting's is; one the AI read already is not read again.
+       * `careers`: a Target Company's careers page (#1363, #1366): as on its ATS board, only its postings for the job are
+       * taken, at most MAX_POSTINGS_PER_TARGET_COMPANY: a link whose text names another job is never followed, and a
+       * posting whose own title (its JobPosting's, its heading's, else the AI's reading) is not for the job is set aside
+       * before the AI reads it, or else before it is captured; what a taken posting's JobPosting does not state is read by
+       * the AI from its text before it is captured, as an ATS posting's is; one the AI read already is not read again.
        */
-      const read = async (url: string, follow: boolean, searchDate: Date | undefined, howFound: Provenance | null, complete = false): Promise<void> => {
+      const read = async (url: string, follow: boolean, searchDate: Date | undefined, howFound: Provenance | null, careers?: CareersPageVisit): Promise<void> => {
         if (seen.has(url)) return;
         seen.add(url);
+        /** Whether a posting titled so is set aside, not for the job of the careers page's Target Company being read. */
+        const offTheJob = (title: string | undefined) => careers !== undefined && title !== undefined && !isForTheJob(title, careers.titles);
+        const take = () => {
+          if (careers) careers.taken++;
+        };
         if (onDisabledSite(url)) {
           skipped.push({ url, reason: "site_disabled" });
           return;
         }
         const known = await storedAt(url);
         if (known) {
+          take();
           alreadyStored(url, known);
           return;
         }
@@ -650,12 +674,15 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
             return;
           }
           pageRead();
+          if (offTheJob(ats.details.title)) return;
+          take();
           await capture(url, ats.details, searchDate, joinProvenance(howFound, reading.provenance()), undefined, true);
           return;
         }
         // A result can redirect to a page captured earlier (in this run or before): use that Job Offer.
         const page = await reading.step({ tool: pageReadTool(url) }, () => fetcher.page(url, storedAt));
         if (page.ok === "known") {
+          take();
           alreadyStored(url, page.known);
           return;
         }
@@ -664,12 +691,21 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
           return;
         }
         pageRead();
-        // The postings of a listing page are read too, one level only, while the budget lasts.
-        const links = follow ? listingPageLinks(page) : [];
+        // The postings of a listing page are read too, one level only, while the budget lasts; a careers page's, those
+        // its links do not show to be for another job, while fewer than its Target Company's most are taken.
+        const listed = follow ? listingPagePostings(page) : [];
+        const links = careers
+          ? listed
+              .filter(({ text }) => isLinkForTheJob(text, careers.titles) !== false)
+              .slice(0, MAX_CAREERS_PAGE_READS)
+              .map((posting) => posting.url)
+          : follow
+            ? listingPageLinks(page)
+            : [];
         const followListing = async () => {
           for (const link of links) {
-            if (budgetSpent()) break;
-            await read(link, false, undefined, joinProvenance(howFound, reading.provenance()), complete);
+            if (budgetSpent() || (careers && careers.taken >= MAX_POSTINGS_PER_TARGET_COMPANY)) break;
+            await read(link, false, undefined, joinProvenance(howFound, reading.provenance()), careers);
           }
         };
         // A page asking not to be indexed is never a Job Offer; its links may still be followed, unless it says nofollow.
@@ -681,17 +717,22 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
         let details = readJobPosting(page.html);
         // Its JobPosting's details, else the AI's reading of its text, never read by the AI a second time.
         const stated = details !== null;
-        if (!details && links.length > 0) {
+        if (!details && listed.length > 0) {
           skipped.push({ url, reason: "not_a_job_offer" });
           await followListing();
           return;
         }
-        if (!details && countJobPostings(page.html) <= 1) details = await readJobPage(reading.aiFor("read_job_page"), candidateId, htmlToText(page.html), offerReadingInstructions, statedJobTitle(page.html));
+        const title = statedJobTitle(page.html);
+        // A posting for another job is set aside before the AI reads it, when its page states its title.
+        if (offTheJob(details?.title ?? title?.title)) return;
+        if (!details && countJobPostings(page.html) <= 1) details = await readJobPage(reading.aiFor("read_job_page"), candidateId, htmlToText(page.html), offerReadingInstructions, title);
         if (!details) {
           skipped.push({ url, reason: "not_a_job_offer" });
           return;
         }
-        await capture(page.url, details, searchDate, joinProvenance(howFound, reading.provenance()), undefined, complete && stated);
+        if (offTheJob(details.title)) return;
+        take();
+        await capture(page.url, details, searchDate, joinProvenance(howFound, reading.provenance()), undefined, careers !== undefined && stated);
       };
 
       /**
@@ -831,7 +872,8 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
 
       /**
        * A Target Company's careers site: its ATS board read through the ATS's API, its postings for the Profile's job
-       * (`titles`) captured, at most MAX_POSTINGS_PER_TARGET_COMPANY; any other careers page read like a listing page.
+       * (`titles`) captured, at most MAX_POSTINGS_PER_TARGET_COMPANY; any other careers page read like a listing page,
+       * with the same filter and the same most (#1366).
        */
       const readCareersSite = async (site: string, titles: string[]) => {
         const reading = recording();
@@ -845,8 +887,9 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
         });
         if (board.tool) sourceIs("ats_apis", board.read === "page" ? "failed" : "searched");
         if (board.read === "page") {
-          // No board, or its API could not be read: the page itself, as a listing page, its postings completed (#1363).
-          await read(site, true, undefined, null, true);
+          // No board, or its API could not be read: the page itself, as a listing page, its postings for the job alone,
+          // at most MAX_POSTINGS_PER_TARGET_COMPANY (#1366), completed (#1363).
+          await read(site, true, undefined, null, { titles, taken: 0 });
           return;
         }
         if (board.read === "refused") {

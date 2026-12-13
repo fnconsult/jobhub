@@ -54,14 +54,14 @@ const greenhouseJob = (id: number, title: string, company: string, daysAgo = 3) 
 const json = (data: unknown) => ({ body: JSON.stringify(data), headers: { "content-type": "application/json" } });
 
 /** A pretend Internet answering `pages` by URL, robots.txt allowing everything, and the URLs asked. */
-function fakeWeb(pages: Record<string, { body: string; headers?: Record<string, string> }>) {
+function fakeWeb(pages: Record<string, { body: string; status?: number; headers?: Record<string, string> }>) {
   const fetched: string[] = [];
   const fetch = async (input: string | URL | Request) => {
     const url = String(input);
     fetched.push(url);
     if (url.endsWith("/robots.txt")) return new Response("User-agent: *\nAllow: /\n", { headers: { "content-type": "text/plain" } });
     const page = pages[url];
-    return page ? new Response(page.body, { headers: page.headers ?? { "content-type": "text/html" } }) : new Response("introuvable", { status: 404 });
+    return page ? new Response(page.body, { status: page.status ?? 200, headers: page.headers ?? { "content-type": "text/html" } }) : new Response("introuvable", { status: 404 });
   };
   return { fetch: fetch as typeof globalThis.fetch, fetched };
 }
@@ -100,7 +100,7 @@ const lbb = (answer: LaBonneBoiteSearch): LaBonneBoite & { asked: number } => {
 function setup(options: {
   /** What the web search finds for a query (by its text). */
   sources?: (query: string) => string[];
-  pages?: Record<string, { body: string; headers?: Record<string, string> }>;
+  pages?: Record<string, { body: string; status?: number; headers?: Record<string, string> }>;
   laBonneBoite?: LaBonneBoite | null;
   store?: MemoryTargetCompanyStore;
   settings?: JobDiscoverySettings;
@@ -378,6 +378,38 @@ describe("Job discovery visits the Profile's Target Companies (#406)", () => {
       expect([0, 1, 2].every((n) => web.fetched.includes(posting(n)))).toBe(true);
       expect(jobOffers.all.map((offer) => offer.source.url)).toEqual([posting(1)]);
       expect(llm.calls.map((call) => String(call.messages[0]!.content).split("\n\n")[0])).toEqual(["Directrice financière Groupe"]);
+    });
+
+    describe("a posting stored by an earlier run is taken only when its title is for the job, as on an ATS board", () => {
+      const seeLinks = (count: number) => ({
+        body: `<!doctype html><html><body><h1>Nos offres</h1><ul>${Array.from({ length: count }, (_, n) => `<li><a href="${posting(n)}">Voir l'offre</a></li>`).join("")}</ul></body></html>`,
+      });
+      /** Off-target Job Offers an earlier run stored (invented), each at `url(n)`. */
+      const storedOffTheJob = (url: (n: number) => string): JobOffer[] =>
+        TEN.slice(0, 5).map((title, n) => ({ id: `stored-${n}`, source: { url: url(n) }, title, content: `${title} chez Acme Industrie.`, postedAt: new Date(NOW.getTime() - 4 * DAY) }));
+      const forTheJob = { [posting(5)]: jsonLdPosting("Directrice financière Groupe", LACKING), [posting(6)]: jsonLdPosting("Directeur administratif et financier (H/F)", LACKING) };
+
+      it("neither lists 5 stored postings for other jobs nor lets them stop the postings for the job being read", async () => {
+        const { discovery, jobOffers } = setup({ store: await keptCareersPage(), llmReply: READ, pages: { [ACME_CAREERS]: seeLinks(7), ...forTheJob } });
+        jobOffers.all.push(...storedOffTheJob(posting));
+
+        const report = await discovery.discover({ candidateId: "candidate-2", profileId: "profile-2", criteria });
+
+        expect(report.jobOffers.map((offer) => offer.source.url)).toEqual([posting(5), posting(6)]);
+        expect(report.targetCompanies).toMatchObject({ offers: 2 });
+      });
+
+      it("nor when its link redirects to them", async () => {
+        const earlier = (n: number) => `${ACME_CAREERS}/anciennes/30${n}`;
+        const redirects = Object.fromEntries([0, 1, 2, 3, 4].map((n) => [posting(n), { body: "", status: 302, headers: { location: earlier(n) } }]));
+        const { discovery, jobOffers } = setup({ store: await keptCareersPage(), llmReply: READ, pages: { [ACME_CAREERS]: seeLinks(7), ...redirects, ...forTheJob } });
+        jobOffers.all.push(...storedOffTheJob(earlier));
+
+        const report = await discovery.discover({ candidateId: "candidate-2", profileId: "profile-2", criteria });
+
+        expect(report.jobOffers.map((offer) => offer.source.url)).toEqual([posting(5), posting(6)]);
+        expect(report.targetCompanies).toMatchObject({ offers: 2 });
+      });
     });
 
     it("never has the AI read a posting without JSON-LD whose heading names another job", async () => {

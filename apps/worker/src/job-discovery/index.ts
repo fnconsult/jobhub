@@ -641,7 +641,8 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
        * taken, at most MAX_POSTINGS_PER_TARGET_COMPANY: a link whose text names another job is never followed, and a
        * posting whose own title (its JobPosting's, its heading's, else the AI's reading) is not for the job is set aside
        * before the AI reads it, or else before it is captured; what a taken posting's JobPosting does not state is read by
-       * the AI from its text before it is captured, as an ATS posting's is; one the AI read already is not read again.
+       * the AI from its text before it is captured, as an ATS posting's is; one the AI read already is not read again; one
+       * stored already (at its URL or where it redirects) is set aside by its stored title too, before it is taken.
        */
       const read = async (url: string, follow: boolean, searchDate: Date | undefined, howFound: Provenance | null, careers?: CareersPageVisit): Promise<void> => {
         if (seen.has(url)) return;
@@ -655,8 +656,10 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
           skipped.push({ url, reason: "site_disabled" });
           return;
         }
+        // A posting stored by an earlier run (or earlier in this one) is set aside by its stored title as any other.
         const known = await storedAt(url);
         if (known) {
+          if (offTheJob(known.title)) return;
           take();
           alreadyStored(url, known);
           return;
@@ -682,6 +685,7 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
         // A result can redirect to a page captured earlier (in this run or before): use that Job Offer.
         const page = await reading.step({ tool: pageReadTool(url) }, () => fetcher.page(url, storedAt));
         if (page.ok === "known") {
+          if (offTheJob(page.known.title)) return;
           take();
           alreadyStored(url, page.known);
           return;

@@ -28,7 +28,7 @@ import { createEmployerLookups } from "@jobhub/web/email-intake/employer-lookups
 import { createOfficialDomains } from "@jobhub/web/official-domains";
 import { companyKeyOf, createTargetCompanies, migrateTargetCompanies } from "@jobhub/web/target-companies";
 import { createEmployerLookup, knownCompanies } from "./employer-lookup";
-import { EmailSourceUnread } from "./source-reading";
+import { createEmailSourceReader, EmailSourceUnread } from "./source-reading";
 import { careersListingPage, employerSites, fakeFantasticJobs, fakeWeb, fantasticJob, REGISTERED_COMPANIES, registeredCompanies, WEB_SEARCH_RESULTS, workdayBoard, workdayCxs, workdayPosting, type FakePages } from "./fixtures/employer-sites";
 import { createFantasticJobs, type FantasticJobs } from "../job-discovery/fantastic-jobs";
 import { withEmployerDomains } from "@jobhub/web/employer-domains";
@@ -623,6 +623,147 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
       ]);
       expect(await jobOfferCount()).toBe(0);
       expect(await shownLookups()).toEqual([[{ notFound: "several_postings" }]]);
+    });
+
+    describe("the postings it reads (#1360): every place, any date after the email's, none past its validThrough", () => {
+      const MECANIQUE = "https://www.exemple-mecanique.test/carrieres/offres";
+      const at = (addressLocality: string, postalCode: string) => ({ "@type": "Place", address: { "@type": "PostalAddress", addressLocality, postalCode, addressCountry: "FR" } });
+      /** Exemple Mécanique's posting page 103 « Acheteur industriel », as its JSON-LD states it (`posting`), invented. */
+      const acheteur = (posting: Record<string, unknown>): FakePages => ({
+        [`${MECANIQUE}/103-acheteur-industriel`]: {
+          body: `<!doctype html><html><head><script type="application/ld+json">${JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "JobPosting",
+            title: "Acheteur industriel",
+            description: "<p>Acheteur industriel chez Exemple Mécanique. Vous rejoignez une équipe de 20 personnes.</p>",
+            datePosted: new Date(now.getTime() - 3 * 86_400_000).toISOString().slice(0, 10),
+            hiringOrganization: { "@type": "Organization", name: "Exemple Mécanique" },
+            jobLocation: at("Lyon", "69003"),
+            ...posting,
+          })}</script></head><body><h1>Acheteur industriel</h1></body></html>`,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        },
+      });
+      const alertFor = (location: string, pages: FakePages) => {
+        useAi(JSON.stringify({ kind: "alerte", offers: [{ title: "Acheteur industriel", employer: "Exemple Mécanique", location, link: links[0] }] }));
+        withEmployerLookup({ ...employerSites(now), ...pages });
+      };
+
+      it("a posting at several places: found by any of them, its Job Offer keeping its first", async () => {
+        alertFor("Grenoble (38)", acheteur({ jobLocation: [at("Lyon", "69003"), at("Grenoble", "38000")] }));
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await reading.read(id!);
+
+        const [offer] = (await emailOf(id!)).offers;
+        expect(offer).toMatchObject({ disposition: "new" });
+        expect(await jobOffers.get(offer!.jobOfferId!)).toMatchObject({ source: { url: `${MECANIQUE}/103-acheteur-industriel` }, location: "Lyon (69)" });
+        expect(await shownLookups()).toEqual([[{ found: { site: "exemple-mecanique.test", foundBy: "employer" } }]]);
+      });
+
+      it("none of its places the email's: not found", async () => {
+        alertFor("Nantes", acheteur({ jobLocation: [at("Lyon", "69003"), at("Grenoble", "38000")] }));
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await reading.read(id!);
+
+        expect((await emailOf(id!)).offers.map((offer) => offer.disposition)).toEqual(["to_capture"]);
+        expect(await shownLookups()).toEqual([[{ notFound: "no_posting" }]]);
+      });
+
+      it("a posting its site dates after the email was received (redated every day): still found", async () => {
+        alertFor("Lyon", acheteur({ datePosted: new Date(now.getTime() + 3_600_000).toISOString() }));
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await reading.read(id!);
+
+        expect((await emailOf(id!)).offers.map((offer) => offer.disposition)).toEqual(["new"]);
+        expect(await shownLookups()).toEqual([[{ found: { site: "exemple-mecanique.test", foundBy: "employer" } }]]);
+      });
+
+      it("a posting already past its validThrough: not kept, « no_posting »", async () => {
+        alertFor("Lyon", acheteur({ validThrough: new Date(now.getTime() - 86_400_000).toISOString() }));
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await reading.read(id!);
+
+        expect((await emailOf(id!)).offers.map((offer) => offer.disposition)).toEqual(["to_capture"]);
+        expect(await shownLookups()).toEqual([[{ notFound: "no_posting" }]]);
+        expect(await jobOfferCount()).toBe(0);
+      });
+
+      it("a posting whose validThrough is still to come: found", async () => {
+        alertFor("Lyon", acheteur({ validThrough: new Date(now.getTime() + 7 * 86_400_000).toISOString() }));
+        const [id] = await deliver(linkedInDigest.email(address));
+
+        await reading.read(id!);
+
+        expect((await emailOf(id!)).offers.map((offer) => offer.disposition)).toEqual(["new"]);
+      });
+
+      it("an alert's own link to a posting past its validThrough: not read as the offer, looked for at its employer, where an expired posting is not kept either", async () => {
+        // Read without its tracking parameters, as Email intake reads it.
+        const link = offerLink(cadremploiAlert.reply.offers[0]!.link!)!;
+        const expired = new Date(now.getTime() - 86_400_000).toISOString();
+        useAi(JSON.stringify({ kind: "alerte", offers: [{ ...cadremploiAlert.reply.offers[0], title: "Acheteur industriel", employer: "Exemple Mécanique", location: "Lyon" }] }));
+        const pages = acheteur({ validThrough: expired });
+        withEmployerLookup({
+          ...employerSites(now),
+          ...pages,
+          // Its Cadremploi page states the same posting, expired too.
+          [link]: pages[`${MECANIQUE}/103-acheteur-industriel`]!,
+        });
+        const expiring = createEmailReading({
+          readings,
+          jobOffers,
+          profiles: createProfiles(database),
+          ai,
+          guardrails,
+          taskPlaybooks: async () => SERVED,
+          now: () => now,
+          readSource: createEmailSourceReader({ fetch: web.fetch, clock: { now: () => now.getTime(), sleep: async () => {} } }),
+          employerLookup: createEmployerLookup({
+            sources: async () => ({ ...DEFAULT_JOB_DISCOVERY_SETTINGS.sources, employer_lookup: true }),
+            memory: createEmployerLookups(database, { now: () => now }),
+            caps: () => caps,
+            companies: knownCompanies(createTargetCompanies(database), createOfficialDomains(database)),
+            fetch: web.fetch,
+            clock: { now: () => now.getTime(), sleep: async () => {} },
+          }),
+        });
+        const [id] = await deliver(cadremploiAlert.email(address));
+
+        await expect(expiring.read(id!)).resolves.toEqual({ outcome: "offers_found" });
+
+        expect(web.fetched).toContain(link);
+        expect((await emailOf(id!)).offers).toMatchObject([{ disposition: "to_capture", jobOfferId: null, link }]);
+        expect(await shownLookups()).toEqual([[{ notFound: "no_posting" }]]);
+        expect(await jobOfferCount()).toBe(0);
+      });
+
+      it("an alert's own link to a posting still valid: read as the offer", async () => {
+        const link = offerLink(cadremploiAlert.reply.offers[0]!.link!)!;
+        useAi(JSON.stringify({ kind: "alerte", offers: [{ ...cadremploiAlert.reply.offers[0], title: "Acheteur industriel", employer: "Exemple Mécanique", location: "Lyon" }] }));
+        const pages = acheteur({ validThrough: new Date(now.getTime() + 7 * 86_400_000).toISOString() });
+        withEmployerLookup({ ...employerSites(now), [link]: pages[`${MECANIQUE}/103-acheteur-industriel`]! });
+        const valid = createEmailReading({
+          readings,
+          jobOffers,
+          profiles: createProfiles(database),
+          ai,
+          guardrails,
+          taskPlaybooks: async () => SERVED,
+          now: () => now,
+          readSource: createEmailSourceReader({ fetch: web.fetch, clock: { now: () => now.getTime(), sleep: async () => {} } }),
+        });
+        const [id] = await deliver(cadremploiAlert.email(address));
+
+        await valid.read(id!);
+
+        const [offer] = (await emailOf(id!)).offers;
+        expect(offer).toMatchObject({ disposition: "new" });
+        expect(await jobOffers.get(offer!.jobOfferId!)).toMatchObject({ source: { url: link } });
+      });
     });
 
     it("no company named, a company with no careers site known, or no posting matching: « À capturer » at once, no try again", async () => {

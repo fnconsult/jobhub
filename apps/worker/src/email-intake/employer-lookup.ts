@@ -4,7 +4,7 @@
  * left « À capturer ». Never for a recruiter's message (the caller asks only for an alert's offers).
  *
  *   const lookup = await createEmployerLookup({ sources, memory, caps, companies, webSearch, fetch }).forEmail(); // null: the source is off
- *   const outcome = await lookup.lookUp({ link, offer, candidateId, receivedAt, now }, part);
+ *   const outcome = await lookup.lookUp({ link, offer, candidateId, now }, part);
  *   // { found, foundBy, site, via? } | { remembered: { jobOfferId, foundBy, via? } } | { notFound: reason, remembered? }
  *   // or throws EmployerLookupUnavailable (retryable): a transient failure, the email is tried again
  *
@@ -193,7 +193,6 @@ export interface EmployerLookupRequest {
   offer: EmailOffer;
   /** The Linked mailbox's Candidate, for its daily cap only: nothing of them leaves. */
   candidateId: string;
-  receivedAt: Date;
   now: Date;
 }
 
@@ -290,7 +289,8 @@ export function createEmployerLookup(options: EmployerLookupOptions): EmployerLo
    * blocks (ADR-0002).
    */
   async function postingsAt(known: KnownCareersSite, shown: readonly string[], atsApis: boolean, now: Date, reader: EmailReader, part: ProvenanceRecorder): Promise<CareersSitePosting[] | "blocked"> {
-    const reading = readingFor(reader, part);
+    // A posting already past its JobPosting's `validThrough` is not read as one (#1360).
+    const reading = { ...readingFor(reader, part), now };
     if ("home" in known) return careersPagePostings(known.home, { ...reading, home: true });
     const board = await careersSiteBoard(known.careersSite, { atsApis, fetchJson: (url) => reader.fetcher.json(url), fetchFeed: (url) => reader.fetcher.feed(url), now, step: reading.step });
     if (board.read === "board") return board.postings;
@@ -418,7 +418,7 @@ export function createEmployerLookup(options: EmployerLookupOptions): EmployerLo
      * has what its JSON-LD or ATS does not state read by the AI from its text, as a page is read (#1357).
      */
     const matched = async (postings: CareersSitePosting[], via?: EmployerLookupVia): Promise<{ found: FoundPosting; site: string; via?: EmployerLookupVia } | { notFound: EmployerLookupMiss }> => {
-      const match = await part.step({ rule: "employer_match" }, async () => matchEmployerPosting(offer, postings, { receivedAt: request.receivedAt, now: request.now }));
+      const match = await part.step({ rule: "employer_match" }, async () => matchEmployerPosting(offer, postings, { now: request.now }));
       if ("notFound" in match) return match;
       const kept = postings.find((posting) => posting === match.found) ?? match.found;
       const found = await completedPosting(kept, readingFor(reader, part).ai);
@@ -465,7 +465,7 @@ export function createEmployerLookup(options: EmployerLookupOptions): EmployerLo
     }
     const company = new Set(names.map((name) => companyKeyOf({ name })));
     const ofCompany = searched.offers.filter((job) => job.details.employer !== undefined && company.has(companyKeyOf({ name: job.details.employer })));
-    return part.step({ rule: "employer_match" }, async () => matchEmployerPosting(offer, ofCompany, { receivedAt: request.receivedAt, now: request.now }));
+    return part.step({ rule: "employer_match" }, async () => matchEmployerPosting(offer, ofCompany, { now: request.now }));
   }
 
   return {

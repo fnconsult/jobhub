@@ -422,6 +422,19 @@ export function readJobPosting(html: string): JobOfferDetails | null {
 }
 
 /**
+ * Every place the page's single `JobPosting` states (#1360), each written as `readJobPosting` writes its one place: a
+ * posting at several sites (`jobLocation` a list, or one place with several addresses) is at each of them. Empty when
+ * the page states no posting, several, or no place. For the Employer lookup's matching only: a Job Offer keeps one place.
+ */
+export function jobPostingLocations(html: string): string[] {
+  const nodes = jobPostingNodes(html);
+  if (nodes.length !== 1) return [];
+  const posting = nodes[0]!;
+  const written = places(posting).map((place) => location({ ...posting, jobLocation: [place] }));
+  return [...new Set(written.filter((place): place is string => place !== undefined))];
+}
+
+/**
  * The job title the page states (#1128): its single `JobPosting`'s `title` (or `name`), even when that node lacks the
  * description `readJobPosting` needs, else its posting's heading (`mainHeading`), never a heading of the site's banner.
  * What the AI reading of the page is told to take as the title, and what replaces a title it read otherwise.

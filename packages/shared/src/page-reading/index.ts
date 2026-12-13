@@ -6,7 +6,7 @@
  * Not in the package's root export: the browser extension bundles that one.
  */
 export { decodeEntities, holdsMarkup, htmlToText, jsonLdBlocks, mainHeading, metaRobots } from "./html";
-export { countJobPostings, headingTitle, jobPostingValidThrough, listedPostingUrls, readJobPosting, statedJobTitle } from "./job-posting";
+export { countJobPostings, headingTitle, jobPostingLocations, jobPostingValidThrough, listedPostingUrls, readJobPosting, statedJobTitle } from "./job-posting";
 export {
   createPoliteFetcher,
   pageReadTool,

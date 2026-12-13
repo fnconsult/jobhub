@@ -145,8 +145,16 @@ test.describe("a description in escaped HTML is read without its tags (#1353)", 
     await jobPage.bringToFront();
     await expect(panel.getByText(title, { exact: true })).toBeVisible();
     await panel.getByRole("button", { name: fr.badge, exact: true }).click();
-    await panel.getByLabel(catalogue.cvUpload.fileLabel).setInputFiles(cvFile);
-    await panel.getByRole("button", { name: fr.analysis.submit }).click();
+    // The Guest's CV is kept for their session: only the first capture of this browser is asked for it.
+    const upload = panel.getByLabel(catalogue.cvUpload.fileLabel);
+    const scored = panel.getByRole("button", {
+      name: fr.analysis.rescore,
+    });
+    await expect(upload.or(scored).first()).toBeVisible();
+    if (await upload.isVisible()) {
+      await upload.setInputFiles(cvFile);
+      await panel.getByRole("button", { name: fr.analysis.submit }).click();
+    }
     await expect
       .poll(async () => (await offerAt(url))?.content ?? "")
       .not.toBe("");

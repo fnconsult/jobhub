@@ -28,12 +28,18 @@ async function reply(page: Page, question: string, value: string | "skip") {
   }
 }
 
-/** Up to the summary by the questionnaire: a Directrice financière in Lyon, every other question skipped. */
+/**
+ * Up to the summary by the scripted questionnaire: a Directrice financière in Lyon, every other question skipped. « Répondre
+ * aux questions de mon coach » now opens the AI Coach's interview (#1046); its fallback, the AI down, asks the scripted questions
+ * (as e2e/coach.spec.ts reaches them). The rewriting below is read by its own AI call, which the opening line does not reach.
+ */
 async function toSummary(page: Page, who: string) {
   await signInWithMagicLink(page, newAddress(who));
   await page.goto("/profils/nouveau");
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: fr.newProfile.startQuestionnaire }).click();
+  await page.getByLabel(fr.coachPanel.messageLabel).fill("Je n'ai pas de CV à jour E2E_AI_DOWN");
+  await page.getByRole("button", { name: fr.coachPanel.send, exact: true }).click();
+  await expect(transcript(page)).toContainText(fr.newProfile.interview.fallback);
   await reply(page, q.targetRole, "Directrice financière");
   await reply(page, q.location, "Lyon");
   await reply(page, q.fullName, "Marie Dupont");

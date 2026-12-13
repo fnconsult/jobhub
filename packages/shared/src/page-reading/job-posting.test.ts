@@ -275,9 +275,9 @@ describe("reading a JobPosting's location (#1354)", () => {
     expect(at("Cayenne", "97300")).toBe("Cayenne (973)");
   });
 
-  it("keeps a code that names no French département as it is, and the commune alone without one", () => {
-    expect(at("Genève", "1204")).toBe("Genève (1204)");
-    expect(at("Monaco", "98000")).toBe("Monaco (98000)");
+  it("keeps the commune alone when its code names no French département, or without one (#1365)", () => {
+    expect(at("Genève", "1204")).toBe("Genève");
+    expect(at("Monaco", "98000")).toBe("Monaco");
     expect(at("Antony")).toBe("Antony");
   });
 
@@ -304,6 +304,18 @@ describe("reading a JobPosting's location (#1354)", () => {
     expect(abroad("Milano", "20121", "Italy")).toBe("Milano, Italy");
   });
 
+  it("reads no département from a postcode without a country unless it is French in form and the city is not a large foreign one (#1365)", () => {
+    const placed = (addressLocality: string, postalCode: string) =>
+      readJobPosting(page({ jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality, postalCode } } }))?.location;
+    expect(placed("Berlin", "10115")).toBe("Berlin");
+    expect(placed("Milano", "20121")).toBe("Milano");
+    expect(placed("London", "SW1A 1AA")).toBe("London");
+    expect(placed("Wien", "1010")).toBe("Wien");
+    expect(placed("Antony", "92160")).toBe("Antony (92)");
+    expect(placed("Ajaccio", "20000")).toBe("Ajaccio (2A)");
+    expect(isWithinPlace(placed("Berlin", "10115")!, "Aube")).toBe(false);
+  });
+
   const written = (address: string) => readJobPosting(page({ jobLocation: { "@type": "Place", address } }))?.location;
 
   it("reads the commune and its département from an address written as text, its street left out", () => {
@@ -316,6 +328,7 @@ describe("reading a JobPosting's location (#1354)", () => {
   it("writes a foreign address given as text with its country, and keeps an address without a postcode as it is", () => {
     expect(written("Calle Inventada 5, 28001 Madrid, España")).toBe("Madrid, España");
     expect(written("Lyon, France")).toBe("Lyon, France");
+    expect(written("Musterstraße 1, 10115 Berlin")).toBe("Berlin");
   });
 
   it("leaves a foreign place out of every French area, so the Match Score compares it as text", () => {

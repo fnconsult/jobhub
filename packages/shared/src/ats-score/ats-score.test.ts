@@ -11,8 +11,8 @@ const readableCv: CvContent = {
   location: "Lyon",
   summary: "Directrice financière dans l'industrie, j'ai piloté la trésorerie et le reporting d'un groupe coté.",
   experience: [
-    { title: "Directrice financière", employer: "Groupe Seb", location: "Lyon", period: "2015 – 2024", description: "Budget, clôture mensuelle et consolidation." },
-    { title: "Contrôleuse de gestion", employer: "Renault", location: "Paris", period: "2005 – 2015", description: "Contrôle de gestion industriel." },
+    { title: "Directrice financière", employer: "Groupe Exemple Maison", location: "Lyon", period: "2015 – 2024", description: "Budget, clôture mensuelle et consolidation." },
+    { title: "Contrôleuse de gestion", employer: "Exemple Automobile", location: "Paris", period: "2005 – 2015", description: "Contrôle de gestion industriel." },
   ],
   education: [{ degree: "Master Finance", institution: "ESSEC", year: "1998" }],
   skills: ["IFRS", "SAP", "Budget", "Consolidation"],

@@ -193,7 +193,7 @@ describe("Job discovery", () => {
           body: jobPostingPage({
             title: "Directeur administratif et financier H/F",
             description: "<p>Rattaché au DG, vous pilotez la finance.</p><ul><li>15 ans d&#39;expérience</li></ul>",
-            hiringOrganization: { "@type": "Organization", name: "Groupe Seb" },
+            hiringOrganization: { "@type": "Organization", name: "Groupe Exemple Maison" },
             jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: "Écully", postalCode: "69130" } },
             employmentType: "CDI",
             baseSalary: { "@type": "MonetaryAmount", currency: "EUR", value: { "@type": "QuantitativeValue", minValue: 110000, maxValue: 130000, unitText: "YEAR" } },
@@ -217,7 +217,7 @@ describe("Job discovery", () => {
         source: { url: DAF_URL },
         title: "Directeur administratif et financier H/F",
         content: "Rattaché au DG, vous pilotez la finance.\n\n• 15 ans d'expérience",
-        employer: "Groupe Seb",
+        employer: "Groupe Exemple Maison",
         location: "Écully (69)",
         contractType: "cdi",
         salary: { min: 110_000, max: 130_000 },
@@ -555,18 +555,18 @@ describe("Job discovery", () => {
         sources: [DAF_URL],
         pages: {
           [DAF_URL]: {
-            body: "<html><head><script>track()</script></head><body><nav>Accueil</nav><h1>DAF H/F</h1><p>Groupe Seb recrute son DAF.</p></body></html>",
+            body: "<html><head><script>track()</script></head><body><nav>Accueil</nav><h1>DAF H/F</h1><p>Groupe Exemple Maison recrute son DAF.</p></body></html>",
           },
         },
         reply:
-          'Voici :\n```json\n{"isJobOffer": true, "title": "DAF H/F", "content": "Groupe Seb recrute son DAF.", "employer": "Groupe Seb", "contractType": "cdi", "remoteWork": "sometimes", "salaryMin": 110000, "skills": ["IFRS", ""]}\n```',
+          'Voici :\n```json\n{"isJobOffer": true, "title": "DAF H/F", "content": "Groupe Exemple Maison recrute son DAF.", "employer": "Groupe Exemple Maison", "contractType": "cdi", "remoteWork": "sometimes", "salaryMin": 110000, "skills": ["IFRS", ""]}\n```',
       });
 
       const report = await discovery.discover({ candidateId: "c", criteria });
 
       expect(llm.calls).toHaveLength(1);
       expect(llm.calls[0]!.messages[0]!.content).toBe(
-        "<page>\nAccueil\n\nDAF H/F\n\nGroupe Seb recrute son DAF.\n</page>\n" +
+        "<page>\nAccueil\n\nDAF H/F\n\nGroupe Exemple Maison recrute son DAF.\n</page>\n" +
           "Le titre principal de l'offre sur la page (son <h1>, hors en-tête du site) est \"DAF H/F\" : c'est en général l'intitulé du poste, à reprendre sauf s'il n'en est pas un.",
       );
       expect(report.jobOffers).toEqual([
@@ -574,8 +574,8 @@ describe("Job discovery", () => {
           id: "offer-1",
           source: { url: DAF_URL },
           title: "DAF H/F",
-          content: "Groupe Seb recrute son DAF.",
-          employer: "Groupe Seb",
+          content: "Groupe Exemple Maison recrute son DAF.",
+          employer: "Groupe Exemple Maison",
           contractType: "cdi",
           salary: { min: 110_000 },
           skills: ["IFRS"],
@@ -586,8 +586,8 @@ describe("Job discovery", () => {
     it("hands the store the Job Offer Summary the LLM wrote as a trusted fact, never as the posting's own input", async () => {
       const { discovery, jobOffers, llm } = setup({
         sources: [DAF_URL],
-        pages: { [DAF_URL]: { body: "<html><body><h1>DAF H/F</h1><p>Groupe Seb recrute son DAF.</p></body></html>" } },
-        reply: '{"isJobOffer": true, "title": "DAF H/F", "content": "Groupe Seb recrute son DAF.", "summary": "Groupe Seb recrute son DAF à Lyon."}',
+        pages: { [DAF_URL]: { body: "<html><body><h1>DAF H/F</h1><p>Groupe Exemple Maison recrute son DAF.</p></body></html>" } },
+        reply: '{"isJobOffer": true, "title": "DAF H/F", "content": "Groupe Exemple Maison recrute son DAF.", "summary": "Groupe Exemple Maison recrute son DAF à Lyon."}',
         taskPlaybooks: servedTasks({ "job-offer-reading": { content: '- "summary" : deux phrases.' } }),
       });
 
@@ -595,15 +595,15 @@ describe("Job discovery", () => {
 
       expect(jobOffers.captures).toHaveLength(1);
       expect(jobOffers.captures[0]!.input).not.toHaveProperty("summary");
-      expect(jobOffers.captures[0]!.trusted).toEqual({ summary: "Groupe Seb recrute son DAF à Lyon.", provenance: expect.any(Object) });
+      expect(jobOffers.captures[0]!.trusted).toEqual({ summary: "Groupe Exemple Maison recrute son DAF à Lyon.", provenance: expect.any(Object) });
       expect(llm.calls[0]!.system).toMatch(/- "summary" : deux phrases\.$/);
     });
 
     it("writes no Job Offer Summary or sector while the job-offer-reading task Playbook is not served (ADR-0026)", async () => {
       const { discovery, jobOffers, llm } = setup({
         sources: [DAF_URL],
-        pages: { [DAF_URL]: { body: "<html><body><h1>DAF H/F</h1><p>Groupe Seb recrute son DAF.</p></body></html>" } },
-        reply: '{"isJobOffer": true, "title": "DAF H/F", "content": "Groupe Seb recrute son DAF.", "summary": "Groupe Seb recrute son DAF à Lyon.", "sector": "Industrie"}',
+        pages: { [DAF_URL]: { body: "<html><body><h1>DAF H/F</h1><p>Groupe Exemple Maison recrute son DAF.</p></body></html>" } },
+        reply: '{"isJobOffer": true, "title": "DAF H/F", "content": "Groupe Exemple Maison recrute son DAF.", "summary": "Groupe Exemple Maison recrute son DAF à Lyon.", "sector": "Industrie"}',
         taskPlaybooks: servedTasks({}),
       });
 
@@ -734,7 +734,7 @@ describe("Job discovery", () => {
   describe("reading the job URLs the search provider's answer names", () => {
     const RAF_URL = "https://autre.example.fr/offre/raf-77";
     const answer =
-      `Le groupe Seb recrute un DAF à Écully (${DAF_URL}). ` +
+      `Le groupe Exemple Maison recrute un DAF à Écully (${DAF_URL}). ` +
       `Voir aussi [Responsable administratif et financier, 70 k€](${RAF_URL}), et ${DAF_URL}.`;
 
     it("reads them after the provider's sources, once each", async () => {
@@ -880,12 +880,12 @@ describe("Job discovery", () => {
   });
 
   describe("reading Greenhouse, Lever and Ashby postings through their JSON APIs", () => {
-    const GREENHOUSE = "https://job-boards.greenhouse.io/gitlab/jobs/8860302002";
-    const GREENHOUSE_API = "https://boards-api.greenhouse.io/v1/boards/gitlab/jobs/8860302002";
+    const GREENHOUSE = "https://job-boards.greenhouse.io/exemple-logiciel/jobs/8860302002";
+    const GREENHOUSE_API = "https://boards-api.greenhouse.io/v1/boards/exemple-logiciel/jobs/8860302002";
     const LEVER = "https://jobs.lever.co/leverdemo/ad208490-4052-4f91-a57e-433f2d1e484b";
     const LEVER_API = "https://api.lever.co/v0/postings/leverdemo/ad208490-4052-4f91-a57e-433f2d1e484b";
-    const ASHBY = "https://jobs.ashbyhq.com/ashby/86a60834-ba64-484d-9658-afa1bc97a957";
-    const ASHBY_API = "https://api.ashbyhq.com/posting-api/job-board/ashby";
+    const ASHBY = "https://jobs.ashbyhq.com/plateforme-fictive/86a60834-ba64-484d-9658-afa1bc97a957";
+    const ASHBY_API = "https://api.ashbyhq.com/posting-api/job-board/plateforme-fictive";
     /** An API's answer: a saved fixture, with some fields changed. */
     const json = (name: string, changes: object = {}): Page => ({
       body: JSON.stringify({ ...JSON.parse(readFileSync(new URL(`./fixtures/ats/${name}`, import.meta.url), "utf8")), ...changes }),
@@ -1000,10 +1000,10 @@ describe("Job discovery", () => {
     });
 
     describe("when the API cannot be read, reading the posting's page instead", () => {
-      // A large employer's whole Ashby board: OpenAI's weighs 13 MB, past what the crawler downloads (3 MB).
+      // A large employer's whole Ashby board can weigh 13 MB, past what the crawler downloads (3 MB).
       const hugeBoard: Page = { body: `{"jobs":[${" ".repeat(3 * 1024 * 1024)}]}`, headers: { "content-type": "application/json" } };
       const ashbyPage: Page = {
-        body: jobPostingPage({ title: "Mid Market Account Executive", description: "Vendre la plateforme Ashby en France.", hiringOrganization: { name: "Ashby" } }),
+        body: jobPostingPage({ title: "Mid Market Account Executive", description: "Vendre la Plateforme Fictive en France.", hiringOrganization: { name: "Plateforme Fictive" } }),
       };
 
       it("captures from its HTML page a posting whose ATS board is too large to download", async () => {
@@ -1047,7 +1047,7 @@ describe("Job discovery", () => {
       });
 
       it("downloads an employer's Ashby board once per run, however many of its postings the run reads", async () => {
-        const OTHER = "https://jobs.ashbyhq.com/ashby/7458d4e9-da2e-47bd-98cb-adfda43d42b2";
+        const OTHER = "https://jobs.ashbyhq.com/plateforme-fictive/7458d4e9-da2e-47bd-98cb-adfda43d42b2";
         const { discovery, web } = setup({
           sources: [ASHBY, OTHER],
           pages: { ...apis, [ASHBY_API]: hugeBoard, [ASHBY]: ashbyPage, [OTHER]: { body: jobPostingPage({ title: "Engineering Manager", description: "Encadrer une équipe." }) } },
@@ -1267,10 +1267,10 @@ describe("Job discovery", () => {
       const { discovery, web, llm, jobOffers } = setup({
         sources: [DAF_URL, board],
         pages: {
-          [DAF_URL]: { body: "<html><body><h1>DAF H/F</h1><p>Groupe Seb recrute son DAF.</p></body></html>" },
+          [DAF_URL]: { body: "<html><body><h1>DAF H/F</h1><p>Groupe Exemple Maison recrute son DAF.</p></body></html>" },
           [board]: { status: 302, headers: { location: DAF_URL } },
         },
-        reply: '{"isJobOffer": true, "title": "DAF H/F", "content": "Groupe Seb recrute son DAF."}',
+        reply: '{"isJobOffer": true, "title": "DAF H/F", "content": "Groupe Exemple Maison recrute son DAF."}',
       });
 
       const report = await discovery.discover({ candidateId: "c", criteria });
@@ -2007,7 +2007,7 @@ describe("Job discovery", () => {
     });
 
     it("reads an ATS posting's page instead of its API once the ATS APIs are disabled", async () => {
-      const GREENHOUSE = "https://job-boards.greenhouse.io/gitlab/jobs/8860302002";
+      const GREENHOUSE = "https://job-boards.greenhouse.io/exemple-logiciel/jobs/8860302002";
       const { discovery, web } = setup({ sources: [GREENHOUSE], pages: { [GREENHOUSE]: recentPosting("Account Executive") }, now: NOW, settings: settings({ sources: { ats_apis: false } }) });
 
       const report = await discovery.discover({ candidateId: "c", criteria });
@@ -2085,8 +2085,8 @@ describe("Job discovery", () => {
     it("is its web search, its page read and the model that read the page, on the site of its page", async () => {
       const { discovery, jobOffers } = setup({
         sources: [DAF_URL],
-        pages: { [DAF_URL]: { body: "<html><body><h1>DAF H/F</h1><p>Groupe Seb recrute son DAF.</p></body></html>" } },
-        reply: '{"isJobOffer": true, "title": "DAF H/F", "content": "Groupe Seb recrute son DAF.", "summary": "Groupe Seb recrute son DAF à Lyon."}',
+        pages: { [DAF_URL]: { body: "<html><body><h1>DAF H/F</h1><p>Groupe Exemple Maison recrute son DAF.</p></body></html>" } },
+        reply: '{"isJobOffer": true, "title": "DAF H/F", "content": "Groupe Exemple Maison recrute son DAF.", "summary": "Groupe Exemple Maison recrute son DAF à Lyon."}',
         taskPlaybooks: servedTasks({ "job-offer-reading": { content: '- "summary" : deux phrases.' } }),
         now: NOW,
       });
@@ -2105,7 +2105,7 @@ describe("Job discovery", () => {
     });
 
     it("has no model reading the page when the page states its JobPosting", async () => {
-      const { discovery, jobOffers } = setup({ sources: [DAF_URL], pages: { [DAF_URL]: { body: jobPostingPage({ title: "DAF H/F", description: "Groupe Seb recrute son DAF." }) } } });
+      const { discovery, jobOffers } = setup({ sources: [DAF_URL], pages: { [DAF_URL]: { body: jobPostingPage({ title: "DAF H/F", description: "Groupe Exemple Maison recrute son DAF." }) } } });
 
       await discovery.discover({ candidateId: "c", criteria });
 
@@ -2123,7 +2123,7 @@ describe("Job discovery", () => {
         sources: [LISTING],
         pages: {
           [LISTING]: { body: `<html><body><h1>Offres DAF</h1><ul>${paths.map((path) => `<li><a href="${path}">Offre</a></li>`).join("")}</ul></body></html>` },
-          [POSTING]: { body: jobPostingPage({ title: "DAF H/F", description: "Groupe Seb recrute son DAF." }) },
+          [POSTING]: { body: jobPostingPage({ title: "DAF H/F", description: "Groupe Exemple Maison recrute son DAF." }) },
         },
       });
 
@@ -2139,11 +2139,11 @@ describe("Job discovery", () => {
     });
 
     it("is its ATS's API read for a Greenhouse posting, then the AI reading what it does not state", async () => {
-      const GREENHOUSE = "https://job-boards.greenhouse.io/gitlab/jobs/8860302002";
+      const GREENHOUSE = "https://job-boards.greenhouse.io/exemple-logiciel/jobs/8860302002";
       const { discovery, jobOffers } = setup({
         sources: [GREENHOUSE],
         pages: {
-          "https://boards-api.greenhouse.io/v1/boards/gitlab/jobs/8860302002": {
+          "https://boards-api.greenhouse.io/v1/boards/exemple-logiciel/jobs/8860302002": {
             body: readFileSync(new URL("./fixtures/ats/greenhouse-job.json", import.meta.url), "utf8"),
             headers: { "content-type": "application/json; charset=utf-8" },
           },
@@ -2191,8 +2191,8 @@ describe("Job discovery", () => {
     const franceTravail: FranceTravail = {
       search: async () => ({ ok: true, calls: 1, offers: [{ url: FT, details: { title: "DAF", content: "Offre France Travail.", postedAt: NOW } }] }),
     };
-    const page = { [DAF_URL]: { body: "<html><body><h1>DAF H/F</h1><p>Groupe Seb recrute son DAF.</p></body></html>" } };
-    const reply = '{"isJobOffer": true, "title": "DAF H/F", "content": "Groupe Seb recrute son DAF."}';
+    const page = { [DAF_URL]: { body: "<html><body><h1>DAF H/F</h1><p>Groupe Exemple Maison recrute son DAF.</p></body></html>" } };
+    const reply = '{"isJobOffer": true, "title": "DAF H/F", "content": "Groupe Exemple Maison recrute son DAF."}';
     const what = (provenance: Provenance) =>
       provenance.steps.map((step) => ({ kind: step.kind, ...(step.kind === "ai" ? { task: step.task, model: step.model } : step.kind === "tool" ? { tool: step.tool } : { rule: step.rule }), count: step.count }));
 

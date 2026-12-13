@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createFantasticJobs, fantasticJobsFromEnv } from "./index";
 
-// A real `active-ats` answer captured on 2026-10-20 (#243): 3 jobs, its `ai_hiring_manager_*` cleared. Reshaped as answers are
-// from 2027-02-22 (#1305): the retired fields removed (`*_derived` places, `organization_logo`, `ai_remote_location_derived`),
+// An `active-ats` answer in the shape of one captured on 2026-10-20 (#243): 3 jobs, its `ai_hiring_manager_*` cleared, its
+// employers, addresses, URLs and texts invented (no real company or posting). Reshaped as answers are from 2027-02-22 (#1305): the retired fields removed (`*_derived` places, `organization_logo`, `ai_remote_location_derived`),
 // `locations_normalized`, `locations_normalized_structured` (its `*_gid` invented), `ai_remote_location_normalized` and an
 // invented `org_logo_permalink` added.
 const ACTIVE_ATS = readFileSync(new URL("../fixtures/fantastic-jobs/active-ats.json", import.meta.url), "utf8");
@@ -104,30 +104,30 @@ describe("Fantastic.jobs search", () => {
 
     if (!result.ok) throw new Error(result.detail);
     expect(result.offers.map((offer) => offer.url)).toEqual([
-      "https://jobs.smartrecruiters.com/BIOGARAN/744000156514679-chef-de-projet-assurance-qualite-systeme-f-h-",
-      "https://recrutement.ividata.com/jobs/8574590-consultant-freelance-chef-de-projet-cmc-capex-h-f",
-      "https://jobs.workable.com/view/aCUfnyk6GG7RAz1pyEnWpe/cdd---chef-de-projet-marketing-junior-(h%2Ff)-in-paris-at-s%C3%A9zane",
+      "https://jobs.smartrecruiters.com/LABOFICTIF/100000000000001-chef-de-projet-assurance-qualite-systeme-f-h-",
+      "https://recrutement.fictiva.example/jobs/1000002-consultant-freelance-chef-de-projet-cmc-capex-h-f",
+      "https://jobs.workable.com/view/ExEmPlE1111111111111111/cdd---chef-de-projet-marketing-junior-(h%2Ff)-in-paris-at-maison-exemple",
     ]);
-    const [biogaran, ividata, sezane] = result.offers.map((offer) => offer.details);
-    expect(biogaran).toMatchObject({
+    const [labo, cabinet, maison] = result.offers.map((offer) => offer.details);
+    expect(labo).toMatchObject({
       title: "Chef de projet Assurance Qualité Système (F/H)",
-      employer: "BIOGARAN",
+      employer: "LABOFICTIF",
       location: "Colombes, Île-de-France, France",
       contractType: "cdd",
       remoteWork: "on_site",
       requiredExperienceYears: 5,
       postedAt: new Date("2026-10-20T09:53:29.286Z"),
     });
-    expect(biogaran?.content).toContain("Au sein du Département Assurance Qualité Systèmes");
-    expect(biogaran?.skills).toContain("Quality Management Systems");
-    expect(ividata).toMatchObject({ employer: "Ividata Life Sciences", location: "Paris, Île-de-France, France", postedAt: new Date("2026-10-20T09:25:09Z") });
-    expect(ividata?.contractType).toBeUndefined();
-    expect(sezane).toMatchObject({ contractType: "cdd", requiredExperienceYears: 0 });
+    expect(labo?.content).toContain("Au sein du Département Assurance Qualité Systèmes");
+    expect(labo?.skills).toContain("Quality Management Systems");
+    expect(cabinet).toMatchObject({ employer: "Fictiva Life Sciences", location: "Paris, Île-de-France, France", postedAt: new Date("2026-10-20T09:25:09Z") });
+    expect(cabinet?.contractType).toBeUndefined();
+    expect(maison).toMatchObject({ contractType: "cdd", requiredExperienceYears: 0 });
     // The organisation's URL, as the feed states it (#1263): one on a job board is left to the Official domain to ignore.
     expect(result.offers.map((offer) => offer.employerUrl)).toEqual([
       undefined,
-      "https://recrutement.ividata.com",
-      "https://jobs.workable.com/company/sq4Tu4aVXWxeyy6FNpHkWZ/jobs-at-s%C3%A9zane",
+      "https://recrutement.fictiva.example",
+      "https://jobs.workable.com/company/ExEmPlE0000000000000000/jobs-at-maison-exemple",
     ]);
   });
 

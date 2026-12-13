@@ -14,6 +14,8 @@ The activity shows the search while it runs, then the page's history, in the ord
 
 A job offer opens beside the conversation, without hiding it, with its score, what explains it, and « Save as an application » to follow it in your applications. « Close » or the Escape key closes it.
 
+When you scroll through the job offer's text, « Save as an application » stays within reach: once it has left the screen, it stays at the bottom of the offer, on a computer as on a phone; once the offer is saved, « See my application » takes its place.
+
 The offers you receive by email for this profile are not among a search's results: they are in the Inbox, with the « Email » chip.
 
 On a phone, the conversation takes the whole screen. « Fiche » opens the panel over it, full screen, the other views are under « … », and a job offer opens full screen too. « To the coach » closes them and brings you back to the conversation; a job offer opened from the fiche closes with « Close », which brings you back to the fiche. The conversation's message box stays at their foot, with your draft and the suggestions: write to your coach without leaving the fiche. « Send to the coach » closes the panel, and the conversation slides up with your message and the reply on its way. To go back to the conversation without sending anything, swipe up the bar above the message box.

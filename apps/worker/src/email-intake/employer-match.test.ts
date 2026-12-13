@@ -84,13 +84,28 @@ describe("matchEmployerPosting: an alert's offer found among its employer's post
   describe("the date", () => {
     const dated = (postedAt: Date | undefined) => [posting("1", { title: "Comptable", location: "Lyon", ...(postedAt ? { postedAt } : {}) })];
 
-    it("published no later than the email was received, and within 30 days", () => {
+    it("published within 30 days, even after the email was received (#1360)", () => {
       expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, dated(new Date("2026-11-18T00:00:00Z")), when)).toMatchObject({ found: expect.anything() });
       expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, dated(undefined), when)).toMatchObject({ found: expect.anything() });
-      // Published after the email: another posting than the one it announced (a repost).
-      expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, dated(new Date("2026-11-20T08:30:00Z")), when)).toEqual({ notFound: "no_posting" });
+      // Dated after the email (#1360, which changes this expectation): a site redating its postings every day, the same posting.
+      expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, dated(new Date("2026-11-20T08:30:00Z")), when)).toMatchObject({ found: expect.anything() });
+      expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, dated(new Date("2026-11-21T06:00:00Z")), { now: new Date("2026-11-21T07:00:00Z") })).toMatchObject({ found: expect.anything() });
       // More than 30 days ago: too old, as any offer.
       expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, dated(new Date("2026-10-10T00:00:00Z")), when)).toEqual({ notFound: "no_posting" });
+    });
+  });
+
+  describe("a posting at several places (#1360)", () => {
+    const atSites = (locations: string[]) => [{ ...posting("1", { title: "Comptable", location: locations[0]! }), locations }];
+
+    it("is matched when any of its places is the email's, not only its first", () => {
+      expect(matchEmployerPosting({ title: "Comptable", location: "Grenoble (38)" }, atSites(["Lyon (69)", "Grenoble (38)"]), when)).toMatchObject({ found: expect.anything() });
+      expect(matchEmployerPosting({ title: "Comptable", location: "Isère" }, atSites(["Lyon (69)", "Grenoble (38)"]), when)).toMatchObject({ found: expect.anything() });
+      expect(matchEmployerPosting({ title: "Comptable", location: "Lyon" }, atSites(["Lyon (69)", "Grenoble (38)"]), when)).toMatchObject({ found: expect.anything() });
+    });
+
+    it("none of its places the email's: not the offer", () => {
+      expect(matchEmployerPosting({ title: "Comptable", location: "Nantes" }, atSites(["Lyon (69)", "Grenoble (38)"]), when)).toEqual({ notFound: "no_posting" });
     });
   });
 

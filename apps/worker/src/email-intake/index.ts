@@ -253,7 +253,7 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
           const part = run.part();
           let result;
           try {
-            result = await lookup.lookUp({ link, offer, candidateId: email.candidateId, receivedAt: email.receivedAt, now: at }, part);
+            result = await lookup.lookUp({ link, offer, candidateId: email.candidateId, now: at }, part);
           } catch (error) {
             // Not answered: the email is tried again, as for an unread source; its last try leaves the offer « À capturer ».
             if (!(error instanceof EmployerLookupUnavailable) || !lastTry) throw error;

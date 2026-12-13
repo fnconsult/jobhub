@@ -3,12 +3,13 @@
  * offer, by rules only, never by an AI. A posting is the offer when all of these hold:
  *  - its title is the email's once both are normalised (case, accents, punctuation, « H/F » and gender marks, the words
  *    that tell no jobs apart);
- *  - its place is the email's commune, or in the email's département (or région) when the email names only that; a
- *    fully remote posting matches an email saying télétravail;
- *  - it was published no later than the email was received, and is no older than the posting age rule (30 days).
+ *  - one of its places (a posting at several sites is at each, #1360) is the email's commune, or in the email's
+ *    département (or région) when the email names only that; a fully remote posting matches an email saying télétravail;
+ *  - it is no older than the posting age rule (30 days). A posting dated after the email was received is still the
+ *    offer (#1360): a site that redates its postings every day states a later `datePosted` for the same posting.
  * Only one posting may match: several (the same job reposted, or listed twice under two addresses) give none.
  *
- *   matchEmployerPosting({ title, location, excerpt }, postings, { receivedAt, now }); // { found } | { notFound: "no_posting" | "several_postings" }
+ *   matchEmployerPosting({ title, location, excerpt }, postings, { now }); // { found } | { notFound: "no_posting" | "several_postings" }
  */
 import { isPostingTooOld, type JobOfferDetails } from "@jobhub/shared";
 import { citiesByKey, DEPARTEMENTS, departementOfPlace, FRANCE, frenchPlaceOf, REGIONS, regionOf, regionOfPlace, withDepartement, type FrenchPlace } from "@jobhub/shared/french-places";
@@ -19,6 +20,8 @@ export interface FoundPosting {
   details: JobOfferDetails;
   /** Its organisation's URL, when a job feed states one (Fantastic.jobs' `organization_url`, #1318): its Official domain `feed`. */
   employerUrl?: string;
+  /** Every place it states, when more than one (#1360): `details.location` keeps the first, the matching reads each. */
+  locations?: string[];
 }
 
 /** What the email says of the offer: its words, as the AI read them. */
@@ -125,16 +128,16 @@ export function hasMatchablePlace(offer: AlertOffer): boolean {
 }
 
 /** The one posting that is the alert's offer, or why none is (see above). */
-export function matchEmployerPosting(offer: AlertOffer, postings: readonly FoundPosting[], when: { receivedAt: Date; now: Date }): EmployerMatch {
+export function matchEmployerPosting(offer: AlertOffer, postings: readonly FoundPosting[], when: { now: Date }): EmployerMatch {
   const place = emailPlace(offer);
   const remote = saysRemote(offer);
   const matching = new Map<string, FoundPosting>();
   for (const posting of postings) {
     const { details } = posting;
     if (!sameJobTitle(offer.title, details.title)) continue;
-    const placed = (remote && details.remoteWork === "full_remote") || samePlace(place, frenchPlaceOf(details.location));
+    const placed = (remote && details.remoteWork === "full_remote") || [details.location, ...(posting.locations ?? [])].some((where) => samePlace(place, frenchPlaceOf(where)));
     if (!placed) continue;
-    if (details.postedAt && (details.postedAt > when.receivedAt || isPostingTooOld(details.postedAt, when.now))) continue;
+    if (isPostingTooOld(details.postedAt, when.now)) continue;
     matching.set(posting.url, posting);
   }
   if (matching.size === 0) return { notFound: "no_posting" };

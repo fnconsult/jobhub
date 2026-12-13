@@ -144,6 +144,10 @@ describe("htmlToText on page sources it does not control", () => {
     "closing list tags, one after the other": "</li>".repeat(40_000),
     "closing list tags between white space": "</li> \n".repeat(30_000) + "<li>a",
     "list items between white space": "<ul>" + "<li>a \n ".repeat(30_000) + "</ul>",
+    "list item tags never closed by >": "<li".repeat(20_000),
+    "paragraph tags never closed by >": "<p".repeat(20_000),
+    "escaped list item tags never closed by >, after markup": "&lt;/p&gt;" + "&lt;li".repeat(20_000),
+    "escaped paragraph tags never closed by >, after markup": "&lt;/p&gt;" + "&lt;p".repeat(20_000),
   };
 
   for (const [name, source] of Object.entries(SOURCES)) {

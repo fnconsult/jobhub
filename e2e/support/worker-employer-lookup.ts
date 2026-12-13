@@ -86,7 +86,9 @@ if (extra.length && served && served !== "down") {
       company_name: "Société Exemple Industrie",
       location: { name: job.location },
       first_published: new Date(now.getTime() - 2 * 86_400_000).toISOString(),
-      content: `&lt;p&gt;${job.title} en CDI à ${job.location} : IFRS, consolidation.&lt;/p&gt;`,
+      // What its text says, read by the (fake) AI as a real reading would (#1376): its Match Score then compares enough
+      // criteria to have a figure.
+      content: `&lt;p&gt;${job.title} en CDI à ${job.location} : IFRS, consolidation. E2E_OFFER_FIELDS=${JSON.stringify({ skills: ["IFRS", "Consolidation"], contractType: "cdi" })} &lt;/p&gt;`,
     });
   }
   pages[BOARD] = { body: JSON.stringify(board), headers: { "content-type": "application/json" } };

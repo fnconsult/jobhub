@@ -268,7 +268,7 @@ test.describe("Job discovery (worker job job-discovery.run)", () => {
       source: { url: site.jsonLd },
       title: `Directeur administratif et financier (H/F) – réf. ${tag}`,
       employer: "Acme Industrie",
-      location: "Lyon (69002)",
+      location: "Lyon (69)",
       salary: { min: 110_000, max: 130_000 },
     });
     expect(jsonLdOffer.content).toContain(`Acme Industrie recrute son DAF (réf. ${tag}).`);

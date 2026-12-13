@@ -6,6 +6,7 @@
 import type { ContractType, JobOfferDetails, RemoteWork, SalaryRange } from "../domain";
 import { requiredYearsIn } from "../match-score";
 import { zonedClock } from "../coaching-time";
+import { departementOfCode } from "../french-places";
 import { parseStatedDate } from "../posting-date";
 import { normalise } from "../text";
 import { decodeEntities, htmlToText, jsonLdBlocks, mainHeading } from "./html";
@@ -50,11 +51,27 @@ function structuredNodes(html: string, type: string): Json[] {
 /** Every JobPosting node in the page's JSON-LD. */
 const jobPostingNodes = (html: string) => structuredNodes(html, "JobPosting");
 
+/** France and its overseas départements, as an `addressCountry` names them (ISO 3166 codes or names). */
+const FRENCH_COUNTRIES = new Set(["fr", "fra", "france", "gp", "glp", "mq", "mtq", "gf", "guf", "re", "reu", "yt", "myt"]);
+const isFrench = (country: string) => FRENCH_COUNTRIES.has(country.trim().toLowerCase());
+
+/** « 12 rue Exemple, 69100 Villeurbanne, France » → « Villeurbanne (69) »: the street left out (#1354). */
+function writtenAddress(address: string): string | undefined {
+  const parts = address.split(",").map((part) => part.trim()).filter(Boolean);
+  const at = parts.findIndex((part) => /^\d{5}\s+\S/.test(part));
+  const read = at < 0 ? null : /^(\d{5})\s+(.+?)(?:\s+cedex\b.*)?$/i.exec(parts[at]!);
+  if (!read) return text(address);
+  const [, postalCode = "", locality = ""] = read;
+  const country = parts.length > at + 1 ? parts[parts.length - 1] : undefined;
+  if (country && !isFrench(country)) return `${locality}, ${country}`;
+  return `${locality} (${departementOfCode(postalCode) ?? postalCode})`;
+}
+
 function location(posting: Json): string | undefined {
   for (const place of asArray(posting.jobLocation)) {
     if (!isObject(place)) continue;
     const address = place.address;
-    if (typeof address === "string") return text(address);
+    if (typeof address === "string") return writtenAddress(address);
     if (!isObject(address)) {
       const name = text(place.name);
       if (name) return name;
@@ -63,7 +80,11 @@ function location(posting: Json): string | undefined {
     const locality = text(address.addressLocality);
     const postalCode = text(address.postalCode);
     const region = text(address.addressRegion);
-    if (locality) return postalCode ? `${locality} (${postalCode})` : locality;
+    const country = text(address.addressCountry);
+    // Abroad, the postcode is left out: « Berlin (10115) » would read as a commune of the Aube (#1354).
+    if (locality && country && !isFrench(country)) return `${locality}, ${country}`;
+    // « Antony (92) »: the département, not the code, which may be the commune's INSEE code (#1354).
+    if (locality) return postalCode ? `${locality} (${departementOfCode(postalCode.replace(/\s+cedex\b.*$/i, "")) ?? postalCode})` : locality;
     if (region) return region;
   }
   return undefined;

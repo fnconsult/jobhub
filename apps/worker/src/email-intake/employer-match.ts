@@ -11,7 +11,7 @@
  *   matchEmployerPosting({ title, location, excerpt }, postings, { receivedAt, now }); // { found } | { notFound: "no_posting" | "several_postings" }
  */
 import { isPostingTooOld, type JobOfferDetails } from "@jobhub/shared";
-import { citiesByKey, DEPARTEMENTS, departementOfPlace, FRANCE, frenchPlaceOf, REGIONS, regionOf, regionOfPlace, withDepartement, type FrenchPlace } from "../french-places";
+import { citiesByKey, DEPARTEMENTS, departementOfPlace, FRANCE, frenchPlaceOf, REGIONS, regionOf, regionOfPlace, withDepartement, type FrenchPlace } from "@jobhub/shared/french-places";
 
 /** A posting read at an employer: its own address, and what it states. */
 export interface FoundPosting {

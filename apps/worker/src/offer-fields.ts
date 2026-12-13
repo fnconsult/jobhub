@@ -44,17 +44,29 @@ export function lacksOfferFields(details: JobOfferDetails): boolean {
  * as is). Never throws: the AI failing (recorded in AI Usage and, through a recorder, in Provenance) leaves them unknown.
  * `candidateId`: whose action the call is in AI Usage (a Job Search's Candidate); none by default. Never sent.
  */
-export async function completeOfferFields(ai: AiLayer, details: JobOfferDetails, { candidateId = null }: { candidateId?: string | null } = {}): Promise<JobOfferDetails> {
-  if (!lacksOfferFields(details)) return details;
+export async function completeOfferFields(ai: AiLayer, details: JobOfferDetails, options: { candidateId?: string | null } = {}): Promise<JobOfferDetails> {
+  return (await readMissingOfferFields(ai, details, options)).details;
+}
+
+/**
+ * `completeOfferFields`, saying whether the AI read the posting's text (`read`): false when no field was missing, or the
+ * AI failed. A Job discovery run marks a posting read only when it was (#1382).
+ */
+export async function readMissingOfferFields(
+  ai: AiLayer,
+  details: JobOfferDetails,
+  { candidateId = null }: { candidateId?: string | null } = {},
+): Promise<{ details: JobOfferDetails; read: boolean }> {
+  if (!lacksOfferFields(details)) return { details, read: false };
   let read: Partial<JobOfferDetails>;
   try {
     read = await readOfferFields(ai, { candidateId, jobOffer: details });
   } catch {
-    return details;
+    return { details, read: false };
   }
   const completed: JobOfferDetails = { ...details };
   for (const [key, value] of Object.entries(read) as [keyof JobOfferDetails, unknown][]) {
     if (value !== undefined && unstated(details, key)) Object.assign(completed, { [key]: value });
   }
-  return completed;
+  return { details: completed, read: true };
 }

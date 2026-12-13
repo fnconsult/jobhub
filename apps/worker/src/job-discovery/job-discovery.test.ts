@@ -2419,6 +2419,36 @@ describe("Job discovery", () => {
       expect(later.jobOffers).toEqual([expect.objectContaining({ skills: ["SAP"] })]);
     });
 
+    it("a stated posting whose completion by the AI failed is not marked read: a later run reads it", async () => {
+      let reply = "pas du JSON";
+      const { discovery, llm, jobOffers } = setup({ sources: [], pages: {}, now: NOW, textRead: new Set(), fantasticJobs: fantasticJobsFinding(daysAgo(3)), reply: () => reply });
+
+      await discovery.discover({ candidateId: "c", criteria });
+      expect(jobOffers.readings).toEqual([]);
+      reply = READ;
+      const later = await discovery.discover({ candidateId: "c", criteria });
+
+      expect(later.jobOffers).toEqual([expect.objectContaining({ skills: ["SAP", "Contrôle de gestion"] })]);
+      expect(jobOffers.readings).toHaveLength(1);
+      expect(readCalls(llm).length).toBeGreaterThanOrEqual(2);
+    });
+
+    it("a run ending on its spend still stores as read what it read at capture, but starts no new reading", async () => {
+      const other = { ...stored(), id: "stored-2", source: { url: "https://jobs.example-ats.fr/Exemple/2-autre" }, content: "Un autre poste fictif, sans détails." };
+      const fantasticJobs: FantasticJobs = {
+        async search() {
+          return { ok: true, calls: 1, costEur: 0, offers: [posting(daysAgo(3)), { url: other.source.url!, details: { title: "Autre poste", content: other.content, postedAt: daysAgo(3) } }] };
+        },
+      };
+      const { discovery, llm, jobOffers } = setup({ sources: [], pages: {}, now: NOW, existing: [other], textRead: new Set(), fantasticJobs, reply: JSON.stringify({ skills: ["SAP"] }), budget: { spendEur: 1e-9 } });
+
+      const report = await discovery.discover({ candidateId: "c", criteria });
+
+      expect(report.stopReason).toBe("spend");
+      expect(jobOffers.readings).toEqual([{ id: "offer-2", reading: expect.objectContaining({ skills: ["SAP"] }) }]);
+      expect(readCalls(llm)).toHaveLength(1);
+    });
+
     it("a reading failing leaves the Job Offer as found, to be read by the next run", async () => {
       const { discovery, llm, jobOffers } = setup({ sources: [], pages: {}, now: NOW, existing: [stored()], textRead: new Set(), fantasticJobs: fantasticJobsFinding(daysAgo(3)), reply: "pas du JSON" });
 

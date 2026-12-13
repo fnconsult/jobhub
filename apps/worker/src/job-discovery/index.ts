@@ -136,7 +136,7 @@ import {
 } from "@jobhub/shared";
 import { atsToolOf, readAtsPosting } from "./ats";
 import { careersSiteBoard } from "../careers-site-reading";
-import { completeOfferFields, lacksOfferFields } from "../offer-fields";
+import { lacksOfferFields, readMissingOfferFields } from "../offer-fields";
 import { DEFAULT_BUDGET, type JobDiscoveryBudget } from "./budget";
 import { DEFAULT_WEB_SEARCH_SETTINGS, type WebSearchSettings } from "./search-settings";
 import type { FantasticJobs } from "./fantastic-jobs";
@@ -600,20 +600,21 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
       /**
        * The Job Offers this run found stored (or stored completed) that lack a required field (#1382), to have their text
        * read once the searches are done: by id, what this run's AI already read from the same text (a stated posting
-       * completed before it was captured), else null.
+       * completed before it was captured, the AI having answered), else null.
        */
       const toRead = new Map<string, { fields: OfferFields; provenance: Provenance | null } | null>();
       /**
        * Reads the text of the Job Offers in `toRead`, each at most once ever (`fillFromText`, the mark of a Match Score's
        * second phase), as the `offer_analysis` task of the run's Candidate, a step added to its Provenance; one this run
-       * read already is stored as read, with no second call. Stops when the Candidate stops the run or its spend runs out.
+       * read already is stored as read, with no second call, whatever: even when the run stopped or its budget is spent. No
+       * new reading once the Candidate stopped the run, or its spend or duration ran out: the offer is left to be read.
        * A reading failing leaves the offer as found: the next run reads it again.
        */
       const readStoredTexts = async () => {
         const fill = options.jobOffers.fillFromText;
         if (!fill) return;
         for (const [id, already] of toRead) {
-          if (signal?.aborted || report.costEur >= budget.spendEur) return;
+          if (!already && (signal?.aborted || report.costEur >= budget.spendEur || clock.now() - startedAt >= budget.seconds * 1000)) continue;
           const filled = await fill
             .call(options.jobOffers, id, async (stored) => {
               if (already) return { ...already.fields, ...(already.provenance && { provenance: already.provenance }) };
@@ -659,9 +660,11 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
         let readNow: { fields: OfferFields; provenance: Provenance | null } | null = null;
         if (complete) {
           const completing = recording();
-          details = await completeOfferFields(completing.aiFor("read_job_page"), read, { candidateId });
+          const completion = await readMissingOfferFields(completing.aiFor("read_job_page"), read, { candidateId });
+          details = completion.details;
           const completed = completing.provenance();
-          if (lacksOfferFields(read)) readNow = { fields: details, provenance: completed };
+          // Only a reading the AI answered: one that failed leaves the offer to be read (#1382).
+          if (completion.read) readNow = { fields: details, provenance: completed };
           howFound = joinProvenance(howFound, completed);
         }
         const { summary, sector, subsector, ...untrusted } = details;
@@ -1071,21 +1074,18 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
         // Stopped by the Candidate, the AI call on its way broke: the run reports what it found, as when stopped between steps.
         if (signal?.aborted) {
           report.stopReason = "stopped";
+          // What this run read already is stored as read: no new reading.
+          await readStoredTexts();
+          report.jobOffers = [...found.values()];
           return report;
         }
         report.stopReason = "failed";
         throw new JobDiscoveryError(report, error);
       }
-      // The stopped run's offers are reported as found; a run that searched to its end reads the stored ones' texts first.
-      if (!signal?.aborted) {
-        try {
-          await readStoredTexts();
-        } catch (error) {
-          if (!signal?.aborted) throw error;
-        }
-      }
-      report.jobOffers = [...found.values()];
+      // Why the searches ended, then the stored offers' texts read (within what the budget has left, ./readStoredTexts).
       report.stopReason = ended();
+      await readStoredTexts();
+      report.jobOffers = [...found.values()];
       return report;
     },
   };

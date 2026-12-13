@@ -64,6 +64,10 @@ describe("htmlToText", () => {
   it("keeps a literal « < » inside a paragraph of real HTML", () => {
     expect(htmlToText("<p><b>Salaire < 50 k€</b> brut annuel</p>")).toBe("Salaire < 50 k€ brut annuel");
   });
+
+  it("still reads a text in clear that looks like a tag as one: « a<b et c>d » loses « <b et c> », a known limit (#1368)", () => {
+    expect(htmlToText("Si a<b et c>d, alors x <= y")).toBe("Si a d, alors x <= y");
+  });
 });
 
 describe("decodeEntities", () => {

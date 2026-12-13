@@ -57,13 +57,19 @@ function decodeCharacters(text: string): string {
 /** What starts each list item's line: a bullet the Job Offer page's layout reads as a list (`contentBlocks`). */
 export const LIST_BULLET = "• ";
 
-const BLOCK = /<\/?(p|div|section|article|header|footer|ul|ol|li|h[1-6]|table|tr|blockquote|pre)\b[^>]*>/gi;
+/**
+ * A block's tag, read like any other tag (`TAG`): up to the next `>` with no `<` in between. A tag never closed by `>`
+ * (`<li<li<li…`) then fails at the next `<`, not at the end of the page: each `<` is scanned once, never quadratic.
+ */
+const BLOCK = /<\/?(p|div|section|article|header|footer|ul|ol|li|h[1-6]|table|tr|blockquote|pre)\b[^<>]*>/gi;
 
 /**
  * A tag: `<` then an element's name (or `/`, `!`, `?` and a name; `o:p` as Outlook writes it) ended by a space, `/` or
  * `>`, up to the next `>` with no `<` in between. A `<` followed by a space, a digit or `=` (« salaire < 50 k€ », « <3 »,
  * « x <= y ») is text, never a tag; so is a link or an address between angle brackets (`<https://…>`, `<rh@exemple.example>`),
  * as Email intake writes an anchor's link, which the extra pass of an escaped page would otherwise remove.
+ * A text that looks like a tag without being one is still read as a tag: « si a<b et c>d » loses « <b et c> ». Telling
+ * them apart would take more than this rule, for a case no posting has been seen to write.
  */
 const TAG = /<[/!?]?[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)?(?=[\s/>])[^<>]*>/gi;
 
@@ -78,7 +84,9 @@ export function holdsMarkup(text: string): boolean {
 /*
  * The list patterns run on page sources Job discovery does not control: none may cost more than linear time. None starts
  * with white space (a run of it would be scanned again from each of its characters) and none ends on a lookahead after a
- * repetition (a run of closing tags would be scanned again from each of its tags).
+ * repetition (a run of closing tags would be scanned again from each of its tags). A tag's attributes stop at the next
+ * `<` (`[^<>]*`), never at the next `>` alone: a run of tags never closed by `>` would be scanned again to the end of the
+ * page from each of its tags.
  */
 
 /** The white space before a list's tag (`<li>`, `</li>`, `<ul>`, `</ol>`): only a run's first character starts a match. */
@@ -92,8 +100,11 @@ function joinItems(closings: string, at: number, source: string): string {
   return /^<li\b/i.test(source.slice(at + closings.length, at + closings.length + 4)) ? "" : closings;
 }
 
-/** A list item, up to its closing tag, the next item (of its list or of a list inside it) or the end of its list. */
-const LIST_ITEM = /<li\b[^>]*>([\s\S]*?)(?:<\/li\s*>|(?=<li\b|<\/(?:ul|ol)\s*>|$))/gi;
+/**
+ * A list item, up to its closing tag, the next item (of its list or of a list inside it) or the end of its list. Its tag
+ * ends at the next `>` with no `<` in between, as a block's does (`BLOCK`).
+ */
+const LIST_ITEM = /<li\b[^<>]*>([\s\S]*?)(?:<\/li\s*>|(?=<li\b|<\/(?:ul|ol)\s*>|$))/gi;
 
 /**
  * The text of an HTML fragment, its tags turned into line breaks or spaces and its entities decoded, not yet tidied.

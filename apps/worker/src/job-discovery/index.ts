@@ -593,7 +593,7 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
           return;
         }
         found.set(jobOffer.id, jobOffer);
-        if (lacksOfferFields(jobOffer) && !toRead.has(jobOffer.id)) toRead.set(jobOffer.id, null);
+        if (lacksOfferFields(jobOffer) && !toRead.has(jobOffer.id) && !created.has(jobOffer.id)) toRead.set(jobOffer.id, null);
         funnel.alreadyStored++;
         measuredSoFar();
       };
@@ -688,10 +688,12 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
           const { jobOffer } = captured;
           found.set(jobOffer.id, jobOffer);
           if (captured.created) created.add(jobOffer.id);
-          // Stored now from a text the AI read: marked read. Found stored (with its fields of before): read, once (#1382).
+          // Stored now from a text the AI read: marked read. Found stored by an earlier run (with its fields of before): read,
+          // once (#1382). One this run stored (a mirror of a posting it read) is read by a later run, or when shown.
           if (lacksOfferFields(jobOffer) && !toRead.get(jobOffer.id)) {
             const sameText = readNow !== null && jobOffer.content.trim() === read.content.trim();
-            if (captured.created ? readNow : true) toRead.set(jobOffer.id, sameText ? readNow : null);
+            if (sameText) toRead.set(jobOffer.id, readNow);
+            else if (!captured.created && !created.has(jobOffer.id)) toRead.set(jobOffer.id, null);
           }
           report.newJobOffers = created.size;
           measuredSoFar();

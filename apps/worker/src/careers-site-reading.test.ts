@@ -87,6 +87,25 @@ describe("a company's Careers site, read as the Target Companies' visit and the 
     expect(provider.calls).toEqual([]);
   });
 
+  it("a posting page stating its JobPosting twice, and linking to similar offers: that posting, no AI (#1359)", async () => {
+    const URL = "https://www.exemple-entrepot.test/carrieres/responsable-logistique";
+    const tag = `<script type="application/ld+json">${JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "JobPosting",
+      title: "Responsable logistique",
+      description: "<p>Exemple Entrepôt recrute un responsable logistique.</p>",
+      url: URL,
+    })}</script>`;
+    const similar = [1, 2, 3].map((n) => `<a href="/offres/${n}0${n}-poste-similaire">Offre similaire ${n}</a>`).join("");
+    const { fetcher, step, steps, ai, provider } = reader({ [URL]: { body: `<html><head>${tag}${tag}</head><body><h1>Responsable logistique</h1>${similar}</body></html>`, headers: { "content-type": "text/html; charset=utf-8" } } });
+
+    const postings = await careersPagePostings(URL, { fetcher, ai, step });
+
+    expect(postings.map((posting) => [posting.url, posting.details.title, posting.readByAi])).toEqual([[URL, "Responsable logistique", undefined]]);
+    expect(steps).toEqual(["job-site"]);
+    expect(provider.calls).toEqual([]);
+  });
+
   describe("the posting kept, its JSON-LD or ATS lacking fields, completed by the AI from its text (#1357)", () => {
     const POSTING = "https://www.exemple-fictif.test/carrieres/offres/9001-controleur-de-gestion";
     /** An invented posting page whose JSON-LD states `data` beside its title, its description and its place. */

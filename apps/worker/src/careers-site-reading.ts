@@ -130,7 +130,8 @@ export function careersPageLinkOf(page: { url: string; html: string }): string |
  */
 export async function careersPagePostings(site: string, options: CareersPageOptions): Promise<CareersSitePosting[]> {
   let page = await readOrThrow(site, options);
-  if (options.home && listingPageLinks(page).length === 0) {
+  // A page stating its own posting (#1359) is that posting, whatever it links to.
+  if (options.home && !readJobPosting(page.html) && listingPageLinks(page).length === 0) {
     // A home page: its careers page, when it links to one.
     const careers = careersPageLinkOf(page);
     if (!careers) return [];

@@ -8,7 +8,7 @@ import "./OfferEntry.css";
 /**
  * One entry card, as the Boîte de réception draws each of its entries (ADR-0090, ADR-0124) and Mes candidatures each
  * Application (#1325): at its left, its Match Score in a square tinted by its Importance tier (« — n.c. » when it is not
- * computable, « — incomplet » when it is incomplete, `compared` criteria out of 5, #1376), on the same scale and in the same colours everywhere; then, in the text's column, its title line (the
+ * computable, « — inc. » when it is incomplete, `compared` criteria out of 5, #1376), on the same scale and in the same colours everywhere; then, in the text's column, its title line (the
  * title and its pills, `titleId` naming it for the card's buttons), its facts (the employer's logo and name first), its
  * tags, the offer's own address (`origin`) and whatever follows (`children`: a hint, actions). A line given nothing is
  * left out. Lists of them go in a `<ul className="offer-box-entries">`. Readable at a phone's width (#1290), each long

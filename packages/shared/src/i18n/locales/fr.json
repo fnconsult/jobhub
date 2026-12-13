@@ -6856,7 +6856,7 @@
     "undoAllError": "« Annuler » n'a pas abouti : les offres restent écartées. Réessayez avec « Revenir sur ce choix », dans « Écartées ».",
     "incompleteScore_one": "Match Score incomplet : {{count}} critère sur 5 comparé",
     "incompleteScore_other": "Match Score incomplet : {{count}} critères sur 5 comparés",
-    "incomplete": "incomplet"
+    "incomplete": "inc."
   },
   "jobDigestsSection": {
     "intro": "Les nouvelles offres de chaque profil, envoyées par email. Choisissez ici leur fréquence ; le coach peut aussi la changer depuis n'importe quelle conversation.",

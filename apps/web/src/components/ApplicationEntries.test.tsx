@@ -54,12 +54,12 @@ describe("Mes candidatures' cards (#1325), each Application as the Boîte de ré
     expect(scores[2]!.textContent).toBe("—n.c.");
   });
 
-  it("shows no figure for an incomplete Match Score, « — incomplet », naming how many criteria were compared (#1376)", () => {
+  it("shows no figure for an incomplete Match Score, « — inc. », naming how many criteria were compared (#1376)", () => {
     renderInFrench(<ApplicationEntries rows={[row("a1", { title: "A", matchScore: null, matchScoreCompared: 1 })]} />);
 
     const [score] = screen.getAllByRole("img");
     expect(score!.getAttribute("aria-label")).toBe("Match Score incomplet : 1 critère sur 5 comparé");
-    expect(score!.textContent).toBe("—incomplet");
+    expect(score!.textContent).toBe("—inc.");
     expect(screen.getByRole("listitem").dataset.tier).toBe("less_suited");
   });
 

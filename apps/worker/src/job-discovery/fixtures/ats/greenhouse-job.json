@@ -1,5 +1,5 @@
 {
-  "absolute_url": "https://job-boards.greenhouse.io/gitlab/jobs/8860302002",
+  "absolute_url": "https://job-boards.greenhouse.io/exemple-logiciel/jobs/8860302002",
   "data_compliance": [
     {
       "type": "gdpr",
@@ -10,13 +10,13 @@
       "demographic_data_consent_applies": false
     }
   ],
-  "internal_job_id": 6547054002,
+  "internal_job_id": 1000000001,
   "location": {
     "name": "Remote, France"
   },
   "metadata": [
     {
-      "id": 4595831002,
+      "id": 1000000101,
       "name": "Quota Coverage Type",
       "value": "Account Executive",
       "value_type": "single_select"
@@ -24,28 +24,28 @@
   ],
   "id": 8860302002,
   "updated_at": "2026-10-02T11:31:50-04:00",
-  "requisition_id": "7109",
+  "requisition_id": "0042",
   "title": "Account Executive - France",
-  "company_name": "GitLab",
+  "company_name": "Exemple Logiciel",
   "first_published": "2026-10-02T11:31:50-04:00",
   "language": "en",
   "application_deadline": null,
-  "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;p&gt;GitLab is the intelligent orchestration platform for DevSecOps.&lt;/p&gt;&lt;/div&gt;&lt;h2&gt;An overview of this role&lt;/h2&gt;&lt;p&gt;As an Account Executive for France, you will own a territory of mid-market customers.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Prospect and close new business&lt;/li&gt;&lt;li&gt;Partner with Solutions Architects&lt;/li&gt;&lt;/ul&gt;",
+  "content": "&lt;div class=&quot;content-intro&quot;&gt;&lt;p&gt;Exemple Logiciel édite une plateforme inventée de suivi de projets.&lt;/p&gt;&lt;/div&gt;&lt;h2&gt;An overview of this role&lt;/h2&gt;&lt;p&gt;As an Account Executive for France, you will grow a portfolio of invented mid-market accounts.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Find and sign new customers&lt;/li&gt;&lt;li&gt;Work with our solution engineers&lt;/li&gt;&lt;/ul&gt;",
   "departments": [
     {
-      "id": 4096748002,
-      "name": "EMEA - Commercial",
+      "id": 1000000201,
+      "name": "Sales - France",
       "child_ids": [],
-      "parent_id": 4096735002
+      "parent_id": 1000000200
     }
   ],
   "offices": [
     {
-      "id": 4042500002,
+      "id": 1000000301,
       "name": "France",
       "location": "France",
       "child_ids": [],
-      "parent_id": 4019553002
+      "parent_id": 1000000300
     }
   ],
   "ai_disclaimer": null,

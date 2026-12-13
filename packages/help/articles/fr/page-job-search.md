@@ -14,7 +14,7 @@ L'activité montre la recherche tant qu'elle tourne, puis l'historique de la pag
 
 Une offre s'ouvre à côté de la conversation, sans la cacher, avec son score, ce qui l'explique, et « Enregistrer en candidature » pour la suivre dans vos candidatures. « Fermer » ou la touche Échap la referme.
 
-Quand vous faites défiler le texte de l'offre, « Enregistrer en candidature » reste à portée : une fois sorti de l'écran, il se fixe en bas de l'offre, sur ordinateur comme sur téléphone ; une fois l'offre enregistrée, « Voir ma candidature » prend sa place.
+Quand vous faites défiler le texte de l'offre, « Enregistrer en candidature » reste à portée : une fois que vous l'avez dépassé en faisant défiler, il se fixe en bas de l'offre, sur toute sa largeur, sur ordinateur comme sur téléphone ; une fois l'offre enregistrée, « Voir ma candidature » prend sa place.
 
 Les offres que vous recevez par e-mail pour ce profil ne sont pas dans les résultats d'une recherche : elles sont dans la Boîte de réception, avec la puce « Email ».
 

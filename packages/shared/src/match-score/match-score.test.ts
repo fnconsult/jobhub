@@ -19,7 +19,7 @@ const cv: CvContent = {
   location: "Lyon",
   summary: "Pilotage financier et contrôle de gestion dans l'industrie.",
   experience: [
-    { title: "Directrice financière", employer: "Groupe Seb", location: "Lyon", period: "2010 – 2024", description: "Consolidation des comptes, reporting IFRS." },
+    { title: "Directrice financière", employer: "Groupe Exemple Maison", location: "Lyon", period: "2010 – 2024", description: "Consolidation des comptes, reporting IFRS." },
   ],
   education: [],
   skills: ["IFRS", "SAP", "Trésorerie"],
@@ -341,8 +341,8 @@ describe("Match Score", () => {
     const career: CvContent = {
       ...cv,
       experience: [
-        { title: "Directrice financière", employer: "Groupe Seb", location: "Lyon", period: "2015 – aujourd'hui", description: "" },
-        { title: "Contrôleuse de gestion", employer: "Renault", location: "Paris", period: "sept. 1998 - 2015", description: "" },
+        { title: "Directrice financière", employer: "Groupe Exemple Maison", location: "Lyon", period: "2015 – aujourd'hui", description: "" },
+        { title: "Contrôleuse de gestion", employer: "Exemple Automobile", location: "Paris", period: "sept. 1998 - 2015", description: "" },
       ],
     };
 
@@ -461,6 +461,9 @@ describe("Match Score", () => {
 
       it("does not match a foreign place with a French région", () => {
         expect(statusOf("Genève", wanting("Île-de-France"))).toBe("mismatch");
+        // A French city's homonym abroad (#1365).
+        expect(statusOf("Paris, US", wanting("Île-de-France"))).toBe("mismatch");
+        expect(statusOf("Paris, Texas", wanting("Île-de-France"))).toBe("mismatch");
       });
 
       it("compares a commune without a known département as text", () => {

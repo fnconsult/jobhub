@@ -15,6 +15,6 @@ Une compétence que l'offre présente comme un plus, un atout ou une compétence
 
 L'expérience n'est comparée que si l'offre demande un nombre d'années. Sinon, elle est « Non précisé dans l'offre » et ne compte pas : les années d'existence de l'employeur ne sont jamais prises pour celles qu'il demande. Pour une fourchette, comme 5 à 8 ans, c'est le bas de la fourchette qui compte, et des mois demandés sont comptés en années entières, jamais à l'année supérieure (18 mois : 1 an) : l'offre ne vous demande jamais plus qu'elle ne le dit.
 
-Pour le lieu, une commune compte dans son département et dans sa région : une offre à Antony (92) correspond à un lieu recherché Île-de-France ou au département 92, mais pas à Paris (75) seul. Le lieu recherché France couvre toute la France, et une offre en télétravail complet correspond où qu'elle soit, même sans lieu indiqué. Un lieu à l'étranger, ou une commune dont l'offre ne donne pas le département, est comparé par son nom.
+Pour le lieu, une commune compte dans son département et dans sa région : une offre à Antony (92) correspond à un lieu recherché Île-de-France ou au département 92, mais pas à Paris (75) seul. Le lieu recherché France couvre toute la France, et une offre en télétravail complet correspond où qu'elle soit, même sans lieu indiqué. Un lieu à l'étranger, même homonyme d'une ville française (Paris, Texas), ou une commune dont l'offre ne donne pas le département, est comparé par son nom.
 
 Il est calculé avec le CV de référence du profil, et avec votre CV adapté si vous en avez un.

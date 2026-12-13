@@ -17,7 +17,7 @@ describe("a Target Company's careers site, from a web search's result (#406)", (
   });
 
   it("is not another company's board, found by the same search", () => {
-    expect(careersSiteOf("https://job-boards.greenhouse.io/gitlab/jobs/1", "ACME INDUSTRIE")).toBeNull();
+    expect(careersSiteOf("https://job-boards.greenhouse.io/exemple-logiciel/jobs/1", "ACME INDUSTRIE")).toBeNull();
     // A common word of its name is not enough.
     expect(careersSiteOf("https://jobs.lever.co/industrie-services/x", "ACME INDUSTRIE")).toBeNull();
   });

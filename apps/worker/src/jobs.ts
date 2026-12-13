@@ -52,6 +52,7 @@ import type { JobDefinition } from "./job-runner";
 import type { ReferenceData } from "@jobhub/web/reference-data";
 import { TARGET_COMPANY_SEARCH_QUEUE } from "@jobhub/web/target-companies";
 import { ENTITY_LOGO_FETCH_QUEUE, logoDomain } from "@jobhub/web/entity-logos";
+import { JOB_OFFER_TEXT_READ_QUEUE } from "@jobhub/web/job-offers/text-reading";
 import type { EntityLogoFetch } from "./entity-logo-fetch";
 import type { TargetCompanySearch } from "./target-company-search";
 
@@ -81,6 +82,12 @@ export const TARGET_COMPANY_SEARCH = TARGET_COMPANY_SEARCH_QUEUE;
  * kept form; queued by the web app when an entity gets a domain, at most one at a time per domain.
  */
 export const ENTITY_LOGO_FETCH = ENTITY_LOGO_FETCH_QUEUE;
+
+/**
+ * Queue name: read a stored Job Offer's text for the fields it lacks, once (#1382). Data: { jobOfferId, candidateId },
+ * queued by the web app the first time it shows a Job Offer never read; in AI Usage under that Candidate.
+ */
+export const JOB_OFFER_TEXT_READ = JOB_OFFER_TEXT_READ_QUEUE;
 
 /** Queue name: fail the Job Searches the worker never answered, giving their Plan Quota use back. */
 export const JOB_SEARCH_TIMEOUTS = "job-searches.expire";
@@ -352,6 +359,11 @@ export interface JobsDeps {
   targetCompanySearch?: Pick<TargetCompanySearch, "run">;
   /** The fetch of an Entity Logo (ADR-0126). Without it, none is fetched: the domain stays pending, queued again an hour later. */
   entityLogoFetch?: Pick<EntityLogoFetch, "run">;
+  /**
+   * Reads a stored Job Offer's text once, for the fields it lacks, in the name of `candidateId` (#1382); false when there
+   * is no such Job Offer. Without it, none is read: the Job Offer keeps what it has.
+   */
+  jobOfferTextRead?: (jobOfferId: string, candidateId: string | null) => Promise<boolean>;
   /** Queues another job of this worker. */
   enqueue: (name: string, data: object) => Promise<void>;
   log?: (line: string) => void;
@@ -1159,6 +1171,16 @@ export function createJobs(deps: JobsDeps): Record<string, JobDefinition> {
         if (!deps.entityLogoFetch) return log(`[entity-logos] ${domain} not fetched: no fetch in this worker`);
         const report = await deps.entityLogoFetch.run(domain);
         log(`[entity-logos] ${domain}: ${report.outcome === "ok" ? `ok (${report.source === "logo_dev" ? "Logo.dev" : report.sourceUrl})` : `none (${report.reasons.join(", ")})`}`);
+      },
+    },
+
+    [JOB_OFFER_TEXT_READ]: {
+      retry: { limit: 1, delaySeconds: 600 },
+      handler: async (data) => {
+        const { jobOfferId, candidateId } = (typeof data === "object" && data !== null ? data : {}) as { jobOfferId?: unknown; candidateId?: unknown };
+        if (typeof jobOfferId !== "string" || (candidateId !== null && typeof candidateId !== "string")) return log(`[job-offers] ignored a malformed text reading`);
+        if (!deps.jobOfferTextRead) return log(`[job-offers] Job Offer ${jobOfferId} not read: no reading in this worker`);
+        log(`[job-offers] Job Offer ${jobOfferId} text ${(await deps.jobOfferTextRead(jobOfferId, candidateId)) ? "read (or read already)" : "not found"}`);
       },
     },
 

@@ -67,6 +67,7 @@ import * as z from "zod";
 import type { Applications } from "../applications";
 import type { QuotaDecision } from "../billing";
 import { visibleTo, type JobOffers } from "../job-offers";
+import { queueTextReadings } from "../job-offers/text-reading";
 import { dismissedJobOffers, migrateOfferBox, recordArrivals } from "../offer-box";
 import type { Profiles } from "../profiles";
 import type { PushNotifier } from "../push-notifications";
@@ -499,6 +500,8 @@ export function createJobSearches(database: Pool, deps: JobSearchesDeps): JobSea
           })),
       );
     }
+    // Those never read whose text may state what they lack: read by the worker, once, never by this page (#1382).
+    await queueTextReadings(database, deps.queue, results.map((result) => result.jobOffer), candidateId);
     const failure = status === "failed" ? failureOf(row.failure) : null;
     const offered = offeredOf(row.offered);
     return {

@@ -60,6 +60,9 @@ export const LIST_BULLET = "• ";
 /**
  * A block's tag, read like any other tag (`TAG`): up to the next `>` with no `<` in between. A tag never closed by `>`
  * (`<li<li<li…`) then fails at the next `<`, not at the end of the page: each `<` is scanned once, never quadratic.
+ * Known limit: a tag whose attribute holds « < » (`<p title="a<b">`) is then no tag, and stays in the text as written.
+ * Well-formed HTML spells it `&lt;`; telling them apart would take reading quoted attributes, for a case no posting has
+ * been seen to write.
  */
 const BLOCK = /<\/?(p|div|section|article|header|footer|ul|ol|li|h[1-6]|table|tr|blockquote|pre)\b[^<>]*>/gi;
 
@@ -79,6 +82,100 @@ const TAG = /<[/!?]?[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)?(?=[\s/>])[^<>]*>/gi;
  */
 export function holdsMarkup(text: string): boolean {
   return /<\/[a-z][a-z0-9]*\s*>|<br\s*\/?>/i.test(text);
+}
+
+/**
+ * The first closing tag of an element, by name (`</script>`, `</H1 >`), at or after a position of the page, as a
+ * function whose positions only move forward, name by name. The page's closing tags are listed once, by name, at the
+ * first call; each name then keeps its place in its list and only moves on. Many elements never closed, of one name
+ * (`<script<script…`) or of as many names (`<a role=banner><b role=banner>…`), then cost one scan of the page.
+ */
+function closingTags(html: string): (name: string, from: number) => { start: number; end: number } | undefined {
+  let byName: Map<string, { start: number; end: number }[]> | undefined;
+  const next = new Map<string, number>();
+  return (name, from) => {
+    if (!byName) {
+      byName = new Map();
+      for (const match of html.matchAll(/<\/([a-z][a-z0-9]*)\s*>/gi)) {
+        const key = match[1]!.toLowerCase();
+        const tags = byName.get(key) ?? [];
+        tags.push({ start: match.index, end: match.index + match[0].length });
+        byName.set(key, tags);
+      }
+    }
+    const key = name.toLowerCase();
+    const tags = byName.get(key) ?? [];
+    let at = next.get(key) ?? 0;
+    while (at < tags.length && tags[at]!.start < from) at++;
+    next.set(key, at);
+    return tags[at];
+  };
+}
+
+/** An element of the page: from its opening tag's `<` to the end of its closing tag, its content in between. */
+interface Element {
+  start: number;
+  contentStart: number;
+  contentEnd: number;
+  end: number;
+}
+
+/**
+ * Each element `open` starts (a global pattern whose first group is the element's name), that `opens` keeps, up to the
+ * first closing tag of its name after it, as `<(script)\b[\s\S]*?<\/\1\s*>` would read it, but in linear time
+ * (`closingTags`). An element never closed is none; the next one is looked for after its opening tag.
+ */
+function* elements(html: string, open: RegExp, opens: (match: RegExpExecArray) => boolean = () => true): Generator<Element> {
+  const pattern = new RegExp(open.source, open.flags);
+  const closingTag = closingTags(html);
+  for (let match = pattern.exec(html); match; match = pattern.exec(html)) {
+    const contentStart = match.index + match[0].length;
+    const closing = opens(match) ? closingTag(match[1]!, contentStart) : undefined;
+    if (!closing) continue;
+    yield { start: match.index, contentStart, contentEnd: closing.start, end: closing.end };
+    pattern.lastIndex = closing.end;
+  }
+}
+
+/** The page, each element `open` starts (and `opens` keeps) replaced by a space (`elements`). */
+function withoutElements(html: string, open: RegExp, opens?: (match: RegExpExecArray) => boolean): string {
+  let text = "";
+  let at = 0;
+  for (const element of elements(html, open, opens)) {
+    text += `${html.slice(at, element.start)} `;
+    at = element.end;
+  }
+  return text + html.slice(at);
+}
+
+/** The page, each comment replaced by a space; past a comment never closed, there is no other closing to look for. */
+function withoutComments(html: string): string {
+  let text = "";
+  let at = 0;
+  for (let start = html.indexOf("<!--"); start >= 0; start = html.indexOf("<!--", at)) {
+    const end = html.indexOf("-->", start + 4);
+    if (end < 0) break;
+    text += `${html.slice(at, start)} `;
+    at = end + 3;
+  }
+  return text + html.slice(at);
+}
+
+/** What a reader never sees: scripts, styles, templates, drawings and comments, each replaced by a space. */
+function withoutHiddenParts(html: string): string {
+  return withoutComments(withoutElements(html, /<(script|style|noscript|template|svg)\b/gi));
+}
+
+/**
+ * A tag with its element's name (letters only, as `<div`, never `<h1`) and its attributes, up to the next `>` with no `<`
+ * in between (`BLOCK`).
+ */
+const NAMED_TAG = /<([a-z]+)\b([^<>]*)>/gi;
+
+/** Whether a tag's attributes give it a role (`role="main"`, `role=banner`). */
+function hasRole(role: string): (tag: RegExpExecArray) => boolean {
+  const attribute = new RegExp(`\\brole\\s*=\\s*["']?${role}\\b`, "i");
+  return (tag) => attribute.test(tag[2]!);
 }
 
 /*
@@ -111,9 +208,7 @@ const LIST_ITEM = /<li\b[^<>]*>([\s\S]*?)(?:<\/li\s*>|(?=<li\b|<\/(?:ul|ol)\s*>|
  * Each list item is one line after a bullet, the items of a list on consecutive lines, a list inside an item flattened.
  */
 function markupToText(html: string): string {
-  const text = html
-    .replace(/<(script|style|noscript|template|svg)\b[\s\S]*?<\/\1\s*>/gi, " ")
-    .replace(/<!--[\s\S]*?-->/g, " ")
+  const text = withoutHiddenParts(html)
     .replace(SPACE_BEFORE_LIST_TAG, "")
     .replace(CLOSING_LIST_TAGS, joinItems)
     .replace(LIST_ITEM, (_, item: string) => `\n${LIST_BULLET}${item.replace(/<br\s*\/?>|\n/gi, " ").replace(BLOCK, " ")}`)
@@ -145,39 +240,41 @@ export function htmlToText(html: string): string {
 /**
  * The posting's own heading: the first `<h1>` of the page's `<main>` or `<article>`, else the first one outside the
  * site's banner (`<header>`, `<nav>`, `role="banner"`). A brand's slogan in the header (« Doing what matters starts
- * here ») is never it. Undefined when the page has no such heading.
+ * here ») is never it. Undefined when the page has no such heading. A « < » written bare in the heading's text
+ * (`<h1>Salaire < 40 k€</h1>`) stays in it, as a browser shows it: only what reads as a tag is removed.
  */
 export function mainHeading(html: string): string | undefined {
-  const source = html.replace(/<(script|style|noscript|template|svg)\b[\s\S]*?<\/\1\s*>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ");
+  const source = withoutHiddenParts(html);
   const firstHeading = (part: string) => {
-    for (const match of part.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1\s*>/gi)) {
-      const heading = decodeEntities(match[1]!.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+    for (const { contentStart, contentEnd } of elements(part, /<(h1)\b[^<>]*>/gi)) {
+      const heading = decodeEntities(part.slice(contentStart, contentEnd).replace(/<[^<>]+>/g, " ")).replace(/\s+/g, " ").trim();
       if (heading) return heading;
     }
     return undefined;
   };
-  const main = /<(main|article)\b[^>]*>|<[a-z]+\b[^>]*\brole\s*=\s*["']?main\b[^>]*>/i.exec(source);
-  const inMain = main ? firstHeading(source.slice(main.index)) : undefined;
+  const isMain = hasRole("main");
+  let inMain: string | undefined;
+  for (const tag of source.matchAll(NAMED_TAG)) {
+    if (/^(main|article)$/i.test(tag[1]!) || isMain(tag)) {
+      inMain = firstHeading(source.slice(tag.index));
+      break;
+    }
+  }
   if (inMain) return inMain;
-  const outsideBanner = source
-    .replace(/<(header|nav)\b[\s\S]*?<\/\1\s*>/gi, " ")
-    .replace(/<([a-z]+)\b[^>]*\brole\s*=\s*["']?banner\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ");
+  const outsideBanner = withoutElements(withoutElements(source, /<(header|nav)\b/gi), NAMED_TAG, hasRole("banner"));
   return firstHeading(outsideBanner);
 }
 
 /** The text of every `<script type="application/ld+json">` block. */
 export function jsonLdBlocks(html: string): string[] {
-  const blocks: string[] = [];
-  for (const match of html.matchAll(/<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script\s*>/gi)) {
-    blocks.push(match[1]!);
-  }
-  return blocks;
+  const isJsonLd = (tag: RegExpExecArray) => /type\s*=\s*["']?application\/ld\+json/i.test(tag[2]!);
+  return [...elements(html, /<(script)\b([^<>]*)>/gi, isJsonLd)].map(({ contentStart, contentEnd }) => html.slice(contentStart, contentEnd));
 }
 
 /** The content of `<meta name="robots">` (and any crawler-specific variant), lower-cased. */
 export function metaRobots(html: string): string[] {
   const values: string[] = [];
-  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+  for (const tag of html.match(/<meta\b[^<>]*>/gi) ?? []) {
     const name = /\bname\s*=\s*["']?([^"'\s>]+)/i.exec(tag)?.[1]?.toLowerCase();
     const content = /\bcontent\s*=\s*["']([^"']*)["']/i.exec(tag)?.[1];
     if (content !== undefined && (name === "robots" || name === "jobbboxbot")) values.push(content.toLowerCase());

@@ -341,6 +341,14 @@ describe("reading a monthly salary written in thousands (#1359)", () => {
   it("refuses a monthly amount that is no salary even in thousands of euros", () => {
     expect(monthly("0,5")).toBeUndefined();
   });
+
+  it("refuses a monthly amount from 20 to 999: neither euros nor thousands of euros", () => {
+    expect(monthly("60")).toBeUndefined();
+    expect(monthly(20)).toBeUndefined();
+    expect(monthly(999)).toBeUndefined();
+    expect(monthly(19)).toEqual({ min: 228_000, max: 228_000 });
+    expect(monthly(1000)).toEqual({ min: 12_000, max: 12_000 });
+  });
 });
 
 describe("a JobPosting whatever the structure of its JSON-LD (#1359)", () => {

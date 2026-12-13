@@ -225,8 +225,11 @@ const PER_YEAR: Record<string, number> = { YEAR: 1, ANNUAL: 1, YEARLY: 1, MONTH:
 /** A yearly salary stated under 1 000 is in thousands of euros (« 45 »: 45 000 €); under this, it is no salary at all (a monthly one in thousands either). */
 const LEAST_YEARLY_SALARY = 10_000;
 
-/** A monthly amount stated under 100 is in thousands of euros (« 3,5 »: 3 500 € a month), never 3,50 € (#1359). */
-const LEAST_MONTHLY_AMOUNT = 100;
+/**
+ * A monthly amount stated under 20 is in thousands of euros (« 3,5 »: 3 500 € a month, never 3,50 €), at most 20 k€ a
+ * month; from 20 to 999, it is no monthly salary at all, read neither as euros nor as thousands (#1359).
+ */
+const MOST_MONTHLY_THOUSANDS = 20;
 
 const isEuro = (currency: string) => /^(?:eur|euros?|€)$/i.test(currency.trim());
 
@@ -260,7 +263,8 @@ function statedSalary(stated: unknown, postingCurrency: string | undefined): Sal
   if (!factor) return undefined;
   const annual = (stated: number | undefined) => {
     if (stated === undefined) return undefined;
-    if (stated >= (factor === 1 ? 1000 : LEAST_MONTHLY_AMOUNT)) return Math.round(stated * factor);
+    if (stated >= 1000) return Math.round(stated * factor);
+    if (factor !== 1 && stated >= MOST_MONTHLY_THOUSANDS) return undefined;
     // In thousands of euros (« 45 » a year, « 3,5 » a month: 3 500 €, #1359), else no salary at all.
     const inThousands = Math.round(stated * 1000 * factor);
     return inThousands >= LEAST_YEARLY_SALARY ? inThousands : undefined;

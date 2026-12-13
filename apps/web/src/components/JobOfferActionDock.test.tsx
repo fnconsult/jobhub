@@ -8,13 +8,29 @@ import { JobOfferActionDock } from "./JobOfferActionDock";
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh }) }));
 
-/** The IntersectionObserver jsdom lacks: the test says when the action's place is in sight or out of it. */
-let inSight: (visible: boolean) => void = () => {};
+/**
+ * The IntersectionObserver jsdom lacks: the test says where the action's place is, against what scrolls (from 0 to 800):
+ * in sight, above it (scrolled past) or below it (not reached yet, still counted in sight by the stretched root).
+ */
+type Where = "in sight" | "above" | "below";
+const AT: Record<Where, { top: number; bottom: number; isIntersecting: boolean }> = {
+  "in sight": { top: 400, bottom: 440, isIntersecting: true },
+  above: { top: -80, bottom: -40, isIntersecting: false },
+  below: { top: 1200, bottom: 1240, isIntersecting: true },
+};
+let placeIs: (where: Where, entry?: Partial<IntersectionObserverEntry>) => void = () => {};
+const inSight = (visible: boolean) => placeIs(visible ? "in sight" : "above");
 let observedRoot: Element | Document | null | undefined;
+let observedMargin: string | undefined;
 class FakeIntersectionObserver {
   constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
     observedRoot = options?.root;
-    inSight = (visible) => act(() => callback([{ isIntersecting: visible } as IntersectionObserverEntry], this as unknown as IntersectionObserver));
+    observedMargin = options?.rootMargin;
+    placeIs = (where, entry) => {
+      const { top, bottom, isIntersecting } = AT[where];
+      const fields = { isIntersecting, boundingClientRect: { top, bottom } as DOMRectReadOnly, rootBounds: { top: 0, bottom: 800 } as DOMRectReadOnly, ...entry };
+      act(() => callback([fields as IntersectionObserverEntry], this as unknown as IntersectionObserver));
+    };
   }
   observe() {}
   disconnect() {}
@@ -120,5 +136,49 @@ describe("a Job Offer's action docked at the bottom while its text is read (#137
     inSight(true);
     expect(docked(save())).toBe(false);
     expect(document.activeElement).toBe(save());
+  });
+});
+
+describe("a Job Offer's action docked only once its place has been scrolled past (#1381)", () => {
+  it("docks nothing while its place is below the screen, not reached yet", () => {
+    const { container } = renderDock();
+    placeIs("below");
+
+    expect(container.querySelector(".job-offer-action--docked")).toBeNull();
+    expect(docked(save())).toBe(false);
+    expect(screen.getAllByRole("button", { name: "Enregistrer en candidature" })).toHaveLength(1);
+    // What scrolls stretched downwards: the observer speaks too when the place jumps from above to below.
+    expect(observedMargin).toMatch(/^0px 0px \d+px 0px$/);
+  });
+
+  it("is not docked while its place is in sight, and docked once its place is above", () => {
+    const { container } = renderDock();
+    placeIs("below");
+    placeIs("in sight");
+    expect(container.querySelector(".job-offer-action--docked")).toBeNull();
+
+    placeIs("above");
+    expect(docked(save())).toBe(true);
+  });
+
+  it("leaves the bottom when its place comes back in sight, and stays out of it once that place is below again", () => {
+    const { container } = renderDock();
+    placeIs("above");
+    expect(docked(save())).toBe(true);
+
+    placeIs("in sight");
+    expect(docked(save())).toBe(false);
+    placeIs("above");
+    placeIs("below");
+    expect(container.querySelector(".job-offer-action--docked")).toBeNull();
+    expect(docked(save())).toBe(false);
+  });
+
+  it("without the bounds of what scrolls, measures from the top of the window", () => {
+    renderDock();
+    placeIs("below", { isIntersecting: false, rootBounds: null });
+    expect(docked(save())).toBe(false);
+    placeIs("above", { rootBounds: null });
+    expect(docked(save())).toBe(true);
   });
 });

@@ -14,7 +14,7 @@ L'activité montre l'historique de la page : le Job Digest, ses scores de corres
 
 Une offre ou les réglages s'ouvrent à côté de la conversation, sans la cacher : enregistrez une offre pour la suivre dans vos candidatures. « Fermer » ou la touche Échap les referme.
 
-Quand vous faites défiler le texte d'une offre, « Enregistrer en candidature » reste à portée : une fois sorti de l'écran, il se fixe en bas de l'offre ; une fois l'offre enregistrée, « Voir ma candidature » prend sa place.
+Quand vous faites défiler le texte d'une offre, « Enregistrer en candidature » reste à portée : une fois que vous l'avez dépassé en faisant défiler, il se fixe en bas de l'offre, sur toute sa largeur ; une fois l'offre enregistrée, « Voir ma candidature » prend sa place.
 
 Sur téléphone, la conversation occupe tout l'écran. « Fiche » ouvre le volet par-dessus, en plein écran, les autres vues sont sous « … », et une offre s'ouvre aussi en plein écran : « Fermer » les referme et vous ramène à la conversation.
 

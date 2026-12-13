@@ -40,7 +40,9 @@
  *     repository could verify (docs/research/issue-1318.md): the jobs returned are kept by their organisation's name,
  *     the email's or the register's (`companyKeyOf`), then matched by the same rules. The one found is at its ATS
  *     address, with its organisation's URL (`employerUrl`), which the capture offers as Official domain `feed` (#1263).
- *     Its calls and credits are in External API usage under `fantastic_jobs`, by the client's recording fetch.
+ *     Its calls and credits are in External API usage under `fantastic_jobs`, by the client's recording fetch. The one
+ *     found alone, never each job of the answer, has what the feed does not state read by the AI from the text the feed
+ *     gave (`completedPosting`, as in step 6, of no Candidate, #1363): Fantastic.jobs is asked nothing more.
  * Steps 3 to 7 are steps of the offer's Provenance (the register, the web search, each API or page read, `employer_match`).
  *
  * A site that blocks the reading is drilled down past, never got round (the product owner, 11/12/2026, #1320, #1322):
@@ -389,7 +391,9 @@ export function createEmployerLookup(options: EmployerLookupOptions): EmployerLo
     const match = await atFantasticJobs(request, [company.name, name], fantastic, part);
     if (!match || ("notFound" in match && match.notFound === "no_posting")) return notFound(atSite.notFound);
     if ("notFound" in match) return notFound(match.notFound);
-    return { found: match.found, foundBy, site: hostOf(match.found.url), via: "fantastic_jobs" };
+    // The one found alone has what its feed does not state read by the AI from its text, never each job answered (#1363).
+    const found = await completedPosting(match.found, readingFor(reader, part).ai);
+    return { found, foundBy, site: hostOf(found.url), via: "fantastic_jobs" };
   }
 
   /**

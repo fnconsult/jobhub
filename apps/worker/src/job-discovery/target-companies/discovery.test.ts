@@ -1,5 +1,5 @@
 import { createAiLayer } from "@jobhub/ai";
-import { createFakeProvider, createMemoryUsageLog } from "@jobhub/ai/testing";
+import { createFakeProvider, createMemoryUsageLog, type FakeProviderOptions } from "@jobhub/ai/testing";
 import { DEFAULT_JOB_DISCOVERY_SETTINGS, type JobDiscoverySettings, type JobOffer, type SearchCriteria } from "@jobhub/shared";
 import type { CompanyRegister } from "@jobhub/web/company-register";
 import { describe, expect, it } from "vitest";
@@ -107,9 +107,11 @@ function setup(options: {
   budget?: Partial<JobDiscoveryBudget>;
   max?: number;
   register?: CompanyRegister;
+  /** What the LLM answers (the offer_analysis task's provider). Default: a page that is no job offer. */
+  llmReply?: FakeProviderOptions["reply"];
 }) {
   const search = createFakeProvider({ id: "perplexity", residency: "outside_eu", sources: (query) => options.sources?.(query) ?? [] });
-  const llm = createFakeProvider({ id: "anthropic", reply: '{"isJobOffer": false}' });
+  const llm = createFakeProvider({ id: "anthropic", reply: options.llmReply ?? '{"isJobOffer": false}' });
   const titles = createFakeProvider({ id: "mistral", reply: "{}" });
   const ai = createAiLayer({ providers: [search, llm, titles], routes: { web_search: "perplexity", offer_analysis: "anthropic", job_titles: "mistral" }, usage: createMemoryUsageLog() });
   const web = fakeWeb(options.pages ?? {});
@@ -138,6 +140,35 @@ function setup(options: {
 }
 
 const ACME_BOARD_API = "https://boards-api.greenhouse.io/v1/boards/acme/jobs?content=true";
+
+/** An invented posting page carrying its JobPosting in JSON-LD, stating what `stated` gives beside its title and place. */
+function jsonLdPosting(title: string, stated: Record<string, unknown> = {}) {
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "JobPosting",
+    title,
+    description: `<p>${title} chez Acme Industrie, à Lyon. CDI, 70 à 80 k€ par an, 8 ans d'expérience en finance.</p>`,
+    datePosted: new Date(NOW.getTime() - 2 * DAY).toISOString().slice(0, 10),
+    hiringOrganization: { "@type": "Organization", name: "Acme Industrie" },
+    jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: "Lyon", addressCountry: "FR" } },
+    ...stated,
+  };
+  return { body: `<!doctype html><html><head><title>${title}</title><script type="application/ld+json">${JSON.stringify(data)}</script></head><body><h1>${title}</h1></body></html>` };
+}
+
+/** What an invented posting's JSON-LD may state of every field the AI would otherwise read. */
+const EVERY_FIELD = {
+  employmentType: "PERMANENT",
+  baseSalary: { "@type": "MonetaryAmount", currency: "EUR", value: { "@type": "QuantitativeValue", minValue: 70000, maxValue: 80000, unitText: "YEAR" } },
+  experienceRequirements: { "@type": "OccupationalExperienceRequirements", monthsOfExperience: 96 },
+  skills: ["IFRS", "Consolidation"],
+};
+
+/** Acme Industrie's careers page on its own domain (no ATS), listing its invented postings. */
+const ACME_CAREERS = "https://www.acme-industrie.test/carrieres";
+const careersPage = (postings: string[]) => ({
+  body: `<!doctype html><html><head><title>Nos offres</title></head><body><h1>Nos offres</h1><ul>${postings.map((href) => `<li><a href="${href}">${href}</a></li>`).join("")}</ul></body></html>`,
+});
 
 describe("Job discovery visits the Profile's Target Companies (#406)", () => {
   it("after the plan's queries and before the Job discovery sites, one web search « title + company » for each without a careers site", async () => {
@@ -230,6 +261,51 @@ describe("Job discovery visits the Profile's Target Companies (#406)", () => {
     // What Greenhouse does not state is read by the AI for the posting captured alone, never for each one of the board (#1357).
     expect(llm.calls.map((call) => String(call.messages[0]!.content).split("\n\n")[0])).toEqual(["Directrice financière Groupe"]);
     expect(report.targetCompanies).toMatchObject({ visited: 2, offers: 1 });
+  });
+
+  describe("a careers page without ATS: what its postings' JSON-LD does not state read by the AI before they are captured (#1363)", () => {
+    const POSTINGS = [1, 2, 3].map((n) => `${ACME_CAREERS}/offres/30${n}-poste`);
+    /** What the AI reads in the posting's text (invented). */
+    const READ = JSON.stringify({ contractType: "cdi", salaryMin: 70000, salaryMax: 80000, requiredExperienceYears: 8, skills: ["IFRS"] });
+
+    it("a posting stating neither contract nor salary is captured with those the AI read; postings stating every field call no AI", async () => {
+      const store = memoryTargetCompanies();
+      await store.keepCareersSite("siren:552100554", ACME_CAREERS, NOW);
+      const { discovery, jobOffers, llm } = setup({
+        store,
+        llmReply: READ,
+        pages: {
+          [ACME_CAREERS]: careersPage(POSTINGS),
+          [POSTINGS[0]!]: jsonLdPosting("Directrice financière Groupe", { experienceRequirements: EVERY_FIELD.experienceRequirements, skills: EVERY_FIELD.skills }),
+          [POSTINGS[1]!]: jsonLdPosting("Directeur financier adjoint", EVERY_FIELD),
+          [POSTINGS[2]!]: jsonLdPosting("Responsable comptable", EVERY_FIELD),
+        },
+      });
+
+      await discovery.discover({ candidateId: "candidate-2", profileId: "profile-2", criteria });
+
+      const lacking = jobOffers.all.find((offer) => offer.source.url === POSTINGS[0]);
+      // What its JSON-LD states wins (its place, its skills); what it does not, the AI read from its text.
+      expect(lacking).toMatchObject({ title: "Directrice financière Groupe", location: "Lyon", contractType: "cdi", salary: { min: 70000, max: 80000 }, requiredExperienceYears: 8, skills: ["IFRS", "Consolidation"] });
+      expect(jobOffers.all.find((offer) => offer.source.url === POSTINGS[1])).toMatchObject({ contractType: "cdi", salary: { min: 70000, max: 80000 } });
+      // One call, for the posting lacking fields alone, from its own title and text.
+      expect(llm.calls.map((call) => String(call.messages[0]!.content).split("\n\n")[0])).toEqual(["Directrice financière Groupe"]);
+    });
+
+    it("a careers page whose postings' JSON-LD state every field makes no AI call", async () => {
+      const store = memoryTargetCompanies();
+      await store.keepCareersSite("siren:552100554", ACME_CAREERS, NOW);
+      const { discovery, jobOffers, llm } = setup({
+        store,
+        llmReply: READ,
+        pages: Object.fromEntries([[ACME_CAREERS, careersPage(POSTINGS)], ...POSTINGS.map((url, n) => [url, jsonLdPosting(`Directeur financier ${n + 1}`, EVERY_FIELD)])]),
+      });
+
+      await discovery.discover({ candidateId: "candidate-2", profileId: "profile-2", criteria });
+
+      expect(jobOffers.all.map((offer) => offer.source.url)).toEqual(POSTINGS);
+      expect(llm.calls).toEqual([]);
+    });
   });
 
   it("finds a company's Teamtailor careers site through that search, reads its feed, and keeps the site (#1321)", async () => {

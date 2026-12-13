@@ -101,3 +101,133 @@ test.describe("a Job Digest's « Offres trouvées », as Recherches d'offres sho
     await expect.poll(async () => (await (await page.request.get("/api/offer-box")).json()).entries.find((entry: { jobOffer: { id: string } }) => entry.jobOffer.id === jobOfferIds[1])?.state).toBe("later");
   });
 });
+
+// Issue #1377: on a phone, in the page of a Job Offer a Job Search found, « Enregistrer en candidature » stays within reach
+// while its text is read. Once its place under the Match Score has scrolled out of sight it is docked at the bottom of the
+// Work Pane's body, one action only, and works there; after saving, « Voir ma candidature » takes its place. At the end of
+// the text it rests under it, covering none of it. Beside the conversation, on a wide screen, the same. Invented fixtures
+// only: an employer and a site on a reserved domain (RFC 2606).
+const PHONE = { width: 390, height: 844 };
+const SAVE = fr.jobSearch.save as string;
+const LAST_LINE = "Dernier paragraphe de cette offre inventée : rien après lui.";
+
+/** A Candidate with a Profile, and its Job Search done with one long Job Offer; the page of that Job Offer. */
+async function jobSearchWithLongOffer(page: Page): Promise<{ address: string; jobOfferId: string; profileId: string }> {
+  await signInWithMagicLink(page, newAddress("docked-action"));
+  const candidateId = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string;
+  const profile = await page.request.post("/api/profiles", {
+    data: {
+      masterCv: { fullName: "Camille Ferrand", headline: "Contrôleuse de gestion", email: "camille.ferrand@example.fr", phone: "", location: "Rennes", summary: "", experience: [], education: [], skills: [], languages: [] },
+      searchCriteria: { targetRole: "Contrôleuse de gestion", locations: ["Rennes"] },
+    },
+    headers: { origin },
+  });
+  expect(profile.status(), await profile.text()).toBe(201);
+  const profileId = (await profile.json()).id as string;
+  const paragraphs = Array.from({ length: 24 }, (_, index) => `Mission ${index + 1} : suivre le budget, préparer la clôture mensuelle et présenter les écarts aux équipes opérationnelles.`);
+  const captured = await page.request.post("/api/job-offers", {
+    data: {
+      source: { url: `https://carrieres.exemple-industrie.example/offres/${Date.now()}-${Math.random().toString(36).slice(2, 8)}` },
+      title: "Contrôleuse de gestion (H/F)",
+      content: [...paragraphs, LAST_LINE].join("\n\n"),
+      employer: "Exemple Industrie",
+      location: "Rennes",
+    },
+    headers: { origin },
+  });
+  expect(captured.status(), await captured.text()).toBe(200);
+  const jobOfferId = (await captured.json()).id as string;
+  // What the worker leaves behind: the Job Search, done, with its metrics (job-search-metrics.spec.ts reads every row's).
+  const metrics = { funnel: { providerUrls: 1, fetched: 1, extracted: 1, alreadyStored: 0, afterDedup: 1, matched: 1 }, skipped: {}, costEur: 0, durationMs: 60_000 };
+  const [search] = await query<{ id: string }>(
+    "INSERT INTO job_search (candidate_id, profile_id, status, job_offer_ids, started_at, finished_at, metrics) VALUES ($1, $2, 'done', $3, now() - interval '1 minute', now(), $4) RETURNING id",
+    [candidateId, profileId, [jobOfferId], JSON.stringify(metrics)],
+  );
+  return { address: `/recherches/${search!.id}/offres/${jobOfferId}`, jobOfferId, profileId };
+}
+
+/** The Work Pane's body, what scrolls in it, scrolled until `target`'s top reaches its top. */
+async function scrollPaneTo(page: Page, target: string | "end") {
+  await page.locator("aside.work-pane .work-pane-body").evaluate((body, to) => {
+    if (to === "end") body.scrollTop = body.scrollHeight;
+    else {
+      const element = [...body.querySelectorAll("h2, p")].find((one) => one.textContent === to)!;
+      body.scrollTop += element.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    }
+  }, target);
+}
+
+test.describe("a Job Offer's action within reach while its text is read (#1377)", () => {
+  test("on a phone, docked at the bottom once its place has scrolled away, one action, which saves the Application", async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    const { address, jobOfferId, profileId } = await jobSearchWithLongOffer(page);
+    await page.goto(address);
+    const pane = page.locator("aside.work-pane");
+    const body = pane.locator(".work-pane-body");
+    await expect(pane.getByRole("heading", { level: 2, name: "Contrôleuse de gestion (H/F)" })).toBeVisible();
+    const save = pane.getByRole("button", { name: SAVE });
+    await expect(save).toBeInViewport();
+    expect(await save.evaluate((button) => button.closest(".job-offer-action--docked") === null), "in its place at first").toBe(true);
+
+    await scrollPaneTo(page, fr.jobOffer.contentTitle);
+    await expect(pane.locator(".job-offer-action--docked")).toBeVisible();
+    await expect(save).toHaveCount(1);
+    await expect(save).toBeInViewport({ ratio: 1 });
+    // At the bottom of the pane's body: above the iPhone's home indicator and above the Coach's box, if any.
+    const bodyBox = (await body.boundingBox())!;
+    const saveBox = (await save.boundingBox())!;
+    expect(saveBox.y + saveBox.height).toBeLessThanOrEqual(bodyBox.y + bodyBox.height + 1);
+    expect(saveBox.y, "in the lower part of the screen").toBeGreaterThan(PHONE.height / 2);
+    const dockBox = (await pane.locator(".job-offer-action--docked").boundingBox())!;
+    expect(Math.abs(dockBox.y + dockBox.height - (bodyBox.y + bodyBox.height)), "no line of the text under it").toBeLessThanOrEqual(1);
+    const coachBox = pane.locator(".column-coach-box");
+    if (await coachBox.isVisible()) expect(saveBox.y + saveBox.height).toBeLessThanOrEqual((await coachBox.boundingBox())!.y + 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no page scrolling sideways").toBe(true);
+
+    const axe = await new AxeBuilder({ page }).include("aside.work-pane").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    expect(axe.violations.map(({ id }) => id)).toEqual([]);
+
+    // At the end of the text it rests under it: the last line whole, above it.
+    await scrollPaneTo(page, "end");
+    const lastLine = (await pane.getByText(LAST_LINE).boundingBox())!;
+    const restingBox = (await pane.locator(".job-offer-action--docked").boundingBox())!;
+    expect(lastLine.y + lastLine.height).toBeLessThanOrEqual(restingBox.y);
+    await expect(pane.getByText(LAST_LINE)).toBeInViewport({ ratio: 1 });
+
+    await scrollPaneTo(page, fr.jobOffer.contentTitle);
+    await save.click();
+    const seeApplication = pane.getByRole("link", { name: fr.jobSearch.seeApplication });
+    await expect(seeApplication).toBeInViewport({ ratio: 1 });
+    await expect(save).toHaveCount(0);
+    await expect(seeApplication).toHaveCount(1);
+    // Saved as an Application with the Profile searched.
+    expect(await query("SELECT 1 FROM application WHERE job_offer_id = $1 AND profile_id = $2", [jobOfferId, profileId])).toHaveLength(1);
+
+    // Back up to its place, it is there again, and the docked one gone.
+    await body.evaluate((element) => (element.scrollTop = 0));
+    await expect(pane.locator(".job-offer-action--docked")).toHaveCount(0);
+    await expect(seeApplication).toBeInViewport();
+  });
+
+  test("beside the conversation on a wide screen, docked at the bottom of the Work Pane", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    const { address } = await jobSearchWithLongOffer(page);
+    await page.goto(address);
+    const pane = page.locator("aside.work-pane");
+    const save = pane.getByRole("button", { name: SAVE });
+    await expect(save).toBeVisible();
+
+    await scrollPaneTo(page, fr.jobOffer.contentTitle);
+    await expect(save).toHaveCount(1);
+    await expect(save).toBeInViewport({ ratio: 1 });
+    const paneBox = (await pane.boundingBox())!;
+    const saveBox = (await save.boundingBox())!;
+    expect(saveBox.x).toBeGreaterThanOrEqual(paneBox.x);
+    expect(saveBox.y + saveBox.height).toBeLessThanOrEqual(paneBox.y + paneBox.height);
+    expect(saveBox.y, "in the lower part of the pane").toBeGreaterThan(paneBox.y + paneBox.height / 2);
+    // Docked at the very bottom of the pane's body: no line of the text shows under it.
+    const bodyBox = (await pane.locator(".work-pane-body").boundingBox())!;
+    const dockBox = (await pane.locator(".job-offer-action--docked").boundingBox())!;
+    expect(Math.abs(dockBox.y + dockBox.height - (bodyBox.y + bodyBox.height))).toBeLessThanOrEqual(1);
+  });
+});

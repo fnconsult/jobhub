@@ -5284,7 +5284,7 @@
     "salaryWanted": "Wanted: at least €{{amount}} gross per year",
     "incomplete_one": "Incomplete ({{count}} criterion out of 5 compared)",
     "incomplete_other": "Incomplete ({{count}} criteria out of 5 compared)",
-    "incompleteHint": "Too few criteria could be compared to give a score: a figure would not tell whether the job offer suits you. Open “Why?” to see what was compared, and read the job offer to judge for yourself."
+    "incompleteHint": "Too few criteria could be compared to give a figure: it would not tell whether the job offer suits you."
   },
   "jobSearch": {
     "sectionTitle": "Job search",

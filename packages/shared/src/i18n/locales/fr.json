@@ -5284,7 +5284,7 @@
     "salaryWanted": "Recherché : {{amount}} € brut par an minimum",
     "incomplete_one": "Incomplet ({{count}} critère sur 5 comparé)",
     "incomplete_other": "Incomplet ({{count}} critères sur 5 comparés)",
-    "incompleteHint": "Trop peu de critères ont pu être comparés pour donner un score : un chiffre ne dirait pas si l'offre vous correspond. Ouvrez « Pourquoi ? » pour voir ce qui a été comparé, et lisez l'offre pour juger par vous-même."
+    "incompleteHint": "Trop peu de critères ont pu être comparés pour donner un chiffre : il ne dirait pas si l'offre vous correspond."
   },
   "jobSearch": {
     "sectionTitle": "Recherche d'offres",

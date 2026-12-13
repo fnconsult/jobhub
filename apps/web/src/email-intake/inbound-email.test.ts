@@ -44,6 +44,17 @@ describe("an email Email intake's MTA posts, as Email intake reads it", () => {
     expect(email!.text).not.toContain(`${HIDDEN_TEXT_OPEN}Contrôleur`);
   });
 
+  it("keeps each offer's link when the email also quotes escaped HTML (#1353: its extra reading pass removes no link)", async () => {
+    const html =
+      '<p>Nouvelle offre : <a href="https://carrieres.exemple.example/offres/42">Contrôleur de gestion</a></p>' +
+      "<p>Extrait : &lt;p&gt;Vous pilotez le budget.&lt;/p&gt;</p>";
+    const email = await read(inboundEmail({ from: "alertes@example-jobs.test", to: TO, html }));
+
+    expect(email!.text).toContain("Contrôleur de gestion <https://carrieres.exemple.example/offres/42>");
+    expect(email!.text).toContain("Vous pilotez le budget.");
+    expect(email!.text).not.toContain("<p>");
+  });
+
   it("keeps the text part when there is no HTML", async () => {
     const email = await read(unknownSenderEmail(TO));
 

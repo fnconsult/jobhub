@@ -240,6 +240,17 @@ describe("Reading a Greenhouse, Lever or Ashby posting through its JSON API", ()
       expect(reading?.ok && reading.details.content).not.toMatch(/<|&lt;|CDATA/);
     });
 
+    it("reads a description whose HTML is escaped inside its CDATA into paragraphs, with no tag (#1353)", async () => {
+      const description = "<![CDATA[&lt;p&gt;Vous pilotez la finance.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Budget &amp;amp; clôtures&lt;/li&gt;&lt;/ul&gt;]]>";
+      const xml =
+        `<rss version="2.0"><channel><item><title>Directeur administratif et financier H/F</title><description>${description}</description>` +
+        `<link>${POSTING}</link><pubDate>Tue, 17 Nov 2026 09:00:00 +0100</pubDate></item></channel></rss>`;
+
+      const reading = await readAtsPosting(POSTING, { ...fakeFeeds({ [FEED]: { ok: true, xml } }), now });
+
+      expect(reading?.ok && reading.details.content).toBe("Vous pilotez la finance.\n\n• Budget & clôtures");
+    });
+
     it("reads the posting from its application page, or a page in another language, on the same feed", async () => {
       const feeds = fakeFeeds({ [FEED]: feed() });
 

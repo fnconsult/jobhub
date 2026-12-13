@@ -129,7 +129,8 @@ async function jobSearchWithLongOffer(page: Page, { detailed = false } = {}): Pr
     data: {
       source: { url: `https://carrieres.exemple-industrie.example/offres/${Date.now()}-${Math.random().toString(36).slice(2, 8)}` },
       title: "Contrôleuse de gestion (H/F)",
-      content: [...paragraphs, LAST_LINE].join("\n\n"),
+      // A text of its own when detailed: the same text would be the Job Offer already stored, without these facts.
+      content: [...(detailed ? ["Poste en CDI, hybride, rattaché à la direction financière."] : []), ...paragraphs, LAST_LINE].join("\n\n"),
       employer: "Exemple Industrie",
       location: "Rennes",
       // Every fact a Job Offer may have, as many do (#1381): their tiles push the action's place below a phone's screen.

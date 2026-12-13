@@ -103,12 +103,13 @@ export function matchScoreFigure(matchScore: MatchScore): MatchScoreFigure {
 }
 
 /**
- * "72 / 100", "Score incomplet : 1 critère sur 5 comparé" or "Non calculable" (#94, #1376): never 0 / 100 for a score
- * with nothing to compare, and no figure for one whose compared criteria weigh too little.
+ * "72 / 100", "Incomplet" or "Non calculable" (#94, #1376): never 0 / 100 for a score with nothing to compare, and no
+ * figure for one whose compared criteria weigh too little; how many were compared is its hint's
+ * (`matchScoreReliabilityHint`).
  */
-export function matchScoreInWords({ score, reliability, known }: MatchScoreFigure, t: TFunction): string {
+export function matchScoreInWords({ score, reliability }: MatchScoreFigure, t: TFunction): string {
   if (reliability === "not_computable") return t("matchScore.notComputable");
-  if (reliability === "partial") return t("matchScore.incomplete", { count: known });
+  if (reliability === "partial") return t("jobSearch.incompleteValue");
   return t("matchScore.score", { score });
 }
 
@@ -119,9 +120,9 @@ export function matchScoreWhyInWords({ score, reliability }: MatchScoreFigure, t
 }
 
 /** What to know before trusting an incomplete or not computable Match Score; null for a reliable one. */
-export function matchScoreReliabilityHint({ reliability }: MatchScoreFigure, t: TFunction): string | null {
+export function matchScoreReliabilityHint({ reliability, known }: MatchScoreFigure, t: TFunction): string | null {
   if (reliability === "not_computable") return t("matchScore.notComputableHint");
-  if (reliability === "partial") return t("matchScore.incompleteHint");
+  if (reliability === "partial") return t("matchScore.incompleteHint", { count: known });
   return null;
 }
 

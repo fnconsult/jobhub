@@ -130,11 +130,12 @@ describe("a Match Score's value, in words (#94)", () => {
   it("shows no figure for a score on one known criterion that matches, never 100 / 100, naming how many were compared (#1376)", () => {
     const figure = matchScoreFigure({ score: 100, breakdown: { ...unknown, location: { status: "match", offer: "Paris", wanted: ["Île-de-France"] } } });
 
-    expect(matchScoreInWords(figure, fr)).toBe("Incomplet (1 critère sur 5 comparé)");
+    expect(matchScoreInWords(figure, fr)).toBe("Incomplet");
     expect(matchScoreWhyInWords(figure, fr)).toBe("Pourquoi ?");
-    expect(matchScoreReliabilityHint(figure, fr)).toMatch(/^Trop peu de critères/);
+    expect(matchScoreReliabilityHint(figure, fr)).toMatch(/^Seul 1 critère sur 5 a pu être comparé : trop peu pour donner un chiffre/);
     for (const words of [matchScoreInWords(figure, fr), matchScoreWhyInWords(figure, fr), matchScoreReliabilityHint(figure, fr)]) expect(words).not.toContain("100");
-    expect(matchScoreInWords(figure, createI18n("en").t)).toBe("Incomplete (1 criterion out of 5 compared)");
+    expect(matchScoreInWords(figure, createI18n("en").t)).toBe("Incomplete");
+    expect(matchScoreReliabilityHint(figure, createI18n("en").t)).toMatch(/^Only 1 criterion out of 5 could be compared/);
     expect(matchScoreWhyInWords(figure, createI18n("en").t)).toBe("Why?");
   });
 
@@ -144,7 +145,7 @@ describe("a Match Score's value, in words (#94)", () => {
       breakdown: { ...unknown, location: { status: "match", offer: "Lyon", wanted: ["Lyon"] }, contractType: { status: "match", offer: "cdi", wanted: ["cdi"] } },
     });
 
-    expect(matchScoreInWords(figure, fr)).toBe("Incomplet (2 critères sur 5 comparés)");
+    expect(matchScoreReliabilityHint(figure, fr)).toMatch(/^Seuls 2 critères sur 5 ont pu être comparés/);
   });
 
   it("shows a reliable score as before, with no hint", () => {

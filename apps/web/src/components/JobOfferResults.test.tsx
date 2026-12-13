@@ -82,7 +82,7 @@ describe("Job Offers found for a Profile", () => {
     const locationOnly = { score: 100, breakdown: { ...matchScore.breakdown, skills: { status: "unknown", covered: [], missing: [] }, location: { status: "match", offer: "Paris", wanted: ["Île-de-France"] } } } as MatchScore;
     const { container } = renderInFrench(<JobOfferResults results={[{ jobOffer, matchScore: locationOnly, applicationId: null }]} profileId="p1" t={t} locale="fr" />);
     const found = screen.getByRole("list", { name: "Offres trouvées" });
-    expect(found.textContent).toContain("Score de correspondance : Incomplet (1 critère sur 5 comparé)");
+    expect(found.textContent).toContain("Score de correspondance : Incomplet");
     expect(found.textContent).toContain("1 critère sur 5");
     expect(found.textContent).toContain("Pourquoi ?");
     expect(found.textContent).not.toContain("100");

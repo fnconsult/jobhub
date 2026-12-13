@@ -121,8 +121,8 @@ async function runJobSearch(page: Page, profileId: string, status: "done" | "fai
   return { id, ...row! };
 }
 
-/** A Match Score as a Job Search's page says it: its figure, or « Incomplet (N critères sur 5 comparés) », without one (#1376). */
-const SCORE_IN_WORDS = /^Score de correspondance : (\d+ \/ 100|Incomplet \(\d critères? sur 5 comparés?\))$/;
+/** A Match Score as a Job Search's page says it: its figure, or « Incomplet », without one (#1376). */
+const SCORE_IN_WORDS = /^Score de correspondance : (\d+ \/ 100|Incomplet)$/;
 
 /**
  * The Match Scores of the Job Offers a finished Job Search lists, as its page shows them: its Job Offers, opened from its

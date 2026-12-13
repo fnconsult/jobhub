@@ -137,7 +137,7 @@ function JobOfferCard({
           <Ring decorative value={figure.score} />
         ) : (
           <span className="job-offer-result__none" aria-hidden>
-            {figure.reliability === "partial" ? t("jobSearch.incompleteValue") : matchScoreInWords(figure, t)}
+            {matchScoreInWords(figure, t)}
           </span>
         )}
         <span className="job-offer-result__caption" aria-hidden>

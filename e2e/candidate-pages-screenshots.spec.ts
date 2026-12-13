@@ -625,8 +625,9 @@ test.describe("the Candidate's pages in the Design System (#467)", () => {
       [site, logo, `https://${site}/apple-touch-icon.png`],
     );
     const [offer] = await query<{ id: string }>(
-      `INSERT INTO job_offer (url_key, content_fingerprint, source_url, source_name, title, employer, location, content, posted_at)
-       VALUES ($1, $1, $2, $3, 'Contrôleuse de gestion senior', 'Rhône Industrie', 'Lyon (69)', 'Un poste.', now()) RETURNING id`,
+      // A skill the CV shows, beside its place: its Match Score compares enough criteria to have a figure (#1376).
+      `INSERT INTO job_offer (url_key, content_fingerprint, source_url, source_name, title, employer, location, content, posted_at, skills)
+       VALUES ($1, $1, $2, $3, 'Contrôleuse de gestion senior', 'Rhône Industrie', 'Lyon (69)', 'Un poste.', now(), ARRAY['Contrôle de gestion']) RETURNING id`,
       [`offer-card-${tag}`, `https://www.${site}/offres/controleuse-de-gestion`, site],
     );
     await query(

@@ -4,9 +4,9 @@
  * read is defensive: a field we cannot make sense of is left out.
  */
 import type { ContractType, JobOfferDetails, RemoteWork, SalaryRange } from "../domain";
-import { requiredYearsIn } from "../match-score";
 import { zonedClock } from "../coaching-time";
 import { departementOfCode } from "../french-places";
+import { requiredYearsIn } from "../experience";
 import { parseStatedDate } from "../posting-date";
 import { normalise } from "../text";
 import { decodeEntities, holdsMarkup, htmlToText, jsonLdBlocks, mainHeading } from "./html";
@@ -27,29 +27,113 @@ function hasType(node: Json, type: string): boolean {
   return asArray(node["@type"]).some((t) => typeof t === "string" && t.replace(/^.*[/:]/, "").toLowerCase() === type.toLowerCase());
 }
 
-/** Every node of this type in the page's JSON-LD, including inside `@graph` and arrays (not inside another node). */
-function structuredNodes(html: string, type: string): Json[] {
-  const found: Json[] = [];
-  const visit = (node: unknown, depth: number) => {
-    if (depth > 6) return;
-    for (const item of asArray(node)) {
-      if (!isObject(item)) continue;
-      if (hasType(item, type)) found.push(item);
-      else if (item["@graph"]) visit(item["@graph"], depth + 1);
+/** How deep in a JSON-LD document a node is looked for (`@graph`, `WebPage.mainEntity`, `ItemList.itemListElement`…). */
+const MAX_DEPTH = 8;
+
+/**
+ * A JSON-LD block as a site may write it, a little invalid (#1359), made JSON: wrapped in CDATA (`//<![CDATA[ … //]]>`)
+ * or in an HTML comment, a line break typed raw in a string, a trailing comma. A minimal repair, never a lenient parser:
+ * what it does not make valid stays broken.
+ */
+export function repairedJsonLd(block: string): string {
+  const unwrapped = block
+    .trim()
+    .replace(/^(?:\/\/|\/\*)?\s*<!?\[CDATA\[\s*(?:\*\/)?/, "")
+    .replace(/(?:\/\/|\/\*)?\s*\]\]>\s*(?:\*\/)?$/, "")
+    // A comment saying something else than the data, then the comment marks around the data.
+    .replace(/<!--(?:(?!-->)[^{[])*-->/g, "")
+    .replace(/<!--|-->/g, "");
+  let json = "";
+  let inString = false;
+  for (let at = 0; at < unwrapped.length; at++) {
+    const char = unwrapped[at]!;
+    if (inString) {
+      if (char === "\\") {
+        json += char + (unwrapped[at + 1] ?? "");
+        at++;
+      } else if (char === "\n") json += "\\n";
+      else if (char === "\r") json += "\\r";
+      else if (char === "\t") json += "\\t";
+      else if (char < " ") json += " ";
+      else json += char;
+      if (char === '"') inString = false;
+      continue;
     }
-  };
-  for (const block of jsonLdBlocks(html)) {
-    try {
-      visit(JSON.parse(block.trim().replace(/^<!\[CDATA\[|\]\]>$/g, "")), 0);
-    } catch {
-      // Broken JSON-LD: ignore this block, the LLM fallback can still read the page.
-    }
+    if (char === '"') inString = true;
+    // A comma before a closing brace or bracket is left out.
+    if (char === "," && /^\s*[}\]]/.test(unwrapped.slice(at + 1))) continue;
+    json += char;
   }
-  return found;
+  return json;
 }
 
-/** Every JobPosting node in the page's JSON-LD. */
-const jobPostingNodes = (html: string) => structuredNodes(html, "JobPosting");
+/** One JSON-LD block, parsed as it is, else once repaired (repairedJsonLd); undefined when broken all the same. */
+function parsedJsonLd(block: string): unknown {
+  for (const json of [block.trim().replace(/^<!\[CDATA\[|\]\]>$/g, ""), repairedJsonLd(block)]) {
+    try {
+      return JSON.parse(json);
+    } catch {
+      // Tried repaired next; broken all the same, the LLM fallback can still read the page.
+    }
+  }
+  return undefined;
+}
+
+/** The page's structured data: every node of a type, and the nodes `{"@id": …}` refers to. */
+interface StructuredData {
+  /** Every node of this type, wherever it is (nested at most MAX_DEPTH deep), not inside another node of this type. */
+  nodes: (type: string) => Json[];
+  /** The node a reference `{"@id": "#org"}` names, with more than its `@id`. */
+  byId: (id: string) => Json | undefined;
+}
+
+function structuredData(html: string): StructuredData {
+  const documents = jsonLdBlocks(html).map(parsedJsonLd);
+  const ids = new Map<string, Json>();
+  const walk = (node: unknown, depth: number, found?: { type: string; into: Json[] }) => {
+    if (depth > MAX_DEPTH) return;
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item, depth + 1, found);
+      return;
+    }
+    if (!isObject(node)) return;
+    if (found && hasType(node, found.type)) {
+      found.into.push(node);
+      return;
+    }
+    if (!found && typeof node["@id"] === "string" && Object.keys(node).length > 1 && !ids.has(node["@id"])) ids.set(node["@id"], node);
+    for (const [key, value] of Object.entries(node)) if (key !== "@context") walk(value, depth + 1, found);
+  };
+  for (const document of documents) walk(document, 0);
+  return {
+    nodes: (type) => {
+      const into: Json[] = [];
+      for (const document of documents) walk(document, 0, { type, into });
+      return into;
+    },
+    byId: (id) => ids.get(id),
+  };
+}
+
+/**
+ * The keys telling one posting from another: its `url` and its `@id`, else its title and description. The same posting
+ * stated twice (two identical ld+json tags, a node in `@graph` and again as the page's `mainEntity`) shares one.
+ */
+function postingKeys(node: Json): string[] {
+  const keys = [typeof node.url === "string" ? `url ${node.url}` : "", typeof node["@id"] === "string" ? `id ${node["@id"]}` : ""].filter(Boolean);
+  return keys.length ? keys : [`text ${JSON.stringify([node.title ?? node.name, node.description])}`];
+}
+
+/** Every JobPosting node in the page's JSON-LD, each posting once (#1359). */
+function jobPostingNodes(html: string, data = structuredData(html)): Json[] {
+  const seen = new Set<string>();
+  return data.nodes("JobPosting").filter((node) => {
+    const keys = postingKeys(node);
+    if (keys.some((key) => seen.has(key))) return false;
+    for (const key of keys) seen.add(key);
+    return true;
+  });
+}
 
 /** France and its overseas départements, as an `addressCountry` names them (ISO 3166 codes or names). */
 const FRENCH_COUNTRIES = new Set(["fr", "fra", "france", "gp", "glp", "mq", "mtq", "gf", "guf", "re", "reu", "yt", "myt"]);
@@ -121,8 +205,11 @@ function remoteWork(posting: Json): RemoteWork | undefined {
  */
 const PER_YEAR: Record<string, number> = { YEAR: 1, ANNUAL: 1, YEARLY: 1, MONTH: 12, MONTHLY: 12 };
 
-/** A yearly salary stated under 1 000 is in thousands of euros (« 45 »: 45 000 €); under this, it is no salary at all. */
+/** A yearly salary stated under 1 000 is in thousands of euros (« 45 »: 45 000 €); under this, it is no salary at all (a monthly one in thousands either). */
 const LEAST_YEARLY_SALARY = 10_000;
+
+/** A monthly amount stated under 100 is in thousands of euros (« 3,5 »: 3 500 € a month), never 3,50 € (#1359). */
+const LEAST_MONTHLY_AMOUNT = 100;
 
 const isEuro = (currency: string) => /^(?:eur|euros?|€)$/i.test(currency.trim());
 
@@ -156,8 +243,10 @@ function statedSalary(stated: unknown, postingCurrency: string | undefined): Sal
   if (!factor) return undefined;
   const annual = (stated: number | undefined) => {
     if (stated === undefined) return undefined;
-    if (factor !== 1 || stated >= 1000) return Math.round(stated * factor);
-    return stated * 1000 >= LEAST_YEARLY_SALARY ? Math.round(stated * 1000) : undefined;
+    if (stated >= (factor === 1 ? 1000 : LEAST_MONTHLY_AMOUNT)) return Math.round(stated * factor);
+    // In thousands of euros (« 45 » a year, « 3,5 » a month: 3 500 €, #1359), else no salary at all.
+    const inThousands = Math.round(stated * 1000 * factor);
+    return inThousands >= LEAST_YEARLY_SALARY ? inThousands : undefined;
   };
   const one = amount(quantity.value) ?? amount(quantity.median);
   const low = annual(amount(quantity.minValue) ?? one);
@@ -226,23 +315,65 @@ function experienceYears(posting: Json): number | undefined {
   return undefined;
 }
 
+/** The job title a posting states (its `title`, else its `name`), without the HTML some sites write in it (#1359). */
+function postingTitle(posting: Json): string | undefined {
+  const title = text(posting.title) ?? text(posting.name);
+  return title && /<\/?[a-z][^>]*>/i.test(title) ? htmlToText(title).replace(/\s+/g, " ").trim() || undefined : title;
+}
+
+/** A posting's description: written in HTML or as text, or a TextObject's `text` (#1359). */
+function description(posting: Json): string | undefined {
+  const stated = isObject(posting.description) ? (posting.description.text ?? posting.description.description) : posting.description;
+  return typeof stated === "string" ? htmlToText(stated) || undefined : undefined;
+}
+
+/**
+ * The employer the posting names: its `hiringOrganization`, or the first of a list that has a name; a reference
+ * (`{"@id": "#org"}`) read in the node of the page it names (#1359).
+ */
+function hiringOrganization(posting: Json, data: StructuredData): string | undefined {
+  for (const organization of asArray(posting.hiringOrganization)) {
+    const reference = isObject(organization) && typeof organization["@id"] === "string" && organization.name === undefined;
+    const name = text(reference ? (data.byId(organization["@id"] as string) ?? organization) : organization);
+    if (name) return name;
+  }
+  return undefined;
+}
+
+/** The posting's places, one per address: a place listing several addresses gives as many places (#1359). */
+function places(posting: Json): unknown[] {
+  return asArray(posting.jobLocation).flatMap((place) =>
+    isObject(place) && Array.isArray(place.address) ? place.address.map((address: unknown) => ({ ...place, address })) : [place],
+  );
+}
+
+/** The country of an address stating nothing else (#1359): « France » for France, else the country as stated. */
+function countryOnly(posting: Json): string | undefined {
+  for (const place of places(posting)) {
+    const country = isObject(place) && isObject(place.address) ? text(place.address.addressCountry) : undefined;
+    if (country) return isFrench(country) ? "France" : country;
+  }
+  return undefined;
+}
+
 /**
  * The Job Offer details stated by the page's single `JobPosting`, or null when
  * the page has none (or several: a list of postings is not one Job Offer).
  * `postedAt` is its `datePosted` as stated, believable or not: the caller judges it.
  */
 export function readJobPosting(html: string): JobOfferDetails | null {
-  const nodes = jobPostingNodes(html);
+  const data = structuredData(html);
+  const nodes = jobPostingNodes(html, data);
   if (nodes.length !== 1) return null;
   const posting = nodes[0]!;
-  const title = text(posting.title) ?? text(posting.name);
-  const description = typeof posting.description === "string" ? htmlToText(posting.description) : undefined;
-  if (!title || !description) return null;
+  const title = postingTitle(posting);
+  const content = description(posting);
+  if (!title || !content) return null;
 
-  const details: JobOfferDetails = { title, content: description };
-  const employer = text(posting.hiringOrganization);
+  const details: JobOfferDetails = { title, content };
+  const employer = hiringOrganization(posting, data);
   if (employer) details.employer = employer;
-  const where = location(posting);
+  const where = location({ ...posting, jobLocation: places(posting) }) ?? countryOnly(posting);
   if (where) details.location = where;
   const contract = contractType(posting);
   if (contract) details.contractType = contract;
@@ -266,7 +397,7 @@ export function readJobPosting(html: string): JobOfferDetails | null {
  */
 export function statedJobTitle(html: string): { title: string; from: "job_posting" | "heading" } | undefined {
   const nodes = jobPostingNodes(html);
-  const posted = nodes.length === 1 ? (text(nodes[0]!.title) ?? text(nodes[0]!.name)) : undefined;
+  const posted = nodes.length === 1 ? postingTitle(nodes[0]!) : undefined;
   if (posted) return { title: posted, from: "job_posting" };
   const heading = headingTitle(mainHeading(html), siteName(html));
   return heading ? { title: heading, from: "heading" } : undefined;
@@ -353,9 +484,10 @@ export function jobPostingValidThrough(html: string): Date | null {
  */
 export function listedPostingUrls(html: string): string[] {
   const urls: string[] = [];
-  const postings = jobPostingNodes(html);
+  const data = structuredData(html);
+  const postings = jobPostingNodes(html, data);
   if (postings.length > 1) for (const posting of postings) if (typeof posting.url === "string") urls.push(posting.url);
-  for (const list of structuredNodes(html, "ItemList")) {
+  for (const list of data.nodes("ItemList")) {
     for (const element of asArray(list.itemListElement)) {
       if (typeof element === "string") urls.push(element);
       if (!isObject(element)) continue;
@@ -366,5 +498,5 @@ export function listedPostingUrls(html: string): string[] {
       if (typeof url === "string") urls.push(url);
     }
   }
-  return urls;
+  return [...new Set(urls)];
 }

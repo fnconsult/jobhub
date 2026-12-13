@@ -173,6 +173,14 @@ describe("htmlToText and a tag whose attribute holds « < » (#1370)", () => {
 });
 
 describe("mainHeading, jsonLdBlocks and metaRobots on page sources they do not control (#1370)", () => {
+  /** As many element names as asked: `a` to `z`, then `aa`, `ab`… */
+  const names = (count: number) =>
+    Array.from({ length: count }, (_, index) => {
+      let name = "";
+      for (let rest = index + 1; rest > 0; rest = Math.floor((rest - 1) / 26)) name = String.fromCharCode(97 + ((rest - 1) % 26)) + name;
+      return name;
+    });
+
   /** Long runs of tags never closed: each is read in linear time, never quadratic. */
   const SOURCES: Record<string, [(html: string) => unknown, string]> = {
     "mainHeading: script tags never closed": [mainHeading, "<script".repeat(20_000)],
@@ -183,6 +191,7 @@ describe("mainHeading, jsonLdBlocks and metaRobots on page sources they do not c
     "mainHeading: main tags never closed by >": [mainHeading, "<main".repeat(20_000)],
     "mainHeading: banners never closed": [mainHeading, '<div role="banner">'.repeat(20_000)],
     "mainHeading: headers never closed": [mainHeading, "<header>".repeat(20_000)],
+    "mainHeading: banners of as many names, never closed": [mainHeading, names(20_000).map((name) => `<${name} role=banner>`).join("")],
     "mainHeading: a tag with many roles, never closed by >": [mainHeading, "<div" + ' role="main"'.repeat(20_000)],
     "jsonLdBlocks: script tags never closed by >": [jsonLdBlocks, "<script".repeat(20_000)],
     "jsonLdBlocks: JSON-LD blocks never closed": [jsonLdBlocks, '<script type="application/ld+json">'.repeat(20_000)],
@@ -215,6 +224,10 @@ describe("mainHeading, jsonLdBlocks and metaRobots on a well-formed page (#1370)
   it("reads the heading inside <main> or role=\"main\" first", () => {
     expect(mainHeading('<h1>Ailleurs</h1><main id="m"><h1>Dans main</h1></main>')).toBe("Dans main");
     expect(mainHeading('<h1>Ailleurs</h1><div class="c" role=\'main\'><h1>Dans le rôle</h1></div>')).toBe("Dans le rôle");
+  });
+
+  it("keeps a « < » written bare in the heading's text", () => {
+    expect(mainHeading("<h1>Salaire < 40 k€ <b>Paris</b></h1>")).toBe("Salaire < 40 k€ Paris");
   });
 
   it("reads every JSON-LD block", () => {

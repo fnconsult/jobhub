@@ -86,22 +86,29 @@ export function holdsMarkup(text: string): boolean {
 
 /**
  * The first closing tag of an element, by name (`</script>`, `</H1 >`), at or after a position of the page, as a
- * function whose searches only move forward: a name's search starts where its last one left off or further on, never
- * again before it, and a name with no closing tag left is never looked for again. Many elements of that name never
- * closed (`<script<script…`) then cost one scan of the page, not one each.
+ * function whose positions only move forward, name by name. The page's closing tags are listed once, by name, at the
+ * first call; each name then keeps its place in its list and only moves on. Many elements never closed, of one name
+ * (`<script<script…`) or of as many names (`<a role=banner><b role=banner>…`), then cost one scan of the page.
  */
 function closingTags(html: string): (name: string, from: number) => { start: number; end: number } | undefined {
-  const last = new Map<string, { from: number; start: number; end: number }>();
+  let byName: Map<string, { start: number; end: number }[]> | undefined;
+  const next = new Map<string, number>();
   return (name, from) => {
+    if (!byName) {
+      byName = new Map();
+      for (const match of html.matchAll(/<\/([a-z][a-z0-9]*)\s*>/gi)) {
+        const key = match[1]!.toLowerCase();
+        const tags = byName.get(key) ?? [];
+        tags.push({ start: match.index, end: match.index + match[0].length });
+        byName.set(key, tags);
+      }
+    }
     const key = name.toLowerCase();
-    const known = last.get(key);
-    if (known && known.from <= from && (known.start < 0 || known.start >= from)) return known.start < 0 ? undefined : known;
-    const closing = new RegExp(`</${key}\\s*>`, "gi");
-    closing.lastIndex = from;
-    const match = closing.exec(html);
-    const found = match ? { from, start: match.index, end: match.index + match[0].length } : { from, start: -1, end: -1 };
-    last.set(key, found);
-    return match ? found : undefined;
+    const tags = byName.get(key) ?? [];
+    let at = next.get(key) ?? 0;
+    while (at < tags.length && tags[at]!.start < from) at++;
+    next.set(key, at);
+    return tags[at];
   };
 }
 
@@ -233,7 +240,8 @@ export function htmlToText(html: string): string {
 /**
  * The posting's own heading: the first `<h1>` of the page's `<main>` or `<article>`, else the first one outside the
  * site's banner (`<header>`, `<nav>`, `role="banner"`). A brand's slogan in the header (« Doing what matters starts
- * here ») is never it. Undefined when the page has no such heading.
+ * here ») is never it. Undefined when the page has no such heading. A « < » written bare in the heading's text
+ * (`<h1>Salaire < 40 k€</h1>`) stays in it, as a browser shows it: only what reads as a tag is removed.
  */
 export function mainHeading(html: string): string | undefined {
   const source = withoutHiddenParts(html);

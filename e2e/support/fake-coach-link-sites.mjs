@@ -20,6 +20,20 @@ const posting = {
   employmentType: "FULL_TIME",
 };
 
+// A posting that states everything in the wordings #1358 reads (invented data): a salary in thousands of euros per year
+// written « ANNUAL » with spaced figures, a contract type in French words, the experience asked in its text, and a
+// date with a space before its time, three days before the request (the day in Paris, at noon).
+const parisDay = (instant) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(instant);
+const wordedPosting = () => ({
+  ...posting,
+  title: "Responsable paie H/F",
+  description: "<p>Fromagerie Lyonnaise recrute son responsable paie : bulletins, déclarations sociales, relation avec les syndicats.</p>",
+  baseSalary: { "@type": "MonetaryAmount", currency: "EUR", value: { "@type": "QuantitativeValue", minValue: "55 000", maxValue: "65 000", unitText: "ANNUAL" } },
+  employmentType: "Contrat à durée déterminée",
+  experienceRequirements: "5 années d'expérience minimum en paie",
+  datePosted: `${parisDay(Date.now() - 3 * 86_400_000)} 12:00:00`,
+});
+
 const html = (body) => new Response(body, { headers: { "content-type": "text/html; charset=utf-8" } });
 
 globalThis.fetch = async (input, init) => {
@@ -30,6 +44,10 @@ globalThis.fetch = async (input, init) => {
   if (pathname === "/robots.txt") return new Response("User-agent: *\nAllow: /\n", { headers: { "content-type": "text/plain" } });
   if (pathname === "/offres/daf-lyon")
     return html(`<html><head><title>DAF H/F</title><script type="application/ld+json">${JSON.stringify(posting)}</script></head><body><h1>${posting.title}</h1>${posting.description}</body></html>`);
+  if (pathname === "/offres/paie-lyon") {
+    const worded = wordedPosting();
+    return html(`<html><head><title>Responsable paie H/F</title><script type="application/ld+json">${JSON.stringify(worded)}</script></head><body><h1>${worded.title}</h1>${worded.description}</body></html>`);
+  }
   if (pathname === "/offres") return html(`<html><head><title>Nos offres</title></head><body><h1>Nos offres</h1><p>Aucune offre en ce moment.</p></body></html>`);
   return new Response("introuvable", { status: 404 });
 };

@@ -19,14 +19,15 @@ const EARLIEST = Date.UTC(2000, 0, 1);
 /**
  * The instant a source states, in any of the forms sources use: epoch
  * milliseconds (Lever), an ISO 8601 date (UTC midnight) or date-time (UTC when
- * it has no offset: Brave), an RFC 1123 date (Tavily), or a French day/month/year
+ * it has no offset: Brave; a space for its T is read too), an RFC 1123 date (Tavily), or a French day/month/year
  * date (UTC midnight: groupecreditagricole.jobs). Undefined otherwise.
  */
 export function parseStatedDate(value: unknown): Date | undefined {
   let instant = NaN;
   if (typeof value === "number") instant = value;
   else if (typeof value === "string") {
-    const text = value.trim();
+    // « 2026-12-01 09:30:00 »: an ISO 8601 date-time some sites write with a space before its time (#1358).
+    const text = value.trim().replace(/^(\d{4}-\d{2}-\d{2}) (?=\d{2}:\d{2})/, "$1T");
     const dayFirst = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
     if (dayFirst) instant = utcDate(Number(dayFirst[3]), Number(dayFirst[2]), Number(dayFirst[1]));
     else if (/^\d{4}-\d{2}-\d{2}$/.test(text)) instant = Date.parse(`${text}T00:00:00Z`);

@@ -13,7 +13,7 @@ For skills, Jobbbox looks for each one in a single section of your CV (headline,
 
 A skill the job offer calls a plus, an asset or nice to have but not essential counts when your CV shows it; when it does not, it is listed apart and does not lower the score.
 
-Experience is compared only when the job offer asks for a number of years. Otherwise it is « Not stated in the offer » and does not count: the years the employer has been in business are never taken for the years it asks for.
+Experience is compared only when the job offer asks for a number of years. Otherwise it is « Not stated in the offer » and does not count: the years the employer has been in business are never taken for the years it asks for. For a range, such as 5 to 8 years, the lower end counts, and months asked for are counted in whole years, never rounded up (18 months: 1 year): the offer never asks more of you than it says.
 
 For the location, a commune counts in its département and in its région: a job offer in Antony (92) matches a wanted location of Île-de-France or of département 92, but not Paris (75) alone. A wanted location of France covers the whole of France, and a fully remote job offer matches wherever it is, even when it gives no location. A place abroad, or a commune whose département the job offer does not give, is compared by its name.
 

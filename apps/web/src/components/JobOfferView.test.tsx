@@ -78,3 +78,23 @@ describe("a Job Offer found at its employer by the Employer lookup (ADR-0136, #1
     expect(screen.queryByRole("link", { name: "Voir l'annonce reçue" })).toBeNull();
   });
 });
+
+describe("a Job Offer's Posting date, as the app shows it (#1358)", () => {
+  const postedTile = (offer: JobOffer) => {
+    renderInFrench(<JobOfferTiles jobOffer={offer} t={t} locale="fr" />);
+    return screen.getByText("Date de publication").closest("div")!.querySelector("dd")!.textContent;
+  };
+
+  it("shows its date in its tiles, the day it was in Paris", () => {
+    expect(postedTile({ ...jobOffer, postedAt: new Date("2026-11-30T23:30:00Z") })).toBe("1 décembre 2026");
+  });
+
+  it("says its date is unknown when its source did not state it", () => {
+    expect(postedTile(jobOffer)).toBe("date inconnue");
+  });
+
+  it("shows it among its details too", () => {
+    renderInFrench(<JobOfferView jobOffer={{ ...jobOffer, postedAt: new Date("2026-10-19T00:00:00Z") }} t={t} locale="fr" />);
+    expect(screen.getByText("Date de publication").nextElementSibling!.textContent).toBe("19 octobre 2026");
+  });
+});

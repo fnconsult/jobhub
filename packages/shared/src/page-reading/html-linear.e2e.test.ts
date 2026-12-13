@@ -10,6 +10,6 @@ describe("page reading entry point: unclosed list item tags (#1368)", () => {
   });
 
   it("still reads a normal list as bullets", () => {
-    expect(htmlToText("<ul><li>a</li><li>b</li></ul>")).toContain("a");
+    expect(htmlToText("<ul><li>a</li><li>b</li></ul>")).toBe("• a\n• b");
   });
 });

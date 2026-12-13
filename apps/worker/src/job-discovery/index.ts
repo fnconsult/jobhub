@@ -103,7 +103,7 @@
  * source stands, the pages read and the Job Offers found until then, for AI Activity's « En ce moment » on the onboarding's page.
  */
 import type { ExternalApiLog } from "@jobhub/shared";
-import { createProvenanceRecorder, createWebSearchRun, readJobPage, WebSearchUnavailable, type AiLayer, type SearchFallback, type JobSearchQuery, type ProvenanceRecorder, type SearchFilters, type StepTool } from "@jobhub/ai";
+import { createProvenanceRecorder, createWebSearchRun, readJobPage, readOfferFields, WebSearchUnavailable, type AiLayer, type OfferFields, type SearchFallback, type JobSearchQuery, type ProvenanceRecorder, type SearchFilters, type StepTool } from "@jobhub/ai";
 import { servedTaskRun, taskRun, type TaskPlaybookReader } from "@jobhub/web/task-playbooks";
 import {
   believablePostingDate,
@@ -136,7 +136,7 @@ import {
 } from "@jobhub/shared";
 import { atsToolOf, readAtsPosting } from "./ats";
 import { careersSiteBoard } from "../careers-site-reading";
-import { completeOfferFields } from "../offer-fields";
+import { completeOfferFields, lacksOfferFields } from "../offer-fields";
 import { DEFAULT_BUDGET, type JobDiscoveryBudget } from "./budget";
 import { DEFAULT_WEB_SEARCH_SETTINGS, type WebSearchSettings } from "./search-settings";
 import type { FantasticJobs } from "./fantastic-jobs";
@@ -182,7 +182,20 @@ export interface JobOfferStore {
     capturedBy?: "candidate" | "guest",
     trusted?: { postedAt?: Date; summary?: string; sector?: string; subsector?: string; provenance?: Provenance; employerUrl?: string },
   ): Promise<{ ok: true; jobOffer: JobOffer; created?: boolean } | { ok: false; errors: unknown[] }>;
+  /**
+   * Fills the fields the stored Job Offer lacks from what `read` finds in its text, once per Job Offer: never calling
+   * `read` again after a reading that succeeded (the web app's Job Offers module, its `text_read_at`). A field stated is
+   * never replaced; the reading's Provenance is added to the stored one. Returns the Job Offer as stored afterwards, or
+   * null. What `read` throws is thrown, and the next call reads again (#1382). Without it, stored offers are not read.
+   */
+  fillFromText?(id: string, read: (jobOffer: JobOffer) => Promise<StoredReading>): Promise<JobOffer | null>;
 }
+
+/** What a reading of a stored Job Offer's text gives `fillFromText`: the fields read, and that reading's Provenance. */
+export type StoredReading = OfferFields & { provenance?: Provenance };
+
+/** The fields a reading of its text may give a stored Job Offer, copied onto the one a run lists. */
+const READ_FIELDS = ["employer", "location", "contractType", "remoteWork", "salary", "skills", "requiredExperienceYears", "summary", "sector", "subsector"] as const satisfies (keyof OfferFields)[];
 
 export interface JobDiscoveryOptions {
   ai: AiLayer;
@@ -580,8 +593,46 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
           return;
         }
         found.set(jobOffer.id, jobOffer);
+        if (lacksOfferFields(jobOffer) && !toRead.has(jobOffer.id)) toRead.set(jobOffer.id, null);
         funnel.alreadyStored++;
         measuredSoFar();
+      };
+      /**
+       * The Job Offers this run found stored (or stored completed) that lack a required field (#1382), to have their text
+       * read once the searches are done: by id, what this run's AI already read from the same text (a stated posting
+       * completed before it was captured), else null.
+       */
+      const toRead = new Map<string, { fields: OfferFields; provenance: Provenance | null } | null>();
+      /**
+       * Reads the text of the Job Offers in `toRead`, each at most once ever (`fillFromText`, the mark of a Match Score's
+       * second phase), as the `offer_analysis` task of the run's Candidate, a step added to its Provenance; one this run
+       * read already is stored as read, with no second call. Stops when the Candidate stops the run or its spend runs out.
+       * A reading failing leaves the offer as found: the next run reads it again.
+       */
+      const readStoredTexts = async () => {
+        const fill = options.jobOffers.fillFromText;
+        if (!fill) return;
+        for (const [id, already] of toRead) {
+          if (signal?.aborted || report.costEur >= budget.spendEur) return;
+          const filled = await fill
+            .call(options.jobOffers, id, async (stored) => {
+              if (already) return { ...already.fields, ...(already.provenance && { provenance: already.provenance }) };
+              const reading = recording();
+              if (stored.source.url) reading.site(stored.source.url);
+              const fields = await readOfferFields(reading.aiFor("read_job_page"), { candidateId, jobOffer: stored, reading: offerReadingInstructions });
+              return { ...fields, provenance: reading.provenance() };
+            })
+            .catch((error: unknown) => {
+              console.warn(`[job-discovery] a stored Job Offer's text could not be read: ${error instanceof Error ? error.message : error}`);
+              return null;
+            });
+          const listed = found.get(id);
+          if (filled && listed) {
+            const read: Partial<JobOffer> = {};
+            for (const key of READ_FIELDS) if (filled[key] !== undefined) Object.assign(read, { [key]: filled[key] });
+            found.set(id, { ...listed, ...read });
+          }
+        }
       };
 
       /**
@@ -604,10 +655,14 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
         }
         funnel.extracted++;
         let details = read;
+        /** What the AI read from this posting's text, when it did: the same text stored is then not read again (#1382). */
+        let readNow: { fields: OfferFields; provenance: Provenance | null } | null = null;
         if (complete) {
           const completing = recording();
           details = await completeOfferFields(completing.aiFor("read_job_page"), read, { candidateId });
-          howFound = joinProvenance(howFound, completing.provenance());
+          const completed = completing.provenance();
+          if (lacksOfferFields(read)) readNow = { fields: details, provenance: completed };
+          howFound = joinProvenance(howFound, completed);
         }
         const { summary, sector, subsector, ...untrusted } = details;
         // Its Posting date, read above, is trusted alone.
@@ -627,8 +682,14 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
         if (!captured.ok) skipped.push({ url, reason: "invalid" });
         else if (tooOld(captured.jobOffer.postedAt, now)) skipped.push({ url, reason: "too_old" });
         else {
-          found.set(captured.jobOffer.id, captured.jobOffer);
-          if (captured.created) created.add(captured.jobOffer.id);
+          const { jobOffer } = captured;
+          found.set(jobOffer.id, jobOffer);
+          if (captured.created) created.add(jobOffer.id);
+          // Stored now from a text the AI read: marked read. Found stored (with its fields of before): read, once (#1382).
+          if (lacksOfferFields(jobOffer) && !toRead.get(jobOffer.id)) {
+            const sameText = readNow !== null && jobOffer.content.trim() === read.content.trim();
+            if (captured.created ? readNow : true) toRead.set(jobOffer.id, sameText ? readNow : null);
+          }
           report.newJobOffers = created.size;
           measuredSoFar();
         }
@@ -1014,6 +1075,14 @@ export function createJobDiscovery(options: JobDiscoveryOptions): JobDiscovery {
         }
         report.stopReason = "failed";
         throw new JobDiscoveryError(report, error);
+      }
+      // The stopped run's offers are reported as found; a run that searched to its end reads the stored ones' texts first.
+      if (!signal?.aborted) {
+        try {
+          await readStoredTexts();
+        } catch (error) {
+          if (!signal?.aborted) throw error;
+        }
       }
       report.jobOffers = [...found.values()];
       report.stopReason = ended();

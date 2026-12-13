@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { FantasticJobs, FantasticJobsSearch } from "./fantastic-jobs";
 import type { FranceTravail, FranceTravailSearch } from "./france-travail";
-import { createJobDiscovery, JobDiscoveryError, type JobDiscoveryBudget, type JobOfferStore, type WebSearchSettings } from "./index";
+import { createJobDiscovery, JobDiscoveryError, type JobDiscoveryBudget, type JobOfferStore, type StoredReading, type WebSearchSettings } from "./index";
 
 /** Serves, for each id given, that text as version 2 with no Playbook Agent, searching where it says (none: the configured route); nothing for any other id. */
 const servedTasks =
@@ -60,11 +60,32 @@ function fakeWeb(pages: Record<string, Page>, clock: FakeClock) {
   return { fetch: fetch as typeof globalThis.fetch, requests, fetched: () => requests.map((r) => r.url) };
 }
 
-/** Job Offers kept in memory, deduplicated by source URL like the real store. */
-function memoryJobOffers(existing: JobOffer[] = []): JobOfferStore & { all: JobOffer[]; captures: { input: object; trusted?: { provenance?: Provenance } }[] } {
+/**
+ * Job Offers kept in memory, deduplicated by source URL like the real store. With `textRead`, it reads a stored Job
+ * Offer's text once, like the real store's `fillFromText` (#1382): the ids in `textRead` are read already.
+ */
+function memoryJobOffers(
+  existing: JobOffer[] = [],
+  textRead?: Set<string>,
+): JobOfferStore & { all: JobOffer[]; captures: { input: object; trusted?: { provenance?: Provenance } }[]; readings: { id: string; reading: StoredReading }[] } {
   const all = [...existing];
   const captures: { input: object; trusted?: { provenance?: Provenance } }[] = [];
+  const readings: { id: string; reading: StoredReading }[] = [];
+  const fillFromText: JobOfferStore["fillFromText"] = async (id, read) => {
+    const offer = all.find((one) => one.id === id);
+    if (!offer || textRead!.has(id)) return offer ?? null;
+    const reading = await read(offer);
+    readings.push({ id, reading });
+    textRead!.add(id);
+    if (!offer.skills?.length && reading.skills?.length) offer.skills = reading.skills;
+    offer.contractType ??= reading.contractType;
+    offer.requiredExperienceYears ??= reading.requiredExperienceYears;
+    if (!offer.salary && reading.salary) offer.salary = reading.salary;
+    return offer;
+  };
   return {
+    readings,
+    ...(textRead && { fillFromText }),
     all,
     captures,
     async findBySourceUrl(url) {
@@ -129,6 +150,8 @@ function setup(options: {
   searchKeyMissing?: boolean;
   /** The billed units each search call says it used (#403). Default: not said, one `web_search`. */
   searchTools?: ToolCall[];
+  /** The store reads a stored Job Offer's text once (#1382): the ids of those read already. Default: it cannot. */
+  textRead?: Set<string>;
 }) {
   const search = createFakeProvider({ id: "perplexity", residency: "outside_eu", sources: options.sources, sourceDates: options.sourceDates, answer: options.answer, pages: options.searchPages, queriesPerCall: options.queriesPerCall, pending: options.searchPending, fail: options.searchFails, ...(options.searchTools ? { tools: options.searchTools } : {}) });
   const llm: FakeProvider = createFakeProvider({ id: "anthropic", reply: options.reply ?? '{"isJobOffer": false}', usage: options.llmUsage });
@@ -142,7 +165,7 @@ function setup(options: {
   });
   const clock = fakeClock(options.now?.getTime());
   const web = fakeWeb(options.pages, clock);
-  const jobOffers = memoryJobOffers(options.existing);
+  const jobOffers = memoryJobOffers(options.existing, options.textRead);
   const discovery = createJobDiscovery({ ai, jobOffers, fetch: web.fetch, clock, budget: options.budget, franceTravail: options.franceTravail, fantasticJobs: options.fantasticJobs, settings: options.settings, taskPlaybooks: options.taskPlaybooks, industries: options.industries, search: options.search });
   return { discovery, search, llm, titles, web, jobOffers, usage };
 }
@@ -2332,6 +2355,95 @@ describe("Job discovery", () => {
       expect(failure.partial.stopReason).toBe("failed");
       expect(failure.partial.searches).toHaveLength(1);
       expect(failure.partial.searches[0]).toMatchObject({ kind: "plan", results: 1, newJobOffers: 0 });
+    });
+  });
+
+  describe("the text of a Job Offer found stored, read once (#1382)", () => {
+    const NOW = new Date("2026-10-15T12:00:00Z");
+    const daysAgo = (days: number) => new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000);
+    const URL_1 = "https://jobs.example-ats.fr/Exemple/1-controleur-de-gestion";
+    const posting = (postedAt: Date) => ({
+      url: URL_1,
+      details: { title: "Contrôleur de gestion", content: "Société Exemple, CDI. Maîtrise de SAP et 5 ans en contrôle de gestion.", employer: "Société Exemple", location: "Villefranche-Exemple", postedAt },
+    });
+    const fantasticJobsFinding = (postedAt: Date): FantasticJobs => ({
+      async search() {
+        return { ok: true, calls: 1, costEur: 0.008, offers: [posting(postedAt)] };
+      },
+    });
+    const READ = JSON.stringify({ contractType: "cdi", requiredExperienceYears: 5, skills: ["SAP", "Contrôle de gestion"] });
+    const stored = (): JobOffer => ({ id: "stored-1", source: { url: URL_1 }, title: "Contrôleur de gestion", content: posting(NOW).details.content, location: "Villefranche-Exemple", postedAt: daysAgo(3) });
+    const readCalls = (llm: FakeProvider) => llm.calls.filter((call) => String(call.messages[0]!.content).startsWith("Contrôleur de gestion"));
+
+    it("a Job Offer stored without skills, found again by two runs, comes out with the skills read from its text: the AI called once", async () => {
+      const { discovery, llm, usage, jobOffers } = setup({ sources: [], pages: {}, now: NOW, existing: [stored()], textRead: new Set(), fantasticJobs: fantasticJobsFinding(daysAgo(3)), reply: READ });
+
+      const first = await discovery.discover({ candidateId: "c", criteria });
+      const second = await discovery.discover({ candidateId: "c", criteria });
+
+      for (const report of [first, second]) {
+        expect(report.jobOffers).toEqual([expect.objectContaining({ id: "stored-1", skills: ["SAP", "Contrôle de gestion"], contractType: "cdi", requiredExperienceYears: 5 })]);
+        expect(report.funnel).toMatchObject({ alreadyStored: 1 });
+      }
+      expect(readCalls(llm)).toHaveLength(1);
+      // Its title and text only, in AI Usage under the Candidate of the Job Search.
+      expect(readCalls(llm)[0]!.messages).toEqual([{ role: "user", content: `Contrôleur de gestion\n\n${posting(NOW).details.content}` }]);
+      expect(usage.entries.filter((entry) => entry.task === "offer_analysis")).toMatchObject([{ candidateId: "c" }]);
+      // The reading is a step of its Provenance.
+      expect(jobOffers.readings).toHaveLength(1);
+      expect(jobOffers.readings[0]!.reading.provenance?.steps).toEqual(
+        expect.arrayContaining([expect.objectContaining({ kind: "ai", task: "offer_analysis", activity: "read" })]),
+      );
+    });
+
+    it("a Job Offer whose text was read already is not read again", async () => {
+      const { discovery, llm, jobOffers } = setup({ sources: [], pages: {}, now: NOW, existing: [stored()], textRead: new Set(["stored-1"]), fantasticJobs: fantasticJobsFinding(daysAgo(3)), reply: READ });
+
+      const report = await discovery.discover({ candidateId: "c", criteria });
+
+      expect(report.jobOffers).toEqual([expect.objectContaining({ id: "stored-1", location: "Villefranche-Exemple" })]);
+      expect(report.jobOffers[0]!.skills).toBeUndefined();
+      expect(readCalls(llm)).toEqual([]);
+      expect(jobOffers.readings).toEqual([]);
+    });
+
+    it("a stated posting completed by the AI before it is stored is marked read: a later run finding it calls no AI", async () => {
+      const { discovery, llm, jobOffers } = setup({ sources: [], pages: {}, now: NOW, textRead: new Set(), fantasticJobs: fantasticJobsFinding(daysAgo(3)), reply: JSON.stringify({ skills: ["SAP"] }) });
+
+      await discovery.discover({ candidateId: "c", criteria });
+      const later = await discovery.discover({ candidateId: "c", criteria });
+
+      expect(readCalls(llm)).toHaveLength(1);
+      // Stored as read with what the AI read before it was captured: no second call.
+      expect(jobOffers.readings).toEqual([{ id: "offer-1", reading: expect.objectContaining({ skills: ["SAP"] }) }]);
+      expect(later.jobOffers).toEqual([expect.objectContaining({ skills: ["SAP"] })]);
+    });
+
+    it("a reading failing leaves the Job Offer as found, to be read by the next run", async () => {
+      const { discovery, llm, jobOffers } = setup({ sources: [], pages: {}, now: NOW, existing: [stored()], textRead: new Set(), fantasticJobs: fantasticJobsFinding(daysAgo(3)), reply: "pas du JSON" });
+
+      const report = await discovery.discover({ candidateId: "c", criteria });
+
+      expect(report.jobOffers).toEqual([expect.objectContaining({ id: "stored-1" })]);
+      expect(report.jobOffers[0]!.skills).toBeUndefined();
+      expect(readCalls(llm).length).toBeGreaterThan(0);
+      expect(jobOffers.readings).toEqual([]);
+    });
+
+    it("the run stopped by its Candidate reads no stored text", async () => {
+      const controller = new AbortController();
+      const fantasticJobs: FantasticJobs = {
+        async search() {
+          controller.abort();
+          return { ok: true, calls: 1, costEur: 0.008, offers: [posting(daysAgo(3))] };
+        },
+      };
+      const { discovery, llm } = setup({ sources: [], pages: {}, now: NOW, existing: [stored()], textRead: new Set(), fantasticJobs, reply: READ });
+
+      const report = await discovery.discover({ candidateId: "c", criteria, signal: controller.signal });
+
+      expect(report.stopReason).toBe("stopped");
+      expect(readCalls(llm)).toEqual([]);
     });
   });
 });

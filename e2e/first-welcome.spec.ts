@@ -67,7 +67,9 @@ async function offeredSearchOf(email: string): Promise<string> {
  * Job Offers for « Directrice financière » in `place`, as the search found them, asking for no skill nor experience: in
  * Lyon, the place answered, their Match Score reaches the threshold; elsewhere it does not.
  */
-async function insertJobOffers(batch: string, place = "Lyon"): Promise<string[]> {
+// `skills`: by default a skill the Profile's headline shows, so that with its place and contract its Match Score has a
+// figure (#1376); none, and it compares too few criteria to have one.
+async function insertJobOffers(batch: string, place = "Lyon", skills: string[] = ["Directrice financière"]): Promise<string[]> {
   const offers = [
     { title: "Directrice financière", employer: "Groupe Ferlac", site: "apec.fr" },
     { title: "Directrice financière groupe", employer: "Valrhône Industrie", site: "welcometothejungle.com" },
@@ -80,7 +82,7 @@ async function insertJobOffers(batch: string, place = "Lyon"): Promise<string[]>
     const [row] = await query<{ id: string }>(
       `INSERT INTO job_offer (url_key, content_fingerprint, source_url, source_name, title, content, employer, location, contract_type, remote_work,
          salary_min, salary_max, skills, required_experience_years, posted_at, text_read_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'cdi', 'hybrid', 90000, 110000, '{}', NULL, now(), now()) RETURNING id`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'cdi', 'hybrid', 90000, 110000, $9, NULL, now(), now()) RETURNING id`,
       [
         `${offer.site}/offres/${key}`,
         `first-welcome-${key}`,
@@ -90,6 +92,7 @@ async function insertJobOffers(batch: string, place = "Lyon"): Promise<string[]>
         `${offer.employer} recrute sa directrice financière à ${place}.`,
         offer.employer,
         place,
+        skills,
       ],
     );
     ids.push(row!.id);
@@ -183,7 +186,7 @@ test.describe("the first welcome on a phone: the first offers in the thread (#10
     const jobSearchId = await offeredSearchOf(email);
     // Offers found, none reaching the threshold (elsewhere than Lyon): no card, the coach's line stays.
     const elsewhere = page.waitForResponse((response) => response.url().includes(`/api/job-searches/${jobSearchId}/live`));
-    const inBrest = await insertJobOffers("phone-elsewhere", "Brest");
+    const inBrest = await insertJobOffers("phone-elsewhere", "Brest", []);
     await measured(jobSearchId, inBrest);
     await elsewhere;
     const card = threadOf(page).getByRole("region", { name: welcome.offers.title });

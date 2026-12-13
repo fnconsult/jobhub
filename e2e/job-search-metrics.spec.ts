@@ -121,14 +121,23 @@ async function runJobSearch(page: Page, profileId: string, status: "done" | "fai
   return { id, ...row! };
 }
 
-/** The Match Scores of the Job Offers a finished Job Search lists, as its page shows them: its Job Offers, opened from its Fiche (#605). */
-async function shownScores(page: Page, jobSearchId: string): Promise<number[]> {
+/** A Match Score as a Job Search's page says it: its figure, or « Incomplet (N critères sur 5 comparés) », without one (#1376). */
+const SCORE_IN_WORDS = /^Score de correspondance : (\d+ \/ 100|Incomplet \(\d critères? sur 5 comparés?\))$/;
+
+/**
+ * The Match Scores of the Job Offers a finished Job Search lists, as its page shows them: its Job Offers, opened from its
+ * Fiche (#605); null for an incomplete one, which has no figure (#1376).
+ */
+async function shownScores(page: Page, jobSearchId: string): Promise<(number | null)[]> {
   await page.goto(`/recherches/${jobSearchId}`);
   await openFoundJobOffers(page);
   const found = page.getByRole("list", { name: "Offres trouvées" });
-  await expect(found.getByText(/^Score de correspondance : \d+ \/ 100(, partiel)?$/).first()).toBeVisible({ timeout: 30_000 });
-  const texts = await found.getByText(/^Score de correspondance : \d+ \/ 100(, partiel)?$/).allTextContents();
-  return texts.map((text) => Number(/(\d+) \//.exec(text)![1]));
+  await expect(found.getByText(SCORE_IN_WORDS).first()).toBeVisible({ timeout: 30_000 });
+  const texts = await found.getByText(SCORE_IN_WORDS).allTextContents();
+  return texts.map((text) => {
+    const figure = /(\d+) \//.exec(text)?.[1];
+    return figure === undefined ? null : Number(figure);
+  });
 }
 
 test.describe("Job Search metrics (#109)", () => {
@@ -177,7 +186,7 @@ test.describe("Job Search metrics (#109)", () => {
     // The last stage agrees with the Match Scores the Candidate sees on the Job Search page.
     const scores = await shownScores(page, search.id);
     expect(scores).toHaveLength(funnel.afterDedup);
-    expect(funnel.matched).toBe(scores.filter((score) => score >= 60).length);
+    expect(funnel.matched).toBe(scores.filter((score) => score !== null && score >= 60).length);
     expect(funnel.matched).toBeGreaterThanOrEqual(1);
   });
 

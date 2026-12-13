@@ -275,9 +275,9 @@ describe("reading a JobPosting's location (#1354)", () => {
     expect(at("Cayenne", "97300")).toBe("Cayenne (973)");
   });
 
-  it("keeps a code that names no French département as it is, and the commune alone without one", () => {
-    expect(at("Genève", "1204")).toBe("Genève (1204)");
-    expect(at("Monaco", "98000")).toBe("Monaco (98000)");
+  it("keeps the commune alone when its code names no French département, or without one (#1365)", () => {
+    expect(at("Genève", "1204")).toBe("Genève");
+    expect(at("Monaco", "98000")).toBe("Monaco");
     expect(at("Antony")).toBe("Antony");
   });
 

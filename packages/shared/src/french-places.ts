@@ -87,6 +87,58 @@ export const CITIES: Record<string, string> = {
   Poitiers: "86", Pau: "64", "La Rochelle": "17",
 };
 
+/**
+ * Foreign countries and US states, as a location may name them after a city (« Paris, US », « Paris, Texas »): their
+ * names in French and English and their usual codes. A location naming one is abroad, whatever city it names (#1365).
+ * Not every country: those Jobbbox's postings name. Never a French name (Vienne, Maine…).
+ */
+const FOREIGN_COUNTRIES = [
+  "us", "usa", "united states", "united states of america", "etats unis", "uk", "gb", "united kingdom", "royaume uni",
+  "england", "angleterre", "scotland", "ecosse", "ireland", "irlande", "de", "deu", "germany", "allemagne",
+  "deutschland", "es", "esp", "spain", "espagne", "espana", "it", "ita", "italy", "italie", "italia", "be", "bel",
+  "belgium", "belgique", "ch", "che", "switzerland", "suisse", "schweiz", "lu", "lux", "luxembourg", "nl", "nld",
+  "netherlands", "pays bas", "nederland", "pt", "prt", "portugal", "at", "austria", "autriche", "pl", "poland",
+  "pologne", "se", "sweden", "suede", "dk", "denmark", "danemark", "norway", "norvege", "finland", "finlande", "greece",
+  "grece", "ca", "can", "canada", "quebec", "ma", "mar", "morocco", "maroc", "tn", "tunisia", "tunisie", "dz",
+  "algeria", "algerie", "sn", "senegal", "ci", "cote d ivoire", "ivory coast", "mc", "monaco", "ae", "uae",
+  "united arab emirates", "emirats arabes unis", "sg", "singapore", "singapour", "jp", "japan", "japon", "cn", "china",
+  "chine", "india", "inde", "brazil", "bresil", "mexico", "mexique", "australia", "australie", "israel", "turkey",
+  "turquie",
+  // US states named after a city, and the codes Jobbbox's postings write.
+  "alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut", "delaware", "florida",
+  "georgia", "hawaii", "idaho", "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana", "maryland",
+  "massachusetts", "michigan", "minnesota", "mississippi", "missouri", "montana", "nebraska", "nevada",
+  "new hampshire", "new jersey", "new mexico", "new york", "north carolina", "north dakota", "ohio", "oklahoma",
+  "oregon", "pennsylvania", "rhode island", "south carolina", "south dakota", "tennessee", "texas", "utah", "vermont",
+  "virginia", "washington", "west virginia", "wisconsin", "wyoming", "tx", "ny", "nj", "fl", "il", "wa", "az", "nc",
+  "pa", "oh", "mi", "mn", "ga", "va",
+];
+
+/**
+ * Large foreign cities a posting names without its country, written with a code that looks like a French postcode
+ * (« Berlin 10115 », « Milano 20121 »): never a French commune of that département (#1365). None is a French large
+ * city's homonym (Valence, Vienne are left out).
+ */
+const FOREIGN_CITIES = [
+  "berlin", "munich", "munchen", "hamburg", "hambourg", "frankfurt", "francfort", "koln", "cologne", "stuttgart",
+  "dusseldorf", "madrid", "barcelona", "barcelone", "sevilla", "seville", "bilbao", "milano", "milan", "roma", "rome",
+  "torino", "turin", "napoli", "naples", "london", "londres", "manchester", "edinburgh", "dublin", "bruxelles",
+  "brussels", "antwerpen", "anvers", "geneve", "geneva", "zurich", "lausanne", "basel", "bale", "amsterdam",
+  "rotterdam", "lisboa", "lisbonne", "wien", "vienna", "warszawa", "varsovie", "praha", "prague", "budapest",
+  "stockholm", "copenhagen", "copenhague", "oslo", "helsinki", "athens", "athenes", "istanbul", "new york",
+  "san francisco", "los angeles", "chicago", "boston", "austin", "seattle", "montreal", "toronto", "casablanca",
+  "tunis", "alger", "dakar", "abidjan", "dubai", "singapore", "singapour", "tokyo",
+];
+
+const foreignCountryKeys = new Set(FOREIGN_COUNTRIES);
+const foreignCityKeys = new Set(FOREIGN_CITIES);
+
+/** Whether `part` of a location names a foreign country or a US state, its postcode left out (« TX 75460 »). */
+export const namesForeignCountry = (part: string) => foreignCountryKeys.has(keyOf(part).replace(/(?: [a-z]?\d[a-z0-9]*)+$/, ""));
+
+/** Whether `name` is a large foreign city, written in its language, in French or in English (« Milano », « Milan »). */
+export const isForeignCity = (name: string) => foreignCityKeys.has(keyOf(name));
+
 export const regionsByKey = new Map<string, string>();
 for (const [code, { name, aliases }] of Object.entries(REGIONS)) for (const alias of [name, ...aliases]) regionsByKey.set(keyOf(alias), code);
 export const departementsByKey = new Map<string, string>(Object.entries(DEPARTEMENT_ALIASES));
@@ -165,12 +217,15 @@ function commune(name: string, departement: string | null): FrenchPlace | null {
 /**
  * What the location `text` names, as places are compared (an email's and a posting's): France, a région or a
  * département named alone (Paris is its commune), else a commune, with its département when its postcode, its bracket,
- * what follows it (« Écully, Rhône ») or the city tells it. Null for an empty location.
+ * what follows it (« Écully, Rhône ») or the city tells it; a large foreign city without the département its code looks
+ * like. Null for an empty location, or one that names a foreign country or a US state (« Paris, Texas »).
  */
 export function frenchPlaceOf(text: string | undefined): FrenchPlace | null {
   const parts = (text ?? "").split(/[,·|]/).map((part) => part.trim()).filter(Boolean);
   while (parts.length > 1 && keyOf(parts.at(-1)!) === keyOf(FRANCE)) parts.pop();
   if (parts.length === 0) return null;
+  // « Paris, US », « Paris, Texas »: abroad, a French city's homonym (#1365).
+  if (parts.slice(1).some(namesForeignCountry)) return null;
   const whole = parts.join(", ");
   if (keyOf(whole) === keyOf(FRANCE)) return { kind: "france" };
   if (!citiesByKey.has(keyOf(whole))) {
@@ -181,6 +236,8 @@ export function frenchPlaceOf(text: string | undefined): FrenchPlace | null {
   }
   const written = withDepartement(parts[0]!);
   if (written) {
+    // « Berlin (10) », « 10115 Berlin »: a foreign postcode, not the Aube (#1365).
+    if (isForeignCity(written.name)) return commune(written.name, null);
     const named = departementAlone(written.name) === written.departement || regionsByKey.has(keyOf(written.name));
     return named ? { kind: "departement", departement: written.departement } : commune(written.name, written.departement);
   }

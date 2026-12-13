@@ -14,7 +14,7 @@ The activity shows the page's history: the Job Digest, its Match Scores computed
 
 A job offer or the settings open beside the conversation, without hiding it: save a job offer to follow it in your applications. « Close » or the Escape key closes them.
 
-When you scroll through a job offer's text, « Save as an application » stays within reach: once it has left the screen, it stays at the bottom of the offer; once the offer is saved, « See my application » takes its place.
+When you scroll through a job offer's text, « Save as an application » stays within reach: once you have scrolled past it, it stays at the bottom of the offer, across its whole width; once the offer is saved, « See my application » takes its place.
 
 On a phone, the conversation takes the whole screen. « Fiche » opens the panel over it, full screen, the other views are under « … », and a job offer opens full screen too: « Close » closes them and brings you back to the conversation.
 

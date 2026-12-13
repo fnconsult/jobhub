@@ -4,8 +4,11 @@
  * read is defensive: a field we cannot make sense of is left out.
  */
 import type { ContractType, JobOfferDetails, RemoteWork, SalaryRange } from "../domain";
+import { requiredYearsIn } from "../match-score";
+import { zonedClock } from "../coaching-time";
 import { departementOfCode } from "../french-places";
 import { parseStatedDate } from "../posting-date";
+import { normalise } from "../text";
 import { decodeEntities, holdsMarkup, htmlToText, jsonLdBlocks, mainHeading } from "./html";
 
 type Json = Record<string, unknown>;
@@ -87,13 +90,22 @@ function location(posting: Json): string | undefined {
   return undefined;
 }
 
+/** An internship or a work-study contract: none of the Candidate's contract types (CONTRACT_TYPES) is one. */
+const NO_CONTRACT_TYPE = /\bintern(?:ship)?\b|\bstage\b|alternance|apprenti(?:ssage)?|apprentice|work[-_ ]?study/;
+
+/**
+ * The contract type the posting's `employmentType` (one, or a list) names: schema.org's values (TEMPORARY is a CDD) or
+ * the posting's own words (« Contrat à durée indéterminée »). None for an internship or a work-study contract, even when
+ * it is also called TEMPORARY: the domain has no such contract type.
+ */
 function contractType(posting: Json): ContractType | undefined {
-  for (const value of asArray(posting.employmentType)) {
-    const type = typeof value === "string" ? value.toLowerCase() : "";
-    if (/\bcdi\b|permanent/.test(type)) return "cdi";
-    if (/\bcdd\b|fixed[-_ ]?term/.test(type)) return "cdd";
-    if (/freelance|contractor|ind[ée]pendant/.test(type)) return "freelance";
-    if (/int[ée]rim/.test(type)) return "interim";
+  const types = asArray(posting.employmentType).map((value) => (typeof value === "string" ? normalise(value) : ""));
+  if (types.some((type) => NO_CONTRACT_TYPE.test(type))) return undefined;
+  for (const type of types) {
+    if (/\bcdi\b|permanent|duree indeterminee/.test(type)) return "cdi";
+    if (/\bcdd\b|fixed term|temporary|duree determinee/.test(type)) return "cdd";
+    if (/freelance|contractor|independant/.test(type)) return "freelance";
+    if (/interim/.test(type)) return "interim";
   }
   return undefined;
 }
@@ -102,31 +114,74 @@ function remoteWork(posting: Json): RemoteWork | undefined {
   return asArray(posting.jobLocationType).some((t) => typeof t === "string" && /telecommute/i.test(t)) ? "full_remote" : undefined;
 }
 
-const PER_YEAR: Record<string, number> = { YEAR: 1, MONTH: 12 };
+/**
+ * How many times a year a salary per this unit is paid. A Job Offer's salary is a yearly one (SalaryRange): a salary per
+ * HOUR, DAY or WEEK says nothing of a year's (how many hours, days or weeks?), so it is left out on purpose, never read
+ * as a yearly one.
+ */
+const PER_YEAR: Record<string, number> = { YEAR: 1, ANNUAL: 1, YEARLY: 1, MONTH: 12, MONTHLY: 12 };
 
+/** A yearly salary stated under 1 000 is in thousands of euros (« 45 »: 45 000 €); under this, it is no salary at all. */
+const LEAST_YEARLY_SALARY = 10_000;
+
+const isEuro = (currency: string) => /^(?:eur|euros?|€)$/i.test(currency.trim());
+
+/**
+ * An amount as postings write it: a number, or « 45000 », « 45 000 », « 45.000 », « 45,000 » (a thousands separator,
+ * not a decimal point), « 45,5 » (a decimal comma), « 45000€ », « 55 k€ ». Undefined when it is not a positive amount.
+ */
 function amount(value: unknown): number | undefined {
-  const number = typeof value === "string" ? Number(value.replace(/[\s\u00a0\u202f]/g, "").replace(",", ".")) : value;
-  return typeof number === "number" && Number.isFinite(number) && number > 0 ? number : undefined;
+  let number: number | undefined;
+  if (typeof value === "number") number = value;
+  else if (typeof value === "string") {
+    const written = value.replace(/[\s\u00a0\u202f]/g, "").replace(/€|eur(?:os?)?/gi, "");
+    const thousands = /k$/i.test(written);
+    const figures = written.replace(/k$/i, "");
+    const grouped = /^\d{1,3}([.,])\d{3}(?:\1\d{3})*$/.test(figures);
+    number = Number(grouped ? figures.replace(/[.,]/g, "") : figures.replace(",", ".")) * (thousands ? 1000 : 1);
+  }
+  return number !== undefined && Number.isFinite(number) && number > 0 ? number : undefined;
 }
 
-/** The gross annual salary in euros, when the posting states one per year or per month. */
-function salary(posting: Json): SalaryRange | undefined {
-  const base = posting.baseSalary;
-  if (!isObject(base)) return undefined;
-  const currency = text(base.currency) ?? "EUR";
-  if (currency.toUpperCase() !== "EUR") return undefined;
-  const value = isObject(base.value) ? base.value : { value: base.value };
-  const unit = (text(value.unitText) ?? text(base.unitText) ?? "YEAR").toUpperCase();
-  const factor = PER_YEAR[unit];
+/**
+ * The gross annual salary in euros one stated amount gives (a `MonetaryAmount`, a `MonetaryAmountDistribution` or a
+ * bare number in the posting's `salaryCurrency`), when it is in euros and per year or per month.
+ */
+function statedSalary(stated: unknown, postingCurrency: string | undefined): SalaryRange | undefined {
+  const money: Json = isObject(stated) ? stated : { value: stated };
+  if (!isEuro(text(money.currency) ?? postingCurrency ?? "EUR")) return undefined;
+  // The amounts are in its `value` (a QuantitativeValue), or on the amount itself (minValue, maxValue, a distribution's median).
+  const quantity: Json = isObject(money.value) ? money.value : money;
+  const factor = PER_YEAR[(text(quantity.unitText) ?? text(money.unitText) ?? "YEAR").toUpperCase()];
   if (!factor) return undefined;
-  const annual = (n: number | undefined) => (n === undefined ? undefined : Math.round(n * factor));
-  const min = annual(amount(value.minValue) ?? amount(value.value));
-  const max = annual(amount(value.maxValue) ?? amount(value.value));
-  if (min === undefined && max === undefined) return undefined;
+  const annual = (stated: number | undefined) => {
+    if (stated === undefined) return undefined;
+    if (factor !== 1 || stated >= 1000) return Math.round(stated * factor);
+    return stated * 1000 >= LEAST_YEARLY_SALARY ? Math.round(stated * 1000) : undefined;
+  };
+  const one = amount(quantity.value) ?? amount(quantity.median);
+  const low = annual(amount(quantity.minValue) ?? one);
+  const high = annual(amount(quantity.maxValue) ?? one);
+  if (low === undefined && high === undefined) return undefined;
+  // Some postings give the ends the wrong way round.
+  const [min, max] = low !== undefined && high !== undefined && low > high ? [high, low] : [low, high];
   const range: SalaryRange = {};
   if (min !== undefined) range.min = min;
   if (max !== undefined) range.max = max;
   return range;
+}
+
+/**
+ * The gross annual salary in euros the posting states: its first `baseSalary` we can read (it may list several), else its
+ * `estimatedSalary`.
+ */
+function salary(posting: Json): SalaryRange | undefined {
+  const currency = text(posting.salaryCurrency);
+  for (const stated of [...asArray(posting.baseSalary), ...asArray(posting.estimatedSalary)]) {
+    const range = statedSalary(stated, currency);
+    if (range) return range;
+  }
+  return undefined;
 }
 
 /** Longer than this, it is a sentence about the job, not a skill. */
@@ -151,11 +206,22 @@ function skills(posting: Json): string[] | undefined {
   return kept.length ? kept : undefined;
 }
 
+/**
+ * The years of experience the posting's `experienceRequirements` asks for: its `monthsOfExperience`, or its text (a
+ * string, or the requirement's description) read as a posting's text is (requiredYearsIn).
+ *
+ * Months are rounded down to whole years (18 months: 1 year, not 2): a Candidate meets the requirement with at least as
+ * many years as asked, so rounding up would ask more than the posting does and count a Candidate with 18 months short.
+ * Rounding down never asks more of the Candidate than the posting states.
+ */
 function experienceYears(posting: Json): number | undefined {
   for (const requirement of asArray(posting.experienceRequirements)) {
-    if (!isObject(requirement)) continue;
-    const months = amount(requirement.monthsOfExperience);
-    if (months !== undefined) return Math.round(months / 12);
+    const months = isObject(requirement) ? amount(requirement.monthsOfExperience) : undefined;
+    if (months !== undefined) return Math.floor(months / 12);
+    const said = isObject(requirement) ? (requirement.description ?? requirement.name) : requirement;
+    const written = typeof said === "string" && /<[a-z][^>]*>/i.test(said) ? htmlToText(said) : text(said);
+    const years = written === undefined ? undefined : requiredYearsIn(written);
+    if (years !== undefined) return years;
   }
   return undefined;
 }
@@ -252,18 +318,31 @@ export function countJobPostings(html: string): number {
   return jobPostingNodes(html).length;
 }
 
+/** The time zone of a posting's date and time stated without one: Jobbbox reads French postings. */
+const POSTING_TIME_ZONE = "Europe/Paris";
+
+/** The instant a wall clock in POSTING_TIME_ZONE names (« 2026-12-31T18:00:00 »), DST included; NaN when it is none. */
+function postingZoneInstant(wallClock: string): number {
+  const asUtc = Date.parse(`${wallClock}Z`);
+  if (Number.isNaN(asUtc)) return NaN;
+  const offset = (instant: number) => Date.parse(`${zonedClock(new Date(instant), POSTING_TIME_ZONE)}Z`) - instant;
+  // Twice: the offset at the first guess may not be the one at the instant, around a change of time.
+  return asUtc - offset(asUtc - offset(asUtc));
+}
+
 /**
  * When the page's single `JobPosting` stops being valid (its `validThrough`),
- * or null when it states none we can read. A date without a time means the end
- * of that day.
+ * or null when it states none we can read. Without a time zone, it is Paris
+ * time, never the server's (#1358); a date without a time means the end of
+ * that day.
  */
 export function jobPostingValidThrough(html: string): Date | null {
   const nodes = jobPostingNodes(html);
   if (nodes.length !== 1) return null;
-  const value = text(nodes[0]!.validThrough);
+  const value = text(nodes[0]!.validThrough)?.replace(/^(\d{4}-\d{2}-\d{2})[ T](?=\d{2}:\d{2})/, "$1T");
   if (!value) return null;
-  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
-  const instant = Date.parse(dateOnly ? `${value}T23:59:59` : value);
+  const local = /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T23:59:59` : /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(value) ? value : undefined;
+  const instant = local ? postingZoneInstant(local) : Date.parse(value);
   return Number.isNaN(instant) ? null : new Date(instant);
 }
 

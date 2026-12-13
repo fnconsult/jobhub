@@ -14,10 +14,19 @@ type T = Awaited<ReturnType<typeof getServerT>>;
 export { jobOfferSalary, jobOfferSite };
 
 /**
+ * A Job Offer's Posting date as the app shows it (#1358): its day in Paris, « 19 octobre 2026 », or « date inconnue »
+ * when its source did not state it.
+ */
+export function jobOfferPostedOn(jobOffer: JobOffer, t: T, locale: string): string {
+  if (!jobOffer.postedAt) return t("jobOffer.dateUnknown");
+  return new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "Europe/Paris" }).format(new Date(jobOffer.postedAt));
+}
+
+/**
  * What a Job Offer says at a glance, one framed tile per fact (salary first when it
  * states one), every tile the same width and height, then the skills as tags on a
  * tile of their own across the row: the Application page's header shows them
- * (ADR-0024). Nothing when the offer says none of it.
+ * (ADR-0024). Its Posting date is always there, « date inconnue » when unknown, as in the app (#1358).
  */
 export function JobOfferTiles({ jobOffer, t, locale }: { jobOffer: JobOffer; t: T; locale: string }) {
   const salaryText = jobOfferSalary(jobOffer, t, locale);
@@ -30,20 +39,18 @@ export function JobOfferTiles({ jobOffer, t, locale }: { jobOffer: JobOffer; t: 
   if (jobOffer.contractType) tiles.push([t("jobOffer.contractType"), t(`cvReview.contractTypes.${jobOffer.contractType}`)]);
   if (jobOffer.remoteWork) tiles.push([t("jobOffer.remoteWork"), t(`cvReview.remoteWorkOptions.${jobOffer.remoteWork}`)]);
   if (jobOffer.requiredExperienceYears !== undefined) tiles.push([t("jobOffer.experience"), t("jobOffer.experienceYears", { years: jobOffer.requiredExperienceYears })]);
+  tiles.push([t("jobOffer.postedAt"), jobOfferPostedOn(jobOffer, t, locale)]);
   const skills = jobOffer.skills?.length ? jobOffer.skills : null;
-  if (tiles.length === 0 && !skills) return null;
   return (
     <>
-      {tiles.length > 0 ? (
-        <dl className="tiles tiles-even job-offer-tiles" aria-label={t("jobOffer.details")}>
-          {tiles.map(([term, value]) => (
-            <div key={term}>
-              <dt>{term}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
+      <dl className="tiles tiles-even job-offer-tiles" aria-label={t("jobOffer.details")}>
+        {tiles.map(([term, value]) => (
+          <div key={term}>
+            <dt>{term}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
       {skills ? (
         <dl className="tiles job-offer-tiles" aria-label={t("jobOffer.skills")}>
           <div className="tile-wide">
@@ -83,6 +90,7 @@ export function JobOfferView({ jobOffer, t, locale, details = true }: { jobOffer
             {jobOffer.requiredExperienceYears !== undefined ? (
               <Detail term={t("jobOffer.experience")}>{t("jobOffer.experienceYears", { years: jobOffer.requiredExperienceYears })}</Detail>
             ) : null}
+            <Detail term={t("jobOffer.postedAt")}>{jobOfferPostedOn(jobOffer, t, locale)}</Detail>
             {jobOffer.skills?.length ? (
               <Detail term={t("jobOffer.skills")}>
                 <SkillTags skills={jobOffer.skills} />

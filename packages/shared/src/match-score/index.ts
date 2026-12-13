@@ -355,7 +355,27 @@ export function periodYears(period: string, today: Date = new Date()): number[] 
   return years;
 }
 
-const REQUIRED_YEARS = [/(\d{1,2}) ?\+? ?ans? (?:minimum )?d ?(?:experience|exp)/, /(\d{1,2}) ?\+? ?years? (?:of )?(?:relevant |professional )?experience/];
+/**
+ * A number of years as postings ask for them, in normalised form: « 5 ans », « 5 années », « 5+ years », and a range
+ * (« 5 à 8 ans », « 5-8 years », « entre 5 et 8 ans ») as its lower end, the least asked of the Candidate.
+ */
+const YEARS = String.raw`(?<![\d+])(\d{1,2})(?: (?:a|to|et) \d{1,2})? ?\+? ?(?:ans?|annees?|years?)\b`;
+
+/** « 5-8 ans », « 5 – 8 years »: a range, written in words before the hyphen is lost (« Bac+5, 3 ans » is none). */
+const HYPHENATED_RANGE = /(?<!\d)(\d{1,2}) ?[-‐–—] ?(\d{1,2})(?!\d)/g;
+
+/** Up to that many words, the fewest first. */
+const WORDS = (most: number) => String.raw`(?:\p{L}+ ){0,${most}}?`;
+
+/**
+ * Where a posting's sentence asks for years of experience: the years, then the experience (« 5 ans minimum
+ * d'expérience », « 5 années d'expérience », « 5+ years of hands-on experience »), or the experience, then the years
+ * (« Expérience de 5 ans minimum », « expérience significative (5 ans) »), the plural as well (« 3 ans d'expériences »).
+ */
+const REQUIRED_YEARS = [new RegExp(`${YEARS} ${WORDS(3)}exp(?:eriences?|ertises?)?\\b`, "gu"), new RegExp(`\\bexperiences? ${WORDS(4)}${YEARS}`, "gu")];
+
+/** Where one sentence ends: the years and the experience it asks for are said in the same one. */
+const SENTENCE_END = /[.!?;\n•]+/;
 
 /**
  * Read from a posting's text, more years than this are not asked of a Candidate: « une société forte de plus de 30 ans
@@ -363,16 +383,25 @@ const REQUIRED_YEARS = [/(\d{1,2}) ?\+? ?ans? (?:minimum )?d ?(?:experience|exp)
  */
 const MAX_YEARS_FROM_TEXT = 25;
 
-function requiredYears(jobOffer: JobOfferDetails): number | undefined {
-  if (jobOffer.requiredExperienceYears !== undefined) return jobOffer.requiredExperienceYears;
-  const text = normalise(jobOffer.content);
-  for (const pattern of REQUIRED_YEARS) {
-    for (const match of text.matchAll(new RegExp(pattern.source, "g"))) {
-      const years = Number(match[1]);
-      if (years <= MAX_YEARS_FROM_TEXT) return years;
+/**
+ * The years of experience a posting's text asks of the Candidate (#1358): the first its sentences ask for, the lower end
+ * of a range; undefined when it asks for none.
+ */
+export function requiredYearsIn(text: string): number | undefined {
+  for (const sentence of text.split(SENTENCE_END)) {
+    const words = normalise(sentence.replace(HYPHENATED_RANGE, "$1 a $2"));
+    for (const pattern of REQUIRED_YEARS) {
+      for (const match of words.matchAll(pattern)) {
+        const years = Number(match[1]);
+        if (years <= MAX_YEARS_FROM_TEXT) return years;
+      }
     }
   }
   return undefined;
+}
+
+function requiredYears(jobOffer: JobOfferDetails): number | undefined {
+  return jobOffer.requiredExperienceYears ?? requiredYearsIn(jobOffer.content);
 }
 
 function scoreSeniority(cv: CvContent, jobOffer: JobOfferDetails, today: Date): SeniorityBreakdown {

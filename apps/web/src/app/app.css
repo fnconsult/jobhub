@@ -1617,6 +1617,27 @@ button.coach-panel-badge:hover {
   align-self: stretch;
 }
 
+/* A Job Offer's action in the Work Pane (#1377, JobOfferActionDock): once its place under the Match Score has scrolled
+   out of sight, docked at the bottom of what scrolls, across it, on the page's background, above the iPhone's home
+   indicator, as far as the end of the Job Offer's text. In the Work Pane the pane keeps the safe area under its body and
+   the Coach's box sits under that body, so the docked action covers neither. */
+.job-offer-action--docked {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  align-self: stretch;
+  padding: var(--space-3) 0 calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  background: var(--color-background);
+  border-top: 1px solid var(--color-border);
+}
+
+/* Sticky stops at the body's padding: the docked action reaches the body's bottom edge across it, nothing peeking under. */
+.work-pane-body .job-offer-action--docked {
+  bottom: calc(-1 * var(--space-4));
+  margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-4));
+  padding: var(--space-3) var(--space-4);
+}
+
 .profile-card__status {
   margin: 0;
 }

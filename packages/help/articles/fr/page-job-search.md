@@ -14,6 +14,8 @@ L'activité montre la recherche tant qu'elle tourne, puis l'historique de la pag
 
 Une offre s'ouvre à côté de la conversation, sans la cacher, avec son score, ce qui l'explique, et « Enregistrer en candidature » pour la suivre dans vos candidatures. « Fermer » ou la touche Échap la referme.
 
+Quand vous faites défiler le texte de l'offre, « Enregistrer en candidature » reste à portée : une fois sorti de l'écran, il se fixe en bas de l'offre, sur ordinateur comme sur téléphone ; une fois l'offre enregistrée, « Voir ma candidature » prend sa place.
+
 Les offres que vous recevez par e-mail pour ce profil ne sont pas dans les résultats d'une recherche : elles sont dans la Boîte de réception, avec la puce « Email ».
 
 Sur téléphone, la conversation occupe tout l'écran. « Fiche » ouvre le volet par-dessus, en plein écran, les autres vues sont sous « … », et une offre s'ouvre aussi en plein écran. « Vers le coach » les referme et vous ramène à la conversation ; une offre ouverte depuis la fiche se referme avec « Fermer », qui ramène à la fiche. La zone de message de la conversation reste à leur pied, avec votre brouillon et les suggestions : écrivez à votre coach sans quitter la fiche. « Envoyer au coach » referme le volet, et la conversation remonte avec votre message et la réponse en cours. Pour revenir à la conversation sans rien envoyer, faites glisser vers le haut la barre au-dessus de la zone de message.

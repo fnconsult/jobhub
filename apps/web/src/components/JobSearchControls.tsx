@@ -72,9 +72,14 @@ export function StartJobSearchButton({
   );
 }
 
-/** Saves one Job Offer a Job Search found as an Application, with the Job Search's Profile, in one click. */
-export function SaveSearchResultButton({ jobOfferId, profileId, describedBy }: { jobOfferId: string; profileId: string; describedBy?: string }) {
-  const { t } = useTranslation();
+/** Saving one Job Offer a Job Search found as an Application with a Profile: whether it is under way, whether it failed. */
+export type SaveSearchResult = { working: boolean; failed: boolean; save: () => Promise<void> };
+
+/**
+ * Saving one Job Offer a Job Search found as an Application, with the Job Search's Profile, apart from its button: what
+ * shows that button in two places, one at a time, keeps « Enregistrement… » and the error from one to the other (#1377).
+ */
+export function useSaveSearchResult(jobOfferId: string, profileId: string): SaveSearchResult {
   const router = useRouter();
   const [working, setWorking] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -91,6 +96,18 @@ export function SaveSearchResultButton({ jobOfferId, profileId, describedBy }: {
     setWorking(false);
     setFailed(true);
   }
+
+  return { working, failed, save };
+}
+
+/**
+ * Saves one Job Offer a Job Search found as an Application, with the Job Search's Profile, in one click. `saving`, when
+ * given, is the saving it shows (useSaveSearchResult), held by its parent; otherwise it holds its own.
+ */
+export function SaveSearchResultButton({ jobOfferId, profileId, describedBy, saving }: { jobOfferId: string; profileId: string; describedBy?: string; saving?: SaveSearchResult }) {
+  const { t } = useTranslation();
+  const own = useSaveSearchResult(jobOfferId, profileId);
+  const { working, failed, save } = saving ?? own;
 
   return (
     <>

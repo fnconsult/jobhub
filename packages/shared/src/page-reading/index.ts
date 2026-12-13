@@ -5,7 +5,7 @@
  * of bot protection), and just enough HTML reading to get a posting's text and JobPosting data.
  * Not in the package's root export: the browser extension bundles that one.
  */
-export { decodeEntities, htmlToText, jsonLdBlocks, mainHeading, metaRobots } from "./html";
+export { decodeEntities, holdsMarkup, htmlToText, jsonLdBlocks, mainHeading, metaRobots } from "./html";
 export { countJobPostings, headingTitle, jobPostingValidThrough, listedPostingUrls, readJobPosting, statedJobTitle } from "./job-posting";
 export {
   createPoliteFetcher,

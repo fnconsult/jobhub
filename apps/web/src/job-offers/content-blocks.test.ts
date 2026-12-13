@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { htmlToText } from "@jobhub/shared/page-reading";
 import { contentBlocks } from "./content-blocks";
 
 describe("A Job Offer's content, laid out", () => {
@@ -14,6 +15,15 @@ describe("A Job Offer's content, laid out", () => {
       { kind: "heading", text: "Vos missions :" },
       { kind: "list", items: ["Piloter la clôture", "Encadrer 12 personnes", "Négocier avec les banques"] },
       { kind: "paragraph", lines: ["À très vite"] },
+    ]);
+  });
+
+  it("lays out a list read from a posting's HTML as a list", () => {
+    const html = "<p>Vos missions :</p><ul><li>Piloter la clôture</li><li>Encadrer 12 personnes</li></ul><p>Poste basé à Exempleville.</p>";
+    expect(contentBlocks(htmlToText(html))).toEqual([
+      { kind: "heading", text: "Vos missions :" },
+      { kind: "list", items: ["Piloter la clôture", "Encadrer 12 personnes"] },
+      { kind: "paragraph", lines: ["Poste basé à Exempleville."] },
     ]);
   });
 

@@ -61,22 +61,52 @@ function isPostingUrl(url: URL): boolean {
   return /\d/.test(last) || /[-_]/.test(last);
 }
 
+/** What the page's links to each address say: their texts (tags left out, spaces collapsed), each once, in the page's order. */
+function linkTexts(page: { url: string; html: string }): Map<string, string> {
+  const texts = new Map<string, string[]>();
+  for (const match of page.html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)) {
+    const href = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(match[1]!);
+    const value = href?.[1] ?? href?.[2] ?? href?.[3];
+    const url = value ? resolve(decodeEntities(value), new URL(page.url)) : null;
+    const text = decodeEntities(match[2]!.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+    if (!url || !text) continue;
+    const said = texts.get(String(url)) ?? [];
+    if (!said.includes(text)) texts.set(String(url), [...said, text]);
+  }
+  return new Map([...texts].map(([url, said]) => [url, said.join(" ")]));
+}
+
+/**
+ * Every individual posting this page lists, when it is a listing page; none otherwise. Only postings on the page's
+ * own site, each once, in the page's order, each with what its links say (`text`, empty when no link names it):
+ * a Target Company's careers page is followed by the text of its links (#1366).
+ */
+export function listingPagePostings(page: { url: string; html: string }): { url: string; text: string }[] {
+  if (metaRobots(page.html).some((value) => /\b(nofollow|none)\b/.test(value))) return [];
+  const from = new URL(page.url);
+  // A posting's own page often links to similar offers: it is still one posting.
+  if (isPostingUrl(from)) return [];
+  const sameSite = (links: URL[]) => [...new Set(links.filter((link) => site(link) === site(from)).map(String))];
+  const withTexts = (urls: string[]) => {
+    const texts = linkTexts(page);
+    return urls.map((url) => ({ url, text: texts.get(url) ?? "" }));
+  };
+
+  // Structured data saying the page lists postings is trusted over the look of its links.
+  const listed = listedPostingUrls(page.html).flatMap((address) => resolve(address, from) ?? []);
+  if (listed.length > 1) return withTexts(sameSite(listed));
+
+  const linked = sameSite(followableLinks(page).filter(isPostingUrl));
+  return linked.length < MIN_LISTED ? [] : withTexts(linked);
+}
+
 /**
  * The links to individual postings to follow from this page, at most
  * MAX_FOLLOWED_LINKS, when it is a listing page; none otherwise. Only links on
  * the page's own site, each once, in the page's order.
  */
 export function listingPageLinks(page: { url: string; html: string }): string[] {
-  if (metaRobots(page.html).some((value) => /\b(nofollow|none)\b/.test(value))) return [];
-  const from = new URL(page.url);
-  // A posting's own page often links to similar offers: it is still one posting.
-  if (isPostingUrl(from)) return [];
-  const sameSite = (links: URL[]) => [...new Set(links.filter((link) => site(link) === site(from)).map(String))];
-
-  // Structured data saying the page lists postings is trusted over the look of its links.
-  const listed = listedPostingUrls(page.html).flatMap((address) => resolve(address, from) ?? []);
-  if (listed.length > 1) return sameSite(listed).slice(0, MAX_FOLLOWED_LINKS);
-
-  const linked = sameSite(followableLinks(page).filter(isPostingUrl));
-  return linked.length < MIN_LISTED ? [] : linked.slice(0, MAX_FOLLOWED_LINKS);
+  return listingPagePostings(page)
+    .slice(0, MAX_FOLLOWED_LINKS)
+    .map(({ url }) => url);
 }

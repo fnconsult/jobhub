@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { listingPageLinks } from "./listing-page";
+import { listingPageLinks, listingPagePostings } from "./listing-page";
 
 /** A page saved under ./fixtures, as the crawler would read it from `url`. */
 const saved = (file: string, url: string) => ({ url, html: readFileSync(new URL(`./fixtures/${file}`, import.meta.url), "utf8") });
@@ -58,5 +58,33 @@ describe("Listing pages", () => {
     const page = saved("career-advice-article.html", "https://www.emplois-exemple.fr/conseils/devenir-daf-apres-50-ans");
 
     expect(listingPageLinks(page)).toEqual([]);
+  });
+
+  describe("the postings it lists, each with the text of its links (#1366)", () => {
+    it("lists every posting followed, not only the first 5, each with what its links say", () => {
+      const page = saved("job-board-search-results.html", "https://www.emplois-exemple.fr/offres-emploi?q=directeur+financier&l=Lyon");
+
+      expect(listingPagePostings(page)).toEqual([
+        { url: "https://www.emplois-exemple.fr/offres-emploi/5481237-directeur-administratif-et-financier-h-f?from=search", text: "Directeur administratif et financier H/F Voir l'offre" },
+        { url: "https://www.emplois-exemple.fr/offres-emploi/5479920-daf-groupe-pme-h-f", text: "DAF groupe PME H/F" },
+        { url: "https://www.emplois-exemple.fr/offres-emploi/5478001-directeur-financier-filiale-france", text: "Directeur financier filiale France" },
+        { url: "https://www.emplois-exemple.fr/offres-emploi/5476544-cfo-start-up-saas", text: "CFO start-up SaaS" },
+        { url: "https://www.emplois-exemple.fr/offres-emploi/5475002-directeur-financier-groupe", text: "Directeur financier groupe" },
+        { url: "https://www.emplois-exemple.fr/offres-emploi/5474180-daf-de-transition", text: "DAF de transition" },
+      ]);
+    });
+
+    it("gives an empty text for a posting no link of the page names", () => {
+      const page = saved("careers-site-openings.html", "https://carrieres.acme-industrie.example/fr/offres");
+
+      // Its ItemList names their addresses, and no link of the page leads to them.
+      expect(listingPagePostings(page)).toEqual(listingPageLinks(page).map((url) => ({ url, text: "" })));
+    });
+
+    it("lists none where it follows none", () => {
+      const page = saved("career-advice-article.html", "https://www.emplois-exemple.fr/conseils/devenir-daf-apres-50-ans");
+
+      expect(listingPagePostings(page)).toEqual([]);
+    });
   });
 });

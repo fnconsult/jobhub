@@ -5,6 +5,7 @@ import { createApplications, migrateApplications, type Applications } from "../a
 import { connectionString, signInWithMagicLink, startTestAuth, type TestAuth } from "../auth/test-support";
 import { createBilling, migrateBilling, STARTING_PLAN_QUOTAS, type Billing } from "../billing";
 import { createConsumption } from "../consumption";
+import { JOB_OFFER_TEXT_READ_QUEUE } from "../job-offers/text-reading";
 import { createJobOffers, createSourceChecks, migrateJobOffers, type JobOffers } from "../job-offers";
 import { offerBoxOf } from "../offer-box";
 import { createProfiles, migrateProfiles, type Profiles } from "../profiles";
@@ -123,6 +124,19 @@ describe.skipIf(!connectionString)("Job Searches (needs Postgres: DATABASE_URL)"
     ]);
     expect(done?.results[0]).toMatchObject({ jobOffer: { employer: "Acme Industrie", location: "Lyon", contractType: "cdi" }, matchScore: { score: 100 } });
     expect(done!.results[0]!.matchScore.score).toBeGreaterThan(done!.results[1]!.matchScore.score);
+  });
+
+  it("queues the worker's reading of a Job Offer shown that lacks a field and was never read, once, never reading it itself (#1382)", async () => {
+    const lacking = await capture("Contrôleur de gestion", { location: "Lyon" });
+    const complete = await capture("DAF H/F", { location: "Lyon", contractType: "cdi", skills: ["IFRS"], requiredExperienceYears: 10, salary: { min: 90000 } });
+    const jobSearch = await started();
+    await jobSearches.record(jobSearch.id, { jobOfferIds: [lacking, complete] });
+    sent = [];
+
+    await jobSearches.get(candidateId, jobSearch.id);
+    await jobSearches.get(candidateId, jobSearch.id);
+
+    expect(sent).toEqual([{ name: JOB_OFFER_TEXT_READ_QUEUE, data: { jobOfferId: lacking, candidateId } }]);
   });
 
   it("brings the Job Offers it kept to the Candidate's Offer box, with its Profile, done, stopped or failed (ADR-0090)", async () => {

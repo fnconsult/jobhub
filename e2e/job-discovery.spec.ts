@@ -56,7 +56,9 @@ const requests = (): LoggedRequest[] =>
   existsSync(requestLog) ? readFileSync(requestLog, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
 const fetchesOf = (url: string) => requests().filter((r) => r.url === url);
 /** The LLM reading a page; the other Mistral call of a run is its job title step (#112). */
-const llmPageReads = () => requests().filter((r) => r.url.startsWith("https://api.eu.mistral.ai/") && !r.body.includes("autres intitulés"));
+const llmPageReads = () => requests().filter((r) => r.url.startsWith("https://api.eu.mistral.ai/") && r.body.includes("Tu lis le texte d'une page web"));
+/** The AI reading a stored Job Offer's text for the fields it lacks (#1382): its title and text, never a page. */
+const llmTextReads = () => requests().filter((r) => r.url.startsWith("https://api.eu.mistral.ai/") && r.body.includes("Tu lis le texte d'une offre d'emploi"));
 const jobTitleSteps = () => requests().filter((r) => r.url.startsWith("https://api.eu.mistral.ai/") && r.body.includes("autres intitulés"));
 
 let worker: ChildProcess | undefined;
@@ -289,6 +291,11 @@ test.describe("Job discovery (worker job job-discovery.run)", () => {
     expect(llmCalls[0]!.body).toContain("Responsable financier");
     expect(llmCalls[0]!.body).not.toContain("Acme Industrie");
     for (const personal of ["Castafiore", "berenice", "Moulinsart"]) expect(llmCalls[0]!.body).not.toContain(personal);
+    // The Job Offer stored before the run, found again lacking its fields, has its own text read once (#1382), nothing of the Candidate.
+    const textReads = llmTextReads();
+    expect(textReads).toHaveLength(1);
+    expect(textReads[0]!.body).toContain(`Déjà capturée par l'extension (réf. ${tag}).`);
+    for (const personal of ["Castafiore", "berenice", "Moulinsart"]) expect(textReads[0]!.body).not.toContain(personal);
   });
 
   test("deduplicates against existing Job Offers: a known source URL is not fetched, a mirrored posting is the same Job Offer", async () => {
@@ -305,7 +312,7 @@ test.describe("Job discovery (worker job job-discovery.run)", () => {
 
   test("a second run for the same Profile finds the same Job Offers, stores none again and refetches no known page", async () => {
     const before = await storedJobOffers();
-    const fetchedBefore = { jsonLd: fetchesOf(site.jsonLd).length, plain: fetchesOf(site.plain).length, llm: llmPageReads().length };
+    const fetchedBefore = { jsonLd: fetchesOf(site.jsonLd).length, plain: fetchesOf(site.plain).length, llm: llmPageReads().length, text: llmTextReads().map((r) => r.body) };
 
     await enqueueDiscovery(candidateId, profileId);
     const secondReport = await waitForReport(profileId, 2);
@@ -315,6 +322,10 @@ test.describe("Job discovery (worker job job-discovery.run)", () => {
     expect(fetchesOf(site.jsonLd)).toHaveLength(fetchedBefore.jsonLd);
     expect(fetchesOf(site.plain)).toHaveLength(fetchedBefore.plain);
     expect(llmPageReads()).toHaveLength(fetchedBefore.llm);
+    // The texts read already are not read again; only those of the Job Offers the first run stored lacking a field, once each (#1382).
+    const textReadsNow = llmTextReads().map((r) => r.body).slice(fetchedBefore.text.length);
+    expect(textReadsNow.filter((body) => body.includes("Déjà capturée par l'extension"))).toEqual([]);
+    expect(new Set(textReadsNow).size).toBe(textReadsNow.length);
     // Still never past robots.txt, site terms or bot protection.
     expect(fetchesOf(site.robotsBlocked)).toHaveLength(0);
     expect(requests().filter((r) => new URL(r.url).hostname.endsWith("linkedin.com"))).toHaveLength(0);

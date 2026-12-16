@@ -65,7 +65,7 @@ export async function purgeLinkedInSurroundings(
                     SELECT 1 FROM job_offer other WHERE other.content_fingerprint = $3 AND other.id <> job_offer.id
                        AND COALESCE(other.private_to_candidate_id, '') = COALESCE(job_offer.private_to_candidate_id, ''))
                   THEN $3 ELSE $5 END,
-                skills = NULL, required_experience_years = NULL, text_read_at = NULL, summary = NULL, summary_read_at = NULL,
+                skills = NULL, required_experience_years = NULL, text_read_at = NULL, text_read_queued_at = NULL, summary = NULL, summary_read_at = NULL,
                 recapture_needed_at = CASE WHEN $4::boolean THEN NULL ELSE now() END
           WHERE id = $1 AND content = $6`,
         [row.id, content, fingerprint(content), outcome === "cleaned", ownFingerprint(row.id), row.content],

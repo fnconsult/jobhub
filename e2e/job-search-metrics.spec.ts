@@ -211,12 +211,13 @@ test.describe("Job Search metrics (#109)", () => {
     expect(total + search.metrics!.funnel.alreadyStored + search.metrics!.funnel.fetched).toBe(search.metrics!.funnel.providerUrls);
   });
 
-  test("records the cost in € (the job title step, the web searches and the LLM reading one page) and the duration", () => {
+  test("records the cost in € (the job title step, the web searches, the LLM reading one page and the text of the Job Offer stored before) and the duration", () => {
     const { costEur, durationMs } = search.metrics!;
     // Perplexity's Search API: 0.001 $ a call of up to 5 queries, no tokens, at 0.86 €/$ = 0.00086 €. The plan's 3 queries go in one call (#398).
     // Mistral finds the job title variants (100 + 20 tokens) and reads one page (100 + 50 tokens): at most 0.0000688 € and 0.0001075 €.
+    // Then it reads, once, the text of the Job Offer stored before the run and found again lacking its fields (#1382): 100 + 50 tokens, 0.0001075 € more.
     expect(costEur).toBeGreaterThanOrEqual(0.00086 - 1e-6);
-    expect(costEur).toBeLessThanOrEqual(0.00086 + 0.0000688 + 0.0001075 + 1e-6);
+    expect(costEur).toBeLessThanOrEqual(0.00086 + 0.0000688 + 0.0001075 + 0.0001075 + 1e-6);
     // From the Candidate starting it to its outcome.
     expect(durationMs).toBeGreaterThan(0);
     expect(Math.abs(durationMs - search.elapsed_ms)).toBeLessThanOrEqual(2);

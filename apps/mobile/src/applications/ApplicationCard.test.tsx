@@ -15,6 +15,7 @@ function row(id: string, overrides: Partial<ApplicationRow> = {}): ApplicationRo
     employerDomain: null,
     status: "applied",
     matchScore: 72,
+    matchScoreCompared: null,
     toHandle: null,
     nextDeadline: null,
     expired: false,

@@ -16,6 +16,7 @@ function row(id: string, overrides: Partial<ApplicationsMenuRow> = {}): Applicat
     employerDomain: null,
     status: "applied",
     matchScore: 72,
+    matchScoreCompared: null,
     toHandle: null,
     expired: false,
     reportedByYou: false,
@@ -51,6 +52,15 @@ describe("Mes candidatures' cards (#1325), each Application as the Boîte de ré
     expect(scores.map((score) => score.getAttribute("aria-label"))).toEqual(["Match Score 85", "Match Score 65", "Match Score non calculable"]);
     expect(screen.getAllByRole("listitem").map((item) => item.dataset.tier)).toEqual(["not_to_miss", "to_look_at", "less_suited"]);
     expect(scores[2]!.textContent).toBe("—n.c.");
+  });
+
+  it("shows no figure for an incomplete Match Score, « — inc. », naming how many criteria were compared (#1376)", () => {
+    renderInFrench(<ApplicationEntries rows={[row("a1", { title: "A", matchScore: null, matchScoreCompared: 1 })]} />);
+
+    const [score] = screen.getAllByRole("img");
+    expect(score!.getAttribute("aria-label")).toBe("Match Score incomplet : 1 critère sur 5 comparé");
+    expect(score!.textContent).toBe("—inc.");
+    expect(screen.getByRole("listitem").dataset.tier).toBe("less_suited");
   });
 
   it("dates each card by its Job Offer's publication, else by the day it was saved, and by its next Interview", () => {

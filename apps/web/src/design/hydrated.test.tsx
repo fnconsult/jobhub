@@ -76,6 +76,7 @@ describe("controls that only act once the page is hydrated", () => {
       profile: { id: "p1", name: "DAF" },
       scoredWith: { id: "p1", name: "DAF" },
       matchScore: 70,
+      matchScoreCompared: null,
       firstArrivalAt: "2026-11-05T08:00:00.000Z",
       arrivalDay: "2026-11-05",
       sources: [{ source: "job_search" as const, at: "2026-11-05T08:00:00.000Z" }],

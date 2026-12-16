@@ -77,5 +77,22 @@ describe("Job Offers found for a Profile", () => {
     expect([...source.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual(["/logos/d/welcometothejungle.com.png?s=64"]);
     expect(source.querySelector(".ds-entity-name")).toBeNull();
   });
-});
 
+  it("show no figure and no ring for an incomplete score, only how many criteria were compared (#1376)", () => {
+    const locationOnly = { score: 100, breakdown: { ...matchScore.breakdown, skills: { status: "unknown", covered: [], missing: [] }, location: { status: "match", offer: "Paris", wanted: ["Île-de-France"] } } } as MatchScore;
+    const { container } = renderInFrench(<JobOfferResults results={[{ jobOffer, matchScore: locationOnly, applicationId: null }]} profileId="p1" t={t} locale="fr" />);
+    const found = screen.getByRole("list", { name: "Offres trouvées" });
+    expect(found.textContent).toContain("Score de correspondance : Incomplet");
+    expect(found.textContent).toContain("1 critère sur 5");
+    expect(found.textContent).toContain("Pourquoi ?");
+    expect(found.textContent).not.toContain("100");
+    expect(container.querySelector(".ds-ring")).toBeNull();
+  });
+
+  it("show a reliable score's figure in its ring", () => {
+    const reliable = { ...matchScore, breakdown: { ...matchScore.breakdown, seniority: { status: "match", cvYears: 12, requiredYears: 8 } } } as MatchScore;
+    const { container } = renderInFrench(<JobOfferResults results={[{ jobOffer, matchScore: reliable, applicationId: null }]} profileId="p1" t={t} locale="fr" />);
+    expect(screen.getByRole("list", { name: "Offres trouvées" }).textContent).toContain("Score de correspondance : 86 / 100");
+    expect(container.querySelector(".ds-ring")).not.toBeNull();
+  });
+});

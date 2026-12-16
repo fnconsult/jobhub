@@ -1,4 +1,4 @@
-import { jobOfferVendor, matchScoreFigure, matchScoreInWords, matchScoreReasons, matchScoreReliabilityHint, matchScoreWhyInWords, type CriterionStatus } from "@jobhub/shared";
+import { comparedWhenIncomplete, jobOfferVendor, matchScoreCardInWords, matchScoreFigure, matchScoreInWords, matchScoreReasons, matchScoreReliabilityHint, matchScoreWhyInWords, type CriterionStatus } from "@jobhub/shared";
 import { matchScoreOfDetail, type FoundJobOffer, type OfferBoxEntryState } from "@jobhub/shared/reads";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -48,7 +48,7 @@ export function FoundJobOffers({ jobOffers, profile, share }: { jobOffers: reado
             <CappedTextScale scale={ROW_MAX_SCALE}>
             <View style={{ paddingHorizontal: space[3] }}>
               <AppText variant="meta" tone="secondary">
-                {[found.matchScore === null ? t("offerBox.noScore") : t("offerBox.score", { score: found.matchScore }), jobOffer.location, found.applicationId ? t("offerBox.followed") : found.decision === "dismissed" ? t("offerBox.dismissed") : null]
+                {[matchScoreCardInWords(found.matchScore, comparedWhenIncomplete(matchScoreOfDetail(found.matchScore, found.matchScoreDetail)), t), jobOffer.location, found.applicationId ? t("offerBox.followed") : found.decision === "dismissed" ? t("offerBox.dismissed") : null]
                 .filter(Boolean)
                   .join(" · ")}
               </AppText>

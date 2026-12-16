@@ -69,7 +69,8 @@ export async function seedMaestroCandidate(browser: Browser, origin: string): Pr
         await ok<{ id: string }>(
           await page.request.post("/api/job-offers", {
             headers,
-            data: { source: { url: `https://offres.exemple.invalid/maestro-${unique()}` }, title, content: `${employer} recrute : ${title}, en CDI, à ${location}. Offre de démonstration.`, employer, location },
+            // A skill the CV shows, beside its place: its Match Score compares enough criteria to have a figure (#1376).
+            data: { source: { url: `https://offres.exemple.invalid/maestro-${unique()}` }, title, content: `${employer} recrute : ${title}, en CDI, à ${location}. Offre de démonstration.`, employer, location, skills: ["ISO 9001"] },
           }),
           "create a Job Offer",
         )

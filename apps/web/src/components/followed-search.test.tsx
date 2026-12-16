@@ -74,9 +74,9 @@ describe("the onboarding's page follows its offered Job Search (#1001)", () => {
         failure: null,
         live: { ...measured(3), jobOfferIds: ["o1", "o2", "o3"] },
         jobOffers: [
-          { id: "o1", title: "DAF", employer: "Acme", content: "Directrice financière à Lyon.", location: "Lyon", contractType: "cdi" },
-          { id: "o2", title: "DAF adjointe", content: "Directrice financière à Lyon.", location: "Lyon", contractType: "cdd" },
-          { id: "o3", title: "RAF", content: "Directrice financière à Lyon.", location: "Lyon", contractType: "cdi" },
+          { id: "o1", title: "DAF", employer: "Acme", content: "Directrice financière à Lyon.", skills: ["Directrice financière"], location: "Lyon", contractType: "cdi" },
+          { id: "o2", title: "DAF adjointe", content: "Directrice financière à Lyon.", skills: ["Directrice financière"], location: "Lyon", contractType: "cdd" },
+          { id: "o3", title: "RAF", content: "Directrice financière à Lyon.", skills: ["Directrice financière"], location: "Lyon", contractType: "cdi" },
         ].filter((offer) => !url.includes(offer.id)),
       });
     });
@@ -95,8 +95,8 @@ describe("the onboarding's page follows its offered Job Search (#1001)", () => {
 
     page.rerender(criteria({ contractTypes: ["cdi"] }));
     await waitFor(() => expect(page.live().followed?.refining.map((item) => item.text)).toEqual(["Directrice financière", "Lyon", "CDI"]));
-    const scoredWithCdi = page.live().followed!.best.find((offer) => offer.title === "DAF adjointe")!.score;
-    expect(scoredWithCdi).toBeLessThan(page.live().followed!.best.find((offer) => offer.title === "DAF")!.score);
+    const scoredWithCdi = page.live().followed!.best.find((offer) => offer.title === "DAF adjointe")!.score!;
+    expect(scoredWithCdi).toBeLessThan(page.live().followed!.best.find((offer) => offer.title === "DAF")!.score!);
     expect(asked).toHaveLength(1);
 
     // Criteria without a target role (a questionnaire started over): counted as before.

@@ -44,7 +44,7 @@ export function ApplicationCard({ row }: { row: ApplicationRow }) {
       />
       {/* The row's lines grow as the row does, up to twice their size (ROW_MAX_SCALE, #705). */}
       <CappedTextScale scale={ROW_MAX_SCALE}>
-        <MatchScoreText score={row.matchScore} />
+        <MatchScoreText score={row.matchScore} compared={row.matchScoreCompared} />
         <AppText variant="meta" tone="secondary">
           {facts.join(" · ")}
         </AppText>

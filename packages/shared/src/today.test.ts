@@ -30,6 +30,7 @@ const row = (id: string, toHandle: ApplicationRow["toHandle"], archived = false)
   employerDomain: null,
   status: "applied",
   matchScore: null,
+  matchScoreCompared: null,
   toHandle,
   nextDeadline: null,
   expired: false,

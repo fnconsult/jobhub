@@ -97,7 +97,7 @@ function ApplicationCard({ application }: { application: ApplicationResponse }) 
         <AppText>{formats.date(application.createdAt)}</AppText>
       </Property>
       <Property label={t("application.matchLabel")}>
-        <AppText>{matchScoreInWords(application.matchScore, t)}</AppText>
+        <AppText>{matchScoreInWords(application.matchScore, t, application.matchScoreCompared)}</AppText>
         <Control label={t("application.matchDetail")} onPress={openMatchScore} />
       </Property>
       <Property label={t("application.profileLabel")}>

@@ -47,6 +47,9 @@ const jsonLdPosting = {
   hiringOrganization: { "@type": "Organization", name: "Acme Industrie" },
   jobLocation: { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: "Lyon", postalCode: "69002" } },
   employmentType: "FULL_TIME",
+  // What it asks for, as a real posting states it, so its Match Score compares enough criteria to have a figure (#1376).
+  skills: "Pilotage financier",
+  experienceRequirements: { "@type": "OccupationalExperienceRequirements", monthsOfExperience: 120 },
   baseSalary: { "@type": "MonetaryAmount", currency: "EUR", value: { "@type": "QuantitativeValue", minValue: 110000, maxValue: 130000, unitText: "YEAR" } },
 };
 
@@ -477,7 +480,7 @@ function mistral(body) {
   }
   const volumeN = /Poste en volume (\d+) – réf\. /.exec(prompt)?.[1];
   const reading = volumeN
-    ? { isJobOffer: true, title: `Poste en volume ${volumeN} – réf. ${tag}`, content: volumeText(volumeN), employer: `Entreprise ${volumeN}`, location: "Lyon", contractType: "cdi" }
+    ? { isJobOffer: true, title: `Poste en volume ${volumeN} – réf. ${tag}`, content: volumeText(volumeN), employer: `Entreprise ${volumeN}`, location: "Lyon", contractType: "cdi", requiredExperienceYears: 10 }
     : prompt.includes(PLAIN_POSTING)
     ? {
         isJobOffer: true,
@@ -486,6 +489,8 @@ function mistral(body) {
         employer: "Cabinet Lumière",
         location: "Lyon",
         contractType: "cdi",
+        // As a real posting asks it (#1376): with the place and the contract, enough criteria for a figure.
+        requiredExperienceYears: 10,
       }
     : { isJobOffer: false };
   return Response.json({

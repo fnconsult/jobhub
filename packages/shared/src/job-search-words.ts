@@ -3,7 +3,7 @@
  * figure and why (« Pourquoi 86 ? »), from the same i18n keys on both.
  */
 import type { ContractType, RemoteWork, SearchCriteria } from "./domain";
-import { matchScoreReliability, wantedValues, type CriterionStatus, type MatchScore, type MatchScoreReliability } from "./match-score";
+import { comparedCriteria, matchScoreReliability, wantedValues, type CriterionStatus, type MatchScore, type MatchScoreReliability } from "./match-score";
 import { industryLabels, NO_INDUSTRY_REFERENCE, type IndustryReference } from "./sectors";
 import type { TFunction } from "i18next";
 
@@ -99,24 +99,39 @@ export interface MatchScoreFigure {
 }
 
 export function matchScoreFigure(matchScore: MatchScore): MatchScoreFigure {
-  const known = Object.values(matchScore.breakdown).filter((criterion) => criterion.status !== "unknown").length;
-  return { score: matchScore.score, reliability: matchScoreReliability(matchScore), known };
+  return { score: matchScore.score, reliability: matchScoreReliability(matchScore), known: comparedCriteria(matchScore) };
 }
 
-/** "72 / 100", "100 / 100, partiel" or "Non calculable" (#94): never 0 / 100 for a score with nothing to compare. */
+/**
+ * "72 / 100", "Incomplet" or "Non calculable" (#94, #1376): never 0 / 100 for a score with nothing to compare, and no
+ * figure for one whose compared criteria weigh too little; how many were compared is its hint's
+ * (`matchScoreReliabilityHint`).
+ */
 export function matchScoreInWords({ score, reliability }: MatchScoreFigure, t: TFunction): string {
   if (reliability === "not_computable") return t("matchScore.notComputable");
-  return t(reliability === "partial" ? "matchScore.partialScore" : "matchScore.score", { score });
+  if (reliability === "partial") return t("jobSearch.incompleteValue");
+  return t("matchScore.score", { score });
 }
 
-/** "Pourquoi 72 ?", or "Pourquoi pas de score ?" when it is not computable. */
+/** "Pourquoi 72 ?", "Pourquoi ?" for an incomplete score (no figure to explain), or "Pourquoi pas de score ?". */
 export function matchScoreWhyInWords({ score, reliability }: MatchScoreFigure, t: TFunction): string {
-  return reliability === "not_computable" ? t("jobSearch.whyNotComputable") : t("jobSearch.why", { score });
+  if (reliability === "not_computable") return t("jobSearch.whyNotComputable");
+  return reliability === "partial" ? t("jobSearch.whyIncomplete") : t("jobSearch.why", { score });
 }
 
-/** What to know before trusting a partial or not computable Match Score; null for a reliable one. */
+/** What to know before trusting an incomplete or not computable Match Score; null for a reliable one. */
 export function matchScoreReliabilityHint({ reliability, known }: MatchScoreFigure, t: TFunction): string | null {
   if (reliability === "not_computable") return t("matchScore.notComputableHint");
-  if (reliability === "partial") return t("matchScore.partialHint", { count: known });
+  if (reliability === "partial") return t("matchScore.incompleteHint", { count: known });
   return null;
+}
+
+/**
+ * A card's Match Score from a read (#1376): its figure (null when there is none to show) and how many criteria were
+ * compared (null from a server built before #1376). "Match Score 72", "Match Score incomplet : 1 critère sur 5 comparé"
+ * or "Match Score non calculable".
+ */
+export function matchScoreCardInWords(figure: number | null, compared: number | null, t: TFunction): string {
+  if (figure !== null) return t("offerBox.score", { score: figure });
+  return compared ? t("offerBox.incompleteScore", { count: compared }) : t("offerBox.noScore");
 }

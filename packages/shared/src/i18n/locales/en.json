@@ -477,12 +477,8 @@
       "forgotten": "Your CV and the job offer have been deleted from this browser.",
       "score": "Match Score: {{score}} / 100",
       "scoreValue": "{{score}} / 100",
-      "partialValue": "{{score}} / 100, partial",
       "notComputableValue": "not computable",
-      "scorePartial": "Match Score: {{score}} / 100, partial",
       "scoreNotComputable": "Match Score: not computable",
-      "partialNote_one": "Partial score: only {{count}} criterion out of 5 could be compared. On its own, it does not tell whether the job offer suits you.",
-      "partialNote_other": "Partial score: only {{count}} criteria out of 5 could be compared. On their own, they do not tell whether the job offer suits you.",
       "notComputableNote": "No criterion could be compared: the job offer states nothing that can be set against your CV or your criteria. Read it to judge for yourself.",
       "offerTextUnread": "The job offer's text could not be read to fill in what it leaves out: this score only uses what the job offer states in structured form. Recalculate it in a few minutes.",
       "breakdownTitle": "Match Score breakdown",
@@ -540,7 +536,12 @@
       "gaps": "To work on: {{items}}.",
       "signIn": "I already have an account · Sign in",
       "dropCv": "Drop your CV here",
-      "chooseFile": "Choose a file"
+      "chooseFile": "Choose a file",
+      "scoreIncomplete_one": "Match Score: incomplete, {{count}} criterion out of 5 compared",
+      "scoreIncomplete_other": "Match Score: incomplete, {{count}} criteria out of 5 compared",
+      "incompleteValue_one": "incomplete, {{count}} criterion out of 5 compared",
+      "incompleteValue_other": "incomplete, {{count}} criteria out of 5 compared",
+      "incompleteNote": "Too few criteria could be compared to give a score: a figure would not tell whether the job offer suits you. The detail below shows what was compared; read the job offer to judge for yourself."
     },
     "allSites": "Detect job offers on every site",
     "allSitesHint": "To see “Analyse this offer” on employers' own career sites too. Your browser will ask for your permission; pages are still read in this browser only.",
@@ -5257,10 +5258,7 @@
   "matchScore": {
     "title": "Match score",
     "score": "{{score}} / 100",
-    "partialScore": "{{score}} / 100, partial",
     "notComputable": "Not computable",
-    "partialHint_one": "Partial score: only {{count}} criterion out of 5 could be compared. On its own, it does not tell whether the job offer suits you.",
-    "partialHint_other": "Partial score: only {{count}} criteria out of 5 could be compared. On their own, they do not tell whether the job offer suits you.",
     "notComputableHint": "No criterion could be compared: the job offer states nothing that can be set against your CV or your search criteria.",
     "intro": "The match score compares the Master CV of the \"{{profile}}\" profile with this job offer and your search criteria.",
     "unknownHint": "Criteria that cannot be compared (the job offer or your criteria say nothing about them) do not count in the score.",
@@ -5283,7 +5281,11 @@
     "seniorityDetail": "{{cvYears}} years on your CV, {{requiredYears}} years required",
     "offerAndWanted": "Offer: {{offer}} · Wanted: {{wanted}}",
     "salaryOffer": "Offer: {{offer}}",
-    "salaryWanted": "Wanted: at least €{{amount}} gross per year"
+    "salaryWanted": "Wanted: at least €{{amount}} gross per year",
+    "incomplete_one": "Incomplete ({{count}} criterion out of 5 compared)",
+    "incomplete_other": "Incomplete ({{count}} criteria out of 5 compared)",
+    "incompleteHint_one": "Only {{count}} criterion out of 5 could be compared: too few to give a figure, which would not tell whether the job offer suits you.",
+    "incompleteHint_other": "Only {{count}} criteria out of 5 could be compared: too few to give a figure, which would not tell whether the job offer suits you."
   },
   "jobSearch": {
     "sectionTitle": "Job search",
@@ -5382,7 +5384,6 @@
       "dismiss": "Close"
     },
     "matchScoreCaption": "Match Score",
-    "partialCaption": "Partial",
     "conversation": {
       "introduction": "This conversation is about your job search of {{date}} for the profile “{{profile}}”: the coach has the job offers found and their match scores in view. Its fiche is on the right, with its status, its criteria and its results.",
       "suggestions": {
@@ -5399,7 +5400,11 @@
           "message": "Search for job offers again for this profile."
         }
       }
-    }
+    },
+    "whyIncomplete": "Why?",
+    "incompleteValue": "Incomplete",
+    "incompleteCaption_one": "{{count}} criterion out of 5",
+    "incompleteCaption_other": "{{count}} criteria out of 5"
   },
   "companyDossier": {
     "title": "Company dossier",
@@ -5704,7 +5709,9 @@
       "letterFile": "Cover letter – {{title}}.pdf",
       "downloadPdf": "Download as PDF",
       "downloadWord": "Download as Word",
-      "savedOn": "Saved on {{date}}"
+      "savedOn": "Saved on {{date}}",
+      "matchScoreIncomplete_one": "Match Score incomplete ({{count}} criterion out of 5 compared)",
+      "matchScoreIncomplete_other": "Match Score incomplete ({{count}} criteria out of 5 compared)"
     }
   },
   "documentVersions": {
@@ -5790,7 +5797,9 @@
     "masterCvChanged": "Your reference CV changed since this proposal: ask for a new proposal before saving.",
     "proposalChanged": "This proposal changed since you reviewed it (in another tab?): review it again before saving.",
     "error": "That did not work. Check your connection and try again.",
-    "declared": "Fact you declared"
+    "declared": "Fact you declared",
+    "scoreIncomplete_one": "Match Score: incomplete, {{count}} criterion out of 5 compared",
+    "scoreIncomplete_other": "Match Score: incomplete, {{count}} criteria out of 5 compared"
   },
   "followUps": {
     "cardLabel": "Follow-up suggested",
@@ -5977,13 +5986,14 @@
       "intro_one": "Your coach found {{count}} new job offer for your profile “{{profile}}”:",
       "intro_other": "Your coach found {{count}} new job offers for your profile “{{profile}}”, closest to your master CV first:",
       "matchScore": "match score: {{score}} / 100",
-      "matchScorePartial": "match score: {{score}} / 100, partial",
       "postedAt": "posted on {{date}}",
       "dateUnknown": "posting date: date unknown",
       "seeDigest_one": "See the job offer",
       "seeDigest_other": "See the {{count}} job offers",
       "reason": "You receive this email because the Job Digest of your profile “{{profile}}” is on.",
-      "unsubscribe": "Stop receiving this profile's Job Digest"
+      "unsubscribe": "Stop receiving this profile's Job Digest",
+      "matchScoreIncomplete_one": "match score: incomplete, {{count}} criterion out of 5 compared",
+      "matchScoreIncomplete_other": "match score: incomplete, {{count}} criteria out of 5 compared"
     },
     "unsubscribePage": {
       "title": "Unsubscribe from the Job Digest",
@@ -6844,7 +6854,10 @@
     "dismissedAllToast_one": "{{count}} job offer set aside.",
     "dismissedAllToast_other": "{{count}} job offers set aside.",
     "dismissAllError": "The job offers could not be set aside. Try again.",
-    "undoAllError": "« Undo » did not go through: the job offers are still set aside. Try again with « Go back on this choice », under « Set aside »."
+    "undoAllError": "« Undo » did not go through: the job offers are still set aside. Try again with « Go back on this choice », under « Set aside ».",
+    "incompleteScore_one": "Match Score incomplete: {{count}} criterion out of 5 compared",
+    "incompleteScore_other": "Match Score incomplete: {{count}} criteria out of 5 compared",
+    "incomplete": "inc."
   },
   "jobDigestsSection": {
     "intro": "Each profile's new job offers, sent by email. Choose how often they come here; the coach can also change it from any conversation.",
@@ -7885,7 +7898,9 @@
     "noProfile": "To score this job offer, first create a profile on jobbbox.ai.",
     "scoreFailed": "The score could not be computed. Try again.",
     "inOfferBox": "This job offer is already in your Inbox: open it to follow it.",
-    "openInOfferBox": "Open in your Inbox"
+    "openInOfferBox": "Open in your Inbox",
+    "scoredIncomplete_one": "Match Score incomplete against « {{profile}} »: {{count}} criterion out of 5 compared",
+    "scoredIncomplete_other": "Match Score incomplete against « {{profile}} »: {{count}} criteria out of 5 compared"
   },
   "coachSpaceV2": {
     "pages": {

@@ -8,7 +8,7 @@ import {coachingSellerSchema} from "../coaching-offers";
  *
  * Every answer is JSON: an instant is an ISO 8601 date and time in UTC (`2026-11-12T13:30:00.000Z`), a day an ISO
  * date in French time (`2026-11-12`, ADR-0028). An absent value is null, never left out. A Match Score is its figure,
- * null when it is not computable (never 0 / 100). Nothing here names another Candidate.
+ * null when it is not computable (never 0 / 100) or incomplete (#1376, with `matchScoreCompared`). Nothing here names another Candidate.
  */
 import * as z from "zod";
 import { APPLICATION_STATUSES, CONTRACT_TYPES, EMPLOYER_LOOKUP_FINDERS, INTERVIEW_FORMATS, JOB_DIGEST_FREQUENCIES, REMOTE_WORK_OPTIONS, type MasterCvContent, type SearchCriteria,
@@ -19,8 +19,13 @@ import { provenanceSchema } from "../provenance";
 
 const instant = z.iso.datetime();
 const day = z.iso.date();
-/** A Match Score's figure, 0–100; null when it is not computable. */
+/** A Match Score's figure, 0–100; null when it is not computable or incomplete (#1376: no figure under `RELIABLE_KNOWN_WEIGHT`). */
 const matchScore = z.number().int().min(0).max(100).nullable();
+/**
+ * How many of the 5 criteria were compared when the Match Score is incomplete (#1376), for « Score incomplet : 1 critère
+ * sur 5 comparé »; null otherwise. Added without a new API Version: null from a server built before.
+ */
+const matchScoreCompared = z.number().int().min(1).max(5).nullable().default(null);
 const named = z.object({ id: z.string(), name: z.string() });
 
 /** One entry of an Agenda Item's Reschedule history; `newAt` null for a Coaching Session's cancellation. */
@@ -46,6 +51,7 @@ export const applicationRowSchema = z.object({
   employerDomain: z.string().nullable().default(null),
   status: z.enum(APPLICATION_STATUSES),
   matchScore,
+  matchScoreCompared,
   toHandle: z.enum(TO_HANDLE_KINDS).nullable(),
   nextDeadline: instant.nullable(),
   expired: z.boolean(),
@@ -115,6 +121,7 @@ export const applicationResponseSchema = z.object({
   jobOffer: jobOfferLineSchema,
   profile: named,
   matchScore,
+  matchScoreCompared,
   reportedUnavailableAt: instant.nullable(),
   interviews: z.array(interviewSchema),
 });
@@ -265,6 +272,7 @@ export const offerBoxEntrySchema = z.object({
   profile: named.nullable(),
   scoredWith: named.nullable(),
   matchScore,
+  matchScoreCompared,
   firstArrivalAt: instant,
   arrivalDay: day,
   sources: z.array(z.object({ source: z.enum(ARRIVAL_SOURCES), at: instant })),

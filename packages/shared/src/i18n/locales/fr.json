@@ -477,12 +477,8 @@
       "forgotten": "Votre CV et l'offre ont été effacés de ce navigateur.",
       "score": "Match Score : {{score}} / 100",
       "scoreValue": "{{score}} / 100",
-      "partialValue": "{{score}} / 100, partiel",
       "notComputableValue": "non calculable",
-      "scorePartial": "Match Score : {{score}} / 100, partiel",
       "scoreNotComputable": "Match Score : non calculable",
-      "partialNote_one": "Score partiel : seul {{count}} critère sur 5 a pu être comparé. Il ne dit pas à lui seul si l'offre vous correspond.",
-      "partialNote_other": "Score partiel : seuls {{count}} critères sur 5 ont pu être comparés. Il ne dit pas à lui seul si l'offre vous correspond.",
       "notComputableNote": "Aucun critère n'a pu être comparé : l'offre ne précise rien que l'on puisse rapprocher de votre CV ou de vos critères. Lisez-la pour juger par vous-même.",
       "offerTextUnread": "Le texte de l'offre n'a pas pu être lu pour compléter les informations qui lui manquent : ce score ne tient compte que de ce que l'offre précise d'elle-même. Recalculez-le dans quelques minutes.",
       "breakdownTitle": "Détail du Match Score",
@@ -540,7 +536,12 @@
       "gaps": "À renforcer : {{items}}.",
       "signIn": "J'ai déjà un compte · Se connecter",
       "dropCv": "Glissez votre CV ici",
-      "chooseFile": "Choisir un fichier"
+      "chooseFile": "Choisir un fichier",
+      "scoreIncomplete_one": "Match Score : incomplet, {{count}} critère sur 5 comparé",
+      "scoreIncomplete_other": "Match Score : incomplet, {{count}} critères sur 5 comparés",
+      "incompleteValue_one": "incomplet, {{count}} critère sur 5 comparé",
+      "incompleteValue_other": "incomplet, {{count}} critères sur 5 comparés",
+      "incompleteNote": "Trop peu de critères ont pu être comparés pour donner un score : un chiffre ne dirait pas si l'offre vous correspond. Le détail ci-dessous montre ce qui a été comparé ; lisez l'offre pour juger par vous-même."
     },
     "allSites": "Détecter les offres sur tous les sites",
     "allSitesHint": "Pour voir « Analyser cette offre » aussi sur les sites carrières des employeurs. Votre navigateur vous demandera l'autorisation ; les pages restent lues dans ce navigateur uniquement.",
@@ -5257,10 +5258,7 @@
   "matchScore": {
     "title": "Score de correspondance",
     "score": "{{score}} / 100",
-    "partialScore": "{{score}} / 100, partiel",
     "notComputable": "Non calculable",
-    "partialHint_one": "Score partiel : seul {{count}} critère sur 5 a pu être comparé. Il ne dit pas à lui seul si l'offre vous correspond.",
-    "partialHint_other": "Score partiel : seuls {{count}} critères sur 5 ont pu être comparés. Il ne dit pas à lui seul si l'offre vous correspond.",
     "notComputableHint": "Aucun critère n'a pu être comparé : l'offre ne précise rien que l'on puisse rapprocher de votre CV ou de vos critères de recherche.",
     "intro": "Le score de correspondance compare le CV de référence du profil « {{profile}} » à cette offre et à vos critères de recherche.",
     "unknownHint": "Les critères non comparables (l'offre ou vos critères n'en disent rien) ne comptent pas dans le score.",
@@ -5283,7 +5281,11 @@
     "seniorityDetail": "{{cvYears}} ans sur votre CV, {{requiredYears}} ans demandés",
     "offerAndWanted": "Offre : {{offer}} · Recherché : {{wanted}}",
     "salaryOffer": "Offre : {{offer}}",
-    "salaryWanted": "Recherché : {{amount}} € brut par an minimum"
+    "salaryWanted": "Recherché : {{amount}} € brut par an minimum",
+    "incomplete_one": "Incomplet ({{count}} critère sur 5 comparé)",
+    "incomplete_other": "Incomplet ({{count}} critères sur 5 comparés)",
+    "incompleteHint_one": "Seul {{count}} critère sur 5 a pu être comparé : trop peu pour donner un chiffre, qui ne dirait pas si l'offre vous correspond.",
+    "incompleteHint_other": "Seuls {{count}} critères sur 5 ont pu être comparés : trop peu pour donner un chiffre, qui ne dirait pas si l'offre vous correspond."
   },
   "jobSearch": {
     "sectionTitle": "Recherche d'offres",
@@ -5382,7 +5384,6 @@
       "dismiss": "Fermer"
     },
     "matchScoreCaption": "Match Score",
-    "partialCaption": "Partiel",
     "conversation": {
       "introduction": "Cette conversation porte sur votre recherche d'offres du {{date}} pour le profil « {{profile}} » : le coach a sous les yeux les offres trouvées et leur score de correspondance. Sa fiche est à droite, avec son statut, ses critères et ses résultats.",
       "suggestions": {
@@ -5399,7 +5400,11 @@
           "message": "Relance une recherche d'offres pour ce profil."
         }
       }
-    }
+    },
+    "whyIncomplete": "Pourquoi ?",
+    "incompleteValue": "Incomplet",
+    "incompleteCaption_one": "{{count}} critère sur 5",
+    "incompleteCaption_other": "{{count}} critères sur 5"
   },
   "companyDossier": {
     "title": "Dossier entreprise",
@@ -5704,7 +5709,9 @@
       "letterFile": "Lettre de motivation – {{title}}.pdf",
       "downloadPdf": "Télécharger en PDF",
       "downloadWord": "Télécharger en Word",
-      "savedOn": "Enregistré le {{date}}"
+      "savedOn": "Enregistré le {{date}}",
+      "matchScoreIncomplete_one": "Score de correspondance incomplet ({{count}} critère sur 5 comparé)",
+      "matchScoreIncomplete_other": "Score de correspondance incomplet ({{count}} critères sur 5 comparés)"
     }
   },
   "documentVersions": {
@@ -5790,7 +5797,9 @@
     "masterCvChanged": "Votre CV de référence a changé depuis cette proposition : demandez une nouvelle proposition avant d'enregistrer.",
     "proposalChanged": "Cette proposition a changé depuis que vous l'avez vérifiée (dans un autre onglet ?) : vérifiez-la à nouveau avant d'enregistrer.",
     "error": "L'opération a échoué. Vérifiez votre connexion et réessayez.",
-    "declared": "Fait déclaré par vous"
+    "declared": "Fait déclaré par vous",
+    "scoreIncomplete_one": "Score de correspondance : incomplet, {{count}} critère sur 5 comparé",
+    "scoreIncomplete_other": "Score de correspondance : incomplet, {{count}} critères sur 5 comparés"
   },
   "followUps": {
     "cardLabel": "Relance suggérée",
@@ -5977,13 +5986,14 @@
       "intro_one": "Votre coach a trouvé {{count}} nouvelle offre pour votre profil « {{profile}} » :",
       "intro_other": "Votre coach a trouvé {{count}} nouvelles offres pour votre profil « {{profile}} », de la plus proche à la moins proche de votre CV de référence :",
       "matchScore": "score de correspondance : {{score}} / 100",
-      "matchScorePartial": "score de correspondance : {{score}} / 100, partiel",
       "postedAt": "publiée le {{date}}",
       "dateUnknown": "date de publication : date inconnue",
       "seeDigest_one": "Voir l'offre",
       "seeDigest_other": "Voir les {{count}} offres",
       "reason": "Vous recevez cet e-mail parce que le Job Digest de votre profil « {{profile}} » est activé.",
-      "unsubscribe": "Ne plus recevoir le Job Digest de ce profil"
+      "unsubscribe": "Ne plus recevoir le Job Digest de ce profil",
+      "matchScoreIncomplete_one": "score de correspondance : incomplet, {{count}} critère sur 5 comparé",
+      "matchScoreIncomplete_other": "score de correspondance : incomplet, {{count}} critères sur 5 comparés"
     },
     "unsubscribePage": {
       "title": "Se désabonner du Job Digest",
@@ -6844,7 +6854,10 @@
     "dismissedAllToast_one": "{{count}} offre écartée.",
     "dismissedAllToast_other": "{{count}} offres écartées.",
     "dismissAllError": "Les offres n'ont pas pu être écartées. Réessayez.",
-    "undoAllError": "« Annuler » n'a pas abouti : les offres restent écartées. Réessayez avec « Revenir sur ce choix », dans « Écartées »."
+    "undoAllError": "« Annuler » n'a pas abouti : les offres restent écartées. Réessayez avec « Revenir sur ce choix », dans « Écartées ».",
+    "incompleteScore_one": "Match Score incomplet : {{count}} critère sur 5 comparé",
+    "incompleteScore_other": "Match Score incomplet : {{count}} critères sur 5 comparés",
+    "incomplete": "inc."
   },
   "jobDigestsSection": {
     "intro": "Les nouvelles offres de chaque profil, envoyées par email. Choisissez ici leur fréquence ; le coach peut aussi la changer depuis n'importe quelle conversation.",
@@ -7885,7 +7898,9 @@
     "noProfile": "Pour scorer cette offre, créez d'abord un profil sur jobbbox.ai.",
     "scoreFailed": "Le score n'a pas pu être calculé. Réessayez.",
     "inOfferBox": "Cette offre est déjà dans votre Boîte de réception : ouvrez-la pour la suivre.",
-    "openInOfferBox": "Ouvrir dans la Boîte de réception"
+    "openInOfferBox": "Ouvrir dans la Boîte de réception",
+    "scoredIncomplete_one": "Score de correspondance incomplet contre « {{profile}} » : {{count}} critère sur 5 comparé",
+    "scoredIncomplete_other": "Score de correspondance incomplet contre « {{profile}} » : {{count}} critères sur 5 comparés"
   },
   "coachSpaceV2": {
     "pages": {

@@ -1,5 +1,5 @@
 import { purgeExpiredSharedReading } from "@jobhub/web/shared-reading";
-import { createLatestWrite, createRunProgress, FUNNEL_MATCH_SCORE, noDiscoveryMetrics, scoreMatch, type CvContent, type DiscoveryMetrics, type ExternalApiLog, type LiveDiscoveryMetrics, type SearchCriteria,
+import { createLatestWrite, createRunProgress, FUNNEL_MATCH_SCORE, noDiscoveryMetrics, scoreMatch, shownScore, type CvContent, type DiscoveryMetrics, type ExternalApiLog, type LiveDiscoveryMetrics, type SearchCriteria,
 } from "@jobhub/shared";
 import type { Pool } from "pg";
 import type { FollowUps } from "@jobhub/web/follow-ups";
@@ -383,14 +383,16 @@ interface DiscoveryProfile {
 /**
  * What a Job discovery run measured, as a Job Search or Job Digest keeps it: its
  * funnel down to the Job Offers the Profile matches (Match Score of
- * FUNNEL_MATCH_SCORE or more against its current Master CV), skipped pages by reason, cost (and per item),
+ * FUNNEL_MATCH_SCORE or more against its current Master CV, never an incomplete one), skipped pages by reason, cost (and per item),
  * the job APIs' parts (France Travail's, Fantastic.jobs') and why it stopped.
  */
 function metricsOf(report: DiscoveryReport, profile: DiscoveryProfile): DiscoveryMetrics {
   const metrics = noDiscoveryMetrics();
-  const matched = report.jobOffers.filter(
-    (jobOffer) => scoreMatch({ cv: profile.masterCv.content, searchCriteria: profile.searchCriteria, jobOffer }).score >= FUNNEL_MATCH_SCORE,
-  );
+  // An incomplete Match Score has no figure (#1376): never one the Profile matches.
+  const matched = report.jobOffers.filter((jobOffer) => {
+    const shown = shownScore(scoreMatch({ cv: profile.masterCv.content, searchCriteria: profile.searchCriteria, jobOffer }));
+    return shown !== null && shown >= FUNNEL_MATCH_SCORE;
+  });
   metrics.funnel = { ...report.funnel, afterDedup: report.jobOffers.length, matched: matched.length };
   for (const { reason } of report.skipped) metrics.skipped[reason]++;
   metrics.costEur = report.costEur;

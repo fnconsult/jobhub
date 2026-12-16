@@ -32,9 +32,9 @@ export function sampleEmails(language: Locale): Record<EmailName, RenderedEmail>
         count: 12,
         offers: [
           // Its employer's logo is stored: drawn left of its title (#1276).
-          { title: "DAF H/F", employer: "Acme Industrie", employerDomain: "acme-industrie.example", employerLogo: true, location: "Lyon", postedAt: new Date("2026-10-20T08:00:00Z"), score: 92, partial: false, url: `${APP_URL}/offres/offer-1?profil=profile-1` },
+          { title: "DAF H/F", employer: "Acme Industrie", employerDomain: "acme-industrie.example", employerLogo: true, location: "Lyon", postedAt: new Date("2026-10-20T08:00:00Z"), score: 92, url: `${APP_URL}/offres/offer-1?profil=profile-1` },
           // Its employer has a domain but no logo stored: its Monogram.
-          { title: "Responsable financier", employer: "Cabinet Lumière", employerDomain: "cabinet-lumiere.example", employerLogo: false, location: null, postedAt: null, score: 64, partial: true, url: `${APP_URL}/offres/offer-2?profil=profile-1` },
+          { title: "Responsable financier", employer: "Cabinet Lumière", employerDomain: "cabinet-lumiere.example", employerLogo: false, location: null, postedAt: null, score: 64, incomplete: 2, url: `${APP_URL}/offres/offer-2?profil=profile-1` },
         ],
         digestUrl: `${APP_URL}/job-digests/digest-1`,
         toHandle: 5,

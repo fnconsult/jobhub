@@ -146,7 +146,7 @@ test.describe("Mes candidatures' cards (#1325)", () => {
       const undated = cardOf(page, "Responsable achats indirects", "Brasserie Océane", "to_apply");
 
       // Each its Match Score at the left, on the Boîte de réception's scale, and its status in words.
-      await expect(dated.getByRole("img", { name: /^Match Score (\d{1,3}|non calculable)$/ })).toBeVisible();
+      await expect(dated.getByRole("img", { name: /^Match Score (\d{1,3}|non calculable|incomplet : \d critères? sur 5 comparés?)$/ })).toBeVisible();
       await expect(dated.locator(".ds-pill").filter({ hasText: fr.applicationStatuses.applied })).toBeVisible();
 
       // The date of its Job Offer, else the day it was saved.

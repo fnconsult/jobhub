@@ -448,6 +448,7 @@ describe.skipIf(!connectionString)("The Candidate's reads over HTTP, the Jobbbox
         profile: { id: daf, name: "DAF" },
         scoredWith: { id: daf, name: "DAF" },
         matchScore: 100,
+        matchScoreCompared: null,
         firstArrivalAt: NOW.toISOString(),
         arrivalDay: "2026-11-04",
         sources: [{ source: "job_search", at: NOW.toISOString() }],

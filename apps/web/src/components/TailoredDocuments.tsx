@@ -120,12 +120,15 @@ const exportPath = (
 function DocumentAside({
   target,
   matchScore = null,
+  matchScoreCompared = null,
   note,
   exportPath: path,
   savedOn = null,
 }: {
   target: Target;
   matchScore?: number | null;
+  /** How many criteria an incomplete Match Score compared (#1376): no figure then. */
+  matchScoreCompared?: number | null;
   note: string;
   exportPath: string | null;
   savedOn?: string | null;
@@ -133,9 +136,11 @@ function DocumentAside({
   const { t } = useTranslation();
   const meta = [
     target.employer,
-    matchScore === null
-      ? null
-      : t("tailoredDocuments.aside.matchScore", { score: matchScore }),
+    matchScore !== null
+      ? t("tailoredDocuments.aside.matchScore", { score: matchScore })
+      : matchScoreCompared
+        ? t("tailoredDocuments.aside.matchScoreIncomplete", { count: matchScoreCompared })
+        : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -244,6 +249,7 @@ export function TailoredDocuments({
                   <DocumentAside
                     target={target}
                     matchScore={savedCv?.matchScore.tailored ?? null}
+                    matchScoreCompared={savedCv?.matchScore.compared ?? null}
                     note={t("tailoredDocuments.aside.cvNote")}
                     exportPath={
                       savedCv ? exportPath(applicationId, TAILORED_CV) : null

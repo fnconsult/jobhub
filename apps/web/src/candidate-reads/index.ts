@@ -15,7 +15,7 @@ import type { Meeting } from "@jobhub/shared/coaching-meeting";
  * which the route answers 404. A session pending its second step never reaches it: the proxy answers it 401
  * `second_step_required` (ADR-0075), and getCurrentCandidate gives no Candidate for it.
  */
-import { matchScoreReliability, NO_APPLICATIONS_FILTER, takesMessages, type JobOffer, type MatchScore } from "@jobhub/shared";
+import { comparedWhenIncomplete, NO_APPLICATIONS_FILTER, shownScore, takesMessages, type JobOffer, type MatchScore } from "@jobhub/shared";
 import type {
   AgendaItemRead,
   AgendaResponse,
@@ -153,8 +153,10 @@ export interface CandidateReadsDeps {
 const iso = (date: Date): string => date.toISOString();
 const isoOrNull = (date: Date | null | undefined): string | null => (date ? date.toISOString() : null);
 
-/** A Match Score's figure, null when it is not computable, as the cards show it. */
-const figure = (score: MatchScore | undefined): number | null => (score && matchScoreReliability(score) !== "not_computable" ? score.score : null);
+/** A Match Score's figure as the cards show it: null when it is not computable or incomplete (#1376). */
+const figure = (score: MatchScore | undefined | null): number | null => (score ? shownScore(score) : null);
+/** How many criteria an incomplete Match Score compared, for « Score incomplet : 1 critère sur 5 comparé » (#1376); null otherwise. */
+const compared = (score: MatchScore | undefined | null): number | null => (score ? comparedWhenIncomplete(score) : null);
 
 const reschedule = ({ previousAt, newAt, by, at }: Reschedule): RescheduleRead => ({ previousAt: iso(previousAt), newAt: isoOrNull(newAt), by, at: iso(at) });
 
@@ -283,7 +285,8 @@ function offerBoxEntryRead(entry: OfferBoxEntry): OfferBoxEntryRead {
     jobOffer: { ...jobOfferLine(entry.jobOffer), contractType: entry.jobOffer.contractType ?? null, site: jobOfferSite(entry.jobOffer), jobBoardAlias: entry.jobOffer.jobBoardAlias ?? null },
     profile: entry.profile,
     scoredWith: entry.scoredWith,
-    matchScore: entry.matchScore ? figure(entry.matchScore) : null,
+    matchScore: figure(entry.matchScore),
+    matchScoreCompared: compared(entry.matchScore),
     firstArrivalAt: iso(entry.firstArrivalAt),
     arrivalDay: entry.arrivalDay,
     sources: entry.sources.map(({ source, at }) => ({ source, at: iso(at) })),
@@ -350,6 +353,7 @@ export function createCandidateReads(deps: CandidateReadsDeps): CandidateReads {
             employerDomain: application.jobOffer.employerDomain ?? null,
             status: row.status,
             matchScore: row.matchScore,
+            matchScoreCompared: row.matchScoreCompared,
             toHandle: row.toHandle,
             nextDeadline: nextDeadline(application.interviews, today),
             expired: row.expired,
@@ -379,6 +383,7 @@ export function createCandidateReads(deps: CandidateReadsDeps): CandidateReads {
         jobOffer: jobOfferLine(application.jobOffer),
         profile: { id: application.profile.id, name: application.profile.name },
         matchScore: figure(application.matchScore),
+        matchScoreCompared: compared(application.matchScore),
         reportedUnavailableAt: isoOrNull(application.reportedUnavailableAt),
         interviews: application.interviews.map(interview),
       };

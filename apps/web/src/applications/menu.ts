@@ -1,4 +1,4 @@
-import { applicationsFilterShows, applicationsFilterView, matchScoreReliability, NO_APPLICATIONS_FILTER, type ApplicationsFilter, type ApplicationsFilterView, type ApplicationStatus, type MatchScore } from "@jobhub/shared";
+import { applicationsFilterShows, applicationsFilterView, comparedWhenIncomplete, NO_APPLICATIONS_FILTER, shownScore, type ApplicationsFilter, type ApplicationsFilterView, type ApplicationStatus, type MatchScore } from "@jobhub/shared";
 import type { FollowUpNotice } from "../follow-ups";
 import { routes } from "../routes";
 import { unfoldMenu, type UnfoldedMenu } from "../sidebar-menus";
@@ -8,7 +8,7 @@ import { filteredApplication, isArchivedApplication, nextInterview, viewApplicat
 
 /**
  * One Application on Mes candidatures' card: its Job Offer, its status, its Match Score (null when it is not
- * computable) and what waits for the Candidate there (à traiter: a Follow-up or an « Abandonnée » suggestion), if anything.
+ * computable or incomplete, #1376) and what waits for the Candidate there (à traiter: a Follow-up or an « Abandonnée » suggestion), if anything.
  * `expired`: its Job Offer expired, or the Candidate reported it unavailable (`reportedByYou`); its status stays theirs.
  */
 export interface ApplicationsMenuRow {
@@ -19,6 +19,8 @@ export interface ApplicationsMenuRow {
   employerDomain: string | null;
   status: ApplicationStatus;
   matchScore: number | null;
+  /** How many criteria an incomplete Match Score compared (#1376); null otherwise. */
+  matchScoreCompared: number | null;
   toHandle: FollowUpNotice["kind"] | null;
   expired: boolean;
   reportedByYou: boolean;
@@ -86,7 +88,8 @@ export function applicationsMenu({
       employer: application.jobOffer.employer ?? null,
       employerDomain: application.jobOffer.employerDomain ?? null,
       status: application.status,
-      matchScore: matchScore && matchScoreReliability(matchScore) !== "not_computable" ? matchScore.score : null,
+      matchScore: matchScore ? shownScore(matchScore) : null,
+      matchScoreCompared: matchScore ? comparedWhenIncomplete(matchScore) : null,
       toHandle: waiting.get(application.id) ?? null,
       expired: Boolean(application.jobOffer.expiredAt || application.reportedUnavailableAt),
       reportedByYou: Boolean(application.reportedUnavailableAt),

@@ -18,9 +18,10 @@ import type { CreationGiven, EntryOffer } from "../ai-activity/entries";
 export const FIRST_OFFERS_SHOWN = 3;
 
 /** The phone card's Job Offers: those at the Match Score threshold or above, the best first, 3 at most; none, no card. */
-export function firstOffers(best: readonly EntryOffer[]): EntryOffer[] {
+export function firstOffers(best: readonly EntryOffer[]): (EntryOffer & { score: number })[] {
   return best
-    .filter((offer) => offer.score >= FUNNEL_MATCH_SCORE)
+    // An incomplete score (#1376, no figure) is never at the threshold.
+    .filter((offer): offer is EntryOffer & { score: number } => offer.score !== null && offer.score >= FUNNEL_MATCH_SCORE)
     .sort((one, other) => other.score - one.score)
     .slice(0, FIRST_OFFERS_SHOWN);
 }

@@ -16,7 +16,7 @@
  *
  * Pure, and safe in the browser: the page (components/followed-search) fetches and registers; the provider holds it.
  */
-import { FUNNEL_MATCH_SCORE, scoreMatch, type CvContent, type SearchCriteria } from "@jobhub/shared";
+import { compareMatchScores, comparedWhenIncomplete, FUNNEL_MATCH_SCORE, scoreMatch, type CvContent, type SearchCriteria } from "@jobhub/shared";
 import type { ScoredJobOffer } from "../job-searches";
 import { routes } from "../routes";
 import type { ActivityEntry, EntryOffer, EntryStep } from "./entries";
@@ -57,32 +57,45 @@ export function followedOn(followed: FollowedSearch | null, pathname: string): s
   return followed && followed.href === pathname ? jobSearchKey(followed.jobSearchId) : null;
 }
 
-/** A Job Offer found, with its Match Score against the criteria of the moment. */
-export type Scored = { jobOffer: ScoredJobOffer; score: number };
+/**
+ * A Job Offer found, with its Match Score against the criteria of the moment: its score, and for an incomplete one
+ * (#1376) how many criteria were compared (`incomplete`), its score then never shown.
+ */
+export type Scored = { jobOffer: ScoredJobOffer; score: number; incomplete?: number };
 
 /**
  * The Job Offers found (`ids`, in the run's order, those the page has), each with its Match Score against the CV and the
- * Search Criteria of the moment, the best first; equal ones in the run's order.
+ * Search Criteria of the moment, the best first, an incomplete one after every reliable one (#1376); equal ones in the
+ * run's order.
  */
 export function scored(offers: ReadonlyMap<string, ScoredJobOffer>, ids: readonly string[], cv: CvContent, criteria: SearchCriteria): Scored[] {
   const found = ids.flatMap((id) => offers.get(id) ?? []);
-  return found.map((jobOffer) => ({ jobOffer, score: scoreMatch({ cv, searchCriteria: criteria, jobOffer }).score })).sort((one, other) => other.score - one.score);
+  return found
+    .map((jobOffer) => {
+      const matchScore = scoreMatch({ cv, searchCriteria: criteria, jobOffer });
+      const incomplete = comparedWhenIncomplete(matchScore);
+      return { jobOffer, matchScore, scored: { jobOffer, score: matchScore.score, ...(incomplete ? { incomplete } : {}) } };
+    })
+    .sort((one, other) => compareMatchScores(one.matchScore, other.matchScore))
+    .map((one) => one.scored);
 }
 
-/** « Offres qui vous correspondent »: those at FUNNEL_MATCH_SCORE or more. */
+/** « Offres qui vous correspondent »: those at FUNNEL_MATCH_SCORE or more, never one whose score is incomplete (#1376). */
 export function matchingCount(list: readonly Scored[]): number {
-  return list.filter((one) => one.score >= FUNNEL_MATCH_SCORE).length;
+  return list.filter((one) => !one.incomplete && one.score >= FUNNEL_MATCH_SCORE).length;
 }
 
 /** The best Job Offers: up to 5 of those that match, at least 3 when it found that many, each linked to its page in the Job Search. */
 export function bestOffers(jobSearchId: string, list: readonly Scored[]): EntryOffer[] {
   const count = Math.max(BEST_OFFERS.least, Math.min(BEST_OFFERS.most, matchingCount(list)));
-  return list.slice(0, count).map(({ jobOffer, score }) => ({
+  return list.slice(0, count).map(({ jobOffer, score, incomplete }) => ({
     title: jobOffer.title,
     employer: jobOffer.employer?.trim() || null,
     employerDomain: jobOffer.employerDomain ?? null,
     location: jobOffer.location?.trim() || null,
-    score,
+    // No figure for an incomplete score (#1376), only how many criteria were compared.
+    score: incomplete ? null : score,
+    ...(incomplete ? { compared: incomplete } : {}),
     href: routes.jobSearchOffer(jobSearchId, jobOffer.id),
   }));
 }

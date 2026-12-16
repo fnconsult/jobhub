@@ -1,3 +1,4 @@
+import { comparedWhenIncomplete, type MatchScore } from "@jobhub/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
@@ -10,7 +11,7 @@ import { Control } from "../ui/Control";
 
 type Profile = { id: string; name: string };
 type Outcome =
-  | { kind: "scored"; score: number; profile: Profile }
+  | { kind: "scored"; score: number; profile: Profile; incomplete: number | null }
   | { kind: "refused"; prompt: { title: string; message: string } }
   | { kind: "failed" };
 
@@ -46,7 +47,13 @@ export function ScoreSuggestion({ jobOfferId }: { jobOfferId: string }) {
       const prompt = response.status === 402 ? promptOf(answer) : null;
       const figure = (answer as { score?: unknown } | null)?.score;
       if (prompt) setOutcome({ kind: "refused", prompt });
-      else if (response.ok && typeof figure === "number") setOutcome({ kind: "scored", score: Math.round(figure), profile });
+      else if (response.ok && typeof figure === "number") {
+        // An incomplete score is said without its figure (#1376); a server's answer without a breakdown, as before.
+        const breakdown = (answer as Partial<MatchScore>).breakdown;
+        const criteria = ["skills", "seniority", "location", "salary", "contractType"] as const;
+        const incomplete = breakdown && criteria.every((name) => breakdown[name]?.status) ? comparedWhenIncomplete({ breakdown }) : null;
+        setOutcome({ kind: "scored", score: Math.round(figure), profile, incomplete });
+      }
       else setOutcome({ kind: "failed" });
     } catch {
       setOutcome({ kind: "failed" });
@@ -79,7 +86,9 @@ export function ScoreSuggestion({ jobOfferId }: { jobOfferId: string }) {
       ) : null}
       {outcome?.kind === "scored" ? (
         <View role="status">
-          <AppText weight="semiBold">{t("shareCapture.scored", { score: outcome.score, profile: outcome.profile.name })}</AppText>
+          <AppText weight="semiBold">{outcome.incomplete
+            ? t("shareCapture.scoredIncomplete", { count: outcome.incomplete, profile: outcome.profile.name })
+            : t("shareCapture.scored", { score: outcome.score, profile: outcome.profile.name })}</AppText>
         </View>
       ) : null}
       {outcome?.kind === "failed" ? (

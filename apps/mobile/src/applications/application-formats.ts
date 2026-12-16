@@ -35,7 +35,9 @@ export function applicationFormats(locale: string) {
 export type ApplicationFormats = ReturnType<typeof applicationFormats>;
 
 /** « 82 / 100 », or « Non calculable »: never 0 / 100 for a Match Score with nothing to compare (#94). */
-export const matchScoreInWords = (matchScore: number | null, t: TFunction) => (matchScore === null ? t("matchScore.notComputable") : t("matchScore.score", { score: matchScore }));
+/** « 72 / 100 », « Score incomplet : 1 critère sur 5 comparé » (`compared`, #1376) or « Non calculable ». */
+export const matchScoreInWords = (matchScore: number | null, t: TFunction, compared: number | null = null) =>
+  matchScore !== null ? t("matchScore.score", { score: matchScore }) : compared ? t("matchScore.incomplete", { count: compared }) : t("matchScore.notComputable");
 
 /** The site a Job Offer's address is on, « welcometothejungle.com »; the address itself when it is not one. */
 export function siteOf(url: string): string {

@@ -65,6 +65,7 @@ const AEROLINE: ApplicationResponse = {
   jobOffer: { ...jobOffer("offer_aeroline", "Responsable qualité", "Aéroline", "Toulouse"), url: "https://www.welcometothejungle.com/fr/companies/aeroline/jobs/responsable-qualite", postedAt: "2026-10-20T08:00:00.000Z" },
   profile: { id: "prof_qualite", name: "Qualité aéronautique" },
   matchScore: 82,
+  matchScoreCompared: null,
   reportedUnavailableAt: null,
   interviews: [],
 };
@@ -77,6 +78,7 @@ const RHONE: ApplicationResponse = {
   jobOffer: jobOffer("offer_rhone", "Responsable logistique", "Rhône Distribution", "Lyon"),
   profile: { id: "prof_lyon", name: "Supply chain à Lyon" },
   matchScore: null,
+  matchScoreCompared: null,
   reportedUnavailableAt: null,
   interviews: [
     {

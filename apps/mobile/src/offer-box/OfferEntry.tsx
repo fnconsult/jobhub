@@ -1,4 +1,4 @@
-import { importanceTier } from "@jobhub/shared";
+import { importanceTier, matchScoreCardInWords } from "@jobhub/shared";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Linking, View } from "react-native";
@@ -34,13 +34,16 @@ export function OfferEntryCard({ label, highlighted = false, settled = false, ch
   );
 }
 
-/** A Match Score in words (« Match Score 82 », « Match Score non calculable »), tinted by its Importance tier, as on the web. */
-export function MatchScoreText({ score }: { score: number | null }) {
+/**
+ * A Match Score in words (« Match Score 82 », « Match Score incomplet : 1 critère sur 5 comparé » with `compared`, #1376,
+ * « Match Score non calculable »), tinted by its Importance tier, as on the web.
+ */
+export function MatchScoreText({ score, compared = null }: { score: number | null; compared?: number | null }) {
   const { t } = useTranslation();
   const tier = importanceTier(score);
   return (
     <AppText weight="semiBold" tone={tier === "not_to_miss" ? "success" : tier === "to_look_at" ? "warn" : "secondary"}>
-      {score === null ? t("offerBox.noScore") : t("offerBox.score", { score })}
+      {matchScoreCardInWords(score, compared, t)}
     </AppText>
   );
 }

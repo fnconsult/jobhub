@@ -1,7 +1,7 @@
 import { createI18n } from "./i18n";
 import { describe, expect, it } from "vitest";
 import type { IndustryReference, MatchScore } from "./index";
-import { matchScoreFigure, matchScoreInWords, matchScoreReasons, matchScoreReliabilityHint, matchScoreWhyInWords, searchCriteriaInWords } from "./job-search-words";
+import { matchScoreCardInWords, matchScoreFigure, matchScoreInWords, matchScoreReasons, matchScoreReliabilityHint, matchScoreWhyInWords, searchCriteriaInWords } from "./job-search-words";
 
 /** French groups thousands with a narrow no-break space. */
 const NNBSP = "\u202f";
@@ -127,12 +127,25 @@ describe("a Match Score's value, in words (#94)", () => {
     expect(matchScoreReliabilityHint(figure, fr)).toMatch(/^Aucun critère/);
   });
 
-  it("shows a score on one known criterion as partial, naming how many were compared", () => {
-    const figure = matchScoreFigure({ score: 100, breakdown: { ...unknown, seniority: { status: "match", cvYears: 20, requiredYears: 10 } } });
+  it("shows no figure for a score on one known criterion that matches, never 100 / 100, naming how many were compared (#1376)", () => {
+    const figure = matchScoreFigure({ score: 100, breakdown: { ...unknown, location: { status: "match", offer: "Paris", wanted: ["Île-de-France"] } } });
 
-    expect(matchScoreInWords(figure, fr)).toBe("100 / 100, partiel");
-    expect(matchScoreReliabilityHint(figure, fr)).toMatch(/seul 1 critère sur 5/);
-    expect(matchScoreInWords(figure, createI18n("en").t)).toBe("100 / 100, partial");
+    expect(matchScoreInWords(figure, fr)).toBe("Incomplet");
+    expect(matchScoreWhyInWords(figure, fr)).toBe("Pourquoi ?");
+    expect(matchScoreReliabilityHint(figure, fr)).toMatch(/^Seul 1 critère sur 5 a pu être comparé : trop peu pour donner un chiffre/);
+    for (const words of [matchScoreInWords(figure, fr), matchScoreWhyInWords(figure, fr), matchScoreReliabilityHint(figure, fr)]) expect(words).not.toContain("100");
+    expect(matchScoreInWords(figure, createI18n("en").t)).toBe("Incomplete");
+    expect(matchScoreReliabilityHint(figure, createI18n("en").t)).toMatch(/^Only 1 criterion out of 5 could be compared/);
+    expect(matchScoreWhyInWords(figure, createI18n("en").t)).toBe("Why?");
+  });
+
+  it("says how many criteria were compared, in the plural too", () => {
+    const figure = matchScoreFigure({
+      score: 100,
+      breakdown: { ...unknown, location: { status: "match", offer: "Lyon", wanted: ["Lyon"] }, contractType: { status: "match", offer: "cdi", wanted: ["cdi"] } },
+    });
+
+    expect(matchScoreReliabilityHint(figure, fr)).toMatch(/^Seuls 2 critères sur 5 ont pu être comparés/);
   });
 
   it("shows a reliable score as before, with no hint", () => {
@@ -144,5 +157,14 @@ describe("a Match Score's value, in words (#94)", () => {
     expect(matchScoreInWords(figure, fr)).toBe("72 / 100");
     expect(matchScoreWhyInWords(figure, fr)).toBe("Pourquoi 72 ?");
     expect(matchScoreReliabilityHint(figure, fr)).toBeNull();
+  });
+});
+
+describe("a card's Match Score, from a read (#1376)", () => {
+  it("names the figure of a reliable score, how many criteria an incomplete one compared, or none", () => {
+    expect(matchScoreCardInWords(72, null, fr)).toBe("Match Score 72");
+    expect(matchScoreCardInWords(null, 1, fr)).toBe("Match Score incomplet : 1 critère sur 5 comparé");
+    expect(matchScoreCardInWords(null, 2, createI18n("en").t)).toBe("Match Score incomplete: 2 criteria out of 5 compared");
+    expect(matchScoreCardInWords(null, null, fr)).toBe("Match Score non calculable");
   });
 });

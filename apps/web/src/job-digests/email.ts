@@ -14,8 +14,8 @@ export interface JobDigestEmailOffer {
   /** Its Posting date; « date unknown » when null. */
   postedAt?: Date | null;
   score: number;
-  /** A partial Match Score says so. */
-  partial: boolean;
+  /** Set when the Match Score is incomplete: how many criteria were compared. No figure is shown then (#1376). */
+  incomplete?: number;
   url: string;
 }
 
@@ -41,13 +41,13 @@ export function jobDigestEmail(
     title: t("jobDigest.email.title", { count, profile }),
     body: [
       t("jobDigest.email.intro", { count, profile }),
-      ...digest.offers.map(({ title, employer, employerDomain, employerLogo, location, postedAt, score, partial, url }) => ({
+      ...digest.offers.map(({ title, employer, employerDomain, employerLogo, location, postedAt, score, incomplete, url }) => ({
         card: {
           title,
           ...(employer ? { logo: { name: employer, domain: employerDomain, stored: employerLogo } } : {}),
           subtitle: [employer, location].filter(Boolean).join(", ") || undefined,
           details: [
-            t(partial ? "jobDigest.email.matchScorePartial" : "jobDigest.email.matchScore", { score }),
+            incomplete ? t("jobDigest.email.matchScoreIncomplete", { count: incomplete }) : t("jobDigest.email.matchScore", { score }),
             postedAt ? t("jobDigest.email.postedAt", { date: day.format(postedAt) }) : t("jobDigest.email.dateUnknown"),
           ],
           url,

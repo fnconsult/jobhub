@@ -9,6 +9,8 @@
  *   const shown = rankByMatchScore(scoredJobOffers);
  */
 
+import { compareMatchScores, type MatchScore } from "./match-score";
+
 /** A posting first published longer ago than this is dropped. */
 export const MAX_POSTING_AGE_DAYS = 30;
 
@@ -63,14 +65,15 @@ export function isPostingTooOld(postedAt: Date | undefined, now: Date, maxAgeDay
 /** A Job Offer as Job Search results and Job Digests list it: with its Match Score. */
 interface Ranked {
   jobOffer: { postedAt?: Date };
-  matchScore: { score: number };
+  matchScore: Pick<MatchScore, "score" | "breakdown">;
 }
 
 /**
- * The results, best Match Score first; at an equal Match Score, a Job Offer
- * with a Posting date before an undated one. Otherwise in the order given.
+ * The results, best Match Score first, an incomplete one after every reliable one whatever its figure (#1376,
+ * `compareMatchScores`); at an equal Match Score, a Job Offer with a Posting date before an undated one. Otherwise in
+ * the order given.
  */
 export function rankByMatchScore<T extends Ranked>(results: readonly T[]): T[] {
   const undated = (result: T) => (result.jobOffer.postedAt ? 0 : 1);
-  return [...results].sort((a, b) => b.matchScore.score - a.matchScore.score || undated(a) - undated(b));
+  return [...results].sort((a, b) => compareMatchScores(a.matchScore, b.matchScore) || undated(a) - undated(b));
 }

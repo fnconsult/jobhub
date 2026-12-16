@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CvContent, JobOfferDetails, SearchCriteria } from "../domain";
 import { htmlToText } from "../page-reading/html";
-import { criterionPoints, matchScoreReliability, scoreMatch, wantedValues, type MatchScore } from "./index";
+import { comparedCriteria, comparedWhenIncomplete, compareMatchScores, criterionPoints, matchScoreReliability, scoreMatch, shownScore, wantedValues, type MatchScore } from "./index";
 import {
   HEAD_OF_BU_CV,
   LINKEDIN_SURROUNDINGS,
@@ -582,6 +582,40 @@ describe("Match Score", () => {
       expect(matchScoreReliability(scoreMatch({ cv, searchCriteria, jobOffer, today }))).toBe("reliable");
       const located: JobOfferDetails = { title: "DAF", content: "", location: "Lyon", contractType: "cdi", salary: { max: 120_000 } };
       expect(matchScoreReliability(scoreMatch({ cv, searchCriteria, jobOffer: located, today }))).toBe("partial");
+    });
+  });
+
+  describe("the figure shown, and the order, of an incomplete score (#1376)", () => {
+    const today = new Date("2026-10-06");
+    const parisOnly: SearchCriteria = { targetRole: "DAF", locations: ["Île-de-France"], contractTypes: [], remoteWorkOptions: [], sectors: [], subsectors: [], domains: [] };
+    // Only its place is comparable: no skills, no years, no contract, no salary, as on the Beta.
+    const locatedOnly: JobOfferDetails = { title: "Responsable comptable", content: "Poste basé à Paris.", location: "Paris" };
+    const undatedCv: CvContent = { ...cv, experience: [{ ...cv.experience[0]!, period: "" }] };
+
+    it("shows no figure for a single known criterion that matches: its 100 is kept, never shown", () => {
+      const matchScore = scoreMatch({ cv: undatedCv, searchCriteria: parisOnly, jobOffer: locatedOnly, today });
+      expect(matchScore.breakdown.location.status).toBe("match");
+      expect(matchScore.score).toBe(100);
+      expect(matchScoreReliability(matchScore)).toBe("partial");
+      expect(shownScore(matchScore)).toBeNull();
+      expect(comparedCriteria(matchScore)).toBe(1);
+      expect(comparedWhenIncomplete(matchScore)).toBe(1);
+    });
+
+    it("shows the figure of a reliable score, and of none that is not computable", () => {
+      const reliable = scoreMatch({ cv, jobOffer: { ...offer, requiredExperienceYears: 10 }, today });
+      expect(shownScore(reliable)).toBe(reliable.score);
+      expect(comparedWhenIncomplete(reliable)).toBeNull();
+      expect(shownScore(scoreMatch({ cv: { ...cv, location: "", experience: [] }, jobOffer: { title: "DAF", content: "" }, today }))).toBeNull();
+    });
+
+    it("sorts an incomplete score after every reliable one, whatever its figure, and before one not computable", () => {
+      const incomplete = scoreMatch({ cv: undatedCv, searchCriteria: parisOnly, jobOffer: locatedOnly, today });
+      const low = scoreMatch({ cv, jobOffer: { ...offer, skills: ["Power BI"], requiredExperienceYears: 30 }, today });
+      const high = scoreMatch({ cv, jobOffer: { ...offer, skills: ["IFRS"], requiredExperienceYears: 10 }, today });
+      const none = scoreMatch({ cv: { ...cv, location: "", experience: [] }, jobOffer: { title: "DAF", content: "" }, today });
+      expect([low.score, high.score]).toEqual([0, 100]);
+      expect([none, incomplete, low, high].sort(compareMatchScores)).toEqual([high, low, incomplete, none]);
     });
   });
 

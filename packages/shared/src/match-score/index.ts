@@ -78,7 +78,8 @@ export interface MatchScore {
 /**
  * How far a Match Score can be trusted, from the weight of its known criteria:
  *  - "not_computable": no criterion is known, so there is no score to show (never 0 / 100);
- *  - "partial": the known criteria weigh less than `RELIABLE_KNOWN_WEIGHT`, so it is shown as partial;
+ *  - "partial": the known criteria weigh less than `RELIABLE_KNOWN_WEIGHT`: the score is incomplete, and no figure is
+ *    shown, only how many criteria were compared (#1376, `shownScore`);
  *  - "reliable": otherwise.
  */
 export type MatchScoreReliability = "reliable" | "partial" | "not_computable";
@@ -460,6 +461,35 @@ export function knownWeight(breakdown: MatchScore["breakdown"]): number {
 export function matchScoreReliability({ breakdown }: Pick<MatchScore, "breakdown">): MatchScoreReliability {
   const known = knownWeight(breakdown);
   return known === 0 ? "not_computable" : known < RELIABLE_KNOWN_WEIGHT ? "partial" : "reliable";
+}
+
+/** How many of the 5 criteria could be compared. */
+export function comparedCriteria({ breakdown }: Pick<MatchScore, "breakdown">): number {
+  return Object.values(breakdown).filter((criterion) => criterion.status !== "unknown").length;
+}
+
+/**
+ * The figure a Match Score shows: its score when it is reliable, null otherwise (#1376). Under
+ * `RELIABLE_KNOWN_WEIGHT` the score is incomplete: a 100 earned on the Location alone would say nothing, so no figure
+ * is shown, only how many criteria were compared. The score stays computed and kept.
+ */
+export function shownScore(matchScore: Pick<MatchScore, "score" | "breakdown">): number | null {
+  return matchScoreReliability(matchScore) === "reliable" ? matchScore.score : null;
+}
+
+/** How many criteria an incomplete Match Score compared, for « Score incomplet : 1 critère sur 5 comparé »; null otherwise. */
+export function comparedWhenIncomplete(matchScore: Pick<MatchScore, "breakdown">): number | null {
+  return matchScoreReliability(matchScore) === "partial" ? comparedCriteria(matchScore) : null;
+}
+
+const TIER: Record<MatchScoreReliability, number> = { reliable: 2, partial: 1, not_computable: 0 };
+
+/**
+ * For sorting best first (#1376): reliable Match Scores by score, then incomplete ones by the score they would have,
+ * whatever it is, then the ones not computable. Negative when `a` comes first.
+ */
+export function compareMatchScores(a: Pick<MatchScore, "score" | "breakdown">, b: Pick<MatchScore, "score" | "breakdown">): number {
+  return TIER[matchScoreReliability(b)] - TIER[matchScoreReliability(a)] || b.score - a.score;
 }
 
 /** The weighted share of the known criteria that the CV fulfils, 0–100; 0 when nothing is known. */

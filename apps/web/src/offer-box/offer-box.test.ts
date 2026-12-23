@@ -1153,4 +1153,54 @@ describe.skipIf(!connectionString)("The Offer box (needs Postgres: DATABASE_URL)
       ]);
     });
   });
+
+  describe("« Même poste » (#1385): one job published on several sites is one card", () => {
+    /** One posting of the report's case, with an invented employer, as `site` publishes it; `weaker`: fewer of the Profile's skills. */
+    async function copyOn(site: string, options: { weaker?: boolean; title?: string; location?: string; privateTo?: string } = {}) {
+      captured++;
+      const result = await jobOffers.capture(
+        {
+          source: { url: `https://${site}/offres/${captured}` },
+          title: options.title ?? (captured % 2 ? "Head Of Professional Services Procurement H/F" : "Head of Professional Services Procurement (F/H)"),
+          content: `Head of Professional Services Procurement, ${site} (${captured}). Poste à pourvoir.`,
+          employer: captured % 2 ? "Maison Verlaine" : "MAISON VERLAINE SA",
+          location: options.location ?? (captured % 2 ? "Lyon (69)" : "Lyon"),
+          contractType: "cdi",
+          skills: options.weaker ? ["Excel", "Power BI", "Salesforce"] : ["IFRS", "SAP"],
+        },
+        "candidate",
+        options.privateTo ? { privateTo: options.privateTo } : {},
+      );
+      if (!result.ok) throw new Error("fixture Job Offer refused");
+      return result.jobOffer.id;
+    }
+
+    it("a Job Search then a Job Digest bringing two copies make one entry, with both sources, both links and the higher Match Score", async () => {
+      const onABoard = await copyOn("emplois-exemple.test", { weaker: true });
+      const onAnAggregator = await copyOn("agregateur-exemple.test");
+      const searchedAt = new Date(clock.now.getTime() - DAY);
+      await recordArrivals(database, { candidateId: marie, profileId: daf, source: "job_search", at: searchedAt, jobOfferIds: [onABoard] });
+      const [alone] = await entries();
+      expect(alone!.matchScore?.score).toBeLessThan(100);
+      await recordArrivals(database, { candidateId: marie, profileId: daf, source: "job_digest", at: clock.now, jobOfferIds: [onAnAggregator] });
+
+      const box = await offerBox.read(marie);
+      expect(box.toHandle).toBe(1);
+      expect(box.entries).toHaveLength(1);
+      const [card] = box.entries;
+      // The copy that arrived first gives the title and « Lire l'offre »; each copy gives its « Voir l'offre sur … ».
+      expect(card!.jobOffer.id).toBe(onABoard);
+      expect(card!.copies.map((copy) => copy.id)).toEqual([onAnAggregator]);
+      expect([card!.jobOffer, ...card!.copies].map((copy) => copy.source.url)).toEqual([
+        expect.stringContaining("emplois-exemple.test"),
+        expect.stringContaining("agregateur-exemple.test"),
+      ]);
+      expect(card!.firstArrivalAt).toEqual(searchedAt);
+      expect(card!.sources).toEqual([
+        { source: "job_search", at: searchedAt },
+        { source: "job_digest", at: clock.now },
+      ]);
+      expect(card!.matchScore?.score).toBe(100);
+    });
+  });
 });

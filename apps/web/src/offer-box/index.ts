@@ -11,6 +11,12 @@
  *    migration creates the table (`migrateOfferBox`) for that reason. A Capture (« Extension ») and a Share capture
  *    (« Partage ») arrive only once followed (#819): `applications.save` records them with the Application it creates,
  *    whose existence makes the entry « Suivie »; a Capture not followed records nothing.
+ *    A Job Offer « même poste » (#1385, `sameJob`: one job published on another site) as one of the Candidate's entries
+ *    makes no entry: it joins that card as a copy, its source added as for the same Job Offer. The card keeps its first
+ *    copy (its title, « Lire l'offre »), shows every copy's « Voir l'offre sur … », reads the best copy's Match Score,
+ *    and its decision is every copy's: « Écartée » makes each copy already seen, an Application of any copy makes it
+ *    « Suivie », a copy arriving later takes its decision, and it counts once à traiter. Only among the Job Offers the
+ *    Candidate sees (ADR-0049); the shared Job Offers stay apart (ADR-0013). `sameJobAsTheirs` tells Email intake.
  *  - `recordToCapture(database, arrival)`: the « À capturer » links of one Received offer email (a Forbidden site's, or a
  *    public source that could not be read: no Job Offer, ADR-0124), one entry per Candidate and link (told apart as Job
  *    Offers are, by `urlKey`; a Job Offer's Job board alias ties a link to it too, #1319), dated by when the email was read, source « Email », no Profile, with the company the email

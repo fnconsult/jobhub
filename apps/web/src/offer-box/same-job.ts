@@ -67,3 +67,10 @@ export function sameJob(a: SameJobFacts, b: SameJobFacts): boolean {
   if (placeOf(a.location) !== placeOf(b.location)) return false;
   return !a.contractType || !b.contractType || a.contractType === b.contractType;
 }
+
+/** `items` with only the first of each job (« même poste »): what a list shows once, however many sites publish it. */
+export function oneOfEachJob<T>(items: readonly T[], factsOf: (item: T) => SameJobFacts): T[] {
+  const kept: T[] = [];
+  for (const item of items) if (!kept.some((first) => sameJob(factsOf(first), factsOf(item)))) kept.push(item);
+  return kept;
+}

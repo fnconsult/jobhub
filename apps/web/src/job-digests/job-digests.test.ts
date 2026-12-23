@@ -517,6 +517,21 @@ describe.skipIf(!connectionString)("Job Digests (needs Postgres: DATABASE_URL)",
       expect(short.digest?.results.map((result) => result.jobOffer.id)).toContain(pooledAgain);
     });
 
+    it("lists one job published on two sites once (#1385)", async () => {
+      const onABoard = await capture("Head of Procurement H/F", { employer: "Maison Verlaine", location: "Lyon (69)", contractType: "cdi", skills: ["IFRS", "SAP"] });
+      const onAnAggregator = await capture("Head of Procurement (F/H)", { employer: "MAISON VERLAINE SA", location: "Lyon", contractType: "cdi", skills: ["IFRS"] });
+      const other = await strong("DAF H/F");
+      await subscribed();
+
+      const { digest } = await jobDigests.deliver(candidateId, profileId, noDiscovery);
+
+      const listed = digest!.results.map((result) => result.jobOffer.id);
+      expect(listed).toHaveLength(2);
+      expect(listed).toContain(other);
+      expect(listed.filter((id) => id === onABoard || id === onAnAggregator)).toHaveLength(1);
+      expect(outbox[0]!.text.match(/^- Head of Procurement/gm)).toHaveLength(1);
+    });
+
     it("keeps at most the target count, and emails the top 10", async () => {
       jobDigests = digestsWith({ targetCount: 12 });
       await subscribed();

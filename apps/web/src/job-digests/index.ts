@@ -76,6 +76,7 @@ import type { EntityLogos } from "../entity-logos";
 import type { ReceivedOffers } from "../email-intake/received-offers";
 import { visibleTo, type JobOffers } from "../job-offers";
 import { dismissedJobOffers, migrateOfferBox, offersToHandle, recordArrivals } from "../offer-box";
+import { oneOfEachJob } from "../offer-box/same-job";
 import { readNumberSetting } from "../platform-settings/catalog";
 import type { Profile, Profiles } from "../profiles";
 import { routes } from "../routes";
@@ -680,7 +681,8 @@ export function createJobDigests(database: Pool, deps: JobDigestsDeps): JobDiges
           console.warn("[job-digests] Job discovery failed, sending what the stored Job Offers gave:", error instanceof Error ? error.message : error);
         }
       }
-      picked = picked.slice(0, targetCount);
+      // One job published on several sites is listed once, its best-scored copy (#1385).
+      picked = oneOfEachJob(picked, (result) => result.jobOffer).slice(0, targetCount);
       if (picked.length === 0) return { digest: null, discovery };
 
       const provenance = joinProvenance(rulesProvenance("match_score", { at, ms: scoringMs }), run);

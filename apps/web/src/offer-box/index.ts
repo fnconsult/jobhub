@@ -395,6 +395,25 @@ async function sameJobCards(database: Queryable, candidateId: string, jobOfferId
   return { entries, copies };
 }
 
+/**
+ * Whether the Job Offer `jobOfferId` is « même poste » (#1385) as another the Candidate already has: in their Offer box
+ * (an entry's, or a copy's) or followed (an Application's). What Email intake counts « déjà vue » besides the Job Offer
+ * itself; never one they cannot see (ADR-0049).
+ */
+export async function sameJobAsTheirs(database: Queryable, candidateId: string, jobOfferId: string): Promise<boolean> {
+  const { rows } = await database.query<SameJobRow & { theirs: boolean }>(
+    `SELECT o.id, o.title, o.employer, o.employer_domain, o.location, o.contract_type, o.id <> $2::uuid AS theirs
+       FROM job_offer o
+      WHERE ${visibleTo("$1", "o")} AND o.employer IS NOT NULL
+        AND (o.id = $2::uuid
+          OR o.id IN (SELECT j.job_offer_id FROM offer_box_entry e CROSS JOIN LATERAL ${jobOffersOf("e")} j (job_offer_id) WHERE e.candidate_id = $1)
+          OR o.id IN (SELECT a.job_offer_id FROM application a WHERE a.candidate_id = $1))`,
+    [candidateId, jobOfferId],
+  );
+  const arriving = rows.find((row) => !row.theirs);
+  return arriving !== undefined && rows.some((row) => row.theirs && sameJob(factsOf(row), factsOf(arriving)));
+}
+
 /** What « même poste » reads of a Job Offer, as job_offer holds it. */
 interface SameJobRow {
   id: string;

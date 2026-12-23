@@ -385,7 +385,8 @@ export function createEmailReading(options: EmailReadingOptions): EmailReading {
           const jobOfferId = captured.jobOffer.id;
           // Found at its employer: the job board's link is its Job board alias, which the lookup memory reads (ADR-0136).
           if (plan.alias) await jobOffers.keepJobBoardAlias(jobOfferId, plan.alias.link, plan.alias.foundBy, plan.alias.via);
-          if (!captured.created && (inThisEmail.has(jobOfferId) || (await readings.alreadyThere(email.candidateId, jobOfferId)))) {
+          // Stored just now, it may still be « même poste » as one the Candidate has, from another site (#1385).
+          if (inThisEmail.has(jobOfferId) || (await readings.alreadyThere(email.candidateId, jobOfferId))) {
             inThisEmail.add(jobOfferId);
             recorded.push({ disposition: "seen", jobOfferId, ...lookedUp });
             continue;

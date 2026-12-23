@@ -1,6 +1,6 @@
 # Grouping the « même poste » cards already in the Offer boxes
 
-_#1385. Terms: **Job Offer**, **Offer box entry**, **Arrival**, **Provenance rule** (`CONTEXT.md`), « même poste »._
+_#1385. Terms: **Job Offer**, **Offer box entry**, **Arrival**, **Même poste**, **Provenance rule** (`CONTEXT.md`); decision: ADR-0013, its « même poste » amendment._
 
 Before #1385, each Job Offer that reached a Candidate made its own Offer box entry, so one job published on two job boards (a Recherche finding it on one, a Job Digest on the other) made two cards in the Boîte de réception. An Arrival now makes a Job Offer « même poste » as a card (same employer, title and place, a concordant contract type: `sameJob` in `apps/web/src/offer-box/same-job.ts`) a copy of that card. The entries already stored stay apart until this repair groups them.
 

@@ -193,6 +193,8 @@ export interface OfferBox {
 export interface ExportedOfferBoxEntry {
   /** Null for an « À capturer » link whose Job Offer was never followed nor found. */
   jobOfferId: string | null;
+  /** The other Job Offers « même poste » that joined it (#1385), the first arrived first. */
+  copies: string[];
   /** Null: « Non classée ». */
   profileId: string | null;
   /** The « À capturer » link it was made for (ADR-0124), kept once its Job Offer is followed; null for any other entry. */
@@ -467,7 +469,7 @@ export async function recordToCapture(database: Queryable, { candidateId, sender
         WHERE NOT EXISTS (
           SELECT 1 FROM job_offer o
            WHERE ${atAddress("o", "$3")} AND ${visibleTo("$1", "o")}
-             AND (EXISTS (SELECT 1 FROM offer_box_entry e WHERE e.candidate_id = $1 AND e.job_offer_id = o.id)
+             AND (EXISTS (SELECT 1 FROM offer_box_entry e WHERE e.candidate_id = $1 AND ${holds("e", "o.id")})
                OR EXISTS (SELECT 1 FROM application a WHERE a.candidate_id = $1 AND a.job_offer_id = o.id))
         )
        ON CONFLICT (candidate_id, capture_key) DO NOTHING`,
@@ -493,7 +495,7 @@ export async function attachToCapture(database: Queryable, candidateId: string, 
   await database.query(
     `WITH merged AS (
        DELETE FROM offer_box_entry c USING (${linked}) l, offer_box_entry x
-        WHERE c.id = l.capture_id AND x.candidate_id = $1 AND x.job_offer_id = l.job_offer_id
+        WHERE c.id = l.capture_id AND x.candidate_id = $1 AND ${holds("x", "l.job_offer_id")}
        RETURNING x.id AS into_id, c.first_arrival_at, c.arrival_sources
      )
      UPDATE offer_box_entry x SET
@@ -513,7 +515,7 @@ export async function attachToCapture(database: Queryable, candidateId: string, 
     `UPDATE offer_box_entry c SET job_offer_id = l.job_offer_id
        FROM (SELECT DISTINCT ON (capture_id) * FROM (${linked}) found ORDER BY capture_id, job_offer_id) l
       WHERE c.id = l.capture_id
-        AND NOT EXISTS (SELECT 1 FROM offer_box_entry x WHERE x.candidate_id = $1 AND x.job_offer_id = l.job_offer_id)`,
+        AND NOT EXISTS (SELECT 1 FROM offer_box_entry x WHERE x.candidate_id = $1 AND ${holds("x", "l.job_offer_id")})`,
     [candidateId, ids],
   );
 }
@@ -543,6 +545,8 @@ export async function backfillOfferBox(database: Queryable, now: Date): Promise<
      kept AS (
        SELECT a.* FROM arrivals a JOIN job_offer o ON o.id = a.job_offer_id
         WHERE ${visibleTo("a.candidate_id", "o")} AND (o.posted_at IS NULL OR o.posted_at >= $1)
+          -- A copy of a card (#1385) is that card's: it makes no entry of its own.
+          AND NOT EXISTS (SELECT 1 FROM offer_box_copy c WHERE c.candidate_id = a.candidate_id AND c.job_offer_id = a.job_offer_id)
      ),
      per_source AS (SELECT candidate_id, job_offer_id, source, min(at) AS at FROM kept GROUP BY candidate_id, job_offer_id, source),
      entries AS (
@@ -597,7 +601,7 @@ export async function offersToHandle(database: Queryable, candidateId: string, n
     `SELECT count(*)::int AS count
        FROM offer_box_entry e LEFT JOIN job_offer o ON o.id = e.job_offer_id
       WHERE e.candidate_id = $1 AND e.state <> 'dismissed' AND (e.job_offer_id IS NULL OR ${visibleTo("$1", "o")})
-        AND NOT EXISTS (SELECT 1 FROM application a WHERE a.candidate_id = e.candidate_id AND a.job_offer_id = e.job_offer_id)
+        AND NOT ${followed("e")}
         AND ${parisDay("$2::timestamptz")} - ${parisDay("coalesce(o.posted_at, e.first_arrival_at)")} <= $3`,
     [candidateId, now, MAX_POSTING_AGE_DAYS],
   );
@@ -643,13 +647,15 @@ export async function offerBoxOf(database: Queryable, candidateId: string): Prom
   const { rows } = await database.query<Omit<EntryRow, "state"> & { state: ExportedOfferBoxEntry["state"]; later_until: Date | null }>(
     `SELECT e.job_offer_id, e.profile_id, e.first_arrival_at, e.arrival_sources, e.decided_at, e.dismissal_reason, e.later_until,
             e.capture_link, e.capture_title, e.capture_sender_domain, e.capture_employer,
-            CASE WHEN a.id IS NOT NULL THEN 'followed' ELSE e.state END AS state
-       FROM offer_box_entry e LEFT JOIN application a ON a.candidate_id = e.candidate_id AND a.job_offer_id = e.job_offer_id
+            CASE WHEN ${followed("e")} THEN 'followed' ELSE e.state END AS state,
+            ARRAY(SELECT c.job_offer_id FROM offer_box_copy c WHERE c.entry_id = e.id ORDER BY c.first_arrival_at, c.job_offer_id)::text[] AS copy_ids
+       FROM offer_box_entry e
       WHERE e.candidate_id = $1 ORDER BY e.first_arrival_at, e.id`,
     [candidateId],
   );
   return rows.map((row) => ({
     jobOfferId: row.job_offer_id,
+    copies: row.copy_ids,
     profileId: row.profile_id,
     toCapture:
       row.capture_link !== null
@@ -791,7 +797,7 @@ export function createOfferBox(database: Pool, deps: OfferBoxDeps): OfferBox {
 
     async entryOf(candidateId, jobOfferId) {
       if (!UUID.test(jobOfferId)) return null;
-      return (await entriesWhere(candidateId, "e.job_offer_id = $2", [jobOfferId])).entries[0] ?? null;
+      return (await entriesWhere(candidateId, holds("e", "$2::uuid"), [jobOfferId])).entries[0] ?? null;
     },
 
     async dismiss(candidateId, entryId, { reason = null }) {
@@ -800,7 +806,7 @@ export function createOfferBox(database: Pool, deps: OfferBoxDeps): OfferBox {
       // A data-modifying CTE runs whether or not it is read: one statement, so an Application made meanwhile cannot slip between.
       const { rows } = await database.query<{ followed: boolean }>(
         `WITH own AS (
-           SELECT e.id, EXISTS (SELECT 1 FROM application a WHERE a.candidate_id = e.candidate_id AND a.job_offer_id = e.job_offer_id) AS followed
+           SELECT e.id, ${followed("e")} AS followed
              FROM offer_box_entry e WHERE e.id = $1 AND e.candidate_id = $2
          ),
          dismissed AS (
@@ -822,7 +828,7 @@ export function createOfferBox(database: Pool, deps: OfferBoxDeps): OfferBox {
       const { rows } = await database.query<{ followed: boolean; dismissed: boolean }>(
         `WITH own AS (
            SELECT e.id, e.state = 'dismissed' AS dismissed,
-                  EXISTS (SELECT 1 FROM application a WHERE a.candidate_id = e.candidate_id AND a.job_offer_id = e.job_offer_id) AS followed
+                  ${followed("e")} AS followed
              FROM offer_box_entry e WHERE e.id = $1 AND e.candidate_id = $2
          ),
          later AS (
@@ -854,7 +860,7 @@ export function createOfferBox(database: Pool, deps: OfferBoxDeps): OfferBox {
       const { rows } = await database.query<{ id: string }>(
         `UPDATE offer_box_entry e SET state = 'dismissed', decided_at = $3, dismissal_reason = NULL
           WHERE e.id = ANY ($1::uuid[]) AND e.candidate_id = $2 AND e.state <> 'dismissed'
-            AND NOT EXISTS (SELECT 1 FROM application a WHERE a.candidate_id = e.candidate_id AND a.job_offer_id = e.job_offer_id)
+            AND NOT ${followed("e")}
           RETURNING e.id`,
         [ids, candidateId, now()],
       );

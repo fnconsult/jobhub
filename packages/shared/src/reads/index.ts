@@ -269,6 +269,10 @@ export const offerBoxEntrySchema = z.object({
     site: z.string().nullable().default(null),
     jobBoardAlias: z.object({ url: z.string(), foundBy: z.enum(EMPLOYER_LOOKUP_FINDERS) }).nullable().default(null),
   }),
+  // The other Job Offers « même poste » on the card (#1385), published on other sites, the first arrived first: each one's
+  // address and site, for its « Voir l'offre sur <site> » (those without an address of their own left out). Its
+  // `matchScore` is its best copy's. None from a web app built before.
+  copies: z.array(z.object({ id: z.string(), url: z.string(), site: z.string() })).default([]),
   profile: named.nullable(),
   scoredWith: named.nullable(),
   matchScore,

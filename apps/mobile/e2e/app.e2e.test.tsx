@@ -768,6 +768,7 @@ describe("Jobbbox app, on an iPad with a pointer", () => {
           {
             id: "e1",
             jobOffer: { id: "o1", title: "Responsable qualité", employer: "Aéroline", employerDomain: null, location: "Toulouse", url: "https://www.example.com/offres/aeroline-responsable-qualite", site: "www.example.com", jobBoardAlias: null, postedAt: null, expiredAt: null, contractType: "cdi" },
+            copies: [],
             profile: { id: "p1", name: "Qualité" },
             scoredWith: { id: "p1", name: "Qualité" },
             matchScore: 82,
@@ -953,6 +954,7 @@ describe("Jobbbox app, the home page and the menus as their conversations (#690)
     const entry = {
       id: "e1",
       jobOffer: { id: "o1", title: "Responsable qualité", employer: "Aéroline", employerDomain: null, location: "Toulouse", url: null, site: null, jobBoardAlias: null, postedAt: null, expiredAt: null, contractType: "cdi" as const },
+      copies: [],
       profile: { id: "p1", name: "Qualité" },
       scoredWith: { id: "p1", name: "Qualité" },
       matchScore: 82,

@@ -283,6 +283,11 @@ function offerBoxEntryRead(entry: OfferBoxEntry): OfferBoxEntryRead {
     // Its site as « Voir l'offre sur <site> » names it on the Job Offer's page (#1295).
     // Found at its employer (ADR-0136): « Trouvée sur le site de l'employeur », with the job board's link it was received at.
     jobOffer: { ...jobOfferLine(entry.jobOffer), contractType: entry.jobOffer.contractType ?? null, site: jobOfferSite(entry.jobOffer), jobBoardAlias: entry.jobOffer.jobBoardAlias ?? null },
+    // Each other copy's « Voir l'offre sur <site> » (#1385).
+    copies: entry.copies.flatMap((copy) => {
+      const site = jobOfferSite(copy);
+      return copy.source.url && site ? [{ id: copy.id, url: copy.source.url, site }] : [];
+    }),
     profile: entry.profile,
     scoredWith: entry.scoredWith,
     matchScore: figure(entry.matchScore),

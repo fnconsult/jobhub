@@ -1230,7 +1230,7 @@ describe.skipIf(!connectionString)("The Offer box (needs Postgres: DATABASE_URL)
       await offerBox.dismiss(marie, card, {});
       const third = await copyOn("troisieme-site.test");
 
-      await recordArrivals(database, { candidateId: marie, profileId: null, source: "email", at: clock.now, jobOfferIds: [third] });
+      await recordArrivals(database, { candidateId: marie, profileId: null, source: "email", at: new Date(clock.now.getTime() + 60_000), jobOfferIds: [third] });
 
       const box = await offerBox.read(marie);
       expect(box.entries).toHaveLength(1);

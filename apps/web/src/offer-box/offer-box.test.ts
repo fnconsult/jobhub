@@ -546,6 +546,7 @@ describe.skipIf(!connectionString)("The Offer box (needs Postgres: DATABASE_URL)
     expect(await offerBoxOf(database, marie)).toEqual([
       {
         jobOfferId: offer,
+        copies: [],
         profileId: daf,
         toCapture: null,
         firstArrivalAt: new Date("2026-11-05T06:00:00Z"),
@@ -992,6 +993,7 @@ describe.skipIf(!connectionString)("The Offer box (needs Postgres: DATABASE_URL)
         expect.objectContaining({ jobOfferId: null, toCapture: { title: "Ancienne", link: "https://careers.example.org/jobs/old", senderDomain: "linkedin.com", employer: null } }),
         {
           jobOfferId: null,
+          copies: [],
           profileId: null,
           toCapture: { title: "DAF H/F", link: LINK, senderDomain: "linkedin.com", employer: null },
           firstArrivalAt: READ_AT,
@@ -1151,6 +1153,158 @@ describe.skipIf(!connectionString)("The Offer box (needs Postgres: DATABASE_URL)
         ["Contrôleur", "indeed.fr", "Exemple Industrie", tenDaysAgo, "to_handle"],
         ["DAF H/F", "linkedin.com", null, twentyDaysAgo, "to_handle"],
       ]);
+    });
+  });
+
+  describe("« Même poste » (#1385): one job published on several sites is one card", () => {
+    /** One posting of the report's case, with an invented employer, as `site` publishes it; `weaker`: fewer of the Profile's skills. */
+    async function copyOn(site: string, options: { weaker?: boolean; title?: string; location?: string; privateTo?: string } = {}) {
+      captured++;
+      const result = await jobOffers.capture(
+        {
+          source: { url: `https://${site}/offres/${captured}` },
+          title: options.title ?? (captured % 2 ? "Head Of Professional Services Procurement H/F" : "Head of Professional Services Procurement (F/H)"),
+          content: `Head of Professional Services Procurement, ${site} (${captured}). Poste à pourvoir.`,
+          employer: captured % 2 ? "Maison Verlaine" : "MAISON VERLAINE SA",
+          location: options.location ?? (captured % 2 ? "Lyon (69)" : "Lyon"),
+          contractType: "cdi",
+          skills: options.weaker ? ["Excel", "Power BI", "Salesforce"] : ["IFRS", "SAP"],
+        },
+        "candidate",
+        options.privateTo ? { privateTo: options.privateTo } : {},
+      );
+      if (!result.ok) throw new Error("fixture Job Offer refused");
+      return result.jobOffer.id;
+    }
+
+    it("a Job Search then a Job Digest bringing two copies make one entry, with both sources, both links and the higher Match Score", async () => {
+      const onABoard = await copyOn("emplois-exemple.test", { weaker: true });
+      const onAnAggregator = await copyOn("agregateur-exemple.test");
+      const searchedAt = new Date(clock.now.getTime() - DAY);
+      await recordArrivals(database, { candidateId: marie, profileId: daf, source: "job_search", at: searchedAt, jobOfferIds: [onABoard] });
+      const [alone] = await entries();
+      expect(alone!.matchScore?.score).toBeLessThan(100);
+      await recordArrivals(database, { candidateId: marie, profileId: daf, source: "job_digest", at: clock.now, jobOfferIds: [onAnAggregator] });
+
+      const box = await offerBox.read(marie);
+      expect(box.toHandle).toBe(1);
+      expect(box.entries).toHaveLength(1);
+      const [card] = box.entries;
+      // The copy that arrived first gives the title and « Lire l'offre »; each copy gives its « Voir l'offre sur … ».
+      expect(card!.jobOffer.id).toBe(onABoard);
+      expect(card!.copies.map((copy) => copy.id)).toEqual([onAnAggregator]);
+      expect([card!.jobOffer, ...card!.copies].map((copy) => copy.source.url)).toEqual([
+        expect.stringContaining("emplois-exemple.test"),
+        expect.stringContaining("agregateur-exemple.test"),
+      ]);
+      expect(card!.firstArrivalAt).toEqual(searchedAt);
+      expect(card!.sources).toEqual([
+        { source: "job_search", at: searchedAt },
+        { source: "job_digest", at: clock.now },
+      ]);
+      expect(card!.matchScore?.score).toBe(100);
+    });
+
+    /** Two copies arrived, by a Job Search then a Job Digest: their card. */
+    async function twoCopies() {
+      const copies = [await copyOn("emplois-exemple.test"), await copyOn("agregateur-exemple.test")] as const;
+      await recordArrivals(database, { candidateId: marie, profileId: daf, source: "job_search", at: new Date(clock.now.getTime() - DAY), jobOfferIds: [copies[0]] });
+      await recordArrivals(database, { candidateId: marie, profileId: daf, source: "job_digest", at: clock.now, jobOfferIds: [copies[1]] });
+      const [card] = await entries();
+      return { copies, card: card!.id };
+    }
+
+    const dismissed = async () => (await database.query<{ job_offer_id: string }>(dismissedJobOffers("$1"), [marie])).rows.map((row) => row.job_offer_id).sort();
+
+    it("« Écarter » the card écarte both copies: each counts as already seen", async () => {
+      const { copies, card } = await twoCopies();
+
+      expect(await offerBox.dismiss(marie, card, { reason: "not_for_me" })).toEqual({ ok: true });
+
+      expect(await dismissed()).toEqual([...copies].sort());
+      expect(await offerBox.read(marie)).toMatchObject({ toHandle: 0, entries: [{ id: card, state: "dismissed" }] });
+    });
+
+    it("a third copy arriving after « Écarter » joins the card, écartée with it", async () => {
+      const { copies, card } = await twoCopies();
+      await offerBox.dismiss(marie, card, {});
+      const third = await copyOn("troisieme-site.test");
+
+      await recordArrivals(database, { candidateId: marie, profileId: null, source: "email", at: new Date(clock.now.getTime() + 60_000), jobOfferIds: [third] });
+
+      const box = await offerBox.read(marie);
+      expect(box.entries).toHaveLength(1);
+      expect(box.entries[0]).toMatchObject({ id: card, state: "dismissed" });
+      expect(box.entries[0]!.copies.map((copy) => copy.id)).toEqual([copies[1], third]);
+      expect(await dismissed()).toEqual([...copies, third].sort());
+    });
+
+    it("following a copy makes the card « Suivie », which « Écarter » and « Plus tard » then refuse", async () => {
+      const { copies, card } = await twoCopies();
+      const saved = await applications.save(marie, { jobOfferId: copies[1], profileId: daf });
+      if (!saved.ok) throw new Error("not saved");
+
+      expect(await offerBox.read(marie)).toMatchObject({ toHandle: 0, entries: [{ id: card, state: "followed", applicationId: saved.application.id }] });
+      expect(await offersToHandle(database, marie, clock.now)).toBe(0);
+      expect(await offerBox.dismiss(marie, card, {})).toEqual({ ok: false, error: "followed" });
+      expect(await offerBox.later(marie, card)).toEqual({ ok: false, error: "followed" });
+      expect(await offerBox.dismissAll(marie, [card])).toEqual({ dismissed: [] });
+      expect(await offerBoxOf(database, marie)).toMatchObject([{ jobOfferId: copies[0], copies: [copies[1]], state: "followed" }]);
+    });
+
+    it("following a copy of a card écartée replaces its « Écartée »", async () => {
+      const { copies, card } = await twoCopies();
+      await offerBox.dismiss(marie, card, { reason: "salary" });
+
+      await applications.save(marie, { jobOfferId: copies[1], profileId: daf });
+
+      expect(await entries()).toMatchObject([{ id: card, state: "followed", dismissalReason: null }]);
+      expect(await dismissed()).toEqual([]);
+    });
+
+    it("counts one card in « N à traiter » (offersToHandle), however many copies it holds", async () => {
+      await twoCopies();
+      await recordArrivals(database, { candidateId: marie, profileId: daf, source: "email", at: clock.now, jobOfferIds: [await copyOn("troisieme-site.test")] });
+
+      expect(await offersToHandle(database, marie, clock.now)).toBe(1);
+      expect(await offerBox.toHandle(marie)).toBe(1);
+    });
+
+    it("finds the card from any of its copies (« entryOf »)", async () => {
+      const { copies, card } = await twoCopies();
+
+      expect((await offerBox.entryOf(marie, copies[1]))?.id).toBe(card);
+    });
+
+    it("joins only Job Offers the Candidate sees: their own private copy joins their card, another Candidate's private one never (ADR-0049)", async () => {
+      const { card } = await twoCopies();
+      const theirs = await copyOn("message-recruteur.test", { privateTo: marie });
+      const pauls = await copyOn("message-recruteur.test", { privateTo: paul });
+
+      await recordArrivals(database, { candidateId: marie, profileId: daf, source: "email", at: clock.now, jobOfferIds: [theirs, pauls] });
+
+      const box = await offerBox.read(marie);
+      expect(box.entries.map((entry) => entry.id)).toEqual([card]);
+      expect(box.entries[0]!.copies.map((copy) => copy.id)).toContain(theirs);
+      expect(box.entries[0]!.copies.map((copy) => copy.id)).not.toContain(pauls);
+
+      // Paul's box: his private copy is a card of its own, never joined to Marie's shared ones nor hers.
+      await recordArrivals(database, { candidateId: paul, profileId: null, source: "email", at: clock.now, jobOfferIds: [pauls] });
+      expect((await entries(paul)).map((entry) => [entry.jobOffer.id, entry.copies.length])).toEqual([[pauls, 0]]);
+    });
+
+    it("leaves every other Candidate's box as it is: the shared Job Offers stay apart", async () => {
+      const { copies } = await twoCopies();
+      await recordArrivals(database, { candidateId: paul, profileId: null, source: "job_search", at: clock.now, jobOfferIds: [copies[1]] });
+
+      expect((await entries(paul)).map((entry) => [entry.jobOffer.id, entry.copies.length])).toEqual([[copies[1], 0]]);
+    });
+
+    it("brings two copies arriving together as one card", async () => {
+      const copies = [await copyOn("emplois-exemple.test"), await copyOn("agregateur-exemple.test")];
+      await recordArrivals(database, { candidateId: marie, profileId: daf, source: "job_search", at: clock.now, jobOfferIds: copies });
+
+      expect((await entries()).map((entry) => [entry.jobOffer.id, entry.copies.map((copy) => copy.id)])).toEqual([[copies[0], [copies[1]]]]);
     });
   });
 });

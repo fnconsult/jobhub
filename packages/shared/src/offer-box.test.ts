@@ -9,6 +9,7 @@ function entry(id: string, overrides: Partial<OfferBoxEntryRead> = {}): OfferBox
   return {
     id,
     jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: "Acme", employerDomain: null, location: "Lyon", url: null, site: null, jobBoardAlias: null, postedAt: null, expiredAt: null, contractType: "cdi" },
+    copies: [],
     profile: { id: "p1", name: "DAF" },
     scoredWith: { id: "p1", name: "DAF" },
     matchScore: 70,

@@ -15,6 +15,7 @@ function entry(id: string, overrides: Partial<OfferBoxEntryRead> = {}): OfferBox
   return {
     id,
     jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: "Acme Industrie", employerDomain: null, location: "Lyon", url: `https://www.example.com/${id}`, site: "www.example.com", jobBoardAlias: null, postedAt: null, expiredAt: null, contractType: "cdi" },
+    copies: [],
     profile: { id: "p1", name: "DAF" },
     scoredWith: { id: "p1", name: "DAF" },
     matchScore: 70,

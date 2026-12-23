@@ -11,6 +11,12 @@
  *    migration creates the table (`migrateOfferBox`) for that reason. A Capture (« Extension ») and a Share capture
  *    (« Partage ») arrive only once followed (#819): `applications.save` records them with the Application it creates,
  *    whose existence makes the entry « Suivie »; a Capture not followed records nothing.
+ *    A Job Offer « même poste » (#1385, `sameJob`: one job published on another site) as one of the Candidate's entries
+ *    makes no entry: it joins that card as a copy, its source added as for the same Job Offer. The card keeps its first
+ *    copy (its title, « Lire l'offre »), shows every copy's « Voir l'offre sur … », reads the best copy's Match Score,
+ *    and its decision is every copy's: « Écartée » makes each copy already seen, an Application of any copy makes it
+ *    « Suivie », a copy arriving later takes its decision, and it counts once à traiter. Only among the Job Offers the
+ *    Candidate sees (ADR-0049); the shared Job Offers stay apart (ADR-0013). `sameJobAsTheirs` tells Email intake.
  *  - `recordToCapture(database, arrival)`: the « À capturer » links of one Received offer email (a Forbidden site's, or a
  *    public source that could not be read: no Job Offer, ADR-0124), one entry per Candidate and link (told apart as Job
  *    Offers are, by `urlKey`; a Job Offer's Job board alias ties a link to it too, #1319), dated by when the email was read, source « Email », no Profile, with the company the email
@@ -66,6 +72,7 @@ import type { Queryable } from "../database/pool";
 import { exitDestination } from "../external-links";
 import { atAddress, urlKey, visibleTo, type JobOffers } from "../job-offers";
 import type { Profiles } from "../profiles";
+import { sameJob, type SameJobFacts } from "./same-job";
 
 /** How long an entry is kept after its first Arrival (ADR-0090). */
 export const OFFER_BOX_RETENTION_MONTHS = 12;
@@ -121,7 +128,13 @@ export interface ToCaptureEntry {
 /** One Offer box entry as the page and `/api` read it. */
 export interface OfferBoxEntry {
   id: string;
+  /** The copy that arrived first (#1385): it gives the card its title and « Lire l'offre ». */
   jobOffer: JobOffer;
+  /**
+   * The other Job Offers « même poste » as it (#1385), published on other sites, that joined the card, the first arrived
+   * first: each gives its « Voir l'offre sur … ». Its Match Score is the best copy's.
+   */
+  copies: JobOffer[];
   /** The entry's Profile, the first Arrival's; null: « Non classée ». */
   profile: { id: string; name: string } | null;
   /** The Profile its Match Score is against, and « Suivre » saves it with; null when the Candidate has no active Profile. */
@@ -186,6 +199,8 @@ export interface OfferBox {
 export interface ExportedOfferBoxEntry {
   /** Null for an « À capturer » link whose Job Offer was never followed nor found. */
   jobOfferId: string | null;
+  /** The other Job Offers « même poste » that joined it (#1385), the first arrived first. */
+  copies: string[];
   /** Null: « Non classée ». */
   profileId: string | null;
   /** The « À capturer » link it was made for (ADR-0124), kept once its Job Offer is followed; null for any other entry. */
@@ -206,9 +221,8 @@ export { DISMISSAL_REASONS, type DismissalReason };
  * `job_offer_id` each: what the doors leave out or mark, so that « Écartée » means already seen everywhere (ADR-0090).
  */
 export function dismissedJobOffers(candidate: string): string {
-  return `SELECT e.job_offer_id FROM offer_box_entry e
-           WHERE e.candidate_id = ${candidate} AND e.state = 'dismissed' AND e.job_offer_id IS NOT NULL
-             AND NOT EXISTS (SELECT 1 FROM application a WHERE a.candidate_id = e.candidate_id AND a.job_offer_id = e.job_offer_id)`;
+  return `SELECT j.job_offer_id FROM offer_box_entry e CROSS JOIN LATERAL ${jobOffersOf("e")} j (job_offer_id)
+           WHERE e.candidate_id = ${candidate} AND e.state = 'dismissed' AND j.job_offer_id IS NOT NULL AND NOT ${followed("e")}`;
 }
 
 /**
@@ -226,7 +240,8 @@ const UNDECIDED = `CASE WHEN later_until IS NULL THEN 'to_handle' ELSE 'later' E
  */
 export function dismissalReplacedBy(candidate: string, jobOffers: string): string {
   return `UPDATE offer_box_entry SET state = ${UNDECIDED}, decided_at = NULL, dismissal_reason = NULL
-           WHERE candidate_id = ${candidate} AND state = 'dismissed' AND job_offer_id IN (${jobOffers})`;
+           WHERE candidate_id = ${candidate} AND state = 'dismissed'
+             AND (job_offer_id IN (${jobOffers}) OR id IN (SELECT entry_id FROM offer_box_copy WHERE job_offer_id IN (${jobOffers})))`;
 }
 
 /** Creates or upgrades the Offer box table. Run after the Candidate, Profile and Job Offer tables. Safe to run repeatedly. */
@@ -268,8 +283,31 @@ export async function migrateOfferBox(database: Queryable): Promise<void> {
         ALTER TABLE offer_box_entry ADD CONSTRAINT offer_box_entry_job_offer_or_link CHECK (job_offer_id IS NOT NULL OR capture_key IS NOT NULL);
       END IF;
     END $$;
+
+    -- The other copies of an entry's Job Offer (#1385): Job Offers « même poste » as it, published on other sites, which
+    -- joined its card rather than making one each. One row per Candidate and Job Offer, with when it first came by; the
+    -- entry keeps the sources and the decision, which are the card's.
+    CREATE TABLE IF NOT EXISTS offer_box_copy (
+      entry_id uuid NOT NULL REFERENCES offer_box_entry (id) ON DELETE CASCADE,
+      candidate_id text NOT NULL REFERENCES candidate (id) ON DELETE CASCADE,
+      job_offer_id uuid NOT NULL REFERENCES job_offer (id) ON DELETE CASCADE,
+      first_arrival_at timestamptz NOT NULL,
+      PRIMARY KEY (candidate_id, job_offer_id)
+    );
+    CREATE INDEX IF NOT EXISTS offer_box_copy_entry_idx ON offer_box_copy (entry_id);
   `);
 }
+
+/** SQL: the Job Offers of the entry `entry` (the offer_box_entry table's alias): its own, then its copies' (#1385). */
+const jobOffersOf = (entry: string) => `(SELECT ${entry}.job_offer_id UNION ALL SELECT c.job_offer_id FROM offer_box_copy c WHERE c.entry_id = ${entry}.id)`;
+
+/** SQL: whether the entry `entry` holds the Job Offer `jobOffer` (an SQL expression), as its own or as a copy. */
+const holds = (entry: string, jobOffer: string) =>
+  `(${entry}.job_offer_id = ${jobOffer} OR EXISTS (SELECT 1 FROM offer_box_copy c WHERE c.entry_id = ${entry}.id AND c.job_offer_id = ${jobOffer}))`;
+
+/** SQL: whether the entry `entry` is « Suivie »: an Application of any of its Job Offers exists. */
+const followed = (entry: string) =>
+  `EXISTS (SELECT 1 FROM application a WHERE a.candidate_id = ${entry}.candidate_id AND a.job_offer_id IN ${jobOffersOf(entry)})`;
 
 /** An instant as Arrival sources keep it: ISO 8601 in UTC, so the earliest is the smallest text. */
 const ISO = (at: string) => `to_char(${at} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
@@ -300,12 +338,140 @@ const MERGE = `
 export async function recordArrivals(database: Queryable, { candidateId, profileId, source, at, jobOfferIds }: Arrival): Promise<void> {
   if (jobOfferIds.length === 0) return;
   await attachToCapture(database, candidateId, jobOfferIds);
-  await database.query(
+  const { entries, copies } = await sameJobCards(database, candidateId, [...new Set(jobOfferIds)]);
+  const { rows: made } = await database.query<{ id: string; job_offer_id: string }>(
     `INSERT INTO offer_box_entry (candidate_id, job_offer_id, profile_id, first_arrival_at, arrival_sources)
      SELECT $1, o.id, $3::uuid, $4::timestamptz, jsonb_build_object($5::text, ${ISO("$4::timestamptz")})
        FROM job_offer o WHERE o.id = ANY ($2::uuid[]) AND ${visibleTo("$1", "o")}
-     ${MERGE}`,
-    [candidateId, [...new Set(jobOfferIds)], profileId, at, source],
+     ${MERGE}
+     RETURNING id, job_offer_id`,
+    [candidateId, entries, profileId, at, source],
+  );
+  const entryOf = new Map(made.map((row) => [row.job_offer_id, row.id]));
+  for (const { jobOfferId, entryId, sameAs } of copies) {
+    const into = entryId ?? entryOf.get(sameAs!);
+    if (into) await joinCard(database, { candidateId, entryId: into, jobOfferId, source, at });
+  }
+}
+
+/** A Job Offer arriving as a copy of a card (#1385): of the entry `entryId` already there, or of the Job Offer `sameAs` arriving with it. */
+interface Copy {
+  jobOfferId: string;
+  entryId: string | null;
+  sameAs: string | null;
+}
+
+/**
+ * Sorts the Job Offers arriving for a Candidate (those they can see) into those that make or join an entry of their own
+ * (`entries`: none yet, or theirs already) and those that join a card (`copies`): already a copy of one, « même poste »
+ * as a Job Offer of the Candidate's Offer box (the earliest card's), or as one arriving before it.
+ */
+async function sameJobCards(database: Queryable, candidateId: string, jobOfferIds: readonly string[]): Promise<{ entries: string[]; copies: Copy[] }> {
+  const { rows: arriving } = await database.query<SameJobRow & { entry_id: string | null; own: boolean }>(
+    `SELECT o.id, o.title, o.employer, o.employer_domain, o.location, o.contract_type,
+            coalesce(e.id, c.entry_id) AS entry_id, e.id IS NOT NULL AS own
+       FROM job_offer o
+       LEFT JOIN offer_box_entry e ON e.candidate_id = $1 AND e.job_offer_id = o.id
+       LEFT JOIN offer_box_copy c ON c.candidate_id = $1 AND c.job_offer_id = o.id
+      WHERE o.id = ANY ($2::uuid[]) AND ${visibleTo("$1", "o")}`,
+    [candidateId, jobOfferIds],
+  );
+  const byId = new Map(arriving.map((row) => [row.id, row]));
+  const newcomers = jobOfferIds.map((id) => byId.get(id)).filter((row) => row !== undefined && row.entry_id === null) as SameJobRow[];
+  const inTheBox = newcomers.length > 0 ? await jobOffersInTheBox(database, candidateId) : [];
+  const entries: string[] = [];
+  const copies: Copy[] = [];
+  const leaders: SameJobRow[] = [];
+  for (const id of jobOfferIds) {
+    const row = byId.get(id);
+    if (!row) continue;
+    if (row.own) entries.push(id);
+    else if (row.entry_id) copies.push({ jobOfferId: id, entryId: row.entry_id, sameAs: null });
+    else {
+      const card = inTheBox.find((held) => sameJob(factsOf(held), factsOf(row)));
+      const leader = card ? undefined : leaders.find((first) => sameJob(factsOf(first), factsOf(row)));
+      if (card) copies.push({ jobOfferId: id, entryId: card.entry_id, sameAs: null });
+      else if (leader) copies.push({ jobOfferId: id, entryId: null, sameAs: leader.id });
+      else {
+        leaders.push(row);
+        entries.push(id);
+      }
+    }
+  }
+  return { entries, copies };
+}
+
+/**
+ * Whether the Job Offer `jobOfferId` is « même poste » (#1385) as another the Candidate already has: in their Offer box
+ * (an entry's, or a copy's) or followed (an Application's). What Email intake counts « déjà vue » besides the Job Offer
+ * itself; never one they cannot see (ADR-0049).
+ */
+export async function sameJobAsTheirs(database: Queryable, candidateId: string, jobOfferId: string): Promise<boolean> {
+  const { rows } = await database.query<SameJobRow & { theirs: boolean }>(
+    `SELECT o.id, o.title, o.employer, o.employer_domain, o.location, o.contract_type, o.id <> $2::uuid AS theirs
+       FROM job_offer o
+      WHERE ${visibleTo("$1", "o")} AND o.employer IS NOT NULL
+        AND (o.id = $2::uuid
+          OR o.id IN (SELECT j.job_offer_id FROM offer_box_entry e CROSS JOIN LATERAL ${jobOffersOf("e")} j (job_offer_id) WHERE e.candidate_id = $1)
+          OR o.id IN (SELECT a.job_offer_id FROM application a WHERE a.candidate_id = $1))`,
+    [candidateId, jobOfferId],
+  );
+  const arriving = rows.find((row) => !row.theirs);
+  return arriving !== undefined && rows.some((row) => row.theirs && sameJob(factsOf(row), factsOf(arriving)));
+}
+
+/** What « même poste » reads of a Job Offer, as job_offer holds it. */
+interface SameJobRow {
+  id: string;
+  title: string;
+  employer: string | null;
+  employer_domain: string | null;
+  location: string | null;
+  contract_type: string | null;
+}
+
+const factsOf = (row: SameJobRow): SameJobFacts => ({
+  title: row.title,
+  employer: row.employer,
+  employerDomain: row.employer_domain,
+  location: row.location,
+  contractType: row.contract_type,
+});
+
+/** The Job Offers of the Candidate's Offer box that have an employer (none other is « même poste »), with their entry, the earliest card first. */
+async function jobOffersInTheBox(database: Queryable, candidateId: string): Promise<(SameJobRow & { entry_id: string })[]> {
+  const { rows } = await database.query<SameJobRow & { entry_id: string }>(
+    `SELECT o.id, o.title, o.employer, o.employer_domain, o.location, o.contract_type, e.id AS entry_id
+       FROM offer_box_entry e CROSS JOIN LATERAL ${jobOffersOf("e")} j (job_offer_id) JOIN job_offer o ON o.id = j.job_offer_id
+      WHERE e.candidate_id = $1 AND o.employer IS NOT NULL AND ${visibleTo("$1", "o")}
+      ORDER BY e.first_arrival_at, e.id`,
+    [candidateId],
+  );
+  return rows;
+}
+
+/**
+ * Makes the Job Offer `jobOfferId` a copy of the entry `entryId` (#1385), or adds this Arrival to it once it is one: the
+ * card keeps its Profile and its decision (a copy arriving after « Écarter » is écartée with it), its day moves only to
+ * an earlier Arrival, and its sources gain this one at its earliest date, as `MERGE` does.
+ */
+async function joinCard(database: Queryable, { candidateId, entryId, jobOfferId, source, at }: { candidateId: string; entryId: string; jobOfferId: string; source: ArrivalSource; at: Date }) {
+  await database.query(
+    `WITH copy AS (
+       INSERT INTO offer_box_copy (entry_id, candidate_id, job_offer_id, first_arrival_at) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (candidate_id, job_offer_id) DO UPDATE SET first_arrival_at = LEAST(offer_box_copy.first_arrival_at, EXCLUDED.first_arrival_at)
+     )
+     UPDATE offer_box_entry x SET
+       first_arrival_at = LEAST(x.first_arrival_at, $4::timestamptz),
+       arrival_sources = (
+         SELECT jsonb_object_agg(key, value) FROM (
+           SELECT key, min(value) AS value
+             FROM (SELECT * FROM jsonb_each_text(x.arrival_sources) UNION ALL SELECT $5::text, ${ISO("$4::timestamptz")}) sources
+            GROUP BY key
+         ) earliest
+       )
+      WHERE x.id = $1 AND x.candidate_id = $2`,
+    [entryId, candidateId, jobOfferId, at, source],
   );
 }
 
@@ -328,7 +494,7 @@ export async function recordToCapture(database: Queryable, { candidateId, sender
         WHERE NOT EXISTS (
           SELECT 1 FROM job_offer o
            WHERE ${atAddress("o", "$3")} AND ${visibleTo("$1", "o")}
-             AND (EXISTS (SELECT 1 FROM offer_box_entry e WHERE e.candidate_id = $1 AND e.job_offer_id = o.id)
+             AND (EXISTS (SELECT 1 FROM offer_box_entry e WHERE e.candidate_id = $1 AND ${holds("e", "o.id")})
                OR EXISTS (SELECT 1 FROM application a WHERE a.candidate_id = $1 AND a.job_offer_id = o.id))
         )
        ON CONFLICT (candidate_id, capture_key) DO NOTHING`,
@@ -354,7 +520,7 @@ export async function attachToCapture(database: Queryable, candidateId: string, 
   await database.query(
     `WITH merged AS (
        DELETE FROM offer_box_entry c USING (${linked}) l, offer_box_entry x
-        WHERE c.id = l.capture_id AND x.candidate_id = $1 AND x.job_offer_id = l.job_offer_id
+        WHERE c.id = l.capture_id AND x.candidate_id = $1 AND ${holds("x", "l.job_offer_id")}
        RETURNING x.id AS into_id, c.first_arrival_at, c.arrival_sources
      )
      UPDATE offer_box_entry x SET
@@ -374,7 +540,7 @@ export async function attachToCapture(database: Queryable, candidateId: string, 
     `UPDATE offer_box_entry c SET job_offer_id = l.job_offer_id
        FROM (SELECT DISTINCT ON (capture_id) * FROM (${linked}) found ORDER BY capture_id, job_offer_id) l
       WHERE c.id = l.capture_id
-        AND NOT EXISTS (SELECT 1 FROM offer_box_entry x WHERE x.candidate_id = $1 AND x.job_offer_id = l.job_offer_id)`,
+        AND NOT EXISTS (SELECT 1 FROM offer_box_entry x WHERE x.candidate_id = $1 AND ${holds("x", "l.job_offer_id")})`,
     [candidateId, ids],
   );
 }
@@ -404,6 +570,8 @@ export async function backfillOfferBox(database: Queryable, now: Date): Promise<
      kept AS (
        SELECT a.* FROM arrivals a JOIN job_offer o ON o.id = a.job_offer_id
         WHERE ${visibleTo("a.candidate_id", "o")} AND (o.posted_at IS NULL OR o.posted_at >= $1)
+          -- A copy of a card (#1385) is that card's: it makes no entry of its own.
+          AND NOT EXISTS (SELECT 1 FROM offer_box_copy c WHERE c.candidate_id = a.candidate_id AND c.job_offer_id = a.job_offer_id)
      ),
      per_source AS (SELECT candidate_id, job_offer_id, source, min(at) AS at FROM kept GROUP BY candidate_id, job_offer_id, source),
      entries AS (
@@ -458,7 +626,7 @@ export async function offersToHandle(database: Queryable, candidateId: string, n
     `SELECT count(*)::int AS count
        FROM offer_box_entry e LEFT JOIN job_offer o ON o.id = e.job_offer_id
       WHERE e.candidate_id = $1 AND e.state <> 'dismissed' AND (e.job_offer_id IS NULL OR ${visibleTo("$1", "o")})
-        AND NOT EXISTS (SELECT 1 FROM application a WHERE a.candidate_id = e.candidate_id AND a.job_offer_id = e.job_offer_id)
+        AND NOT ${followed("e")}
         AND ${parisDay("$2::timestamptz")} - ${parisDay("coalesce(o.posted_at, e.first_arrival_at)")} <= $3`,
     [candidateId, now, MAX_POSTING_AGE_DAYS],
   );
@@ -481,7 +649,17 @@ interface EntryRow {
   decided_at: Date | null;
   dismissal_reason: DismissalReason | null;
   later_until: Date | null;
+  /** Its copies' Job Offers (#1385), the first arrived first. */
+  copy_ids: string[];
 }
+
+/**
+ * SQL, for a LATERAL join on the entry `e`: the Application that makes it « Suivie », its own Job Offer's first, else the
+ * first made of a copy's (#1385).
+ */
+const APPLICATION_OF_ENTRY = `SELECT a.id, a.created_at FROM application a
+  WHERE a.candidate_id = e.candidate_id AND a.job_offer_id IN ${jobOffersOf("e")}
+  ORDER BY a.job_offer_id = e.job_offer_id DESC, a.created_at, a.id LIMIT 1`;
 
 /** An entry's Arrival sources, oldest first. */
 const sourcesOf = (kept: Record<string, string>) =>
@@ -494,13 +672,15 @@ export async function offerBoxOf(database: Queryable, candidateId: string): Prom
   const { rows } = await database.query<Omit<EntryRow, "state"> & { state: ExportedOfferBoxEntry["state"]; later_until: Date | null }>(
     `SELECT e.job_offer_id, e.profile_id, e.first_arrival_at, e.arrival_sources, e.decided_at, e.dismissal_reason, e.later_until,
             e.capture_link, e.capture_title, e.capture_sender_domain, e.capture_employer,
-            CASE WHEN a.id IS NOT NULL THEN 'followed' ELSE e.state END AS state
-       FROM offer_box_entry e LEFT JOIN application a ON a.candidate_id = e.candidate_id AND a.job_offer_id = e.job_offer_id
+            CASE WHEN ${followed("e")} THEN 'followed' ELSE e.state END AS state,
+            ARRAY(SELECT c.job_offer_id FROM offer_box_copy c WHERE c.entry_id = e.id ORDER BY c.first_arrival_at, c.job_offer_id)::text[] AS copy_ids
+       FROM offer_box_entry e
       WHERE e.candidate_id = $1 ORDER BY e.first_arrival_at, e.id`,
     [candidateId],
   );
   return rows.map((row) => ({
     jobOfferId: row.job_offer_id,
+    copies: row.copy_ids,
     profileId: row.profile_id,
     toCapture:
       row.capture_link !== null
@@ -569,8 +749,9 @@ export function createOfferBox(database: Pool, deps: OfferBoxDeps): OfferBox {
       database.query<EntryRow>(
         `SELECT e.id, e.job_offer_id, e.profile_id, e.first_arrival_at, e.arrival_sources, e.state, e.decided_at, e.dismissal_reason,
                 e.later_until, a.id AS application_id, a.created_at AS followed_at, e.capture_link, e.capture_title, e.capture_sender_domain,
-                e.capture_employer
-           FROM offer_box_entry e LEFT JOIN application a ON a.candidate_id = e.candidate_id AND a.job_offer_id = e.job_offer_id
+                e.capture_employer,
+                ARRAY(SELECT c.job_offer_id FROM offer_box_copy c WHERE c.entry_id = e.id ORDER BY c.first_arrival_at, c.job_offer_id)::text[] AS copy_ids
+           FROM offer_box_entry e LEFT JOIN LATERAL (${APPLICATION_OF_ENTRY}) a ON true
           WHERE e.candidate_id = $1 AND ${filter}
           ORDER BY e.first_arrival_at DESC, e.id`,
         [candidateId, ...params],
@@ -590,19 +771,25 @@ export function createOfferBox(database: Pool, deps: OfferBoxDeps): OfferBox {
         if (row.job_offer_id === null) return null;
         const jobOffer = await deps.jobOffers.get(row.job_offer_id, candidateId);
         if (!jobOffer) return null;
+        // Its other copies (#1385), those the Candidate can see, the first arrived first.
+        const copies = (await Promise.all(row.copy_ids.map((id) => deps.jobOffers.get(id, candidateId)))).filter((copy) => copy !== null);
         const own = row.profile_id ? await profileOf(row.profile_id) : null;
         const candidates = own ? [own] : (await Promise.all(active.map((profile) => profileOf(profile.id)))).filter((profile) => profile !== null);
         let best: { profile: { id: string; name: string }; score: MatchScore } | null = null;
         for (const profile of candidates) {
-          const score = scoreMatch({ cv: profile.masterCv.content, searchCriteria: profile.searchCriteria, jobOffer });
-          // A reliable Match Score wins over an incomplete one, whatever its figure (#1376).
-          if (!best || compareMatchScores(score, best.score) < 0) best = { profile: { id: profile.id, name: profile.name }, score };
+          // The card's Match Score is its best copy's (#1385).
+          for (const copy of [jobOffer, ...copies]) {
+            const score = scoreMatch({ cv: profile.masterCv.content, searchCriteria: profile.searchCriteria, jobOffer: copy });
+            // A reliable Match Score wins over an incomplete one, whatever its figure (#1376).
+            if (!best || compareMatchScores(score, best.score) < 0) best = { profile: { id: profile.id, name: profile.name }, score };
+          }
         }
         const dismissed = !row.application_id && row.state === "dismissed";
         const state = row.application_id ? "followed" : dismissed ? "dismissed" : undecidedState(row, jobOffer.postedAt ?? null, at, today);
         return {
           id: row.id,
           jobOffer,
+          copies,
           profile: own ? { id: own.id, name: own.name } : null,
           scoredWith: best?.profile ?? null,
           matchScore: best?.score ?? null,
@@ -635,7 +822,7 @@ export function createOfferBox(database: Pool, deps: OfferBoxDeps): OfferBox {
 
     async entryOf(candidateId, jobOfferId) {
       if (!UUID.test(jobOfferId)) return null;
-      return (await entriesWhere(candidateId, "e.job_offer_id = $2", [jobOfferId])).entries[0] ?? null;
+      return (await entriesWhere(candidateId, holds("e", "$2::uuid"), [jobOfferId])).entries[0] ?? null;
     },
 
     async dismiss(candidateId, entryId, { reason = null }) {
@@ -644,7 +831,7 @@ export function createOfferBox(database: Pool, deps: OfferBoxDeps): OfferBox {
       // A data-modifying CTE runs whether or not it is read: one statement, so an Application made meanwhile cannot slip between.
       const { rows } = await database.query<{ followed: boolean }>(
         `WITH own AS (
-           SELECT e.id, EXISTS (SELECT 1 FROM application a WHERE a.candidate_id = e.candidate_id AND a.job_offer_id = e.job_offer_id) AS followed
+           SELECT e.id, ${followed("e")} AS followed
              FROM offer_box_entry e WHERE e.id = $1 AND e.candidate_id = $2
          ),
          dismissed AS (
@@ -666,7 +853,7 @@ export function createOfferBox(database: Pool, deps: OfferBoxDeps): OfferBox {
       const { rows } = await database.query<{ followed: boolean; dismissed: boolean }>(
         `WITH own AS (
            SELECT e.id, e.state = 'dismissed' AS dismissed,
-                  EXISTS (SELECT 1 FROM application a WHERE a.candidate_id = e.candidate_id AND a.job_offer_id = e.job_offer_id) AS followed
+                  ${followed("e")} AS followed
              FROM offer_box_entry e WHERE e.id = $1 AND e.candidate_id = $2
          ),
          later AS (
@@ -698,7 +885,7 @@ export function createOfferBox(database: Pool, deps: OfferBoxDeps): OfferBox {
       const { rows } = await database.query<{ id: string }>(
         `UPDATE offer_box_entry e SET state = 'dismissed', decided_at = $3, dismissal_reason = NULL
           WHERE e.id = ANY ($1::uuid[]) AND e.candidate_id = $2 AND e.state <> 'dismissed'
-            AND NOT EXISTS (SELECT 1 FROM application a WHERE a.candidate_id = e.candidate_id AND a.job_offer_id = e.job_offer_id)
+            AND NOT ${followed("e")}
           RETURNING e.id`,
         [ids, candidateId, now()],
       );

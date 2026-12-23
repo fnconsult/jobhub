@@ -3,7 +3,7 @@
  *
  *   const readings = createEmailReadings(database, { cipher });
  *   const email = await readings.startTry(id);              // null: not awaiting reading (read, set aside, gone)
- *   await readings.alreadyThere(email.candidateId, jobOfferId); // « déjà vue »: in a Job Search, Job Digest, earlier email or Application of theirs, or écartée (#816)
+ *   await readings.alreadyThere(email.candidateId, jobOfferId); // « déjà vue »: in a Job Search, Job Digest, earlier email or Application of theirs, or écartée (#816), or « même poste » as one in their Offer box or Applications (#1385)
  *   await readings.progress(id, events);                     // its live steps, while it is read
  *   await readings.read(id, { kind, offers });               // offers found, or « autre »: its text deleted
  *   await readings.tryFailed(id) / readings.failed(id);      // a try that failed: text kept to try again / « échec »
@@ -19,7 +19,7 @@
 import type { ProvenanceEvent } from "@jobhub/shared";
 import type { Pool } from "pg";
 import { inTransaction } from "../database/pool";
-import { dismissedJobOffers, migrateOfferBox, recordArrivals, recordToCapture } from "../offer-box";
+import { dismissedJobOffers, migrateOfferBox, recordArrivals, recordToCapture, sameJobAsTheirs } from "../offer-box";
 import { recordReading } from "./activity";
 import type { SecretCipher } from "../provider-secrets/cipher";
 import { receivedTextOf } from "./inbound";
@@ -122,7 +122,8 @@ export function createEmailReadings(database: Pool, options: { cipher: () => Sec
              OR $2::uuid IN (${dismissedJobOffers("$1")}) AS there`,
         [candidateId, jobOfferId],
       );
-      return rows[0]!.there;
+      // Or the same job published on another site (#1385).
+      return rows[0]!.there || (await sameJobAsTheirs(database, candidateId, jobOfferId));
     },
 
     async progress(id, events) {

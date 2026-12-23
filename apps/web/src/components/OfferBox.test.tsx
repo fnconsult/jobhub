@@ -19,6 +19,7 @@ function entry(id: string, overrides: Partial<OfferBoxEntryRead> = {}): OfferBox
   return {
     id,
     jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: "Acme Industrie", employerDomain: null, location: "Lyon", url: null, site: null, jobBoardAlias: null, postedAt: "2026-11-03T08:00:00.000Z", expiredAt: null, contractType: "cdi" },
+    copies: [],
     profile: { id: "p1", name: "DAF" },
     scoredWith: { id: "p1", name: "DAF" },
     matchScore: 70,
@@ -332,6 +333,19 @@ describe("the Offer box (« Offres à traiter », ADR-0090)", () => {
 
       const link = within(within(offerBox()).getByRole("listitem", { name: "Offre a" })).getByRole("link", { name: /^Voir l'offre sur/ });
       expect(new URLSearchParams(link.getAttribute("href")!.split("?")[1]).get("url")).toBe("https://emplois-exemple.test/offres/7");
+    });
+
+    it("one for each site that publishes the same job (« même poste », #1385), three at most, its first copy's first", () => {
+      const copies = [
+        { id: "b", url: "https://agregateur-exemple.test/b", site: "agregateur-exemple.test" },
+        { id: "c", url: "https://troisieme-site.test/c", site: "troisieme-site.test" },
+        { id: "d", url: "https://quatrieme-site.test/d", site: "quatrieme-site.test" },
+      ];
+      renderInFrench(<OfferBox box={box([at("a", "https://emplois-exemple.test/a", "emplois-exemple.test", { copies })])} />);
+
+      const links = within(within(offerBox()).getByRole("listitem", { name: "Offre a" })).getAllByRole("link", { name: /^Voir l'offre sur/ });
+      expect(links.map((link) => link.textContent)).toEqual(["Voir l'offre sur emplois-exemple.test", "Voir l'offre sur agregateur-exemple.test", "Voir l'offre sur troisieme-site.test"]);
+      expect(new URLSearchParams(links[1]!.getAttribute("href")!.split("?")[1]).get("url")).toBe("https://agregateur-exemple.test/b");
     });
 
     it("none for an offer with no address of its own (a Private Job Offer, a pasted text)", () => {

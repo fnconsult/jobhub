@@ -1502,7 +1502,7 @@ describe.skipIf(!connectionString)("Candidate data export and account deletion (
     await recordArrivals(database, { candidateId: other, profileId: null, source: "email", at, jobOfferIds: [application.jobOffer.id] });
 
     expect((await candidateData.export(candidateId)).offerBox).toEqual([
-      { jobOfferId: application.jobOffer.id, profileId, toCapture: null, firstArrivalAt: at, arrivalSources: [{ source: "job_digest", at }], state: "followed", decidedAt: null, dismissalReason: null, laterUntil: null },
+      { jobOfferId: application.jobOffer.id, copies: [], profileId, toCapture: null, firstArrivalAt: at, arrivalSources: [{ source: "job_digest", at }], state: "followed", decidedAt: null, dismissalReason: null, laterUntil: null },
     ]);
 
     // An « À capturer » link's entry too (ADR-0124, #1232): its link, title, sender's domain and the company its email named (#1257).

@@ -11,6 +11,7 @@ const DAF = { id: "p1", name: "DAF" };
 const ENTRY: OfferBoxEntryRead = {
   id: "e-a",
   jobOffer: { id: "a", title: "Offre a", employer: "Acme Industrie", employerDomain: null, location: "Lyon", url: null, site: null, jobBoardAlias: null, postedAt: null, expiredAt: null, contractType: "cdi" },
+  copies: [],
   profile: DAF,
   scoredWith: DAF,
   matchScore: 86,

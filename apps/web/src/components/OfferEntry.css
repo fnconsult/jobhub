@@ -119,6 +119,11 @@
   margin: 0;
   overflow-wrap: anywhere;
   font-size: var(--font-size-meta);
+  /* One « Voir l'offre sur <site> » per site publishing the same job (#1385), side by side, wrapping on a phone. */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
 }
 
 /* « Trouvée sur le site de l'employeur · Voir l'annonce reçue » (ADR-0136, #1316): under « Voir l'offre sur <site> », alike. */

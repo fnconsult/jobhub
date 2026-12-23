@@ -354,3 +354,36 @@ test.describe("The shared Company Dossier is documented (issue #1218)", () => {
     expect(read(`docs/adr/${enriched}`)).toMatch(/## Amended by ADR-0122/);
   });
 });
+
+// Issue #1385: one job published on several sites is one card of a Candidate's Offer box. The term, the Offer box entry
+// holding several Job Offers, the Provenance rule and the decision (an amendment to ADR-0013) are on record.
+test.describe("« Même poste » is documented (issue #1385)", () => {
+  const entry = (glossary: string, term: string) => new RegExp(`^\\*\\*${term}\\*\\*:\\n([^\\n]+)\\n?(_Avoid_: [^\\n]+)?`, "m").exec(glossary);
+
+  test("the glossary defines « Même poste », avoiding doublon and duplicate", () => {
+    const sameJob = entry(read("CONTEXT.md"), "Même poste");
+    expect(sameJob, "a Même poste entry").not.toBeNull();
+    const [, definition, avoid] = sameJob!;
+    for (const term of ["employer", "title", "place", "contract type", "Provenance rule", "no AI", "ADR-0013", "ADR-0049"]) expect(definition).toContain(term);
+    expect(definition).toMatch(/Job Offers stay apart/);
+    expect(avoid, "its _Avoid_ line").toMatch(/Doublon/);
+    expect(avoid).toMatch(/duplicate/);
+  });
+
+  test("an Offer box entry can hold several Job Offers, and « Même poste » is a Provenance rule", () => {
+    const glossary = read("CONTEXT.md");
+    const offerBoxEntry = entry(glossary, "Offer box entry")?.[1];
+    expect(offerBoxEntry, "the Offer box entry entry").toMatch(/one entry can hold several Job Offers/);
+    expect(offerBoxEntry).toContain("« Même poste »");
+    expect(offerBoxEntry).toMatch(/best copy's Match Score/);
+    expect(/^\*\*Provenance rule\*\*:(.+)$/m.exec(glossary)?.[1], "the Provenance rule entry").toContain("« Même poste »");
+  });
+
+  test("ADR-0013 is amended: « même poste » groups a Candidate's cards without merging the Job Offers", () => {
+    const adr = read("docs/adr/0013-job-offers-deduplicated-and-scored-in-shared-package.md");
+    const section = /(## Amendment: [^\n]*« même poste »[^\n]*\n[\s\S]*?)(?=\n## |$)/.exec(adr);
+    expect(section, "an amendment about « même poste »").not.toBeNull();
+    const text = section![1]!;
+    for (const term of ["#1385", "never merges Job Offers", "ADR-0049", "offer_box_copy", "sameJob", "Email intake", "Job Digest", "same-job-cards-repair.md"]) expect(text).toContain(term);
+  });
+});

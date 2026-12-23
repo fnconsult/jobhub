@@ -367,6 +367,25 @@ describe.skipIf(!connectionString)("Email intake: the worker reads a Received of
       ]);
     });
 
+    it("an alert's offer « même poste » as one of the Candidate's Offer box or Applications, published on another site, counts « déjà vue » (#1385)", async () => {
+      const onAnotherSite = (n: number, title: string, employer: string, location: string) =>
+        jobOffers.capture({ source: { url: `https://emplois-exemple.test/offres/${n}` }, title, content: `${title}, sur un autre site.`, employer, location, contractType: "cdi" });
+      const boxed = await onAnotherSite(1, "Contrôleur de gestion industriel (F/H)", "EXEMPLE MÉCANIQUE SAS", "Lyon");
+      const applied = await onAnotherSite(2, "Responsable consolidation H/F", "Société Fictive", "Paris 75");
+      if (!boxed.ok || !applied.ok) throw new Error("fixture refused");
+      await recordArrivals(database, { candidateId: marie, profileId, source: "job_search", at: now, jobOfferIds: [boxed.jobOffer.id] });
+      await createApplications(database, { jobOffers, profiles: createProfiles(database) }).save(marie, { jobOfferId: applied.jobOffer.id, profileId });
+
+      const [id] = await deliver(cadremploiAlert.email(address));
+      await reading.read(id!);
+
+      const offers = (await emailOf(id!)).offers;
+      expect(offers.map(({ disposition }) => disposition)).toEqual(["seen", "seen", "new"]);
+      // Its own Job Offer, the alert's site's: the shared Job Offers stay apart.
+      expect(offers[0]!.jobOfferId).not.toBe(boxed.jobOffer.id);
+      expect((await offerBoxOf(database, marie)).map((entry) => entry.jobOfferId).sort()).toEqual([boxed.jobOffer.id, offers[2]!.jobOfferId].sort());
+    });
+
     it("a public alert does not deduplicate against a private recruiter posting at the same URL (#973)", async () => {
       const link = cadremploiAlert.reply.offers[0]!.link!;
       const recruiter = recruiterMessage.email(address);

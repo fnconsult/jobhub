@@ -445,6 +445,7 @@ describe.skipIf(!connectionString)("The Candidate's reads over HTTP, the Jobbbox
       expect(byOffer.get(found)).toEqual({
         id: expect.any(String),
         jobOffer: { id: found, title: "DAF H/F", employer: "Acme Industrie", employerDomain: null, location: "Lyon", url: "https://carrieres.example.fr/daf/1", site: "carrieres.example.fr", jobBoardAlias: null, postedAt: null, expiredAt: null, contractType: "cdi" },
+        copies: [],
         profile: { id: daf, name: "DAF" },
         scoredWith: { id: daf, name: "DAF" },
         matchScore: 100,
@@ -546,6 +547,19 @@ describe.skipIf(!connectionString)("The Candidate's reads over HTTP, the Jobbbox
       const { site: _sent, ...before } = box.entries[0]!.jobOffer;
       void _sent;
       expect(offerBoxResponseSchema.parse({ ...box, entries: [{ ...box.entries[0]!, jobOffer: before }] }).entries[0]!.jobOffer.site).toBeNull();
+    });
+
+    it("gives a card's other copies (« même poste », #1385), each with its address and site: added only, none before", async () => {
+      const daf = await createProfile(marie);
+      const [first, copy] = [await captureOffer(), await captureOffer()];
+      await searched(marie, daf, [first, copy]);
+
+      const box = overHttp(offerBoxResponseSchema, await reads.offerBox(marie));
+
+      expect(box.entries.map((entry) => [entry.jobOffer.id, entry.copies])).toEqual([[first, [{ id: copy, url: "https://carrieres.example.fr/daf/2", site: "carrieres.example.fr" }]]]);
+      const { copies: _sent, ...before } = box.entries[0]!;
+      void _sent;
+      expect(offerBoxResponseSchema.parse({ ...box, entries: [before] }).entries[0]!.copies).toEqual([]);
     });
 
     it("gives an « À capturer » entry's company as its email named it, `employer` (#1257): added only, none before", async () => {

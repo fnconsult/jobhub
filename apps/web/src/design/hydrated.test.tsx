@@ -73,6 +73,7 @@ describe("controls that only act once the page is hydrated", () => {
     const line = (id: string, state: "to_handle" | "dismissed") => ({
       id,
       jobOffer: { id: `offer-${id}`, title: `Offre ${id}`, employer: null, employerDomain: null, location: null, url: null, site: null, jobBoardAlias: null, postedAt: null, expiredAt: null, contractType: null },
+      copies: [],
       profile: { id: "p1", name: "DAF" },
       scoredWith: { id: "p1", name: "DAF" },
       matchScore: 70,

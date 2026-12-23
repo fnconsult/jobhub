@@ -527,6 +527,9 @@ function ToCaptureLine({ entry, showDay }: { entry: OfferBoxToCaptureRead; showD
   );
 }
 
+/** The most « Voir l'offre sur <site> » links a card shows (#1385): its first copy's, then its other copies'. */
+const MAX_SOURCE_LINKS = 3;
+
 /**
  * One Job Offer's entry. Its title and « Lire l'offre » open its Job Offer, « Voir la candidature » its Application: on a
  * phone, from the Boîte de réception, the list's coach box leaving, the Application on its Fiche (#1332, CardLink). In
@@ -545,6 +548,7 @@ function JobOfferLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; tod
   const vendor = jobOfferVendor(jobOffer.url);
   // Named as on the Job Offer's page: the name its page gave, else its address's host (#1295).
   const site = jobOffer.site ?? jobOfferSite({ source: { url: jobOffer.url ?? undefined } });
+  const links = [...(jobOffer.url && site ? [{ url: jobOffer.url, site }] : []), ...entry.copies].slice(0, MAX_SOURCE_LINKS);
   return (
     <OfferEntry
       score={entry.matchScore}
@@ -587,10 +591,15 @@ function JobOfferLine({ entry, today, showDay }: { entry: OfferBoxEntryRead; tod
       }
       origin={
         // The offer's own address, through the Exit Page, as the Job Offer's page links it (#1295); none without one.
-        jobOffer.url && site ? (
-          <OfferSourceLink url={jobOffer.url} site={site} aria-describedby={titleId}>
-            {t("jobOffer.sourceLink", { site })}
-          </OfferSourceLink>
+        // Then each other site publishing the same job (« même poste », #1385): MAX_SOURCE_LINKS links in all.
+        links.length > 0 ? (
+          <>
+            {links.map((link) => (
+              <OfferSourceLink key={link.url} url={link.url} site={link.site} aria-describedby={titleId}>
+                {t("jobOffer.sourceLink", { site: link.site })}
+              </OfferSourceLink>
+            ))}
+          </>
         ) : null
       }
     >

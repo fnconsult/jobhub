@@ -25,6 +25,7 @@ cp .env.example .env          # repo-root .env, read by `npm run dev`, `build`, 
 docker compose up -d          # Postgres (host port 5433) + worker
 npm run db:migrate            # create / upgrade the database tables
 npm run db:backfill-consumption -- --live-from YYYY-MM-DD   # one-off, per environment (docs/ops/consumption-backfill.md)
+npm run db:repair-same-job-cards    # groups « même poste » cards already in Candidates' Offer boxes; dry run unless `--apply` (docs/ops/same-job-cards-repair.md)
 npm run dev                   # web app on http://localhost:3000
 npm run dev -w @jobhub/extension   # extension, with a Chrome dev profile; its dev server is on http://localhost:3100
 ```

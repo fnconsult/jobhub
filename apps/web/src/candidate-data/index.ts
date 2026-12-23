@@ -647,6 +647,7 @@ export const EXPORTED_TABLES: Readonly<Record<string, string>> = {
   withdrawal_refund: "withdrawals[].refunds (amount, currency and status; no Stripe identifiers)",
   job_offer: "privateJobOffers (only the Job Offers private to the Candidate, ADR-0049; shared ones are no one's and are kept)",
   offer_box_entry: "offerBox (each entry's Job Offer, or « À capturer » link with its title, sender's domain and company (ADR-0124, #1257), Profile, first Arrival, Arrival sources with their dates, where it stands and its decision, ADR-0090)",
+  offer_box_copy: "offerBox[].copies (the other Job Offers « même poste » that joined each entry's card, #1385)",
   legal_acceptance: "acceptances (each CGU and CGV version accepted, when and how; never the pseudonym kept after deletion, nor Stripe's Checkout session id)",
 };
 
